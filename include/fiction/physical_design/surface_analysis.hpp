@@ -46,7 +46,8 @@ namespace fiction::physical_design
 /**
  * A black list of gates per tile and function. Each port list gives the complete sets of incoming and outgoing ports
  * of a forbidden orientation. An empty vector forbids every orientation of that function at the tile.
- * `surface_analysis` produces this map from a defective SiDB surface, and `exact_with_blacklist` consumes it.
+ * `surface_analysis` produces this map from a defective SiDB surface. `exact_with_blacklist` consumes it only when
+ * the library uses direction ports; position-port results cannot be passed directly.
  *
  * @tparam PortType Port type of the gate library.
  */

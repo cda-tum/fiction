@@ -311,38 +311,42 @@ TEST_CASE("Exact placement excludes complete gate and wire port patterns", "[exa
 
     const port_direction west{port_direction::WEST}, east{port_direction::EAST}, south{port_direction::SOUTH};
     surface_black_list<port_direction> blacklist{};
-    auto&                              patterns = blacklist[{1, 0}][wire ? create_id_tt() : create_not_tt()];
-    bool                               allowed  = true;
+    auto&                              patterns     = blacklist[{1, 0}][wire ? create_id_tt() : create_not_tt()];
+    const auto                         check_layout = [&](const bool allowed)
+    {
+        const auto layout = exact_with_blacklist<cartesian_layout>(ntk, blacklist, ps);
+        CAPTURE(wire);
+        REQUIRE(layout.has_value() == allowed);
+        if (layout)
+        {
+            check_eq(ntk, *layout);
+            check_drvs(*layout);
+        }
+    };
 
     SECTION("Exclude every orientation")
     {
-        allowed = false;
+        check_layout(false);
     }
     SECTION("Exclude west to east")
     {
         patterns.push_back({{west}, {east}});
-        allowed = false;
+        check_layout(false);
     }
     SECTION("Allow west to east when west to south is excluded")
     {
         patterns.push_back({{west}, {south}});
+        check_layout(true);
     }
     SECTION("Allow west to east when only a terminal is excluded")
     {
         patterns.push_back({{}, {east}});
+        check_layout(true);
     }
     SECTION("Allow west to east when an unconnected tile is excluded")
     {
         patterns.emplace_back();
-    }
-
-    const auto layout = exact_with_blacklist<cartesian_layout>(ntk, blacklist, ps);
-    CAPTURE(wire);
-    REQUIRE(layout.has_value() == allowed);
-    if (layout)
-    {
-        check_eq(ntk, *layout);
-        check_drvs(*layout);
+        check_layout(true);
     }
 }
 
