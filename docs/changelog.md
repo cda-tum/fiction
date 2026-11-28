@@ -34,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - With non-linear clocking, exact physical design now rules out routing cycles with one constraint
+    per possible connection.
   - **Breaking:** Convert inputs to `networks::named_technology_network` before physical design.
     For shifted Cartesian and hexagonal layouts, pass `layout_arrangement` to `exact` and `orthogonal`.
   - **Breaking:** A*, path enumeration, and Yen routing avoid occupied gates and wires by default.
@@ -43,6 +45,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     for the physical parameters in C++ engine options.
   - QuickSim returns no result for layouts with charged surface defects.
   - Critical path and throughput analysis look up clock numbers only at path sources.
+  - Cartesian 2DDWave exact design skips rectangles whose longest clocked path cannot hold the network's gate depth.
   - A* prefers smaller remaining estimates when total costs tie, reducing search work on open grids.
     It may return a different route of the same cost.
 
@@ -130,10 +133,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
+  - Exact placement with OPEN clocking now considers both orientations when the layout geometry,
+    a blacklist, or technology constraints distinguish them.
+  - `exact` now shares its timeout across feasibility checks and requested optimizations. Zero expires
+    immediately. An inconclusive check can leave the search without a layout. Constraint generation
+    and model extraction can run past the deadline.
   - QuickExact includes previously omitted charge distributions at charge transitions. Rerun
     affected simulations and analyses that depend on their ground states or excited states.
   - Technology mapping preserves constant-one signals and respects the selected comparison gates.
     Rerun mapping if you used LT, GT, LE, or GE selectors in an earlier version.
+  - `exact_with_blacklist` now allows gates and wires that match only part of a forbidden
+    port pattern.
   - Corrected the LE and GE truth tables and restored Bestagon skeleton lookup. Recheck designs
     that used the old tables. Published experiment reproductions retain their original tables.
   - Network conversion preserves inverters when converting technology networks to AIG, XAG, or MIG.
