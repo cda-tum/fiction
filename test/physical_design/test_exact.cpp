@@ -311,8 +311,8 @@ TEST_CASE("Exact placement excludes complete gate and wire port patterns", "[exa
 
     const port_direction west{port_direction::WEST}, east{port_direction::EAST}, south{port_direction::SOUTH};
     surface_black_list<port_direction> blacklist{};
-    auto&                              patterns = blacklist[{1, 0}][wire ? create_id_tt() : create_not_tt()];
-    const auto check_layout = [&](const bool allowed)
+    auto&                              patterns     = blacklist[{1, 0}][wire ? create_id_tt() : create_not_tt()];
+    const auto                         check_layout = [&](const bool allowed)
     {
         const auto layout = exact_with_blacklist<cartesian_layout>(ntk, blacklist, ps);
         CAPTURE(wire);
