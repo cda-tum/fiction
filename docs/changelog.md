@@ -44,6 +44,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     Simulation engines return one layout with separate charge distributions. Use `sim_params`
     for the physical parameters in C++ engine options.
   - QuickSim returns no result for layouts with charged surface defects.
+  - QuickCell and pruning-only SiDB gate design construct each canvas layout as a worker needs it,
+    reducing peak memory for large canvases.
   - Critical path and throughput analysis look up clock numbers only at path sources.
   - Cartesian 2DDWave exact design skips rectangles whose longest clocked path cannot hold the network's gate depth.
   - A* prefers smaller remaining estimates when total costs tie, reducing search work on open grids.
