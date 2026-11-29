@@ -155,6 +155,8 @@ TEST_CASE("Design AND gate with skeleton, where one input wire and the output wi
         CHECK(design_gates_stats.number_of_layouts_after_first_pruning == 167);
         CHECK(design_gates_stats.number_of_layouts_after_second_pruning == 46);
         CHECK(design_gates_stats.number_of_layouts_after_third_pruning == 11);
+        CHECK(design_gates_stats.pruning_total > std::chrono::seconds::zero());
+        CHECK(design_gates_stats.time_total >= design_gates_stats.pruning_total);
     }
 
     SECTION("Automatic Exhaustive Gate Designer")
@@ -393,9 +395,14 @@ TEST_CASE("Use SiQAD's AND gate skeleton to generate all possible AND gates", "[
             design_gates(lyt, std::vector<kitty::dynamic_truth_table>{create_and_tt()}, params);
         CHECK(found_gate_layouts_exhaustive.empty());
         params.design_mode = design_gates_params::design_gates_mode::QUICKCELL;
-        const auto found_gate_layouts_quickcell =
-            design_gates(lyt, std::vector<kitty::dynamic_truth_table>{create_and_tt()}, params);
+        design_gates_stats stats{};
+        const auto         found_gate_layouts_quickcell =
+            design_gates(lyt, std::vector<kitty::dynamic_truth_table>{create_and_tt()}, params, &stats);
         CHECK(found_gate_layouts_quickcell.empty());
+        CHECK(stats.number_of_layouts == 0);
+        CHECK(stats.number_of_layouts_after_first_pruning == 0);
+        CHECK(stats.number_of_layouts_after_second_pruning == 0);
+        CHECK(stats.number_of_layouts_after_third_pruning == 0);
     }
 
     SECTION("canvas hits wires and defect lies inside the canvas")

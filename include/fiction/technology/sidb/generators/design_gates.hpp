@@ -129,11 +129,13 @@ struct design_gates_params
 struct design_gates_stats
 {
     /**
-     * Gate search runtime, including `pruning_total` in QuickCell and pruning-only modes.
+     * Runtime of exhaustive, QuickCell, or pruning-only search. Includes `pruning_total`.
+     * Random search leaves this duration at zero.
      */
     mockturtle::stopwatch<>::duration time_total{0};
     /**
      * Time spent enumerating site combinations, constructing layouts in the workers, and applying QuickCell's filters.
+     * Only QuickCell and pruning-only searches measure this duration.
      */
     mockturtle::stopwatch<>::duration pruning_total{0};
     /**
@@ -539,7 +541,7 @@ class design_gates_impl
         }
     }
     /**
-     * Runs the pruning filters of the operational check on every canvas layout.
+     * Enumerates site combinations and builds each candidate layout in the worker that checks the pruning filters.
      *
      * @return The surviving candidates.
      */
@@ -625,7 +627,7 @@ class design_gates_impl
         return gate_candidates;
     }
     /**
-     * Adds the canvas SiDBs of a combination to the skeleton as logic dots; sites that hold a defect stay empty.
+     * Adds the selected unoccupied, defect-free sites to a copy of the skeleton as logic dots.
      *
      * @param site_indices Indices into the canvas sites.
      * @return The skeleton with the canvas SiDBs.
