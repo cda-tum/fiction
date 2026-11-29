@@ -111,7 +111,8 @@ foreach(FILE IN LISTS FILENAMES)
   endif()
 endforeach()
 
-# The operational-domain sweep finishes last on fresh Debug runners when CTest
-# starts it in file order. Seed its scheduling cost in seconds.
-set_tests_properties(
-  test_operational_domain PROPERTIES COST "$<$<CONFIG:Debug>:120>")
+# Start the long operational-domain sweep early on fresh Unix Debug runners.
+if(UNIX)
+  set_tests_properties(
+    test_operational_domain PROPERTIES COST "$<$<CONFIG:Debug>:120>")
+endif()
