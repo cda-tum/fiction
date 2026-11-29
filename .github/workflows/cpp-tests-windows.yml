@@ -104,7 +104,7 @@ jobs:
           cmake -S . --preset ci-release
           -DCMAKE_CXX_COMPILER="$env:COMPILER"
           -DCMAKE_C_COMPILER="$env:COMPILER"
-          ${{ inputs.toolset != 'ClangCL' && '-DFICTION_ENABLE_PCH=OFF' || '' }}
+          $(if ($env:COMPILER -eq 'cl') { '-DFICTION_ENABLE_PCH=OFF' })
 
       - name: Build (Release)
         run: cmake --build --preset ci-release
