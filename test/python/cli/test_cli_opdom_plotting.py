@@ -170,13 +170,13 @@ def test_entry_points_share_results_and_compute_once(
     assert b"Plotly.newPlot" in html.read_bytes()
 
 
-def test_requires_explicit_output(
+def test_log_only_keeps_existing_plot(
     resource: Callable[[str], str],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """An omitted destination cannot replace a plot or create a log."""
+    """A preview with an explicit JSON log leaves existing plots alone."""
     main = importlib.import_module("mnt.fiction.opdom").main
     monkeypatch.chdir(tmp_path)
     plot = tmp_path / "hex_21_inputsdbp_xor_v1_opdom.png"
@@ -198,11 +198,11 @@ def test_requires_explicit_output(
             "--y-max",
             "5",
         ])
-        != 0
+        == 0
     )
-    assert "--csv" in capsys.readouterr().err
+    assert "Operational domain" in capsys.readouterr().out
     assert plot.read_bytes() == b"existing plot"
-    assert not log.exists()
+    assert log.is_file()
 
 
 @pytest.mark.parametrize("failure", [OSError, CommandError])
@@ -224,7 +224,7 @@ def test_viewer_failure_preserves_exports(
     assert csv.exists()
     assert png.read_bytes().startswith(b"\x89PNG")
     assert b"Plotly.newPlot" in html.read_bytes()
-    assert "Simulator calls" in xor_gate.stdout
+    assert "sampled points operational" in xor_gate.stdout
     assert "viewer unavailable" in xor_gate.stderr
     assert shown == [png, html]
     assert xor_gate.session.log[-1]["result"]["num_evaluated_parameter_combinations"] == 1

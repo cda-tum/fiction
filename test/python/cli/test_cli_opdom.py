@@ -80,7 +80,8 @@ def test_opdom_entry_point_csv(
     assert result["num_evaluated_parameter_combinations"] == 4
     assert result["num_simulator_invocations"] > 0
     output = capsys.readouterr().out
-    assert "Simulator calls" in output
+    assert "3/4 sampled points operational (75.0%)" in output
+    assert output.index("5.1 | ##") < output.index("5 | #.") < output.index("3/4 sampled")
     assert ("wrote" in output) is not quiet
 
 
@@ -90,6 +91,58 @@ def test_opdom_explicit_specification_overrides_active_table(xor_gate: Shell, tm
     path = tmp_path / "domain.csv"
     xor_gate.ok(f'opdom "{path}" --table 0110 ' + " ".join(SMALL_SWEEP))
     assert len(path.read_text(encoding="utf-8").splitlines()) == 5
+
+
+def test_preview_without_export(
+    xor_gate: Shell,
+    resource: Callable[[str], str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Both routes display the same domain without creating an export."""
+    monkeypatch.chdir(tmp_path)
+    before = set(tmp_path.iterdir())
+    main = importlib.import_module("mnt.fiction.opdom").main
+    assert main([resource("hex_21_inputsdbp_xor_v1.sqd"), "--gate", "xor", *SMALL_SWEEP]) == 0
+    standalone = capsys.readouterr().out
+    xor_gate.ok("opdom " + " ".join(SMALL_SWEEP))
+    for output in (standalone, xor_gate.output):
+        assert "5.1 | ##" in output
+        assert "5 | #." in output
+        assert "epsilon_r (5.6 to 5.7)" in output
+        assert "3/4 sampled points operational (75.0%)" in output
+    assert set(tmp_path.iterdir()) == before
+
+
+def test_sparse_sketch_preview(xor_gate: Shell) -> None:
+    """Unsampled locations and filter-only positives have distinct labels."""
+    xor_gate.ok("opdom --sketch -r 1 " + " ".join(SMALL_SWEEP))
+    assert "Operational domain sketch" in xor_gate.stdout
+    assert sum(line.split("| ")[1].count("?") for line in xor_gate.stdout.splitlines() if "| " in line) == 3
+    assert "? unsampled" in xor_gate.stdout
+    assert "sampled points potentially operational" in xor_gate.stdout
+    assert "1/4 grid points sampled" in xor_gate.stdout
+
+
+def test_preview_projects_conflicting_z_samples(xor_gate: Shell) -> None:
+    """A change along z stays visible in the projected cell."""
+    xor_gate.ok("opdom -z mu_minus --z-min -0.32 --z-max -0.31 --z-step 0.01 " + " ".join(SMALL_SWEEP))
+    assert "XY projection over mu_minus [eV], -0.32 to -0.31" in xor_gate.stdout
+    assert "5.1 | ++" in xor_gate.stdout
+    assert "5 | ++" in xor_gate.stdout
+    assert "+ mixed" in xor_gate.stdout
+    assert "4/8 sampled points operational" in xor_gate.stdout
+
+
+def test_preview_bins_at_terminal_resolution(xor_gate: Shell) -> None:
+    """A short terminal merges rows while retaining both classifications and physical bounds."""
+    xor_gate.session.console.height = 10
+    xor_gate.ok("opdom -x lambda_tf -y epsilon_r --x-min 5 --x-max 5.19 --y-min 5.6 --y-max 5.79")
+    assert "5.6..5.7 | +#" in xor_gate.stdout
+    assert "lambda_tf [nm] (5 to 5.1)" in xor_gate.stdout
+    assert "+ mixed" in xor_gate.stdout
+    assert "3/4 sampled points operational" in xor_gate.stdout
 
 
 def test_shared_workflow_preserves_options(shell: Shell, wire_with_canvas: sidb_layout, tmp_path: Path) -> None:
@@ -156,7 +209,7 @@ def test_opdom_reports_native_parameters(xor_gate: Shell, tmp_path: Path, timeou
     assert inputs["input_bdl_config"] == "PERTURBER_ABSENCE_ENCODED"
     assert inputs["bdl_wire_params"]["threshold_bdl_interdistance"] == 2.1
     assert inputs["bdl_wire_params"]["bdl_pairs_params"]["minimum_distance"] == 0.7
-    assert "Simulator calls" in xor_gate.output
+    assert "sampled points operational" in xor_gate.output
 
 
 @pytest.mark.parametrize("case", ["sketch_canvas", "charged_defect", "missing_ports"])
@@ -201,7 +254,7 @@ import importlib.abc
 import sys
 class NoPlots(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path, target=None):
-        if fullname.split(".")[0] in {"matplotlib", "plotly"}:
+        if fullname.split(".")[0] in {"matplotlib", "plotly", "numpy"}:
             raise ModuleNotFoundError(fullname)
 sys.meta_path.insert(0, NoPlots())
 from mnt.fiction.cli import main
@@ -381,7 +434,7 @@ def test_shell_quiet_keeps_domain_statistics(xor_gate: Shell, tmp_path: Path) ->
     """Quiet mode keeps the requested statistics and suppresses write notices."""
     xor_gate.session.quiet = True
     xor_gate.ok(f'opdom "{tmp_path / "domain.csv"}" ' + " ".join(SMALL_SWEEP))
-    assert "Simulator calls" in xor_gate.output
+    assert "sampled points operational" in xor_gate.output
     assert "wrote" not in xor_gate.output
 
 
@@ -413,7 +466,7 @@ def test_installed_console_command(resource: Callable[[str], str], tmp_path: Pat
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert "Simulator calls" in result.stdout
+    assert "3/4 sampled points operational" in result.stdout
     assert len(csv.read_text(encoding="utf-8").splitlines()) == 5
 
 

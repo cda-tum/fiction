@@ -14,10 +14,9 @@ import argparse
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from rich.table import Table
-
 from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.opdom_plotting import plot_arguments, write_plot
+from mnt.fiction.cli.opdom_preview import print_domain_preview
 from mnt.fiction.cli.output import CommandOutput, open_viewer
 from mnt.fiction.cli.parsing import finite_float, integer, positive_float, positive_int
 from mnt.fiction.cli.statistics import stats_to_dict
@@ -231,16 +230,13 @@ def run_domain(
     params, parameters = domain_parameters(output, args)
     spec = gate_specification(layout, args, params, fallback_spec)
     domain, stats = compute_domain(layout, spec, args, params)
+    print_domain_preview(output, domain, stats, args)
     write_csv(domain, args)
+    if args.file is not None:
+        output.info(f"wrote {args.file}")
     for path in args.plot:
         write_plot(domain, path, args)
         output.info(f"wrote {path}")
-    report_statistics(output, stats, sketch=args.sketch)
-    if args.file is not None:
-        output.info(
-            f"{stats.num_operational_parameter_combinations} of {stats.num_evaluated_parameter_combinations} "
-            f"evaluated points are operational; wrote {args.file}"
-        )
     if args.show:
         for path in args.plot:
             try:
@@ -450,29 +446,6 @@ def _validate_layout(layout: sidb_layout, args: argparse.Namespace) -> None:
     if args.sketch and not layout.dots_with_tag(sidb_dot_tag.LOGIC):
         msg = "Sketch requires LOGIC dots for its canvas"
         raise CommandError(msg)
-
-
-def report_statistics(output: CommandOutput, stats: operational_domain_stats, *, sketch: bool) -> None:
-    """Print native computation statistics, including in quiet mode.
-
-    Args:
-        output: Supplies the Rich console.
-        stats: Native computation statistics.
-        sketch: Label positive classifications as potentially operational.
-    """
-    table = Table(title="Operational domain sketch" if sketch else "Operational domain", show_header=False)
-    table.add_column("Statistic", style="cyan")
-    table.add_column("Value", justify="right")
-    for label, value in (
-        ("Computation runtime (s)", f"{stats.time_total.total_seconds():.6f}"),
-        ("Samples evaluated", str(stats.num_evaluated_parameter_combinations)),
-        ("Potentially operational" if sketch else "Operational", str(stats.num_operational_parameter_combinations)),
-        ("Non-operational", str(stats.num_non_operational_parameter_combinations)),
-        ("Total parameter points", str(stats.num_total_parameter_points)),
-        ("Simulator calls", str(stats.num_simulator_invocations)),
-    ):
-        table.add_row(label, value)
-    output.console.print(table)
 
 
 def _sweep_dimensions(args: argparse.Namespace) -> list[operational_domain_value_range]:

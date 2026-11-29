@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Compute and plot an operational domain from an SQD gate layout."""
+"""Preview the operational domain of an SQD gate and optionally save CSV or plots."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from mnt.pyfiction.sidb.io import read_sqd_layout
 
-from .cli.errors import CommandError, HelpRequested
+from .cli.errors import HelpRequested
 from .cli.opdom import domain_arguments, run_domain
 from .cli.opdom_plotting import validate_outputs
 from .cli.output import CommandOutput
@@ -41,7 +41,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "fiction opdom",
         __doc__ or "Operational domain computation.",
         inputs="One SQD gate layout and an explicit logic specification.",
-        example="fiction opdom gate.sqd --gate xor --plot domain.png --plot domain.html",
+        example="fiction opdom gate.sqd --gate xor",
         unavailable=None,
     )
     parser.add_argument("input", type=Path, help="SQD gate layout")
@@ -78,13 +78,7 @@ def _configure_session(session: CommandOutput, args: argparse.Namespace, entry: 
         session: The command session.
         args: Parsed options.
         entry: The log entry.
-
-    Raises:
-        CommandError: No CSV or plot destination was requested.
     """
-    if args.file is None and not args.plot:
-        msg = "choose --csv FILE or --plot FILE; example: fiction opdom gate.sqd --gate xor --csv domain.csv"
-        raise CommandError(msg)
     validate_outputs(args, log_path=args.log)
     session.log_path = args.log
     session.quiet = args.quiet

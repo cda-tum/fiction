@@ -38,8 +38,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             description="Design automation for field-coupled nanotechnologies.",
             formatter_class=argparse.RawDescriptionHelpFormatter,
             epilog="""Routes:
-  fiction opdom INPUT.sqd --gate xor --csv domain.csv
-      Compute an operational domain from explicit inputs.
+  fiction opdom INPUT.sqd --gate xor
+      Preview the operational domain. Add --csv or --plot to save it.
   fiction repl
       Start the full interactive shell (also the default without a command).
 

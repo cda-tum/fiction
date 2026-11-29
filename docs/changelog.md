@@ -21,8 +21,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     scripts, JSON statistics, and progress displays.
   - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
     against its source network, including duplicated inputs.
-  - `fiction opdom` computes SQD operational domains and exports CSV, static 2D/3D plots,
-    or interactive HTML. It requires `--csv` or `--plot`. Install `mnt-pyfiction[plot]` to plot.
+  - `fiction opdom` and shell `opdom` preview the operational domain in the terminal, with the
+    sampled operational fraction and runtime below the map. CSV export is optional. Install
+    `mnt-pyfiction[plot]` to export static 2D/3D plots or interactive HTML.
   - `fiction repl` starts the shell explicitly. Bare `fiction`, shell flags, and piped input
     retain their behavior. Leading `--help` or `-h` shows help for the available commands.
   - Both `opdom` entry points accept `--algorithm` for all reconstruction methods and `--samples`

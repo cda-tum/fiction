@@ -15,8 +15,8 @@ $ uv tool install mnt.pyfiction
 $ fiction
 ```
 
-`fiction repl` starts the same shell explicitly. `fiction opdom INPUT.sqd --gate xor --csv domain.csv`
-runs a dedicated operational-domain computation. `fiction --help` lists these routes; each route accepts
+`fiction repl` starts the same shell explicitly. `fiction opdom INPUT.sqd --gate xor`
+previews the operational domain in the terminal. `fiction --help` lists these routes; each route accepts
 `--help` for its own options. Put the route before its options.
 
 Bare `fiction` retains the shell's `-c`, `-f`, `-i`, logging, and quiet options. Piped input executes shell
@@ -432,8 +432,17 @@ simulator and `--base 2|3` the charge states.
 
 The operational domain is the set of parameter points at which a gate implements the active truth table, see
 [the paper](https://doi.org/10.1145/3611315.3633246).
-`opdom FILE` computes it for the active SiDB layout and writes it as CSV. The input BDL pairs of the layout are
+`opdom` previews it for the active SiDB layout. Add a filename to save the domain as CSV. The input BDL pairs of the layout are
 assumed to be in the order of the truth table's inputs.
+
+The preview groups samples into at most 48 columns by 12 rows and shrinks to fit smaller terminals.
+The x axis increases to the right and the y axis increases upward. Each cell summarizes its samples.
+`#` means all operational, `.` all non-operational, `+` both, and `?` no samples. In Sketch mode,
+`#` means potentially operational. A 3D preview combines all sampled z values at each x-y location.
+
+Below the map, the command reports the operational fraction of sampled points and computation time.
+Partial sweeps also show how many grid points were sampled. Use `--log FILE` for full statistics,
+including simulator calls and native parameters. `--quiet` keeps the map, summary, and errors.
 
 The x and y axes sweep `epsilon_r` from 1 to 10 and `lambda_tf` from 1 to 10 in steps of 0.1 by default;
 `-x`, `-y`, and `-z` name the swept parameter of each axis (`epsilon_r`, `lambda_tf`, or `mu_minus`), and
@@ -463,7 +472,7 @@ status is `1` when a command fails, which stops the string at that command. `fic
 of a file, one line per line, in the same way; a missing file exits with `2`. `quit` ends either without failing,
 leaving the commands after it unrun. `-i` continues into the interactive shell once the commands are done, and
 `-q` suppresses notices and keeps requested results, including `version`, `print`, `store`, `simulate`, `equiv`,
-`area`, and `opdom` statistics.
+`area`, and the `opdom` preview.
 
 Piped standard input runs as a batch stream without constructing an interactive prompt, for example
 `printf 'version\nquit\n' | fiction --quiet` on a POSIX shell. Scripts must use UTF-8; decoding failures identify
@@ -483,11 +492,13 @@ done
 
 ### Dedicated command and plots
 
-Install plotting support once with `uv tool install 'mnt-pyfiction[plot]'`, then run `fiction opdom`.
+The terminal preview and CSV export work with the base installation. For graphical plots, run
+`uv tool install 'mnt-pyfiction[plot]'`.
 For scripts or notebooks, use `uv pip install 'mnt-pyfiction[plot]'` in an active virtual environment;
 `python -m mnt.fiction.opdom` runs the command in that environment:
 
 ```console
+fiction opdom gate.sqd --gate xor
 fiction opdom gate.sqd --gate xor --plot domain.png --plot domain.html
 fiction opdom gate.sqd --table 0110 --algorithm flood_fill --samples 100 --plot domain.html
 fiction opdom gate.sqd --gate xor --algorithm grid_search --sketch --plot sketch.png --plot sketch.html
@@ -507,8 +518,7 @@ The positional arguments differ by context: terminal `fiction opdom INPUT.sqd` r
 shell `opdom OUTPUT.csv` writes a domain for the active layout. Use `--csv FILE` for the dedicated route's CSV output.
 
 Each invocation computes one reconstruction method. Repeat `--plot FILE` to export the same domain
-as PNG, SVG, PDF, or HTML. The dedicated command requires `--csv FILE` or `--plot FILE`, or both.
-Omitting outputs reports an example without computing or writing files. A CSV-only invocation needs no plotting packages.
+as PNG, SVG, PDF, or HTML. Both commands show the preview with or without an export.
 `--show` opens plots after all exports and statistics are written. Viewer failures report an error
 and preserve the exports and statistics. HTML files embed Plotly and work offline, with hover information,
 zoom, pan, 3D rotation, and legend toggles. Both backends draw the returned samples and leave missing
@@ -532,11 +542,6 @@ plots and pixels for HTML. `--width` and `--height` set figure dimensions in inc
 per inch. `--dpi` sets static-image resolution. Defaults are 7×6 inches, 300 DPI, purple operational
 samples, yellow Sketch positives, and gray non-operational samples. Use hex colors or names accepted by
 both backends when exporting static plots and HTML together.
-
-The results table prints computation runtime, evaluated samples, operational/non-operational counts,
-total parameter points, and simulator calls. `--log FILE` records statistics and native parameters as JSON.
-`--quiet` suppresses progress and notices while retaining statistics and errors. Progress uses percentages
-only when the algorithm reports a total.
 
 ### Statistics log
 

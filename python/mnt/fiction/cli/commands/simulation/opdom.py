@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 def _opdom_arguments(parser: Parser) -> None:
     """Add the command's arguments to the parser."""
-    parser.add_argument("file", type=Path, help="the CSV file to write the domain to")
+    parser.add_argument("file", nargs="?", type=Path, help="optionally save the domain as CSV")
     domain_arguments(parser)
 
 
@@ -42,7 +42,7 @@ def _opdom_arguments(parser: Parser) -> None:
     progress=True,
 )
 def opdom(session: Session, args: argparse.Namespace) -> Result:
-    """Compute the operational domain of the active SiDB gate and export CSV or plots.
+    """Preview the operational domain of the active SiDB gate and optionally save CSV or plots.
 
     The domain is the set of parameter points where the gate implements the expected functions.
     Grid search is the default; random sampling, flood fill, and contour tracing start from N
