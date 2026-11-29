@@ -74,6 +74,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     Long options use hyphens, and the `read` command takes one file at a time.
   - **Breaking:** SQD files supply the lattice. Remove `--lattice_orientation` from scripts.
 
+- Continuous integration:
+
+  - Wheel jobs build with uv directly.
+  - Python coverage uses `sys.monitoring` on supported interpreters.
+
 - Data structures:
 
   - **Breaking:** Update C++ includes and qualified names for the new modules. For example,
