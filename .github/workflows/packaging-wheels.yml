@@ -66,8 +66,11 @@ jobs:
         name: Configure the ARM wheel test cache
         id: wheel-cache
         run: |
-          serial=$(curl -fsSI --max-time 5 -o /dev/null -w '%header{x-pypi-last-serial}' https://pypi.org/simple/z3-solver/) || exit 0
-          [[ $serial =~ ^[0-9]+$ ]] || exit 0
+          serial=$(curl -fsSI --max-time 5 -o /dev/null -w '%header{x-pypi-last-serial}' https://pypi.org/simple/z3-solver/) || serial=
+          if [[ ! $serial =~ ^[0-9]+$ ]]; then
+            echo "Skipping the wheel test cache because PyPI did not return the Z3 project serial."
+            exit 0
+          fi
           cache_dir="$RUNNER_TEMP/fiction-wheel-uv"
           echo "serial=$serial" >> "$GITHUB_OUTPUT"
           echo "path=$cache_dir" >> "$GITHUB_OUTPUT"
@@ -123,9 +126,13 @@ jobs:
           # The manylinux container installs packages as root.
           sudo chown -hR "$(id -u):$(id -g)" -- "$UV_CACHE_DIR"
           uv cache prune --ci
-          if (( $(du -sm "$UV_CACHE_DIR" | cut -f1) <= 128 )); then
-            echo "save=true" >> "$GITHUB_OUTPUT"
+          size=$(du -sm "$UV_CACHE_DIR" | cut -f1)
+          echo "Pruned wheel test cache uses $size MiB."
+          if (( size > 128 )) || [[ -z $(find "$UV_CACHE_DIR" -type f -name '*.whl' -print -quit) ]]; then
+            echo "Skipping upload. The cache must contain a source-built wheel and fit within 128 MiB."
+            exit 0
           fi
+          echo "save=true" >> "$GITHUB_OUTPUT"
 
       - if: steps.prune.outputs.save == 'true'
         name: Save source-built wheel dependencies
