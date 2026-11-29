@@ -436,9 +436,12 @@ The operational domain is the set of parameter points at which a gate implements
 assumed to be in the order of the truth table's inputs.
 
 The preview groups samples into at most 48 columns by 12 rows and shrinks to fit smaller terminals.
-The x axis increases to the right and the y axis increases upward. Each cell summarizes its samples.
-`#` means all operational, `.` all non-operational, `+` both, and `?` no samples. In Sketch mode,
-`#` means potentially operational. A 3D preview combines all sampled z values at each x-y location.
+The x axis increases to the right and the y axis increases upward. In a Unicode terminal, the map
+uses solid blocks (`█`) for operational samples, light shading (`░`) for non-operational samples,
+dense shading (`▓`) for mixed cells, and dots (`·`) for unsampled cells. The legend identifies
+each mark even with color disabled. Sketch mode labels positive cells as potentially operational.
+Redirected output and ASCII terminals use `#`, `.`, `+`, and `?` for the same four states.
+A 3D preview combines all sampled z values at each x-y location.
 
 Below the map, the command reports the operational fraction of sampled points and computation time.
 Partial sweeps also show how many grid points were sampled. Use `--log FILE` for full statistics,

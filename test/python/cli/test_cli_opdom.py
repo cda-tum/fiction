@@ -22,6 +22,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from rich.console import Console
+from rich.text import Text
 
 from mnt.fiction.cli.opdom import run_domain
 from mnt.fiction.cli.registry import REGISTRY
@@ -32,7 +34,7 @@ from mnt.pyfiction.sidb.model import sidb_defect, sidb_defect_type
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from typing import Any
+    from typing import Any, Literal
 
     from .conftest import Shell
 
@@ -113,6 +115,26 @@ def test_preview_without_export(
         assert "epsilon_r (5.6 to 5.7)" in output
         assert "3/4 sampled points operational (75.0%)" in output
     assert set(tmp_path.iterdir()) == before
+
+
+@pytest.mark.parametrize("color_system", ["standard", None])
+def test_terminal_preview_uses_block_cells(xor_gate: Shell, color_system: Literal["standard"] | None) -> None:
+    """Terminals show a heatmap whose classifications remain legible without color."""
+    xor_gate.session.console = Console(
+        file=xor_gate.buffer, width=40, force_terminal=True, color_system=color_system, no_color=False
+    )
+    xor_gate.session.quiet = True
+    xor_gate.ok("opdom " + " ".join(SMALL_SWEEP))
+    rendered = Text.from_ansi(xor_gate.stdout)
+    assert "5.1 ┤ ████" in rendered.plain
+    assert "5 ┤ ██░░" in rendered.plain
+    assert "└────" in rendered.plain
+    assert "█ operational" in rendered.plain
+    assert "░ non-operational" in rendered.plain
+    assert "3/4 sampled points operational" in rendered.plain
+    assert max(map(len, rendered.plain.splitlines())) <= 40
+    positive_style = rendered.get_style_at_offset(xor_gate.session.console, rendered.plain.index("█"))
+    assert (positive_style.color is not None) == (color_system is not None)
 
 
 def test_sparse_sketch_preview(xor_gate: Shell) -> None:

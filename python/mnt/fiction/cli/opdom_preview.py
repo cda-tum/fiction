@@ -6,12 +6,14 @@
 #
 # Licensed under the MIT License
 
-"""Plain-text preview of the samples in an operational domain."""
+"""Terminal heatmap of the samples in an operational domain."""
 
 from __future__ import annotations
 
 from math import floor
 from typing import TYPE_CHECKING
+
+from rich.text import Text
 
 from mnt.pyfiction.sidb.simulation.logic import operational_status
 
@@ -72,13 +74,15 @@ def print_domain_preview(
 
     x_points, x_max = _axis_extent(args.x_min, args.x_max, args.x_step)
     y_points, y_max = _axis_extent(args.y_min, args.y_max, args.y_step)
-    rows = max(1, min(12, output.console.height - 9, y_points))
+    heatmap = output.console.is_terminal and not output.console.options.ascii_only
+    cell_width = 2 if heatmap else 1
+    rows = max(1, min(12, output.console.height - 9 - int(heatmap), y_points))
     ticks = [""] * rows
     ticks[0], ticks[-1] = f"{args.y_min:g}", f"{y_max:g}"
     if rows == 1 and args.y_min < y_max:
         ticks[0] = f"{args.y_min:g}..{y_max:g}"
     margin = max(map(len, ticks))
-    columns = max(1, min(48, output.console.width - margin - 3, x_points))
+    columns = max(1, min(48, (output.console.width - margin - 3) // cell_width, x_points))
     cells = [bytearray(columns) for _ in range(rows)]
     for point, status in domain.items():
         x, y, *_ = point.get_parameters()
@@ -86,20 +90,38 @@ def print_domain_preview(
         row = _bin(y, args.y_min, y_max, rows)
         cells[row][col] |= 2 if status == operational_status.OPERATIONAL else 1
 
-    lines = [title, labels[1]]
+    symbols = "·░█▓" if heatmap else "?.#+"
+    styles = ("dim", "dim", "#fbbf24" if args.sketch else "#a78bfa", "cyan") if heatmap else ("",) * 4
+    chart = Text(title)
+    if heatmap:
+        chart.stylize("bold")
+    chart.append(f"\n{labels[1]}\n")
     for tick, scanline in zip(reversed(ticks), reversed(cells), strict=True):
-        symbols = "".join("?.#+"[cell] for cell in scanline)
-        lines.append(f"{tick:>{margin}} | {symbols}")
-    lines.append(f"{' ' * margin}   {labels[0]} ({args.x_min:g} to {x_max:g})")
+        axis = ("┤" if tick else "│") if heatmap else "|"
+        chart.append(f"{tick:>{margin}} {axis} ", style="dim" if heatmap else "")
+        for cell in scanline:
+            chart.append(symbols[cell] * cell_width, style=styles[cell])
+        chart.append("\n")
+
+    width = columns * cell_width
+    if heatmap:
+        chart.append(" " * (margin + 1) + "└" + "─" * (width + 1) + "\n", style="dim")
+    left, right = f"{args.x_min:g}", f"{x_max:g}"
+    label = f"{labels[0]} ({left} to {right})"
+    if heatmap and width >= len(left) + len(labels[0]) + len(right) + 2:
+        label = left + labels[0].center(width - len(left) - len(right)) + right
+    chart.append(" " * (margin + 3) + label + "\n")
+
     used = {cell for row in cells for cell in row}
-    legend = [(2, f"# {positive}"), (1, ". non-operational"), (3, "+ mixed"), (0, "? unsampled")]
-    lines.append("   ".join(label for cell, label in legend if cell in used))
+    legend = [(2, positive), (1, "non-operational"), (3, "mixed"), (0, "unsampled")]
+    entries = [Text.assemble((symbols[i], styles[i]), f" {label}") for i, label in legend if i in used]
+    chart.append(Text("   ").join(entries))
 
     sampled = len(domain)
     count = stats.num_operational_parameter_combinations
     share = f" ({count / sampled:.1%})" if sampled else ""
-    lines.extend(["", f"{count:,}/{sampled:,} sampled points {positive}{share}"])
+    chart.append(f"\n\n{count:,}/{sampled:,} sampled points {positive}{share}", style="bold" if heatmap else "")
     if sampled < stats.num_total_parameter_points:
-        lines.append(f"{sampled:,}/{stats.num_total_parameter_points:,} grid points sampled")
-    lines.append(f"Computed in {stats.time_total.total_seconds():.3g} s")
-    output.output("\n".join(lines))
+        chart.append(f"\n{sampled:,}/{stats.num_total_parameter_points:,} grid points sampled")
+    chart.append(f"\nComputed in {stats.time_total.total_seconds():.3g} s")
+    output.console.print(chart)
