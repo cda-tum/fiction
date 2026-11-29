@@ -794,9 +794,11 @@ TEST_CASE("Design hexagonal CX gate with pruning only", "[design-sidb-gates]")
         .canvas                 = {{16, 8, 0}, {22, 14, 0}},
         .number_of_canvas_sidbs = 3};
 
-    const auto found_gate_layouts =
-        design_gates(lyt, std::vector<kitty::dynamic_truth_table>{create_crossing_wire_tt()}, params);
+    design_gates_stats stats{};
+    const auto         found_gate_layouts =
+        design_gates(lyt, std::vector<kitty::dynamic_truth_table>{create_crossing_wire_tt()}, params, &stats);
     REQUIRE(found_gate_layouts.size() == 3);
+    CHECK(stats.number_of_layouts_after_third_pruning == found_gate_layouts.size());
     for (std::size_t candidate_index = 0; candidate_index < found_gate_layouts.size(); ++candidate_index)
     {
         CAPTURE(candidate_index);
