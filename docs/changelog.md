@@ -51,6 +51,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Build system:
 
+  - Standalone C++ test builds now compile Catch2 in batches by default.
+    Set `CMAKE_UNITY_BUILD=OFF` to disable batching.
   - **Breaking:** Source builds require CMake 3.26 or later.
   - **Breaking:** Use `debug` for `dev` and `tests-slim`, `lint` for `ci-tidy`, and `sanitizers`
     for `dev-asan` on Linux or macOS. For `dev-full` and `tests-full`, use `debug` with
