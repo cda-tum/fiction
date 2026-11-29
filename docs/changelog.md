@@ -53,7 +53,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Build system:
 
-  - Clang test builds now reuse ccache entries when only a precompiled header's input timestamps change.
+  - Clang and AppleClang test builds with precompiled headers now reuse ccache entries
+    when the checkout path and header contents match but file timestamps differ.
   - Standalone C++ test builds now compile Catch2 in batches by default.
     Set `CMAKE_UNITY_BUILD=OFF` to disable batching.
   - **Breaking:** Source builds require CMake 3.26 or later.
