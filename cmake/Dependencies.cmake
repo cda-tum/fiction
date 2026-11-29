@@ -64,7 +64,7 @@ if(FICTION_TEST)
   FetchContent_MakeAvailable(Catch2)
   # Batch Catch2's sources in standalone test builds. The lint and coverage
   # presets select individual translation units explicitly.
-  if(PROJECT_IS_TOP_LEVEL AND NOT DEFINED CMAKE_UNITY_BUILD)
+  if(PROJECT_IS_TOP_LEVEL AND TARGET Catch2 AND NOT DEFINED CMAKE_UNITY_BUILD)
     set_property(TARGET Catch2 PROPERTY UNITY_BUILD ON)
   endif()
 endif()
