@@ -77,7 +77,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Continuous integration:
 
   - Wheel jobs build with uv directly.
-  - Python coverage uses `sys.monitoring` on supported interpreters.
+  - CI collects Python line coverage with `sys.monitoring` on supported interpreters.
 
 - Data structures:
 

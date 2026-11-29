@@ -434,9 +434,8 @@ source = [ "mnt.fiction", "mnt.pyfiction" ]
 omit = [ "*/test/*" ]
 parallel = true
 relative_files = true
-# Native-only workers collect no Python lines. Python 3.11 falls back to the default tracer.
+# Native-only workers collect no Python lines. CI requests sysmon, which falls back on Python 3.11.
 disable_warnings = [ "no-data-collected", "no-sysmon" ]
-core = "sysmon"
 patch = [ "subprocess" ]
 
 [tool.coverage.report]
