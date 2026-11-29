@@ -129,11 +129,11 @@ struct design_gates_params
 struct design_gates_stats
 {
     /**
-     * Total runtime.
+     * Gate search runtime, including `pruning_total` in QuickCell and pruning-only modes.
      */
     mockturtle::stopwatch<>::duration time_total{0};
     /**
-     * Runtime of the pruning.
+     * Time spent enumerating site combinations, constructing layouts in the workers, and applying QuickCell's filters.
      */
     mockturtle::stopwatch<>::duration pruning_total{0};
     /**
@@ -413,13 +413,6 @@ class design_gates_impl
             gate_candidates = run_pruning();
         }
 
-        stats.number_of_layouts_after_first_pruning =
-            stats.number_of_layouts - number_of_discarded_layouts_at_first_pruning.load();
-        stats.number_of_layouts_after_second_pruning =
-            stats.number_of_layouts_after_first_pruning - number_of_discarded_layouts_at_second_pruning.load();
-        stats.number_of_layouts_after_third_pruning =
-            stats.number_of_layouts_after_second_pruning - number_of_discarded_layouts_at_third_pruning.load();
-
         std::vector<layout> gate_layouts{};
 
         if (gate_candidates.empty())
@@ -491,18 +484,6 @@ class design_gates_impl
      */
     const std::vector<simulation::logic::bdl_wire> output_bdl_wires;
     /**
-     * Number of canvas layouts the first pruning filter discarded.
-     */
-    std::atomic<std::size_t> number_of_discarded_layouts_at_first_pruning{0};
-    /**
-     * Number of canvas layouts the second pruning filter discarded.
-     */
-    std::atomic<std::size_t> number_of_discarded_layouts_at_second_pruning{0};
-    /**
-     * Number of canvas layouts the third pruning filter discarded.
-     */
-    std::atomic<std::size_t> number_of_discarded_layouts_at_third_pruning{0};
-    /**
      * Number of threads to use.
      */
     std::size_t number_of_threads{std::thread::hardware_concurrency()};
@@ -573,6 +554,19 @@ class design_gates_impl
             return gate_candidates;
         }
 
+        /**
+         * Number of canvas layouts the first pruning filter discarded.
+         */
+        std::atomic<std::size_t> discarded_at_first_filter{0};
+        /**
+         * Number of canvas layouts the second pruning filter discarded.
+         */
+        std::atomic<std::size_t> discarded_at_second_filter{0};
+        /**
+         * Number of canvas layouts the third pruning filter discarded.
+         */
+        std::atomic<std::size_t> discarded_at_third_filter{0};
+
         std::mutex mutex{};
 
         const auto conduct_pruning_steps = [&](const auto& combination)
@@ -595,17 +589,17 @@ class design_gates_impl
                 {
                     case simulation::logic::detail::layout_invalidity_reason::POTENTIAL_POSITIVE_CHARGES:
                     {
-                        ++number_of_discarded_layouts_at_first_pruning;
+                        ++discarded_at_first_filter;
                         break;
                     }
                     case simulation::logic::detail::layout_invalidity_reason::PHYSICAL_INFEASIBILITY:
                     {
-                        ++number_of_discarded_layouts_at_second_pruning;
+                        ++discarded_at_second_filter;
                         break;
                     }
                     case simulation::logic::detail::layout_invalidity_reason::IO_INSTABILITY:
                     {
-                        ++number_of_discarded_layouts_at_third_pruning;
+                        ++discarded_at_third_filter;
                         break;
                     }
                 }
@@ -621,6 +615,12 @@ class design_gates_impl
         utils::progress_reporter progress{params.on_progress, "pruning", combinations.size()};
 
         for_each_in_parallel(combinations, conduct_pruning_steps, never, progress);
+
+        stats.number_of_layouts_after_first_pruning = combinations.size() - discarded_at_first_filter.load();
+        stats.number_of_layouts_after_second_pruning =
+            stats.number_of_layouts_after_first_pruning - discarded_at_second_filter.load();
+        stats.number_of_layouts_after_third_pruning =
+            stats.number_of_layouts_after_second_pruning - discarded_at_third_filter.load();
 
         return gate_candidates;
     }
