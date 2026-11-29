@@ -15236,7 +15236,10 @@ static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_number_of_
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_number_of_layouts_after_third_pruning = R"doc(Number of canvas layouts that survived the third pruning filter.)doc";
 
-static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_pruning_total = R"doc(Runtime of the pruning.)doc";
+static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_pruning_total =
+R"doc(Time spent enumerating site combinations, constructing layouts in the
+workers, and applying QuickCell's filters. Only QuickCell and pruning-
+only searches measure this duration.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_report =
 R"doc(Prints the statistics.
@@ -15248,25 +15251,13 @@ Args:
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_sim_engine = R"doc(The simulation engine used.)doc";
 
-static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_time_total = R"doc(Total runtime.)doc";
+static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_time_total =
+R"doc(Runtime of exhaustive, QuickCell, or pruning-only search. Includes
+`pruning_total`. Random search leaves this duration at zero.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl = R"doc(Implementation of the gate designers.)doc";
 
-static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_all_canvas_layouts = R"doc(All canvas layouts: one per combination of canvas SiDBs.)doc";
-
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_available_sidbs_in_canvas = R"doc(Empty, defect-free sites of the canvas.)doc";
-
-static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_design_canvas_layout =
-R"doc(Builds the canvas layout of a combination: its canvas SiDBs plus the
-skeleton's own logic dots.
-
-Args:
-    site_indices: Indices into the canvas sites.
-
-Returns:
-    The canvas layout.
-
-)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_design_gates_impl =
 R"doc(Constructor.
@@ -15281,14 +15272,6 @@ Args:
 Raises:
     ValueError: if the input wire count differs from the
                 specification.
-
-)doc";
-
-static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_determine_all_possible_canvas_layouts =
-R"doc(Builds one canvas layout per combination of canvas SiDBs.
-
-Returns:
-    The canvas layouts.
 
 )doc";
 
@@ -15312,12 +15295,6 @@ Template Args:
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_input_bdl_wires = R"doc(The input wires of the skeleton.)doc";
 
-static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_number_of_discarded_layouts_at_first_pruning = R"doc(Number of canvas layouts the first pruning filter discarded.)doc";
-
-static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_number_of_discarded_layouts_at_second_pruning = R"doc(Number of canvas layouts the second pruning filter discarded.)doc";
-
-static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_number_of_discarded_layouts_at_third_pruning = R"doc(Number of canvas layouts the third pruning filter discarded.)doc";
-
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_number_of_threads = R"doc(Number of threads to use.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_output_bdl_wires = R"doc(The output wires of the skeleton.)doc";
@@ -15333,8 +15310,8 @@ Returns:
 )doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_run_pruning =
-R"doc(Runs the pruning filters of the operational check on every canvas
-layout.
+R"doc(Enumerates site combinations and builds each candidate layout in the
+worker that checks the pruning filters.
 
 Returns:
     The surviving candidates.
@@ -15362,8 +15339,8 @@ Returns:
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_skeleton_layout = R"doc(The skeleton.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_skeleton_layout_with_canvas_sidbs =
-R"doc(Adds the canvas SiDBs of a combination to the skeleton as logic dots;
-sites that hold a defect stay empty.
+R"doc(Adds the selected unoccupied, defect-free sites to a copy of the
+skeleton as logic dots.
 
 Args:
     site_indices: Indices into the canvas sites.
