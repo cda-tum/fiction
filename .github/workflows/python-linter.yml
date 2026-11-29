@@ -41,7 +41,7 @@ jobs:
           # A key of this job's own: two workflows sharing one while producing disjoint objects
           # overwrite caches neither can use.
           key: "ubuntu-26.04-python-linter"
-          save: true
+          save: ${{ github.ref == 'refs/heads/main' }}
           max-size: 10G
 
       # The stubs cover the Z3-only bindings, so the build needs Z3.
