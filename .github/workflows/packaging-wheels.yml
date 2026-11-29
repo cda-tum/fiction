@@ -62,7 +62,7 @@ jobs:
           version: "latest"
           enable-cache: false
 
-      - if: runner.os == 'Linux' && runner.arch == 'ARM64'
+      - if: runner.os == 'Linux' && runner.arch == 'ARM64' && github.event_name != 'release'
         name: Configure the ARM wheel test cache
         id: wheel-cache
         run: |
@@ -116,10 +116,11 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-      - if: github.ref == 'refs/heads/main' && steps.wheel-cache.outputs.serial != '' && steps.restore.outputs.cache-hit != 'true'
+      - if: github.ref == 'refs/heads/main' && steps.restore.outcome == 'success' && steps.restore.outputs.cache-hit != 'true'
         name: Prune the wheel test cache
         id: prune
         continue-on-error: true
+        shell: bash
         env:
           UV_CACHE_DIR: ${{ steps.wheel-cache.outputs.path }}
         run: |
