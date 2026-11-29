@@ -110,3 +110,8 @@ foreach(FILE IN LISTS FILENAMES)
     set_tests_properties(${TEST_NAME} PROPERTIES SKIP_RETURN_CODE 4)
   endif()
 endforeach()
+
+# The operational-domain sweep finishes last on fresh Debug runners when CTest
+# starts it in file order. Seed its scheduling cost in seconds.
+set_tests_properties(
+  test_operational_domain PROPERTIES COST "$<$<CONFIG:Debug>:120>")
