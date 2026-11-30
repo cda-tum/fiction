@@ -56,6 +56,33 @@ layout three_sidbs()
 
 }  // namespace
 
+TEST_CASE("Gray-code updates address every independent SiDB", "[simulation-state]")
+{
+    /** @brief Number of independent SiDBs that fit in a charge index. */
+    constexpr auto width = std::numeric_limits<uint64_t>::digits;
+    layout         lyt{};
+    for (int i = 0; i <= width; ++i)
+    {
+        lyt.assign_sidb({i, 0});
+    }
+    const potential_landscape land{lyt, simulation_parameters{2}};
+    detail::simulation_state  state{land, charge_state::NEUTRAL};
+    /** @brief Fixed SiDB between the low and high independent indices. */
+    constexpr std::size_t dependent = width / 2;
+    state.assign_dependent_dot(dependent);
+
+    for (std::size_t bit = 0; bit < width; ++bit)
+    {
+        CAPTURE(bit);
+        const auto code = uint64_t{1} << bit;
+        state.assign_charge_index_by_gray_code(code, 0);
+        CHECK(state.get_charge_state_by_index(bit < dependent ? bit : bit + 1) == charge_state::NEGATIVE);
+        CHECK(state.num_negative_sidbs() == 1);
+        state.assign_charge_index_by_gray_code(0, code);
+        CHECK(state.num_negative_sidbs() == 0);
+    }
+}
+
 TEST_CASE("Simulation state over a landscape", "[simulation-state]")
 {
     const auto                lyt = three_sidbs();
