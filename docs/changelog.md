@@ -76,6 +76,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Continuous integration:
 
+  - Linux ARM64 wheel tests reuse source-built dependencies across CI runs.
   - Wheel jobs build with uv directly.
   - CI collects Python line coverage with `sys.monitoring` on supported interpreters.
 
