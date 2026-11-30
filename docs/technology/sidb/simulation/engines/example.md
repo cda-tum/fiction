@@ -1,8 +1,11 @@
 # Simulation Engine Example
 
-Simulate three SiDBs and inspect a minimum-energy charge distribution.
-`groundstates()` returns all distinct charge distributions with the minimum energy;
-several distributions can share that energy. Energies use electronvolts.
+Simulate three SiDBs with negative and neutral charge states. Turn off QuickExact's automatic
+base detection to enforce the two-state model. With detection enabled, QuickExact also finds a
+valid distribution with a positive charge on the middle SiDB.
+
+For this layout and these parameters, each of the three two-state ground states has one negative
+SiDB and two neutral SiDBs. The example prints the ground-state count (3) and their energy (0 eV).
 
 ::::{tab-set}
 :sync-group: language
@@ -24,13 +27,13 @@ int main()
     {
         layout.assign_sidb({x, 0, 0});
     }
-    const sidb::simulation::engines::quickexact_params params{
-        .sim_params = sidb::model::simulation_parameters{2, -0.25}};
+    using params_type = sidb::simulation::engines::quickexact_params;
+    const params_type params{.sim_params = sidb::model::simulation_parameters{2, -0.25},
+                             .base_number_detection = params_type::automatic_base_number_detection::OFF};
     const auto result = sidb::simulation::engines::quickexact(layout, params);
     const auto states = result.groundstates();
-    assert(!states.empty());
-    std::cout << states.front().energy() << ' '
-              << static_cast<int>(states.front().get_charge_state({0, 0, 0})) << '\n';
+    assert(states.size() == 3);
+    std::cout << states.size() << ' ' << states.front().energy() << '\n';
 }
 ```
 
@@ -40,16 +43,16 @@ int main()
 :sync: python
 
 ```python
-from mnt.pyfiction.sidb import lattice_site, sidb_dot_tag, sidb_layout
-from mnt.pyfiction.sidb.simulation.engines import quickexact
+from mnt.pyfiction.sidb import lattice_site, sidb_layout
+from mnt.pyfiction.sidb.simulation.engines import automatic_base_number_detection, quickexact
 
 layout = sidb_layout()
 for x in range(3):
-    layout.assign_sidb(lattice_site(x, 0, 0), sidb_dot_tag.NORMAL)
-result = quickexact(layout, base=2, mu_minus=-0.25)
+    layout.assign_sidb(lattice_site(x, 0, 0))
+result = quickexact(layout, base=2, mu_minus=-0.25, base_number_detection=automatic_base_number_detection.OFF)
 states = result.groundstates()
-assert states
-print(states[0].energy(), states[0].get_charge_state(lattice_site(0, 0, 0)))
+assert len(states) == 3
+print(len(states), states[0].energy())
 ```
 
 :::
