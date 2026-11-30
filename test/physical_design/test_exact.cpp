@@ -881,20 +881,30 @@ TEST_CASE("Exact physical design rejects more inputs than its area limit", "[exa
     CHECK(stats.num_aspect_ratios == 0);
 }
 
-TEST_CASE("Exact searches when the area limit equals the minimum tile count", "[exact]")
+TEST_CASE("Exact respects the minimum tile count with dedicated I/O", "[exact]")
 {
     named_technology_network ntk{};
     ntk.create_po(ntk.create_pi());
 
-    const exact_physical_design_params ps{.upper_bound_area = 2,
-                                          .fixed_size       = GENERATE(false, true),
-                                          .num_threads      = GENERATE(1u, 2u)};
-    exact_physical_design_stats        stats{};
-    const auto                         layout = exact<cartesian_layout>(ntk, ps, &stats);
-    REQUIRE(layout.has_value());
-    CHECK(layout->num_pis() == 1);  // NOLINT(bugprone-unchecked-optional-access): REQUIRE checks the value.
-    CHECK(layout->num_pos() == 1);  // NOLINT(bugprone-unchecked-optional-access): REQUIRE checks the value.
-    CHECK(stats.x_size * stats.y_size <= 2);
+    exact_physical_design_params ps{.fixed_size = GENERATE(false, true), .num_threads = GENERATE(1u, 2u)};
+    exact_physical_design_stats  stats{};
+
+    SECTION("Area below the minimum")
+    {
+        ps.upper_bound_area = 1;
+        CHECK_FALSE(exact<cartesian_layout>(ntk, ps, &stats).has_value());
+        CHECK(stats.num_aspect_ratios == 0);
+    }
+
+    SECTION("Area equal to the minimum")
+    {
+        ps.upper_bound_area = 2;
+        const auto layout   = exact<cartesian_layout>(ntk, ps, &stats);
+        REQUIRE(layout.has_value());
+        CHECK(layout->num_pis() == 1);  // NOLINT(bugprone-unchecked-optional-access): REQUIRE checks the value.
+        CHECK(layout->num_pos() == 1);  // NOLINT(bugprone-unchecked-optional-access): REQUIRE checks the value.
+        CHECK(stats.x_size * stats.y_size == 2);
+    }
 }
 
 TEST_CASE("Exact examines the requested rectangle when I/O tiles are omitted", "[exact]")
