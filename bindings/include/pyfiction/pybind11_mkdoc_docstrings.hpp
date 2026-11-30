@@ -9191,8 +9191,6 @@ Returns:
 
 )doc";
 
-static const char *mkd_doc_fiction_physical_design_detail_exact_impl_lower_bound = R"doc(Lower bound for the number of layout tiles.)doc";
-
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_make_layout =
 R"doc(Creates an empty layout of the target type that uses the utilized
 clocking scheme.
@@ -9324,13 +9322,14 @@ R"doc(During incremental SMT calls, several created assertions need to be
 reformulated. To still be able to reuse information like learned
 clauses and lemmas, the push/pop strategy is not employed. Instead,
 assumption literals are used that track, i.e., imply, certain
-assertions and can be negated in order to deactivate them. Over
-incremental calls, the layout size grows either in eastern or southern
-direction. Assertions to deactivate affect tiles sitting at the
-growing borders as they certainly get new neighbors. To not deactivate
-both at once if not needed, there is one assertion literal tracking
-eastern growth and one tracking southern growth. The corner tile is
-implied by their conjunction.)doc";
+assertions and can be negated in order to deactivate them.
+
+Over incremental calls, the layout size grows either in eastern or
+southern direction. Assertions to deactivate affect tiles sitting at
+the growing borders as they certainly get new neighbors. To not
+deactivate both at once if not needed, there is one assertion literal
+tracking eastern growth and one tracking southern growth. The corner
+tile is implied by their conjunction.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_assumption_literals_e =
 R"doc(Watched literals for eastern and southern constraints which are used
@@ -9637,8 +9636,7 @@ Args:
 )doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_minimize_wires =
-R"doc(Adds constraints to the given optimize to minimize the number of
-crossing tiles to use.
+R"doc(Minimizes total wire length in tiles.
 
 Args:
     optimize: Pointer to an z3::optimize to add constraints to.
@@ -9744,8 +9742,10 @@ Returns:
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_node2pos =
 R"doc(Maps nodes to tile positions when creating the layout from the SMT
-model. Layout fanout is bounded by max_fanin_size; add a separate
-bound if layouts permit more branches.)doc";
+model.
+
+Layout fanout is bounded by max_fanin_size; add a separate bound if
+layouts permit more branches.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_optimize =
 R"doc(Creates and returns a z3::optimize if optimization criteria were set
@@ -9818,28 +9818,25 @@ Args:
 )doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_skip_const_or_io_edge =
-R"doc(Returns true, iff skip_const_or_io_node returns true for either source
-or target of the given edge..
+R"doc(Skips edges incident to a skipped node.
 
 Args:
     e: Edge in network.
 
 Returns:
-    `true` iff e is to be skipped in a loop due to it having constant
-    or I/O nodes while params.io_ports == false.
+    `true` if either endpoint is skipped by `skip_const_or_io_node`.
 
 )doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_skip_const_or_io_node =
-R"doc(Returns true, iff params.io_ports is set to false and n is either a
-constant or PI or PO node in network.
+R"doc(Skips constants and skips primary inputs and outputs when dedicated
+I/O tiles are disabled.
 
 Args:
     n: Node in network.
 
 Returns:
-    `true` iff n is to be skipped in a loop due to it being a constant
-    or an I/O and params.io_ports == false.
+    `true` if the node is skipped.
 
 )doc";
 
@@ -9925,8 +9922,10 @@ are skipped. E.g. by exploring 4 x 5 after 4 x 4, one would go
 directly from 16 tiles to 20 tiles. If the optimal layout can be found
 at 18 tiles, it would be missed. Therefore, the exploration strategy
 using factorizations is kept and several solvers are employed that can
-be reused at a later point. In the example, the 4 x 4 solver would be
-stored and revisited when 4 x 5 is to be explored.)doc";
+be reused at a later point.
+
+In the example, the 4 x 4 solver would be stored and revisited when 4
+x 5 is to be explored.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_store_solver_state =
 R"doc(Stores the current solver state in the solver tree with extent ex as
@@ -9945,10 +9944,11 @@ restrictions.
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_tile_ite_counters =
 R"doc(Constructs a series of expressions to evaluate how many tiles were
-occupied by a given edge. Therefore, all te variables are translated
-to expressions of the form ite(te, 1, 0) which allows for applying
-z3::sum to them. This is a work around because no such api function
-for pseudo boolean exists.
+occupied by a given edge.
+
+Therefore, all te variables are translated to expressions of the form
+ite(te, 1, 0) which allows for applying z3::sum to them. This is a
+work around because no such api function for pseudo boolean exists.
 
 Args:
     e: Edge to consider.
@@ -11984,13 +11984,14 @@ found in \"Design Automation for Field-coupled Nanotechnologies\" by
 M. Walter, R. Wille, F. Sill Torres, and R. Drechsler published by
 Springer Nature in 2022.
 
-Via incremental SMT calls, an optimal gate-level layout for a given
-logic network will be found under constraints. Starting with :math:`n`
-tiles, where :math:`n` is the number of logic network nodes, each
-possible layout aspect ratio will be examined by factorization and
-tested for routability with the SMT solver Z3. When no upper bound is
-given, this approach will run until it finds a solution to the
-placement & routing problem instance.
+The search enumerates layout aspect ratios by factoring their areas
+and checks feasible dimensions with incremental Z3 calls. Variable-
+size searches start at the number of prepared gates and primary
+inputs. Fixed-size searches examine only the effective area limit. The
+area and axis bounds and the timeout limit the search. If the starting
+count exceeds the effective area limit, variable-size searches and
+fixed-size searches with dedicated I/O tiles return without examining
+an aspect ratio.
 
 Note that there a combinations of constraints for which no valid
 solution under the given parameters exist for the given logic network.
@@ -12064,15 +12065,18 @@ R"doc(Flag to indicate that a discrepancy in fan-in path lengths is allowed
 (reduces runtime!).)doc";
 
 static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_fixed_size =
-R"doc(Exclusively investigate aspect ratios that conform with the
-restrictions imposed by the upper bound options. E.g., if `fixed_size
-== true` *and* `upper_bound_area == 20`, only aspect ratios with
-exactly 20 tiles will be examined. Restricted imposed by the
-`upper_bound_x` and `upper_bound_y` flags additionally apply.)doc";
+R"doc(Search only aspect ratios with area `min(upper_bound_area,
+upper_bound_x * upper_bound_y)`.
+
+Both axis bounds still apply.)doc";
 
 static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_io_pins =
-R"doc(Flag to indicate that I/Os should be realized by designated wire
-segments (preferred).)doc";
+R"doc(Place primary inputs and outputs on dedicated tiles.
+
+Note:
+    Layout extraction requires dedicated I/O tiles. With this flag
+    cleared, variable-size enumeration still counts gates and primary
+    inputs in its starting area.)doc";
 
 static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_layout_arrangement =
 R"doc(Arrangement of the shifted rows or columns of the created layout.
@@ -12120,18 +12124,12 @@ requested optimization can leave the search without a layout.
 Constraint generation and model extraction can run past the deadline.)doc";
 
 static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_upper_bound_area =
-R"doc(Number of total tiles to use as an upper bound.
+R"doc(Maximum number of tiles. Every candidate must also satisfy both axis
+bounds.)doc";
 
-Note:
-    If `upper_bound_area` and (either) `upper_bound_x` or
-    `upper_bound_y` are set, the imposed search space restrictions are
-    cumulative. E.g., if `upper_bound_area == 20` and `upper_bound_x
-    == 4`, all aspect ratios with a width of more than 4 *and* a total
-    area of more than 20 will be skipped.)doc";
+static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_upper_bound_x = R"doc(Maximum width of a candidate layout in tiles.)doc";
 
-static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_upper_bound_x = R"doc(Number of tiles to use as an upper bound in x direction.)doc";
-
-static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_upper_bound_y = R"doc(Number of tiles to use as an upper bound in y direction.)doc";
+static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_upper_bound_y = R"doc(Maximum height of a candidate layout in tiles.)doc";
 
 static const char *mkd_doc_fiction_physical_design_exact_physical_design_stats = R"doc(Statistics.)doc";
 
