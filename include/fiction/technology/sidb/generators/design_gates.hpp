@@ -129,11 +129,13 @@ struct design_gates_params
 struct design_gates_stats
 {
     /**
-     * Total runtime.
+     * Runtime of exhaustive, QuickCell, or pruning-only search. Includes `pruning_total`.
+     * Random search leaves this duration at zero.
      */
     mockturtle::stopwatch<>::duration time_total{0};
     /**
-     * Runtime of the pruning.
+     * Time spent enumerating site combinations, constructing layouts in the workers, and applying QuickCell's filters.
+     * Only QuickCell and pruning-only searches measure this duration.
      */
     mockturtle::stopwatch<>::duration pruning_total{0};
     /**
@@ -210,11 +212,7 @@ class design_gates_impl
                 simulation::logic::bdl_wire_selection::INPUT)},
             output_bdl_wires{simulation::logic::detect_bdl_wires(
                 skeleton_layout, params.operational_params.input_bdl_iterator_params.bdl_wire_params,
-                simulation::logic::bdl_wire_selection::OUTPUT)},
-            all_canvas_layouts{params.design_mode == design_gates_params::design_gates_mode::QUICKCELL ||
-                                       params.design_mode == design_gates_params::design_gates_mode::PRUNING_ONLY ?
-                                   determine_all_possible_canvas_layouts() :
-                                   std::vector<layout>{}}
+                simulation::logic::bdl_wire_selection::OUTPUT)}
     {
         if (input_bdl_wires.size() != truth_table.front().num_vars())
         {
@@ -417,13 +415,6 @@ class design_gates_impl
             gate_candidates = run_pruning();
         }
 
-        stats.number_of_layouts_after_first_pruning =
-            all_canvas_layouts.size() - number_of_discarded_layouts_at_first_pruning.load();
-        stats.number_of_layouts_after_second_pruning =
-            stats.number_of_layouts_after_first_pruning - number_of_discarded_layouts_at_second_pruning.load();
-        stats.number_of_layouts_after_third_pruning =
-            stats.number_of_layouts_after_second_pruning - number_of_discarded_layouts_at_third_pruning.load();
-
         std::vector<layout> gate_layouts{};
 
         if (gate_candidates.empty())
@@ -495,22 +486,6 @@ class design_gates_impl
      */
     const std::vector<simulation::logic::bdl_wire> output_bdl_wires;
     /**
-     * All canvas layouts: one per combination of canvas SiDBs.
-     */
-    const std::vector<layout> all_canvas_layouts{};
-    /**
-     * Number of canvas layouts the first pruning filter discarded.
-     */
-    std::atomic<std::size_t> number_of_discarded_layouts_at_first_pruning{0};
-    /**
-     * Number of canvas layouts the second pruning filter discarded.
-     */
-    std::atomic<std::size_t> number_of_discarded_layouts_at_second_pruning{0};
-    /**
-     * Number of canvas layouts the third pruning filter discarded.
-     */
-    std::atomic<std::size_t> number_of_discarded_layouts_at_third_pruning{0};
-    /**
      * Number of threads to use.
      */
     std::size_t number_of_threads{std::thread::hardware_concurrency()};
@@ -566,36 +541,42 @@ class design_gates_impl
         }
     }
     /**
-     * Runs the pruning filters of the operational check on every canvas layout.
+     * Enumerates site combinations and builds each candidate layout in the worker that checks the pruning filters.
      *
      * @return The surviving candidates.
      */
     [[nodiscard]] std::vector<layout> run_pruning()
     {
+        const auto combinations = utils::math::determine_all_combinations_of_distributing_k_entities_on_n_positions(
+            params.number_of_canvas_sidbs, available_sidbs_in_canvas.size(), params.operational_params.deadline);
         std::vector<layout> gate_candidates{};
 
-        if (all_canvas_layouts.empty())
+        if (combinations.empty())
         {
             return gate_candidates;
         }
 
-        gate_candidates.reserve(all_canvas_layouts.size());
+        /**
+         * Number of canvas layouts the first pruning filter discarded.
+         */
+        std::atomic<std::size_t> discarded_at_first_filter{0};
+        /**
+         * Number of canvas layouts the second pruning filter discarded.
+         */
+        std::atomic<std::size_t> discarded_at_second_filter{0};
+        /**
+         * Number of canvas layouts the third pruning filter discarded.
+         */
+        std::atomic<std::size_t> discarded_at_third_filter{0};
 
         std::mutex mutex{};
 
-        const auto conduct_pruning_steps = [&](const layout& canvas_lyt)
+        const auto conduct_pruning_steps = [&](const auto& combination)
         {
-            if (canvas_lyt.is_empty())
-            {
-                return;
-            }
-
-            auto current_layout = skeleton_layout;
-
-            canvas_lyt.foreach_dot([&current_layout](const auto& c) { current_layout.assign_sidb(c, dot_tag::LOGIC); });
-
+            auto current_layout = skeleton_layout_with_canvas_sidbs(combination);
             simulation::logic::detail::is_operational_impl is_operational_impl{
-                current_layout, truth_table, params.operational_params, input_bdl_wires, output_bdl_wires, canvas_lyt};
+                current_layout,  truth_table,      params.operational_params,
+                input_bdl_wires, output_bdl_wires, simulation::logic::detail::canvas_of(current_layout)};
 
             for (auto i = 0u; i < truth_table.front().num_bits(); ++i)
             {
@@ -610,17 +591,17 @@ class design_gates_impl
                 {
                     case simulation::logic::detail::layout_invalidity_reason::POTENTIAL_POSITIVE_CHARGES:
                     {
-                        ++number_of_discarded_layouts_at_first_pruning;
+                        ++discarded_at_first_filter;
                         break;
                     }
                     case simulation::logic::detail::layout_invalidity_reason::PHYSICAL_INFEASIBILITY:
                     {
-                        ++number_of_discarded_layouts_at_second_pruning;
+                        ++discarded_at_second_filter;
                         break;
                     }
                     case simulation::logic::detail::layout_invalidity_reason::IO_INSTABILITY:
                     {
-                        ++number_of_discarded_layouts_at_third_pruning;
+                        ++discarded_at_third_filter;
                         break;
                     }
                 }
@@ -629,39 +610,24 @@ class design_gates_impl
             }
 
             const std::scoped_lock lock{mutex};
-            gate_candidates.push_back(current_layout);
+            gate_candidates.push_back(std::move(current_layout));
         };
 
         std::atomic<bool>        never{false};
-        utils::progress_reporter progress{params.on_progress, "pruning", all_canvas_layouts.size()};
+        utils::progress_reporter progress{params.on_progress, "pruning", combinations.size()};
 
-        for_each_in_parallel(all_canvas_layouts, conduct_pruning_steps, never, progress);
+        for_each_in_parallel(combinations, conduct_pruning_steps, never, progress);
+
+        stats.number_of_layouts_after_first_pruning = combinations.size() - discarded_at_first_filter.load();
+        stats.number_of_layouts_after_second_pruning =
+            stats.number_of_layouts_after_first_pruning - discarded_at_second_filter.load();
+        stats.number_of_layouts_after_third_pruning =
+            stats.number_of_layouts_after_second_pruning - discarded_at_third_filter.load();
 
         return gate_candidates;
     }
     /**
-     * Builds one canvas layout per combination of canvas SiDBs.
-     *
-     * @return The canvas layouts.
-     */
-    [[nodiscard]] std::vector<layout> determine_all_possible_canvas_layouts() const
-    {
-        const auto all_combinations = utils::math::determine_all_combinations_of_distributing_k_entities_on_n_positions(
-            params.number_of_canvas_sidbs, available_sidbs_in_canvas.size(), params.operational_params.deadline);
-
-        std::vector<layout> canvas_layouts{};
-        canvas_layouts.reserve(all_combinations.size());
-
-        for (const auto& combination : all_combinations)
-        {
-            utils::check_deadline(params.operational_params.deadline);
-            canvas_layouts.push_back(design_canvas_layout(combination));
-        }
-
-        return canvas_layouts;
-    }
-    /**
-     * Adds the canvas SiDBs of a combination to the skeleton as logic dots; sites that hold a defect stay empty.
+     * Adds the selected unoccupied, defect-free sites to a copy of the skeleton as logic dots.
      *
      * @param site_indices Indices into the canvas sites.
      * @return The skeleton with the canvas SiDBs.
@@ -678,30 +644,6 @@ class design_gates_impl
         }
 
         return lyt_copy;
-    }
-    /**
-     * Builds the canvas layout of a combination: its canvas SiDBs plus the skeleton's own logic dots.
-     *
-     * @param site_indices Indices into the canvas sites.
-     * @return The canvas layout.
-     */
-    [[nodiscard]] layout design_canvas_layout(const std::vector<std::size_t>& site_indices) const
-    {
-        layout lyt{skeleton_layout.get_lattice()};
-
-        for (const auto i : site_indices)
-        {
-            assert(i < available_sidbs_in_canvas.size() && "site indices are out-of-range");
-
-            lyt.assign_sidb(available_sidbs_in_canvas[i], dot_tag::LOGIC);
-        }
-
-        for (const auto& c : skeleton_layout.dots_with_tag(dot_tag::LOGIC))
-        {
-            lyt.assign_sidb(c, dot_tag::LOGIC);
-        }
-
-        return lyt;
     }
 };
 
