@@ -19,12 +19,19 @@ zero of the wire to complete the path. Query the port to check which object driv
 :sync: cpp
 
 ```cpp
-fiction::layouts::cartesian_gate_layout lyt{{4, 4}, fiction::layouts::clocking::twoddwave()};
-const auto a = lyt.create_pi("a", {0, 0});
-const auto wire = lyt.create_buf({1, 0});
-lyt.create_po(wire, "f", {2, 0});
-lyt.connect(a, {wire, 0});
-assert(lyt.source({wire, 0}) == a);
+#include <fiction/layouts/gate_layout.hpp>
+
+#include <cassert>
+
+int main()
+{
+    fiction::layouts::cartesian_gate_layout lyt{{4, 4}, fiction::layouts::clocking::twoddwave()};
+    const auto a = lyt.create_pi("a", {0, 0});
+    const auto wire = lyt.create_buf({1, 0});
+    lyt.create_po(wire, "f", {2, 0});
+    lyt.connect(a, {wire, 0});
+    assert(lyt.source({wire, 0}) == a);
+}
 ```
 
 :::
@@ -66,7 +73,7 @@ check placement and clocking. To use the circuit with a logic-network algorithm,
 primary input order and rejects missing inputs and cycles in an output's dependency cone.
 
 A default layout uses the four-phase OPEN scheme. Replacing the scheme preserves its
-{doc}`synchronization delays <clocking_state>`. An explicit {doc}`obstruction <obstructions>`
+{doc}`synchronization delays <clocking_state>`. A delay of zero removes a synchronization element. A manual {doc}`obstruction <obstructions>`
 stays on its tile when an object moves away. To count only physical wires, use `num_wires`.
 Primary inputs and outputs are counted separately.
 
@@ -84,6 +91,9 @@ Use `set_input_order` or `set_output_order` with a permutation of all the corres
 terminals to change it. See {doc}`how interfaces are matched </networks/interface_matching>` when comparing circuits.
 
 ## Layout and Object Types
+
+`gate_layout<>` uses Cartesian geometry. For hexagonal and shifted Cartesian layouts,
+choose an explicit `arrangement` when you construct the layout.
 
 ::::{tab-set}
 :sync-group: language
