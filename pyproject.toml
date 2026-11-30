@@ -206,7 +206,7 @@ build = "cp31[1-5]-* cp315t-*"
 # nanobind-backend publishes no musllinux wheels.
 skip = "*-musllinux*"
 archs = "auto64"
-build-frontend = "build[uv]"
+build-frontend = "uv"
 test-command = """\
     python -c \"from mnt.pyfiction import physical_design as p; from mnt.pyfiction.sidb.simulation import engines as \
     e; assert hasattr(p, 'exact') and hasattr(e, 'clustercomplete')\" && pytest\
@@ -434,8 +434,8 @@ source = [ "mnt.fiction", "mnt.pyfiction" ]
 omit = [ "*/test/*" ]
 parallel = true
 relative_files = true
-# Workers that only execute native bindings may collect no Python source lines.
-disable_warnings = [ "no-data-collected" ]
+# Native-only workers collect no Python lines. CI requests sysmon, which falls back on Python 3.11.
+disable_warnings = [ "no-data-collected", "no-sysmon" ]
 patch = [ "subprocess" ]
 
 [tool.coverage.report]
