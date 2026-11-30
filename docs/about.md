@@ -1,23 +1,20 @@
-# What is this about?
+(what-is-this-about)=
 
-This code base provides a framework for **fi**eld-**c**oupled **t**echnology-**i**ndependent **o**pen **n**anocomputing
-in C++20 using the [EPFL Logic Synthesis Libraries](https://github.com/lsils/lstools-showcase). Thereby, _fiction_ focuses on the
-logic synthesis, placement, routing, clocking, and verification of emerging nanotechnologies. As a promising class of post-CMOS technologies,
-[Field-coupled Nanocomputing (FCN)](https://www.springer.com/de/book/9783662437216) devices like Quantum-dot Cellular
-Automata (QCA) in manifold forms (e.g. atomic or molecular), Nanomagnet Logic (NML) devices, Silicon Dangling Bonds (SiDBs),
-and many more, allow for high computing performance with tremendously low power consumption without the flow of electric current.
+# About _fiction_
 
-With ongoing research in the field, it is unclear, which technology will eventually be competing with CMOS.
-To be as generic as possible, _fiction_ is able to perform physical design tasks for FCN circuit layouts on data
-structures that abstract from particular technology or cell design. Using an extensible set of gate libraries,
-technologies, and cell types, these can easily be compiled down to any desired FCN technology for physical simulation.
+_fiction_ is a design automation library for field-coupled nanocomputing (FCN).
+It helps researchers turn a logic network into a physical layout and build new
+placement and routing algorithms {cite:p}`fiction`.
 
-The _fiction_ framework is academic software and aims at researchers and developers in the FCN domain who want to obtain
-cell-accurate circuit layouts from logical specifications or who want to implement their own physical design algorithms.
+Consider a circuit described in Verilog. {doc}`Read it as a logic network <networks/io/read_network>`,
+then use {doc}`physical design <physical_design/physical_design>` to place its gates and wires on a clocked grid.
+At this stage, a tile represents a gate or wire. You can {doc}`check the circuit's behavior <verification/equivalence_checking>`
+against the original network before choosing a cell implementation.
 
-For these use cases, _fiction_ provides a {ref}`header-only library <header-only>` that provides data types and algorithms
-for recurring tasks, e.g., logic network and layout types on different abstraction levels, clocking schemes, gate libraries,
-placement, routing, clocking, and verification algorithms, etc. Additionally, _fiction_ comes with an ABC-like
-{ref}`CLI tool <cli>` that allows quick access to its core functionality.
+To see where the individual cells go, {ref}`apply a gate library <apply-gate-library>` compatible with the layout's
+geometry, gates, and clocking. For example, the {doc}`QCA ONE library <technology/qca/qca_one_library>` supplies
+patterns of quantum-dot cellular automata cells. Other libraries target molecular QCA, in-plane nanomagnet logic,
+and silicon dangling bonds. For a silicon dangling-bond layout, you can also
+{doc}`simulate its charge distributions <technology/sidb/simulation/engines/example>` directly.
 
-If you have any questions, comments, or suggestions, please do not hesitate to get in touch.
+See {doc}`getting_started` to choose between C++, Python, and the command-line interface.

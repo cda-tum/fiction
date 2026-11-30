@@ -1,11 +1,11 @@
 # Support
 
-If you are stuck with a problem using _fiction_ or are having questions, please do get in touch at our [Issues](https://github.com/cda-tum/fiction/issues) or [Discussions](https://github.com/cda-tum/fiction/discussions). We'd love to help.
+For questions about using _fiction_, ask in [GitHub Discussions](https://github.com/cda-tum/fiction/discussions).
+Mention what you want to design or simulate and whether you are using C++, Python, or the CLI.
 
-You can save time by following this procedure when reporting a problem:
+If a command or API gives an unexpected result, search the [issue tracker](https://github.com/cda-tum/fiction/issues)
+for the same symptom. To [report a bug](https://github.com/cda-tum/fiction/issues/new?template=bug-report.yml),
+include your _fiction_ version, operating system, and the smallest input and command that reproduce it.
+Describe what you expected and include the actual output or error message.
 
-- Do try to solve the problem on your own first. Make sure to consult the [Documentation](https://fiction.readthedocs.io/en/latest/).
-- Search through past [Issues](https://github.com/cda-tum/fiction/issues) to see if someone else already had the same problem.
-- Before filing a bug report, try to create a minimal working example (MWE) that reproduces the problem. It's much easier to identify the cause for the problem if a handful of lines suffice to show that something isn't working.
-
-You can also always reach us at [nanotech.cda@xcit.tum.de](mailto:nanotech.cda@xcit.tum.de).
+You can also reach the project team at [nanotech.cda@xcit.tum.de](mailto:nanotech.cda@xcit.tum.de).
