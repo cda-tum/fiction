@@ -55,37 +55,28 @@ jobs:
         name: Setup mold
         uses: rui314/setup-mold@7e4f20ad28a2e8ca6fd0892ccf72e2abb706b9c3 # v1
 
+      - name: Select the weekly manylinux wheel cache
+        if: runner.os == 'Linux' && runner.arch == 'ARM64' && github.event_name != 'release'
+        id: wheel-cache
+        # Test dependencies resolve from PyPI, so refresh the immutable cache weekly.
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
       - name: Install the latest version of uv
         id: uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "latest"
-          enable-cache: false
+          enable-cache: ${{ steps.wheel-cache.outputs.week != '' }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+          prune-cache: true
+          cache-dependency-glob: ""
+          cache-suffix: manylinux-wheel-tests-${{ steps.wheel-cache.outputs.week }}
 
-      - if: runner.os == 'Linux' && runner.arch == 'ARM64' && github.event_name != 'release'
-        name: Configure the ARM wheel test cache
-        id: wheel-cache
+      - name: Share the runner's uv and cache with manylinux wheel tests
+        if: steps.wheel-cache.outputs.week != ''
         run: |
-          serial=$(curl -fsSI --max-time 5 -o /dev/null -w '%header{x-pypi-last-serial}' https://pypi.org/simple/z3-solver/) || serial=
-          if [[ ! $serial =~ ^[0-9]+$ ]]; then
-            echo "Skipping the wheel test cache because PyPI did not return the Z3 project serial."
-            exit 0
-          fi
-          cache_dir="$RUNNER_TEMP/fiction-wheel-uv"
-          echo "serial=$serial" >> "$GITHUB_OUTPUT"
-          echo "path=$cache_dir" >> "$GITHUB_OUTPUT"
-          # Use the same uv cache format for installs inside manylinux and pruning on the host.
           uv_dir=$(dirname "$(command -v uv)")
-          echo "CIBW_TEST_ENVIRONMENT_LINUX=UV_CACHE_DIR=/host$cache_dir PATH=/host$uv_dir:\$PATH" >> "$GITHUB_ENV"
-
-      - if: steps.wheel-cache.outputs.serial != ''
-        name: Restore source-built wheel dependencies
-        id: restore
-        continue-on-error: true
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.wheel-cache.outputs.path }}
-          key: wheel-tests-${{ inputs.runs-on }}-${{ steps.uv.outputs.uv-version }}-${{ hashFiles('pyproject.toml', '.github/workflows/packaging-wheels.yml') }}-${{ steps.wheel-cache.outputs.serial }}
+          echo "CIBW_TEST_ENVIRONMENT_LINUX=UV_CACHE_DIR=/host$UV_CACHE_DIR PATH=/host$uv_dir:\$PATH" >> "$GITHUB_ENV"
 
       - name: Build wheels
         uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
@@ -116,29 +107,6 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-      - if: github.ref == 'refs/heads/main' && steps.restore.outcome == 'success' && steps.restore.outputs.cache-hit != 'true'
-        name: Prune the wheel test cache
-        id: prune
-        continue-on-error: true
-        shell: bash
-        env:
-          UV_CACHE_DIR: ${{ steps.wheel-cache.outputs.path }}
-        run: |
-          # The manylinux container installs packages as root.
-          sudo chown -hR "$(id -u):$(id -g)" -- "$UV_CACHE_DIR"
-          uv cache prune --ci
-          size=$(du -sm "$UV_CACHE_DIR" | cut -f1)
-          echo "Pruned wheel test cache uses $size MiB."
-          if (( size > 128 )) || [[ -z $(find "$UV_CACHE_DIR" -type f -name '*.whl' -print -quit) ]]; then
-            echo "Skipping upload. The cache must contain a source-built wheel and fit within 128 MiB."
-            exit 0
-          fi
-          echo "save=true" >> "$GITHUB_OUTPUT"
-
-      - if: steps.prune.outputs.save == 'true'
-        name: Save source-built wheel dependencies
-        continue-on-error: true
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.wheel-cache.outputs.path }}
-          key: ${{ steps.restore.outputs.cache-primary-key }}
+      - name: Give the runner ownership of the cache before setup-uv prunes it
+        if: steps.wheel-cache.outputs.week != '' && github.ref == 'refs/heads/main' && steps.uv.outputs.cache-hit != 'true'
+        run: sudo chown -hR "$(id -u):$(id -g)" -- "$UV_CACHE_DIR"

@@ -76,7 +76,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Continuous integration:
 
-  - Linux ARM64 wheel tests reuse source-built Z3 wheels across CI runs.
+  - Linux ARM64 wheel tests reuse source-built dependencies across CI runs.
 
 - Data structures:
 
