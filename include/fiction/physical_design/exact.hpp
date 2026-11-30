@@ -784,23 +784,20 @@ class exact_impl
             return check_point->updated_tiles.count(t) != 0;
         }
         /**
-         * @brief Returns true, iff params.io_ports is set to false and n is either a constant or PI or PO node in
-         * network.
+         * @brief Skips constants and skips primary inputs and outputs when dedicated I/O tiles are disabled.
          *
          * @param n Node in network.
-         * @return `true` iff n is to be skipped in a loop due to it being a constant or an I/O and params.io_ports ==
-         * false.
+         * @return `true` if the node is skipped.
          */
         [[nodiscard]] bool skip_const_or_io_node(const mockturtle::node<topology_ntk_t>& n) const noexcept
         {
             return network.is_constant(n) || ((network.is_pi(n) || network.is_po(n)) && !params.io_pins);
         }
         /**
-         * @brief Returns true, iff skip_const_or_io_node returns true for either source or target of the given edge..
+         * @brief Skips edges incident to a skipped node.
          *
          * @param e Edge in network.
-         * @return `true` iff e is to be skipped in a loop due to it having constant or I/O nodes while params.io_ports
-         * == false.
+         * @return `true` if either endpoint is skipped by `skip_const_or_io_node`.
          */
         [[nodiscard]] bool skip_const_or_io_edge(const mockturtle::edge<topology_ntk_t>& e) const noexcept
         {
@@ -2578,7 +2575,7 @@ class exact_impl
             }
         }
         /**
-         * @brief Adds constraints to the given optimize to minimize the number of crossing tiles to use.
+         * @brief Minimizes total wire length in tiles.
          *
          * @param optimize Pointer to an z3::optimize to add constraints to.
          */
@@ -3238,10 +3235,11 @@ class exact_impl
  * DATE 2018. A more extensive description can be found in \"Design Automation for Field-coupled Nanotechnologies\" by
  * M. Walter, R. Wille, F. Sill Torres, and R. Drechsler published by Springer Nature in 2022.
  *
- * Via incremental SMT calls, an optimal gate-level layout for a given logic network will be found under constraints.
- * Starting with \f$n\f$ tiles, where \f$n\f$ is the number of logic network nodes, each possible layout aspect
- * ratio will be examined by factorization and tested for routability with the SMT solver Z3. When no upper bound is
- * given, this approach will run until it finds a solution to the placement & routing problem instance.
+ * The search enumerates layout aspect ratios by factoring their areas and checks feasible dimensions with incremental
+ * Z3 calls. Variable-size searches start at the number of prepared gates and primary inputs. Fixed-size searches
+ * examine only the effective area limit. The area and axis bounds and the timeout limit the search. If the starting
+ * count exceeds the effective area limit, variable-size searches and fixed-size searches with dedicated I/O tiles
+ * return without examining an aspect ratio.
  *
  * Note that there a combinations of constraints for which no valid solution under the given parameters exist for the
  * given logic network. Such combinations cannot be detected automatically. It is, thus, recommended to always set a

@@ -9636,8 +9636,7 @@ Args:
 )doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_minimize_wires =
-R"doc(Adds constraints to the given optimize to minimize the number of
-crossing tiles to use.
+R"doc(Minimizes total wire length in tiles.
 
 Args:
     optimize: Pointer to an z3::optimize to add constraints to.
@@ -9819,28 +9818,25 @@ Args:
 )doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_skip_const_or_io_edge =
-R"doc(Returns true, iff skip_const_or_io_node returns true for either source
-or target of the given edge..
+R"doc(Skips edges incident to a skipped node.
 
 Args:
     e: Edge in network.
 
 Returns:
-    `true` iff e is to be skipped in a loop due to it having constant
-    or I/O nodes while params.io_ports == false.
+    `true` if either endpoint is skipped by `skip_const_or_io_node`.
 
 )doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_skip_const_or_io_node =
-R"doc(Returns true, iff params.io_ports is set to false and n is either a
-constant or PI or PO node in network.
+R"doc(Skips constants and skips primary inputs and outputs when dedicated
+I/O tiles are disabled.
 
 Args:
     n: Node in network.
 
 Returns:
-    `true` iff n is to be skipped in a loop due to it being a constant
-    or an I/O and params.io_ports == false.
+    `true` if the node is skipped.
 
 )doc";
 
@@ -11988,13 +11984,14 @@ found in \"Design Automation for Field-coupled Nanotechnologies\" by
 M. Walter, R. Wille, F. Sill Torres, and R. Drechsler published by
 Springer Nature in 2022.
 
-Via incremental SMT calls, an optimal gate-level layout for a given
-logic network will be found under constraints. Starting with :math:`n`
-tiles, where :math:`n` is the number of logic network nodes, each
-possible layout aspect ratio will be examined by factorization and
-tested for routability with the SMT solver Z3. When no upper bound is
-given, this approach will run until it finds a solution to the
-placement & routing problem instance.
+The search enumerates layout aspect ratios by factoring their areas
+and checks feasible dimensions with incremental Z3 calls. Variable-
+size searches start at the number of prepared gates and primary
+inputs. Fixed-size searches examine only the effective area limit. The
+area and axis bounds and the timeout limit the search. If the starting
+count exceeds the effective area limit, variable-size searches and
+fixed-size searches with dedicated I/O tiles return without examining
+an aspect ratio.
 
 Note that there a combinations of constraints for which no valid
 solution under the given parameters exist for the given logic network.
