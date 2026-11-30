@@ -64,7 +64,7 @@ its ID and disconnects its destinations. Each destination keeps its input port n
 An input port identifies a destination object and the argument it receives. For example,
 `connect(a, {wire, 0})` in C++ replaces the source of the wire's first input with `a`.
 To trace connections in the other direction, use `foreach_sink` in C++ or `sinks` in Python.
-If one gate receives the same signal at two ports, both appear as sinks and count toward its fanout. Sink order is unspecified.
+If one gate receives the same signal at two ports, both are sinks of the source and count toward the source's fanout. Sink order is unspecified.
 
 A layout under construction can contain disconnected inputs, cycles, and objects outside
 the frame. Run the {doc}`design-rule checks </verification/design_rule_violations>` to
@@ -72,7 +72,7 @@ check placement and clocking. To use the circuit with a logic-network algorithm,
 {doc}`extract its network </networks/layout_network_extraction>`. Extraction preserves
 primary input order and rejects missing inputs and cycles in an output's dependency cone.
 
-A default layout uses the four-phase OPEN scheme. Replacing the scheme preserves its
+A default layout uses the four-phase OPEN scheme. Replacing the scheme preserves the layout's
 {doc}`synchronization delays <clocking_state>`. A delay of zero removes a synchronization element. A manual {doc}`obstruction <obstructions>`
 stays on its tile when an object moves away. To count only physical wires, use `num_wires`.
 Primary inputs and outputs are counted separately.
