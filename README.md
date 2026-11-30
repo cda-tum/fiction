@@ -51,13 +51,13 @@ creating an [issue on GitHub](https://github.com/cda-tum/fiction/issues).
 
 To help you get started with _fiction_, pick the interface that best fits your use case:
 
-| Goal                                   | Recommended Path          | Section                                        |
-| -------------------------------------- | ------------------------- | ---------------------------------------------- |
-| Try the tool immediately               | 🐍 `pip install`          | [CLI (pip)](#-cli-pip)                         |
-| Run the CLI without installing Python  | 🐳 Docker CLI image       | [CLI (Docker)](#-cli-docker)                   |
-| Develop the C++ library                | 💻 Native build           | [Building from source](#-building-from-source) |
-| Integrate into a C++ project           | 📚 Header-only library    | [C++ Library](#-c-library)                     |
-| Script / notebooks / rapid prototyping | 🐍 Python bindings (PyPI) | [Python Bindings](#-python-bindings)           |
+| Goal                                  | Recommended Path       | Section                                        |
+| ------------------------------------- | ---------------------- | ---------------------------------------------- |
+| Try the development CLI               | 🐍 Development wheel   | [CLI (pip)](#-cli-pip)                         |
+| Run the CLI without installing Python | 🐳 Docker CLI image    | [CLI (Docker)](#-cli-docker)                   |
+| Develop the C++ library               | 💻 Native build        | [Building from source](#-building-from-source) |
+| Integrate into a C++ project          | 📚 Header-only library | [C++ Library](#-c-library)                     |
+| Use Python scripts and notebooks      | 🐍 Python bindings     | [Python Bindings](#-python-bindings)           |
 
 For a
 full [getting started guide](https://fiction.readthedocs.io/en/latest/getting_started.html), [CLI command list](https://fiction.readthedocs.io/en/latest/cli.html),
@@ -65,45 +65,26 @@ or API reference, see the [documentation](https://fiction.readthedocs.io/en/late
 
 ### 🐍 CLI (pip)
 
-The `fiction` command-line interface ships with the `mnt.pyfiction` Python package:
+Install a [development wheel for your platform](https://fiction.readthedocs.io/en/latest/getting_started.html#cli-pip)
+to use the Python shell. The 0.8.0 package on PyPI provides the earlier Python bindings.
+After installing the wheel, run this command in a writable directory:
 
 ```bash
-pip install mnt.pyfiction
-fiction
+fiction -c "generate mux -b 1; ortho; cell; write_qca mux.qca"
 ```
 
-Type `help` at the prompt for the list of commands, or run a whole flow at once:
-
-```bash
-fiction -c "read c17.v; ortho; cell; write c17.qca"
-```
-
-From a local checkout, [uv](https://docs.astral.sh/uv/) builds and installs the project as needed, then starts
-the same shell:
-
-```bash
-uv run fiction
-```
+This generates a two-input multiplexer, places and routes it, and writes the QCA cell layout to `mux.qca`.
+Start `fiction` and type `help` to explore the commands interactively.
 
 ### 🐳 CLI (Docker)
 
-This is the fastest zero-install path. We release pre-built images of the latest CLI
-on [Docker Hub](https://hub.docker.com/r/mawalter/fiction). Make sure you
-have [Docker installed](https://docs.docker.com/get-docker/) on your local system.
-
-Pull the latest image:
+Run the released 0.8.0 C++ shell with Docker:
 
 ```bash
-docker pull mawalter/fiction:latest
+docker run --rm -it mawalter/fiction:v0.8.0
 ```
 
-Run the interactive CLI session:
-
-```bash
-docker run --rm -it mawalter/fiction
-```
-
-Internally, the repository lives at `/app/fiction`.
+For the Python shell, [build the development image](https://fiction.readthedocs.io/en/latest/getting_started.html#cli-docker).
 
 ### 💻 Building from source
 
@@ -116,12 +97,12 @@ git clone https://github.com/cda-tum/fiction.git
 cd fiction
 ```
 
-Configure, build, and test with CMake:
+With CMake 3.26 or later, Ninja, and a C++20 compiler, configure, build, and run the C++ tests:
 
 ```bash
-cmake -S . -B build
-cmake --build build --parallel
-ctest --test-dir build
+cmake -S . --preset debug
+cmake --build --preset debug --parallel
+ctest --preset debug
 ```
 
 ### 📚 C++ Library
@@ -143,24 +124,23 @@ Then include what you need:
 #include <fiction/technology/qca/layout.hpp>
 #include <fiction/technology/qca/qca_one_library.hpp>
 #include <fiction/technology/qca/io/write_qca_layout.hpp>
-#include <fiction/...>
 ```
 
 ### 🐍 Python Bindings
 
 Ideal for notebooks, exploratory scripts, and integration with Python tooling.
 
-Install the library from PyPI:
+To use the released 0.8.0 bindings, install the package from PyPI:
 
 ```bash
-pip install mnt.pyfiction
+python -m pip install mnt.pyfiction==0.8.0
 ```
-
-Import what you need from the submodule that mirrors its C++ namespace:
 
 ```python
-from mnt.pyfiction.layouts import cartesian_layout
+from mnt.pyfiction import cartesian_layout
 ```
+
+With the [development wheel](#-cli-pip), use `from mnt.pyfiction.layouts import cartesian_layout`.
 
 ---
 

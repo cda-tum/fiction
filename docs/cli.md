@@ -8,11 +8,12 @@ Every command also accepts `-h` for its full list of options.
 
 ## Installation
 
-The shell ships with the Python package:
+Install the {ref}`development wheel for your platform <cli-pip>` to follow this guide. Start the shell and type
+`help` to list the commands:
 
 ```console
-$ pip install mnt.pyfiction
 $ fiction
+fiction> help
 ```
 
 `python -m mnt.fiction.cli` starts the same shell. The `mnt.pyfiction` distribution contains both the
@@ -22,9 +23,10 @@ From a local checkout, `uv run fiction` builds and installs the project as neede
 After installation, `uv run --no-sync fiction` reuses the environment. To build and run an isolated copy,
 use `uvx --from . fiction`. To run a wheel you already built, use
 `uvx --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction`.
-Source builds require the {ref}`build dependencies <python-bindings>`.
+Source builds require the {ref}`C++ build tools <cli-source>` and the Z3 development headers and library.
 The `--from` option selects the package that provides the `fiction` executable, as described in
-[uv's tool documentation](https://docs.astral.sh/uv/guides/tools/#commands-with-different-package-names). The {ref}`Docker image <cli-docker>` starts it as well.
+[uv's tool documentation](https://docs.astral.sh/uv/guides/tools/#commands-with-different-package-names).
+The {ref}`Docker image built from the development branch <cli-docker>` starts the same shell.
 
 ## The shell
 

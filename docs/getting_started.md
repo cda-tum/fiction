@@ -1,41 +1,14 @@
 # Getting started
 
-The _fiction_ framework provides a stand-alone CLI tool as well as a C++20 header-only library and a Python module which
-can be used in external projects. Additionally, we provide an experimentation playground that can be used to quickly
-prototype new ideas or script evaluations.
-
-We are continuously testing on Ubuntu, macOS, and Windows with multiple compilers and various Python versions.
-See the badges in the README file for more information.
-
-CI builds every commit in Debug and Release with the following combinations. Any C++20 compiler should work; these are
-the ones we verify.
-
-| Platform                     | Compilers                                    |
-| ---------------------------- | -------------------------------------------- |
-| Ubuntu 24.04 (x86-64)        | GCC 13, GCC 14, Clang 18                     |
-| Ubuntu 24.04 (ARM64)         | Clang 20                                    |
-| Ubuntu 26.04 (x86-64)        | GCC 15, Clang 20, Clang 22                   |
-| Ubuntu 26.04 (ARM64)         | Clang 22                                    |
-| macOS 15 (ARM64)             | Apple Clang                                  |
-| Windows Server 2025 (x86-64) | MSVC `v143`, `ClangCL`                       |
-| Windows 11 (ARM64)           | MSVC                                        |
-
-Native Windows ARM64 wheels support CPython 3.11–3.15 and free-threaded CPython 3.15.
-Install with `pip install mnt.pyfiction` from a native ARM64 Python and run `fiction --help` to check the installation.
-
 ## Quick Start
 
-To help you getting started with _fiction_, pick the interface that best fits your use case:
+Use the {ref}`CLI <cli-pip>` to design a circuit interactively or the {ref}`Python bindings <python-bindings>` to
+run the same algorithms in a script or notebook. For C++ projects, {ref}`link the header-only library <header-only>`
+or {ref}`build the test suite from source <cli-source>`.
 
-| Goal                                   | Recommended Path          | Section                                  |
-| -------------------------------------- | ------------------------- | ---------------------------------------- |
-| Try the tool immediately               | 🐍 `pip install`          | {ref}`CLI (pip) <cli-pip>`               |
-| Run the CLI without installing Python  | 🐳 Docker CLI image       | {ref}`CLI (Docker) <cli-docker>`         |
-| Develop the C++ library                | 💻 Native build           | {ref}`Building from source <cli-source>` |
-| Integrate into a C++ project           | 📚 Header-only library    | {ref}`C++ Library <header-only>`         |
-| Script / notebooks / rapid prototyping | 🐍 Python bindings (PyPI) | {ref}`Python Bindings <python-bindings>` |
-
-For a full CLI command list or API reference, see the respective documentation sections.
+The examples on this page use the Python shell and submodules from the development branch.
+For the API and C++ shell shipped with version 0.8.0, see the
+[0.8.0 getting started guide](https://github.com/cda-tum/fiction/blob/v0.8.0/README.md#-getting-started).
 
 <span id="cli"></span>
 
@@ -43,39 +16,45 @@ For a full CLI command list or API reference, see the respective documentation s
 
 ## CLI (pip)
 
-The `fiction` command-line interface is part of the `mnt.pyfiction` Python package:
+To run the development shell without compiling C++, download the `cibw-wheels-<runner>` artifact for your
+operating system and processor from a [main CI run](https://github.com/cda-tum/fiction/actions/workflows/ci.yml?query=branch%3Amain)
+that built wheels. Sign in to GitHub to download the archive, then extract it. For ordinary CPython 3.11–3.15,
+choose the `cp311-abi3` wheel. For free-threaded CPython 3.15, choose `cp315-abi3t`. Windows ARM64 users
+should select the `windows-11-arm` artifact and use a native ARM64 Python.
+
+In your Python environment, replace the path below with the extracted wheel's filename.
 
 ```console
-$ pip install mnt.pyfiction
-$ fiction
+$ python -m pip install path/to/mnt_pyfiction-<version>-<tags>.whl
+$ fiction --help
 ```
 
-Type `help` at the prompt for the list of commands, or run a flow without entering the shell:
+Run this command in a writable directory to generate a two-input multiplexer and export its layout:
 
 ```console
-$ fiction -c "read c17.v; ortho; cell; write_qca c17.qca"
+$ fiction -c "generate mux -b 1; ortho; cell; write_qca mux.qca"
 ```
 
-See {ref}`cli` for the full user guide.
+`ortho` places and routes the logic network. `cell` maps its gates to QCA cells, and `write_qca` writes
+`mux.qca` in the current directory for use with QCADesigner. For an interactive session, start `fiction`
+and type `help`. See {ref}`cli` for commands and scripting.
 
 (cli-docker)=
 
 ## CLI (Docker)
 
-This is the fastest zero-install path. We release pre-built images of the latest CLI
-on [Docker Hub](https://hub.docker.com/r/mawalter/fiction). Make sure you
-have [Docker installed](https://docs.docker.com/get-docker/) on your local system.
-
-Pull the latest image:
+To run a released CLI without installing Python, select its version tag on
+[Docker Hub](https://hub.docker.com/r/mawalter/fiction/tags). For the 0.8.0 C++ shell, run:
 
 ```console
-$ docker pull mawalter/fiction:latest
+$ docker run --rm -it mawalter/fiction:v0.8.0
 ```
 
-Run the interactive CLI session:
+For the Python shell described on this page, build the image from the root of a clone of the development branch:
 
 ```console
-$ docker run --rm -it mawalter/fiction
+$ docker build -t fiction-dev .
+$ docker run --rm -it fiction-dev
 ```
 
 Internally, the repository lives at `/app/fiction`.
@@ -103,6 +82,18 @@ On Ubuntu 24.04 or later, install the build dependencies with:
 ```text
 sudo apt-get install build-essential cmake ninja-build python3 python3-dev
 ```
+
+CI tests these compiler and platform combinations:
+
+| Platform                     | Compilers                  |
+| ---------------------------- | -------------------------- |
+| Ubuntu 24.04 (x86-64)        | GCC 13, GCC 14, Clang 18   |
+| Ubuntu 24.04 (ARM64)         | Clang 20                   |
+| Ubuntu 26.04 (x86-64)        | GCC 15, Clang 20, Clang 22 |
+| Ubuntu 26.04 (ARM64)         | Clang 22                   |
+| macOS 15 (ARM64)             | Apple Clang                |
+| Windows Server 2025 (x86-64) | MSVC `v143`, `ClangCL`     |
+| Windows 11 (ARM64)           | MSVC                       |
 
 (building-tests)=
 
@@ -189,7 +180,6 @@ Then include what you need:
 #include <fiction/technology/qca/layout.hpp>
 #include <fiction/technology/qca/qca_one_library.hpp>
 #include <fiction/technology/qca/io/write_qca_layout.hpp>
-#include <fiction/...>
 ```
 
 Symbols live in namespaces that mirror the directory tree, so a header under
@@ -202,19 +192,14 @@ level: its subdirectories map straight to `fiction::fcn`, `fiction::qca`,
 
 ## Python Bindings
 
-Ideal for notebooks, exploratory scripts, and integration with Python tooling.
-
-Install the library from PyPI:
-
-```console
-$ pip install mnt.pyfiction
-```
-
-Import what you need from the submodule that mirrors its C++ namespace:
+The {ref}`development wheel <cli-pip>` installs both the shell and the Python bindings.
+Import the layout type from its submodule:
 
 ```python
 from mnt.pyfiction.layouts import cartesian_layout
 ```
+
+If you installed `mnt.pyfiction==0.8.0` from PyPI, use `from mnt.pyfiction import cartesian_layout` instead.
 
 The Python synopsis is modeled after the C++ API to make it feel as familiar as possible. However, all available Python
 bindings are additionally documented together with the C++ code on this site to make it easier to get started. For each

@@ -7,9 +7,9 @@ placement, routing, clocking, and verification.
 
 ## Get started
 
-- {ref}`Use the C++ library <header-only>` to develop algorithms and integrate _fiction_ into a project.
-- {ref}`Install the Python bindings <python-bindings>` for scripting and interactive experiments.
-- {ref}`Run the CLI with Docker <cli-docker>` to try the tools without a local build.
+- {ref}`Try the CLI <cli-pip>` to generate a multiplexer and export its QCA layout using a development wheel.
+- {ref}`Use the Python bindings <python-bindings>` to work with layouts in scripts and notebooks.
+- {ref}`Link the C++ library <header-only>` to use _fiction_ in a CMake project.
 
 ## Explore the library
 
