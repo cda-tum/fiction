@@ -22,6 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
     against its source network, including duplicated inputs.
 
+- Documentation:
+
+  - The gate layout guide shows how to place a wire and connect its input in C++ and Python.
+
 - Python bindings:
 
   - Added AIG, XAG, and MIG support for network I/O, conversion, mapping, and simulation.

@@ -1,43 +1,78 @@
 # Gate-Level Layout
 
-`gate_layout<CoordinateLayout>` places Boolean gates and wires on a coordinate layout.
-The layout owns its clocking scheme, synchronization delays, and persistent obstructions.
-Tile operations are available directly. Geometry remains a template argument; clocking
-schemes and obstruction assignments do not change the layout type.
+A gate-level layout places logic gates, wires, and primary inputs and outputs on tiles.
+It records the connections between them and the clocking scheme. To turn the result
+into a cell layout, {doc}`apply a gate library </physical_design/apply_gate_library>`.
 
-`gate_layout<>` uses Cartesian geometry. The defining header also provides
-`cartesian_gate_layout`, `hexagonal_gate_layout`, and `shifted_cartesian_gate_layout`
-in `fiction::layouts`. Hexagonal and shifted Cartesian layouts require an explicit
-`arrangement`; the aliases preserve the concrete template types.
+(construction-and-capabilities)=
 
-The layout represents logic placement and routing independently of a cell technology.
-A gate library supplies physical cell implementations and tile dimensions.
+## Place and connect a wire
 
-Each gate, wire, input, and output is a placed object with a generation-checked `object_id`.
-Coordinates describe positions; IDs describe objects and their single output; an `input_port`
-names the object and the truth-table argument where a connection enters. Wires and fanouts
-are explicit objects. An empty layout contains no objects or implicit constants.
+Place a primary input, a wire, and a primary output on three consecutive tiles of a
+2DDWave layout. The wire starts with an empty input. Connect the primary input to port
+zero of the wire to complete the path.
 
-A sink is a destination input port driven by a source object's output. `foreach_sink(source, fn)`
-in C++ and `sinks(source)` in Python report each port as the destination object and its input index.
-If a source drives inputs 0 and 2 of one gate, both ports are sinks. `fanout_size(source)` counts
-these ports, and `foreach_fanout` visits the destination once per connected port. Sink order is
-unspecified, and declared connections need not satisfy physical adjacency or clocking.
+::::{tab-set}
+:sync-group: language
 
-`is_wire`, `foreach_wire`, and `num_wires` identify physical wire objects and exclude PIs and POs.
-Python's `wires()` returns the same objects. `is_buf` identifies the identity function, including terminals;
-`is_fanout` identifies identity objects that drive more than one input port. `num_gates` excludes wires and terminals.
+:::{tab-item} C++
+:sync: cpp
 
-Use `find_object(tile)` to look up an occupied coordinate and `get_tile(id)` to read an object's
-position. Moving an object preserves its ID and connections. Creation and movement reject an
-occupied coordinate. Removing an object disconnects its destinations without renumbering their
-input ports. IDs are local to a layout; removing and recreating an object invalidates its old ID.
+```cpp
+fiction::layouts::cartesian_gate_layout lyt{{4, 4}, fiction::layouts::clocking::twoddwave()};
+const auto a = lyt.create_pi("a", {0, 0});
+const auto wire = lyt.create_buf({1, 0});
+lyt.create_po(wire, "f", {2, 0});
+lyt.connect(a, {wire, 0});
+```
 
-Editing permits disconnected input ports, cycles, and placement outside the frame. Design-rule
-checks validate adjacency, clocking, and frame membership separately. Algorithms that need a
-`mockturtle` network use `fiction::networks::extract_layout_network`: extraction retains every PI
-in declared order and visits only output dependency cones. A missing input or cycle in an output
-cone raises an error. Unused PIs and disconnected logic outside those cones do not prevent extraction.
+:::
+
+:::{tab-item} Python
+:sync: python
+
+```python
+from mnt.pyfiction.layouts import cartesian_gate_layout, layout_input_port
+
+lyt = cartesian_gate_layout((4, 4), "2DDWave")
+a = lyt.create_pi("a", (0, 0))
+wire = lyt.create_buf((1, 0))
+lyt.create_po(wire, "f", (2, 0))
+lyt.connect(a, layout_input_port(wire, 0))
+```
+
+:::
+
+::::
+
+## Edit objects and connections
+
+Use `find_object(tile)` to look up an object's ID and `get_tile(id)` for the reverse lookup.
+Moving an object to a free tile preserves its ID and connections. Removing it invalidates
+its ID and disconnects its destinations. Each destination keeps its input port numbers.
+
+An input port identifies a destination object and the argument it receives. For example,
+`connect(a, {wire, 0})` in C++ replaces the source of the wire's first input with `a`.
+To trace connections in the other direction, use `foreach_sink` in C++ or `sinks` in Python.
+If one gate receives the same signal at two ports, both appear as sinks.
+
+A layout under construction can contain disconnected inputs, cycles, and objects outside
+the frame. Run the {doc}`design-rule checks </verification/design_rule_violations>` to
+check placement and clocking. To use the circuit with a logic-network algorithm,
+{doc}`extract its network </networks/layout_network_extraction>`. Extraction preserves
+primary input order and rejects missing inputs and cycles in an output's dependency cone.
+
+## Copy or traverse a layout
+
+A C++ copy, `clone()`, or a Python shallow or deep copy can be edited independently.
+Use each ID with the layout it came from. An ID from another layout can have the same
+numeric value, even after replacing a whole layout.
+
+For C++ object and terminal visitors, collect the IDs first if you need to create or remove
+objects or reorder terminals. During connection traversal, keep the traversed object and
+its visited connections intact. Primary inputs and outputs have their own declared order.
+Use `set_input_order` or `set_output_order` with a permutation of all the corresponding
+terminals to change it.
 
 ## Layout and Object Types
 
@@ -95,97 +130,3 @@ cone raises an error. Unused PIs and disconnected logic outside those cones do n
 :::
 
 ::::
-
-(construction-and-capabilities)=
-
-## Construction and Capabilities
-
-::::{tab-set}
-:sync-group: language
-
-:::{tab-item} C++
-:sync: cpp
-
-```cpp
-fiction::layouts::cartesian_gate_layout lyt{{4, 4}, fiction::layouts::clocking::twoddwave()};
-lyt.assign_synchronization_element({1, 1}, 2);
-lyt.obstruct_coordinate({2, 2});
-const auto input = lyt.create_pi("a", {0, 0});
-const auto wire = lyt.create_buf(input, {1, 0});
-lyt.create_po(wire, "f", {2, 0});
-lyt.move_object(wire, {1, 1});
-lyt.disconnect({wire, 0});
-lyt.connect(input, {wire, 0});
-auto independent = lyt.clone();
-```
-
-:::
-
-:::{tab-item} Python
-:sync: python
-
-```python
-from mnt.pyfiction.layouts import layout_input_port, cartesian_gate_layout
-
-lyt = cartesian_gate_layout((4, 4), "2DDWave")
-lyt.assign_synchronization_element((1, 1), 2)
-lyt.obstruct_coordinate((2, 2))
-input_port = lyt.create_pi("a", (0, 0))
-wire = lyt.create_buf(input_port, (1, 0))
-lyt.create_po(wire, "f", (2, 0))
-lyt.move_object(wire, (1, 1))
-lyt.disconnect(layout_input_port(wire, 0))
-lyt.connect(input_port, layout_input_port(wire, 0))
-independent = lyt.clone()
-```
-
-:::
-
-::::
-
-Ordinary C++ copies, `clone()`, Python `copy.copy()`, and Python `copy.deepcopy()` copy
-geometry, objects, connections, clocking,
-synchronization, and obstructions independently. Corresponding objects retain their numeric IDs;
-an ID must still be used with the layout that owns it. Explicit obstructions survive clearing
-or moving gates; removing an explicit obstruction does not remove a gate or wire.
-
-Replacing a whole layout invalidates handles into the destination's old contents. Moving a whole
-layout transfers its objects and numeric IDs to the destination; handles into the emptied source
-cannot be used with that source after reuse.
-
-PI and PO order is independent of coordinates and object iteration. `set_input_order` and
-`set_output_order` accept a permutation of all live terminals of the corresponding role and
-validate the full permutation before changing the order. Interface matching uses names that are
-unique on both sides first, then pairs the remaining terminals in declared order.
-
-An empty layout uses the four-phase OPEN scheme. Assigning a synchronization delay of zero
-removes the synchronization element. Replacing the clocking scheme preserves synchronization
-delays. Synchronization changes clocked traversal; it does not add support for sequential circuits.
-
-Generations detect removed-slot reuse within one layout contents lifetime. IDs do not carry a layout identity;
-`contains` cannot detect IDs from unrelated layouts or contents invalidated by whole-layout assignment.
-The caller must use an ID only with its owning contents.
-
-Object and terminal visitors permit coordinate, name, and capability edits. Callbacks must not create or remove
-objects, change terminal order, or replace the layout. Connection visitors preserve the traversed object and its
-input or sink connections. Connection callbacks may create or remove unrelated objects if those connections
-remain unchanged. Collect IDs before changing traversed membership or connections. Object traversal scans
-one bitmap word per 64 retained slots and visits each live object. Its cost is
-$O(H / 64 + L)$ for $H$ historical slots and $L$ live objects.
-
-The layout stores object records and mutable connections in contiguous reusable pools. Indexed sink lists
-permit constant-time unlinking. Every built-in gate keeps its ordered inputs inline; objects whose arity
-exceeds the inline capacity use separate overflow storage. This capacity does not limit the number of
-inputs or depend on the coordinate geometry. Names and truth-table payloads live outside object records.
-Removing an object releases its overflow inputs; the object and connection pools retain capacity for reuse.
-The live-object bitmap adds one bit per retained slot without enlarging object records.
-
-Contiguous connection storage does not make each object's sink list contiguous. Reconnecting inputs reuses
-free edge slots, so sink traversal follows indices that can span the pool. This representation supports local
-routing edits without shifting neighboring adjacency lists. Analyses that need repeated dense logic traversal
-can extract a network; the editable layout does not maintain a second adjacency representation.
-
-Coordinates use a sparse flat hash map rather than an array proportional to the layout's frame. Names and
-truth-table payloads live outside the records read by ordinary topology traversal, which needs neither payload.
-The three inline input indices cover the built-in gate set without an allocation per gate. Object IDs keep
-their slot and generation across moves; compacting slots would require a separate identity mapping.
