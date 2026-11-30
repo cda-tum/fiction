@@ -12983,10 +12983,6 @@ Args:
 
 )doc";
 
-static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_came_from = R"doc(Tracks the origin of each coordinate to recreate the path.)doc";
-
-static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_closed_list = R"doc(Closed list that acts as a set of already visited coordinates.)doc";
-
 static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_coordinate_f = R"doc(Stores a coordinate and its search priorities.)doc";
 
 static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_coordinate_f_coord = R"doc(Coordinate.)doc";
@@ -13018,24 +13014,9 @@ the heuristic cost function.
 
 Args:
     current: Coordinate that is currently examined.
+    current_g: Cost of the best path to the coordinate.
 
 )doc";
-
-static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_g =
-R"doc(Returns the g-value of a coordinate by accessing the g_values map.
-Returns 0 if no entry exists.
-
-Args:
-    c: Coordinate whose g-value is desired.
-
-Returns:
-    g-value of coordinate c or 0 if no value has been stored.
-
-)doc";
-
-static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_g_values =
-R"doc(Stores the g-cost for each coordinate c, i.e., the length of the
-shortest path from source to c found so far.)doc";
 
 static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_get_lowest_f_coord =
 R"doc(Fetches and pops the coordinate with the lowest f-value from the open
@@ -13043,17 +13024,6 @@ list priority queue.
 
 Returns:
     Coordinate with the lowest f-value from the open list.
-
-)doc";
-
-static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_is_visited =
-R"doc(Checks if a coordinate has been visited already.
-
-Args:
-    c: Coordinate to check.
-
-Returns:
-    `true` iff c has already been visited.
 
 )doc";
 
@@ -13070,8 +13040,7 @@ after their coordinate is processed.)doc";
 static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_params = R"doc(Routing parameters.)doc";
 
 static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_reconstruct_path =
-R"doc(Reconstruct the final path from the origin map that was created during
-the path finding algorithm.
+R"doc(Reconstructs the path by following each coordinate's predecessor.
 
 Returns:
     The shortest path connecting source and target.
@@ -13088,16 +13057,17 @@ Returns:
 
 )doc";
 
+static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_search_node = R"doc(Search state of a discovered coordinate.)doc";
+
+static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_search_node_closed = R"doc(Whether the search has expanded this coordinate.)doc";
+
+static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_search_node_g = R"doc(Cost of the best path from the source.)doc";
+
+static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_search_node_predecessor = R"doc(Previous coordinate on that path.)doc";
+
+static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_search_nodes = R"doc(Best path and expansion state for each discovered coordinate.)doc";
+
 static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_search_obstructions = R"doc(Additional constraints owned by the caller.)doc";
-
-static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_set_g =
-R"doc(Updates the g-value of the given coordinate to the given value.
-
-Args:
-    c: Coordinate whose g-value is to be updated to g_val.
-    g_val: New g-value for c.
-
-)doc";
 
 static const char *mkd_doc_fiction_physical_design_path_finding_detail_enumerate_all_paths_impl =
 R"doc(Implements loop-free path enumeration.
