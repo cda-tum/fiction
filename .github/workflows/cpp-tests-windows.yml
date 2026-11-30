@@ -98,13 +98,13 @@ jobs:
       - name: Test (Debug)
         run: ctest --preset ci-debug --output-on-failure --repeat until-pass:3
 
-      # Build and test pipeline for Release mode
-
+      # MSVC regenerates the PCH on each runner, invalidating cached Release test objects.
       - name: Configure CMake (Release)
         run: >
           cmake -S . --preset ci-release
           -DCMAKE_CXX_COMPILER="$env:COMPILER"
           -DCMAKE_C_COMPILER="$env:COMPILER"
+          $(if ($env:COMPILER -eq 'cl') { '-DFICTION_ENABLE_PCH=OFF' })
 
       - name: Build (Release)
         run: cmake --build --preset ci-release

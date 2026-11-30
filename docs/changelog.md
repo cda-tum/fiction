@@ -44,13 +44,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     Simulation engines return one layout with separate charge distributions. Use `sim_params`
     for the physical parameters in C++ engine options.
   - QuickSim returns no result for layouts with charged surface defects.
+  - QuickExact locates the changed SiDB directly during two-state Gray-code enumeration.
+  - QuickCell and pruning-only SiDB gate design store site indices for pending combinations and
+    construct candidate layouts in the pruning workers, reducing peak memory for large canvases.
+    Both `pruning_total` and `time_total` now include enumeration and candidate construction.
   - Critical path and throughput analysis look up clock numbers only at path sources.
   - Cartesian 2DDWave exact design skips rectangles whose longest clocked path cannot hold the network's gate depth.
   - A* prefers smaller remaining estimates when total costs tie, reducing search work on open grids.
     It may return a different route of the same cost.
+  - A* uses fewer allocations to track discovered coordinates and reconstruct routes.
 
 - Build system:
 
+  - Clang and AppleClang test builds with precompiled headers now reuse ccache entries
+    when the checkout path and header contents match but file timestamps differ.
+  - Standalone C++ test builds now compile Catch2 in batches by default.
+    Set `CMAKE_UNITY_BUILD=OFF` to disable batching.
   - **Breaking:** Source builds require CMake 3.26 or later.
   - **Breaking:** Use `debug` for `dev` and `tests-slim`, `lint` for `ci-tidy`, and `sanitizers`
     for `dev-asan` on Linux or macOS. For `dev-full` and `tests-full`, use `debug` with
@@ -64,6 +73,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - **Breaking:** Store positions are one-based. Use `-f` to run scripts and `quit` to exit.
     Long options use hyphens, and the `read` command takes one file at a time.
   - **Breaking:** SQD files supply the lattice. Remove `--lattice_orientation` from scripts.
+
+- Continuous integration:
+
+  - Linux ARM64 wheel tests reuse source-built dependencies across CI runs.
+  - Wheel jobs build with uv directly.
+  - CI collects Python line coverage with `sys.monitoring` on supported interpreters.
 
 - Data structures:
 

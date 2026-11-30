@@ -31,6 +31,14 @@ if(FICTION_ENABLE_PCH AND NOT (MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang"))
                                 Catch2::Catch2WithMain)
   target_compile_definitions(
     libfiction_test_pch PRIVATE CATCH_CONFIG_NO_POSIX_SIGNALS)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "^(Apple)?Clang$"
+     AND FICTION_ENABLE_CACHE
+     AND CACHE_BINARY MATCHES "(^|/)ccache(-[0-9.]+)?(\\.exe)?$")
+    # Clang stores header modification times in the PCH. A fresh checkout
+    # changes those times and invalidates every cached object that uses it.
+    target_compile_options(
+      libfiction_test_pch PRIVATE -Xclang -fno-pch-timestamp)
+  endif()
   target_precompile_headers(libfiction_test_pch PRIVATE pch_test.hpp)
 endif()
 
@@ -110,3 +118,9 @@ foreach(FILE IN LISTS FILENAMES)
     set_tests_properties(${TEST_NAME} PROPERTIES SKIP_RETURN_CODE 4)
   endif()
 endforeach()
+
+# Start the long operational-domain sweep early on fresh Unix Debug runners.
+if(UNIX)
+  set_tests_properties(
+    test_operational_domain PROPERTIES COST "$<$<CONFIG:Debug>:120>")
+endif()
