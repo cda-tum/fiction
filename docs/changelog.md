@@ -96,6 +96,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - **Breaking:** Use technology-specific QCA, molQCA, and iNML layouts. QCA and iNML assign clock
     zones by tile, and gate-library application returns the target technology's layout type.
 
+- Documentation:
+
+  - The contributor guide explains how to prepare a first PR and diagnose failed checks.
+
 - I/O:
 
   - **Breaking:** FGL writers emit version 2 with size counts, interface order, and numbered

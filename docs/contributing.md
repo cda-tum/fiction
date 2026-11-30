@@ -1,50 +1,20 @@
 # Contributing
 
-Thank you for your interest in contributing to this project.
-We value contributions from people with all levels of experience.
-In particular if this is your first pull request, not everything has to be perfect.
-We will guide you through the process.
+(types-of-contributions)=
 
-We use GitHub to [host code](https://github.com/cda-tum/fiction), to [track issues and feature requests](https://github.com/cda-tum/fiction/issues), as well as accept [pull requests](https://github.com/cda-tum/fiction/pulls).
-See <https://docs.github.com/en/get-started/quickstart> for a general introduction to working with GitHub and contributing to projects.
+## Reporting a problem
 
-## Types of Contributions
+Search the [open issues](https://github.com/cda-tum/fiction/issues) first. If you open a [bug report](https://github.com/cda-tum/fiction/issues/new?template=bug-report.yml), include the smallest example that shows the problem, what you expected, and what happened. Use the [feature request form](https://github.com/cda-tum/fiction/issues/new?template=feature-request.yml) to discuss a new feature or redesign.
 
-You can contribute in several ways:
+(first-contributions)=
+(core-guidelines)=
 
-- 🐛 Report Bugs
-  : Report bugs at <https://github.com/cda-tum/fiction/issues> using the _🐛 Bug report_ issue template. Please make sure to fill out all relevant information in the respective issue form.
-- 🐛 Fix Bugs
-  : Look through the [GitHub Issues](https://github.com/cda-tum/fiction/issues) for bugs. Anything tagged with "bug" is open to whoever wants to try and fix it.
-- ✨ Propose New Features
-  : Propose new features at <https://github.com/cda-tum/fiction/issues> using the _✨ Feature request_ issue template. Please make sure to fill out all relevant information in the respective issue form.
-- ✨ Implement New Features
-  : Look through the [GitHub Issues](https://github.com/cda-tum/fiction/issues) for features. Anything tagged with "enhancement" is open to whoever wants to implement it. We highly appreciate external contributions to the project.
-- ✔️ Write Tests
-  : Add tests for uncovered contracts and simplify redundant checks. The [CodeCov report](https://app.codecov.io/gh/cda-tum/fiction) helps locate unexercised code; inspect its requirements and callers before choosing a test.
-- 📝 Write Documentation
-  : _fiction_ could always use some more [documentation](https://fiction.readthedocs.io/en/latest/), and we appreciate any help with that.
+## Preparing a change
 
-## First Contributions
-
-Start with {doc}`getting_started` to set up _fiction_ for local development.
-See {doc}`tooling` for the tools and configuration files used in development.
-
-Follow the guidelines below when preparing a pull request.
-
-## Core Guidelines
-
-- ["Commit early and push often"](https://www.worklytics.co/blog/commit-early-push-often).
-- Start each commit subject and PR title with one plain [gitmoji](https://gitmoji.dev) for the main purpose, such as 🐛 for a bug fix or 📝 for documentation.
-- Focus on one feature or bug. Include directly related fixes and cleanups in separate commits when the same checks cover them. Report unrelated findings and discuss redesigns first. Keep dependency updates in separate pull requests.
-- If you added a new feature, you should add tests that ensure it works as intended. Furthermore, the new feature should be documented appropriately.
-- If you fixed a bug, you should add tests that demonstrate that the bug has been fixed.
-- Document your code thoroughly and write readable code.
-- Keep your code clean. Remove any debug statements, left-over comments, or code unrelated to your contribution.
-- Follow the style and conventions used throughout the project.
-- Enable EditorConfig support in your editor to apply the repository's indentation, line endings, and final-newline settings. The formatter hooks check the full style.
-- Run `clang-format` and `clang-tidy` to check your code for style and linting errors before committing.
-- We recommend installing [prek](https://prek.j178.dev/) and running `prek install` once so that formatting and linting checks run automatically before every commit.
+1. Set up a checkout using {doc}`getting_started`. Install [prek](https://prek.j178.dev/) and run `prek install` to run formatting and lint checks when you commit. See {doc}`tooling` for individual tools and their configuration.
+2. Keep the PR focused on one feature or fix. Put directly related cleanups in separate commits and dependency updates in their own PRs.
+3. For a bug fix, add a test that fails on the original code. For a new feature, test the public behavior and document how to use it. If you edit the documentation, {ref}`build the HTML preview <building-documentation>` and check the page you changed.
+4. Run the affected tests and `prek run -a`. For C++ changes, run the {ref}`C++ lint session <cpp-static-analysis>`. Start each commit subject and PR title with one plain [gitmoji](https://gitmoji.dev), such as 🐛 for a bug fix or 📝 for documentation.
 
 ## C++ file headers
 
@@ -60,6 +30,8 @@ Start each C++ source and header with the copyright block managed by the `licens
 ```
 
 Use one line for `@brief` that describes what the file provides. List human contributors oldest first. Use `Full Name (handle)` without an `@` before the handle, or the name alone if the contributor has no handle. Human contributors append their own name when they edit a file. Preserve the existing attribution and use `git log --follow -- <file>` to trace history across renames. Automated edits do not add file authors.
+
+(cpp-static-analysis)=
 
 ## C++ Static Analysis
 
@@ -79,27 +51,14 @@ every eligible C++ file.
 
 ## Pull Request Workflow
 
-- Create PRs early. It is ok to create work-in-progress PRs. You may mark these as draft PRs on GitHub.
+Open a draft PR if you want feedback while you work. Follow the PR template. In up to three sentences, explain the problem, what changes for users, and any decision the diff cannot explain. Link the issue and include a reproduction or measurements when relevant. Put any AI disclosure after the description.
 
-- Follow the PR template and complete its checklist. Use one short paragraph of up to three sentences for the description. Explain the need, resulting behavior, and any decision the diff cannot explain. Reference related issues and add reproduction or measurement details when they support a claim. Put the AI-disclosure line after the body.
+The `🔍 Change` job uses the changed paths to select CI jobs. For example, edits confined to Markdown under `docs/` skip the C++ test matrix. Check the results with `gh pr checks <PR>` or the GitHub **Checks** tab. If the required `🚦 Check` fails, open its log to find the failed or unexpectedly skipped job, then inspect that job's log.
 
-- In issues, state the symptom, observation, and reproduction. Keep review replies to a line or two per finding. Let GitHub wrap prose by entering one line per paragraph, list item, or table row.
+- If `🐍 Docstrings` reports a stale header, download the run's `pyfiction-docstrings` artifact, replace `bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp` with the generated file, and commit it.
+- If a Codecov project or patch status reports a coverage drop, inspect the uncovered lines. A failure in a coverage *job* can also come from building the code, running tests, or uploading the report.
 
-- The `CI` workflow runs when you open or update a PR. Its `🔍 Change` job selects jobs by path. Changes confined to `docs/` can skip the C++ matrix. A Markdown file under `test/` or `experiments/` can still trigger it. `🚦 Check` aggregates the jobs and must pass. Use the job logs to trace failures.
-
-  - If any of the `🐧 Test`, `🍎 Test`, `🪟 Test`, `🧪 Experiments`, or `🐳 Docker` checks fail, this most likely indicates build errors or test failures in the C++ part of the code base. Look through the respective logs on GitHub for any error or failure messages.
-  - If `☂️ Coverage` or `🐍 Coverage` fails, inspect the job log for a build, test, report, or upload error. Codecov's separate project and patch statuses enforce coverage targets; add tests when those statuses report insufficient coverage.
-  - If a `🐍 Packaging` check fails, this indicates an error in the Python part of the code base. `cibuildwheel` runs the `pyfiction` test suite against every wheel it builds, so a failing test shows up here. Look through the respective logs on GitHub for any error or failure messages.
-  - If the `📝 CodeQL` check fails, this indicates a security vulnerability in the code base. Look through the respective logs on GitHub for any error or failure messages.
-  - If `🚨 Lint` comments on your PR with a list of suggestions/warnings, `clang-tidy` raised them when checking the C++ part of your changes for warnings or style guideline violations. The individual messages frequently provide helpful suggestions on how to fix the warnings.
-  - If the `🐍 Docstrings` check fails, the generated `pybind11_mkdoc_docstrings.hpp` no longer matches the Doxygen comments in `include/fiction/`. Download the `pyfiction-docstrings` artifact from that run, put it in place of `bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp`, and commit it. Never edit that file by hand; the job's summary carries the same instructions.
-  - If `🚦 Check` fails while every job below it looks green, a job was skipped for a reason change detection did not predict — usually because something it depends on failed first.
-
-- Poll `gh pr checks <PR>` or the GitHub checks view, fix failures caused by your change, and check again after each push. If a check remains blocked, report the job and relevant failing lines.
-
-- Once your PR is ready, change it from a draft PR to a regular PR and request a review from one of the project maintainers.
-
-- If your PR gets a "Changes requested" review, push fixes to the same branch, reply to the review comments, and re-request review.
+Push fixes to the same branch and check CI again. When a draft is ready, mark it ready for review and request a maintainer review. After a changes-requested review, reply to the findings and re-request review.
 
 ## Selecting Python Tests
 
