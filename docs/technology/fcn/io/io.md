@@ -1,7 +1,6 @@
 # FCN I/O
 
-Export FCN cell layouts for MagCAD and SCERPA.
-The writer validates cell types supported by the target format.
+The QLL writer accepts QCA, molQCA, and iNML cell layouts.
 
 ```{toctree}
 :maxdepth: 1
