@@ -18,9 +18,11 @@ For the API and C++ shell shipped with version 0.8.0, see the
 
 To run the development shell without compiling C++, download the `cibw-wheels-<runner>` artifact for your
 operating system and processor from a [main CI run](https://github.com/cda-tum/fiction/actions/workflows/ci.yml?query=branch%3Amain)
-that built wheels. Sign in to GitHub to download the archive, then extract it. For ordinary CPython 3.11–3.15,
-choose the `cp311-abi3` wheel. For free-threaded CPython 3.15, choose `cp315-abi3t`. Windows ARM64 users
-should select the `windows-11-arm` artifact and use a native ARM64 Python.
+with a successful **Packaging** job. Sign in to GitHub, find **Artifacts** at the bottom of the run summary,
+and download and extract the archive. CI builds for Linux and Windows on x86-64 and ARM64, and for macOS on ARM64.
+Choose `cp311-abi3` for ordinary CPython 3.11–3.15, or `cp315-abi3t` for free-threaded CPython 3.15.
+On Windows ARM64, select `windows-11-arm` and use native ARM64 Python. If the artifact has expired or your
+platform has no wheel, {ref}`build the Docker image <cli-docker>` or follow the source build instructions in {doc}`cli`.
 
 In your Python environment, replace the path below with the extracted wheel's filename.
 
@@ -29,7 +31,7 @@ $ python -m pip install path/to/mnt_pyfiction-<version>-<tags>.whl
 $ fiction --help
 ```
 
-Run this command in a writable directory to generate a two-input multiplexer and export its layout:
+Run this command in a writable directory to generate a 2-to-1 multiplexer and export its layout:
 
 ```console
 $ fiction -c "generate mux -b 1; ortho; cell; write_qca mux.qca"
@@ -57,7 +59,8 @@ $ docker build -t fiction-dev .
 $ docker run --rm -it fiction-dev
 ```
 
-Internally, the repository lives at `/app/fiction`.
+The shell starts in `/app/fiction`. To keep a layout after a `--rm` session, mount a writable host directory
+and write the layout there.
 
 (cli-source)=
 
@@ -475,4 +478,5 @@ Windows users need to install jemalloc manually. It can be done by following [th
 
 ### Uninstall
 
-Since all tools were built locally, simply delete the git folder cloned initially to uninstall this project.
+If you installed a wheel with pip, run `python -m pip uninstall mnt.pyfiction` in the same environment.
+For a local CMake test build, the build outputs are in `build-<preset>` inside the checkout.

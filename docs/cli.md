@@ -24,6 +24,7 @@ After installation, `uv run --no-sync fiction` reuses the environment. To build 
 use `uvx --from . fiction`. To run a wheel you already built, use
 `uvx --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction`.
 Source builds require the {ref}`C++ build tools <cli-source>` and the Z3 development headers and library.
+Set `Z3_ROOT` to the Z3 installation directory if CMake cannot find them.
 The `--from` option selects the package that provides the `fiction` executable, as described in
 [uv's tool documentation](https://docs.astral.sh/uv/guides/tools/#commands-with-different-package-names).
 The {ref}`Docker image built from the development branch <cli-docker>` starts the same shell.

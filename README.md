@@ -65,20 +65,21 @@ or API reference, see the [documentation](https://fiction.readthedocs.io/en/late
 
 ### 🐍 CLI (pip)
 
-Install a [development wheel for your platform](https://fiction.readthedocs.io/en/latest/getting_started.html#cli-pip)
-to use the Python shell. The 0.8.0 package on PyPI provides the earlier Python bindings.
+The development branch includes a Python shell. Use a
+[wheel for your platform](https://fiction.readthedocs.io/en/latest/getting_started.html#cli-pip) to follow this example.
+Version 0.8.0 uses a separate C++ shell available through [Docker](#-cli-docker).
 After installing the wheel, run this command in a writable directory:
 
 ```bash
 fiction -c "generate mux -b 1; ortho; cell; write_qca mux.qca"
 ```
 
-This generates a two-input multiplexer, places and routes it, and writes the QCA cell layout to `mux.qca`.
+This generates a 2-to-1 multiplexer, places and routes it, and writes the QCA cell layout to `mux.qca`.
 Start `fiction` and type `help` to explore the commands interactively.
 
 ### 🐳 CLI (Docker)
 
-Run the released 0.8.0 C++ shell with Docker:
+Choose a [release tag](https://hub.docker.com/r/mawalter/fiction/tags) to run its CLI. For example, to start the 0.8.0 C++ shell:
 
 ```bash
 docker run --rm -it mawalter/fiction:v0.8.0
@@ -105,6 +106,8 @@ cmake --build --preset debug --parallel
 ctest --preset debug
 ```
 
+On Windows with MSVC, run these commands in a Visual Studio developer shell.
+
 ### 📚 C++ Library
 
 If you want to use _fiction_ as a dependency in your project, use its header-only library.
@@ -130,17 +133,18 @@ Then include what you need:
 
 Ideal for notebooks, exploratory scripts, and integration with Python tooling.
 
-To use the released 0.8.0 bindings, install the package from PyPI:
+Install the released bindings from PyPI:
 
 ```bash
-python -m pip install mnt.pyfiction==0.8.0
+python -m pip install mnt.pyfiction
 ```
 
 ```python
-from mnt.pyfiction import cartesian_layout
+from mnt import pyfiction
 ```
 
-With the [development wheel](#-cli-pip), use `from mnt.pyfiction.layouts import cartesian_layout`.
+For example, version 0.8.0 exports `cartesian_layout` from `mnt.pyfiction`.
+With the [development wheel](#-cli-pip), import it from `mnt.pyfiction.layouts`.
 
 ---
 
