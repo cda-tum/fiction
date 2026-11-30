@@ -110,3 +110,9 @@ foreach(FILE IN LISTS FILENAMES)
     set_tests_properties(${TEST_NAME} PROPERTIES SKIP_RETURN_CODE 4)
   endif()
 endforeach()
+
+# Start the long operational-domain sweep early on fresh Unix Debug runners.
+if(UNIX)
+  set_tests_properties(
+    test_operational_domain PROPERTIES COST "$<$<CONFIG:Debug>:120>")
+endif()
