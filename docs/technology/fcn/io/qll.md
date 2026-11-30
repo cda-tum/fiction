@@ -1,12 +1,12 @@
 (magcad-scerpa)=
 
-# QLL Layouts
+# QLL Layouts for MagCAD and SCERPA
 
 The QLL writer exports QCA and molQCA layouts as `MolFCN` cells. For molQCA simulation in SCERPA,
 each regular cell's type supplies its clock phase. QCA layouts use the phase assigned to the cell's clock zone.
 
 For ToPoliNano and MagCAD, the writer exports iNML magnets and named input and output pins.
-Route inputs to the left border and outputs to the right border before exporting.
+Place iNML input pins on the left border and output pins on the right border before exporting.
 
 ::::{tab-set}
 :sync-group: language
