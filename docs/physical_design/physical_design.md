@@ -13,8 +13,9 @@ const auto layout = fiction::physical_design::orthogonal<fiction::layouts::carte
 ```
 
 `orthogonal` and `exact` normalize fanout for the selected layout and clocking scheme. GOLD removes dangling gates
-while preparing its search networks. `plane` is the exception to the input type: it consumes the ranked technology
-network that `planarization` returns, because the layout follows its rank order.
+while preparing its search networks. For crossing-free placement, {ref}`PLANE <plane>` takes a named technology
+network whose node order encodes the planar embedding. In C++, use `flatten_planarization` to obtain that network.
+In Python, `planarization` returns it together with the input mapping.
 
 ```{toctree}
 :maxdepth: 1
