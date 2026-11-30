@@ -153,6 +153,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Algorithms:
 
   - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
+  - `exact` now returns without examining a layout when the minimum tile count exceeds the area limit, including
+    counts above 65,535 and fixed-size searches with dedicated I/O tiles.
   - Exact placement with OPEN clocking now considers both orientations when the layout geometry,
     a blacklist, or technology constraints distinguish them.
   - `exact` now shares its timeout across feasibility checks and requested optimizations. Zero expires
