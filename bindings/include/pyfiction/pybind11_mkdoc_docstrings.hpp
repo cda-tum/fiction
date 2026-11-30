@@ -9322,13 +9322,14 @@ R"doc(During incremental SMT calls, several created assertions need to be
 reformulated. To still be able to reuse information like learned
 clauses and lemmas, the push/pop strategy is not employed. Instead,
 assumption literals are used that track, i.e., imply, certain
-assertions and can be negated in order to deactivate them. Over
-incremental calls, the layout size grows either in eastern or southern
-direction. Assertions to deactivate affect tiles sitting at the
-growing borders as they certainly get new neighbors. To not deactivate
-both at once if not needed, there is one assertion literal tracking
-eastern growth and one tracking southern growth. The corner tile is
-implied by their conjunction.)doc";
+assertions and can be negated in order to deactivate them.
+
+Over incremental calls, the layout size grows either in eastern or
+southern direction. Assertions to deactivate affect tiles sitting at
+the growing borders as they certainly get new neighbors. To not
+deactivate both at once if not needed, there is one assertion literal
+tracking eastern growth and one tracking southern growth. The corner
+tile is implied by their conjunction.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_assumption_literals_e =
 R"doc(Watched literals for eastern and southern constraints which are used
@@ -9742,8 +9743,10 @@ Returns:
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_node2pos =
 R"doc(Maps nodes to tile positions when creating the layout from the SMT
-model. Layout fanout is bounded by max_fanin_size; add a separate
-bound if layouts permit more branches.)doc";
+model.
+
+Layout fanout is bounded by max_fanin_size; add a separate bound if
+layouts permit more branches.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_optimize =
 R"doc(Creates and returns a z3::optimize if optimization criteria were set
@@ -9923,8 +9926,10 @@ are skipped. E.g. by exploring 4 x 5 after 4 x 4, one would go
 directly from 16 tiles to 20 tiles. If the optimal layout can be found
 at 18 tiles, it would be missed. Therefore, the exploration strategy
 using factorizations is kept and several solvers are employed that can
-be reused at a later point. In the example, the 4 x 4 solver would be
-stored and revisited when 4 x 5 is to be explored.)doc";
+be reused at a later point.
+
+In the example, the 4 x 4 solver would be stored and revisited when 4
+x 5 is to be explored.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_store_solver_state =
 R"doc(Stores the current solver state in the solver tree with extent ex as
@@ -9943,10 +9948,11 @@ restrictions.
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_tile_ite_counters =
 R"doc(Constructs a series of expressions to evaluate how many tiles were
-occupied by a given edge. Therefore, all te variables are translated
-to expressions of the form ite(te, 1, 0) which allows for applying
-z3::sum to them. This is a work around because no such api function
-for pseudo boolean exists.
+occupied by a given edge.
+
+Therefore, all te variables are translated to expressions of the form
+ite(te, 1, 0) which allows for applying z3::sum to them. This is a
+work around because no such api function for pseudo boolean exists.
 
 Args:
     e: Edge to consider.

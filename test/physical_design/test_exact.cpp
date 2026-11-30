@@ -892,8 +892,8 @@ TEST_CASE("Exact searches when the area limit equals the minimum tile count", "[
     exact_physical_design_stats        stats{};
     const auto                         layout = exact<cartesian_layout>(ntk, ps, &stats);
     REQUIRE(layout.has_value());
-    CHECK(layout->num_pis() == 1);
-    CHECK(layout->num_pos() == 1);
+    CHECK(layout->num_pis() == 1);  // NOLINT(bugprone-unchecked-optional-access): REQUIRE checks the value.
+    CHECK(layout->num_pos() == 1);  // NOLINT(bugprone-unchecked-optional-access): REQUIRE checks the value.
     CHECK(stats.x_size * stats.y_size <= 2);
 }
 
