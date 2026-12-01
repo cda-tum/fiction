@@ -21,6 +21,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Ninja
+        # The Ubuntu runner already provides Ninja.
+        if: runner.os != 'Linux'
         uses: seanmiddleditch/gha-setup-ninja@3b1f8f94a2f8254bd26914c4ab9474d4f0015f67 # v6
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
