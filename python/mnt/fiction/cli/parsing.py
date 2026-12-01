@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import sys
 import textwrap
 from functools import partial
 from typing import TYPE_CHECKING, NoReturn
@@ -115,14 +116,18 @@ class Parser(argparse.ArgumentParser):
             raise CommandError(message or "invalid arguments")
         raise HelpRequested(message or "")
 
-    def format_help(self) -> str:
+    def format_help(self, formatter: argparse.HelpFormatter | None = None) -> str:
         """Render options with their defaults, the restrictions, and a shell example.
+
+        Args:
+            formatter: Optional argparse formatter on Python 3.15 and newer.
 
         Returns:
             Detailed plain-text command help.
         """
+        help_text = super().format_help(formatter) if sys.version_info >= (3, 15) else super().format_help()
         return (
-            super().format_help()
+            help_text
             + "\nRestrictions:\n"
             + textwrap.indent(self.restrictions, "  ")
             + f"\n\nExample:\n  {self.example}\n"

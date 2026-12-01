@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import argparse
 import os
 import shutil
 import stat
@@ -44,6 +45,16 @@ def test_help_lists_every_category(shell: Shell) -> None:
 def test_help_of_a_command(shell: Shell) -> None:
     assert "usage: read" in shell.ok("help read")
     assert "unknown command" in shell.fails("help frobnicate")
+
+
+@pytest.mark.skipif(sys.version_info < (3, 15), reason="argparse accepts a help formatter on Python 3.15+")
+def test_help_uses_an_explicit_formatter() -> None:
+    """Honor the formatter while retaining the shell's extra help sections."""
+    formatter = argparse.HelpFormatter("custom-read")
+    output = REGISTRY["read"].parser.format_help(formatter=formatter)
+    assert "usage: custom-read" in output
+    assert "Restrictions:" in output
+    assert "Example:" in output
 
 
 def test_version(shell: Shell) -> None:
