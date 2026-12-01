@@ -58,7 +58,7 @@ from mnt.pyfiction.sidb.generators import (
     design_sidb_gates_mode,
     on_the_fly_sidb_circuit_design,
 )
-from mnt.pyfiction.sidb.io import write_sqd_layout
+from mnt.pyfiction.sidb.io import read_sqd_layout, write_sqd_layout
 
 layout = hexagonal_gate_layout(arrangement.EVEN_ROW, (3, 3, 1), "ROW", "AND")
 a = layout.create_pi("a", (0, 0, 0))
@@ -70,6 +70,7 @@ circuit = on_the_fly_sidb_circuit_design(
     layout, timeout=60_000, design_mode=design_sidb_gates_mode.QUICKCELL, number_of_canvas_sidbs=3
 )
 write_sqd_layout(circuit, "and.sqd")
+assert read_sqd_layout("and.sqd").num_dots() == circuit.num_dots() > 0
 ```
 
 ```{eval-rst}

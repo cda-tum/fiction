@@ -25,8 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Python bindings:
 
   - Added AIG, XAG, and MIG support for network I/O, conversion, mapping, and simulation.
-  - Added on-the-fly SiDB circuit design from routed hexagonal gate layouts. The AND example
-    uses `arrangement.EVEN_ROW` and an extent of `(3, 3, 1)`.
+  - Added on-the-fly SiDB circuit design from routed hexagonal gate layouts.
   - `mnt.pyfiction` ships type stubs and a `py.typed` marker.
   - Added CPython 3.15 support, including separate wheels for free-threaded CPython 3.15.
   - Published releases include native Windows ARM64 wheels for CPython 3.11–3.15 and free-threaded 3.15.
@@ -80,6 +79,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Linux ARM64 wheel tests reuse source-built dependencies across CI runs.
   - Wheel jobs build with uv directly.
   - CI collects Python line coverage with `sys.monitoring` on supported interpreters.
+  - Documentation builds run the guides' fenced Python examples against the checkout's bindings.
 
 - Data structures:
 
