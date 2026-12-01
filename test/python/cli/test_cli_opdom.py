@@ -90,6 +90,33 @@ def test_opdom_entry_point_csv(
     assert ("wrote" in output) is not quiet
 
 
+def test_siqad_or_input_distance_hint(resource: Callable[[str], str], capsys: pytest.CaptureFixture[str]) -> None:
+    """A merged pair of inputs produces a verified override that runs the requested gate."""
+    main = importlib.import_module("mnt.fiction.opdom").main
+    args = [resource("siqad_or_gate.sqd"), "--gate", "or", *SMALL_SWEEP]
+    assert main(args) == 1
+    error = " ".join(capsys.readouterr().err.split())
+    assert "expected 2, detected 1 at 2 nm" in error
+    assert "Try --bdl-wire-distance 1.5" in error
+    assert main([*args, "--bdl-wire-distance", "1.5"]) == 0
+
+
+def test_input_count_error_without_matching_distance(xor_gate: Shell) -> None:
+    """An incompatible specification gets tuning guidance without an unverified override."""
+    error = " ".join(xor_gate.fails("opdom --gate maj " + " ".join(SMALL_SWEEP)).split())
+    assert "expected 3, detected 2 at 2 nm" in error
+    assert "Check the specification and input tags" in error
+    assert "Lower --bdl-wire-distance" in error
+    assert "Try --bdl-wire-distance" not in error
+
+
+def test_output_count_error(xor_gate: Shell) -> None:
+    """Extra truth tables need an output-count diagnostic."""
+    error = xor_gate.fails("opdom --table 0110 --table 0110 " + " ".join(SMALL_SWEEP))
+    assert "expected 1 truth table per detected output (1 total), received 2" in error
+    assert "--bdl-wire-distance" not in error
+
+
 def test_opdom_explicit_specification_overrides_active_table(xor_gate: Shell, tmp_path: Path) -> None:
     """Explicit specifications work inside the fiction shell too."""
     xor_gate.ok("tt -t 1000")

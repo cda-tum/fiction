@@ -23,7 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     against its source network, including duplicated inputs.
   - `fiction opdom` and shell `opdom` show an aspect-correct domain bitmap in graphics terminals
     and a text preview elsewhere. Optional CSV, static plot, and HTML exports report progress
-    per file after computation.
+    per file after computation. If the input count differs from the specification, the diagnostic
+    suggests a wire distance when it finds one that detects the expected count.
   - `fiction repl` starts the shell explicitly. Bare `fiction`, shell flags, and piped input
     retain their behavior. Leading `--help` or `-h` shows help for the available commands.
   - Both `opdom` entry points accept `--algorithm` for all reconstruction methods and `--samples`

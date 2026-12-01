@@ -85,6 +85,9 @@ GATES = {
 }
 """Named single-output gate specifications."""
 
+DEFAULT_BDL_WIRE_DISTANCE = 2.0
+"""Maximum distance in nm for grouping neighboring BDL pairs into wires."""
+
 TWO_CHARGE_STATES = 2
 """Charge-state count supported by QuickSim."""
 
@@ -184,8 +187,8 @@ def domain_arguments(parser: Parser, *, require_spec: bool = False) -> None:
     advanced.add_argument(
         "--bdl-wire-distance",
         type=positive_float,
-        default=2.0,
-        help="BDL wire distance threshold in nm",
+        default=DEFAULT_BDL_WIRE_DISTANCE,
+        help="maximum distance between neighboring BDL pairs in a wire (nm, default %(default)s)",
     )
     plot_arguments(parser)
 
@@ -441,42 +444,80 @@ def gate_specification(
         CommandError: Ports or specifications do not match, or Sketch lacks a canvas.
     """
     pair_options = {key: params[key] for key in ("minimum_distance", "maximum_distance")}
-    inputs = detect_bdl_wires(
-        layout,
-        wire_selection=bdl_wire_selection.INPUT,
-        threshold_bdl_interdistance=params["threshold_bdl_interdistance"],
-        **pair_options,
-    )
+    input_wires = partial(detect_bdl_wires, layout, wire_selection=bdl_wire_selection.INPUT, **pair_options)
+    distance = params["threshold_bdl_interdistance"]
+    inputs = input_wires(threshold_bdl_interdistance=distance)
     outputs = detect_bdl_pairs(layout, sidb_dot_tag.OUTPUT, **pair_options)
     if not inputs or not outputs:
-        msg = "the layout needs detected BDL input and output ports"
+        msg = (
+            f"the layout needs detected BDL input and output ports (input wires {len(inputs)}, output pairs "
+            f"{len(outputs)}). Check the port tags and the --bdl-pair-min and --bdl-pair-max settings."
+        )
+        if not inputs:
+            msg += f" For input wires, check --bdl-wire-distance (currently {distance:g} nm)."
         raise CommandError(msg)
     if len(inputs) > MAX_BDL_INPUTS:
         msg = "the layout supports at most 63 BDL inputs"
         raise CommandError(msg)
     _validate_layout(layout, args)
+    spec = _resolve_specification(args, len(inputs), fallback_spec)
+    if len(spec) != len(outputs):
+        msg = f"expected 1 truth table per detected output ({len(outputs)} total), received {len(spec)}"
+        raise CommandError(msg)
+    widths = {table.num_vars() for table in spec}
+    if len(widths) > 1:
+        msg = f"all output truth tables must use the same inputs. Detected {len(inputs)} BDL input wires."
+        raise CommandError(msg)
+    expected = widths.pop()
+    if expected != len(inputs):
+        msg = f"BDL input wire count mismatch (expected {expected}, detected {len(inputs)} at {distance:g} nm)."
+        for candidate in (1.5, DEFAULT_BDL_WIRE_DISTANCE):
+            if candidate != distance and len(input_wires(threshold_bdl_interdistance=candidate)) == expected:
+                msg += f" Try --bdl-wire-distance {candidate:g}, which gives the expected count on this layout."
+                break
+        else:
+            msg += (
+                " Check the specification and input tags. Lower --bdl-wire-distance if neighboring wires were "
+                "merged, or raise it if pairs on the same wire were separated."
+            )
+        raise CommandError(msg)
+    return spec
+
+
+def _resolve_specification(
+    args: argparse.Namespace, input_count: int, fallback_spec: list[dynamic_truth_table] | None
+) -> list[dynamic_truth_table]:
+    """Build the requested output functions, using the active shell specification by default.
+
+    Args:
+        args: Named gate, tables, or expressions.
+        input_count: Number of input variables available to expressions.
+        fallback_spec: Active truth tables from the shell.
+
+    Returns:
+        The truth table for each specified output.
+
+    Raises:
+        CommandError: No specification is available or an expression requires too many inputs.
+    """
     if args.gate:
-        spec = [GATES[args.gate]()]
-    elif args.table:
-        spec = [table_from_string(text) for text in args.table]
-    elif args.expression:
-        if len(inputs) > MAX_EXPRESSION_INPUTS:
+        return [GATES[args.gate]()]
+    if args.table:
+        return [table_from_string(text) for text in args.table]
+    if args.expression:
+        if input_count > MAX_EXPRESSION_INPUTS:
             msg = f"--expression supports at most {MAX_EXPRESSION_INPUTS} BDL inputs"
             raise CommandError(msg)
         spec = []
         for expression in args.expression:
-            table = synthesis.dynamic_truth_table(len(inputs))
+            table = synthesis.dynamic_truth_table(input_count)
             table.create_from_expression(expression)
             spec.append(table)
-    else:
-        if fallback_spec is None:
-            msg = "provide --gate, --table, or --expression"
-            raise CommandError(msg)
-        spec = fallback_spec
-    if len(spec) != len(outputs) or any(table.num_vars() != len(inputs) for table in spec):
-        msg = f"the specification must have {len(outputs)} output table(s), each with {len(inputs)} input(s)"
+        return spec
+    if fallback_spec is None:
+        msg = "provide --gate, --table, or --expression"
         raise CommandError(msg)
-    return spec
+    return fallback_spec
 
 
 def _validate_layout(layout: sidb_layout, args: argparse.Namespace) -> None:

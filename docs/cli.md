@@ -546,6 +546,11 @@ require regular files. The dedicated command writes no log when argument or outp
 Both commands expose `--threads`, `--timeout-ms`, `--condition tolerate_kinks|reject_kinks`,
 `--strategy simulation_only|filter_only|filter_then_simulation`, and `--input-encoding distance|absence`.
 BDL detection uses `--bdl-pair-min`, `--bdl-pair-max`, and `--bdl-wire-distance`, all in nm.
+Both commands default to a 2.0 nm wire distance. For the SiQAD OR gate, use `--bdl-wire-distance 1.5`
+to keep the two input wires separate. If the input count differs from the specification, the error shows
+the detected count and the active distance. It suggests an override when 1.5 or 2.0 nm gives the expected
+count. Check the wire grouping against your layout before using the suggested value.
+
 Advanced defaults follow the bindings. `--sketch` or `--strategy filter_only` enables Sketch, which
 requires kink rejection and `LOGIC` dots. QuickSim requires base 2 and cannot simulate charged defects. A finite timeout
 bounds the complete computation and is unsupported with ClusterComplete; expiration produces no partial domain.
