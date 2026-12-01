@@ -273,14 +273,13 @@ docstring-code-format = true
 # PLR6201: a set literal tests membership by hash, a list literal by `__eq__`. The coordinate
 # bindings compare equal to the tuples these tests write but do not hash equal to them, so the
 # rule's rewrite turns a passing assertion into a failing one
-# Relative imports keep test-only fixtures out of the installed package namespace.
 "test/python/**" = [
     "ANN",
     "D",
     "float-equality-comparison",
     "implicit-namespace-package", # an `__init__.py` would let the suite shadow the installed package
     "literal-membership",
-    "relative-imports",
+    "relative-imports",           # type-only imports from sibling conftest.py files
     "T20",
 ]
 # Documentation tests run trusted Sphinx commands and inspect rendered output.

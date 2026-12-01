@@ -36,7 +36,7 @@ if TYPE_CHECKING:
     from prompt_toolkit.formatted_text import StyleAndTextTuples
 
 # importing the commands package registers every command with the registry
-importlib.import_module(".commands", __package__)
+importlib.import_module("mnt.fiction.cli.commands")
 
 PROMPT_STYLE = Style.from_dict({
     "prompt": "bold",

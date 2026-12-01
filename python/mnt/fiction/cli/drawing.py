@@ -15,8 +15,6 @@ once instead of in both command modules.
 from __future__ import annotations
 
 import shutil
-
-# the viewer is the platform's own opener or a command the user typed, both started without a shell
 import subprocess
 import sys
 import tempfile
@@ -179,6 +177,7 @@ def open_viewer(path: Path, program: str | None = None) -> None:
         return
     command = viewer_command(path, program)
     try:
+        # Start the platform opener or the user-specified viewer without a shell.
         subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # ruff: ignore[subprocess-without-shell-equals-true]
     except OSError as error:
         msg = f"cannot open '{path}' with '{command[0]}': {error.strerror}"
