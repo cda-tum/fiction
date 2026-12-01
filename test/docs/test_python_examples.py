@@ -38,15 +38,14 @@ for tag, xs in [(sidb_dot_tag.INPUT, (0, 2)), (sidb_dot_tag.NORMAL, (6, 8, 18)),
 spec = [create_id_tt()]
 """
 SETUP = {
-    ("getting_started.md", 1): WIRE + NETWORK,
-    ("utils/progress.md", 0): NETWORK,
-    ("utils/progress.md", 1): NETWORK,
-    ("technology/sidb/simulation/timeouts.md", 0): WIRE,
-    ("technology/sidb/generators/design_gates.md", 0): WIRE
+    ("getting_started.md", "Algorithm Options"): WIRE + NETWORK,
+    ("utils/progress.md", "Progress Reporting"): NETWORK,
+    ("technology/sidb/simulation/timeouts.md", "Timeouts"): WIRE,
+    ("technology/sidb/generators/design_gates.md", "SiDB Gate Designer"): WIRE
     + """from mnt.pyfiction.sidb.generators import design_sidb_gates
 skeleton, specification = layout, spec
 """,
-    ("layouts/io/fgl.md", 0): """from mnt.pyfiction.layouts import arrangement, hexagonal_gate_layout
+    ("layouts/io/fgl.md", "Gate-Level Layouts"): """from mnt.pyfiction.layouts import arrangement, hexagonal_gate_layout
 from mnt.pyfiction.layouts.io import write_fgl_layout
 write_fgl_layout(hexagonal_gate_layout(arrangement.ODD_ROW, (3, 3)), "layout.fgl")
 """,
@@ -57,33 +56,38 @@ def python_examples() -> Iterator[pytest.ParameterSet]:
     """Collect fenced Python examples from the guides.
 
     Yields:
-        The page, block index, and source, identified by the opening fence's line number.
+        The executable source, identified by its page and the opening fence's line number.
     """
     parser = MarkdownIt("commonmark")
+    unused = set(SETUP)
     for page in sorted(DOCS.rglob("*.md")):
         relative = page.relative_to(DOCS)
         if page.name == "AGENTS.md" or {"_build", "doxyxml"}.intersection(relative.parts):
             continue
         blocks = parser.parse(page.read_text(encoding="utf-8"))
-        examples = (block for block in blocks if block.type == "fence" and block.info.strip() == "python")
-        for index, block in enumerate(examples):
-            assert block.map is not None
-            yield pytest.param(
-                relative.as_posix(), index, block.content, id=f"{relative.as_posix()}:{block.map[0] + 1}"
-            )
+        section = ""
+        for index, block in enumerate(blocks):
+            if block.type == "heading_open":
+                section = blocks[index + 1].content
+            elif block.type == "fence" and block.info.strip() == "python":
+                key = (relative.as_posix(), section)
+                unused.discard(key)
+                assert block.map is not None
+                yield pytest.param(SETUP.get(key, "") + block.content, id=f"{relative.as_posix()}:{block.map[0] + 1}")
+    assert not unused, f"No Python excerpts found for {sorted(unused)}"
 
 
-@pytest.mark.parametrize(("page", "index", "code"), list(python_examples()))
-def test_python_example(page: str, index: int, code: str, tmp_path: Path) -> None:
+@pytest.mark.parametrize("code", list(python_examples()))
+def test_python_example(code: str, tmp_path: Path) -> None:
     """Execute one example in a fresh interpreter and an isolated working directory."""
     (tmp_path / "network.v").write_text(
         "module top(a,b,f); input a,b; output f; assign f = a & b; endmodule\n", encoding="utf-8"
     )
-    if page == "physical_design/plane.md":
-        benchmark = Path("benchmarks/TOY/FA.v")
+    benchmark = Path("benchmarks/TOY/FA.v")
+    if benchmark.as_posix() in code:
         (tmp_path / benchmark.parent).mkdir(parents=True)
         shutil.copyfile(ROOT / benchmark, tmp_path / benchmark)
 
     script = tmp_path / "example.py"
-    script.write_text(SETUP.get((page, index), "") + code, encoding="utf-8")
-    subprocess.run([sys.executable, str(script)], cwd=tmp_path, check=True, timeout=120)
+    script.write_text(code, encoding="utf-8")
+    subprocess.run([sys.executable, "-I", "-W", "error", str(script)], cwd=tmp_path, check=True, timeout=120)
