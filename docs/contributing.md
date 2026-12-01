@@ -4,17 +4,19 @@
 
 ## Reporting a problem
 
-Search the [open issues](https://github.com/cda-tum/fiction/issues) first. If you open a [bug report](https://github.com/cda-tum/fiction/issues/new?template=bug-report.yml), include the smallest example that shows the problem, what you expected, and what happened. Use the [feature request form](https://github.com/cda-tum/fiction/issues/new?template=feature-request.yml) to discuss a new feature or redesign.
+See {doc}`support` for help with a command or instructions for reporting a bug. For a new feature or redesign, start with the [feature request form](https://github.com/cda-tum/fiction/issues/new?template=feature-request.yml).
 
 (first-contributions)=
 (core-guidelines)=
 
 ## Preparing a change
 
+If this is your first contribution, you can open a draft PR with a partial fix and a question about the next step.
+
 1. Set up a checkout using {doc}`getting_started`. Install [prek](https://prek.j178.dev/) and run `prek install` to run formatting and lint checks when you commit. See {doc}`tooling` for individual tools and their configuration.
 2. Keep the PR focused on one feature or fix. Put directly related cleanups in separate commits and dependency updates in their own PRs.
 3. For a bug fix, add a test that fails on the original code. For a new feature, test the public behavior and document how to use it. If you edit the documentation, {ref}`build the HTML preview <building-documentation>` and check the page you changed.
-4. Run the affected tests and `prek run -a`. For C++ changes, run the {ref}`C++ lint session <cpp-static-analysis>`. Start each commit subject and PR title with one plain [gitmoji](https://gitmoji.dev), such as 🐛 for a bug fix or 📝 for documentation.
+4. Run the affected tests and `prek run -a`. See {ref}`selecting-python-tests` for Python changes and run the {ref}`C++ lint session <cpp-static-analysis>` for C++ changes. Start each commit subject and PR title with one plain [gitmoji](https://gitmoji.dev), such as 🐛 for a bug fix or 📝 for documentation.
 
 ## C++ file headers
 
@@ -51,14 +53,17 @@ every eligible C++ file.
 
 ## Pull Request Workflow
 
-Open a draft PR if you want feedback while you work. Follow the PR template. In up to three sentences, explain the problem, what changes for users, and any decision the diff cannot explain. Link the issue and include a reproduction or measurements when relevant. Put any AI disclosure after the description.
+Follow the PR template. In up to three sentences, explain the problem, what changes for users, and any decision the diff cannot explain. Link the issue and include a reproduction or measurements when relevant. Put any AI disclosure after the description.
 
 The `🔍 Change` job uses the changed paths to select CI jobs. For example, edits confined to Markdown under `docs/` skip the C++ test matrix. Check the results with `gh pr checks <PR>` or the GitHub **Checks** tab. If the required `🚦 Check` fails, open its log to find the failed or unexpectedly skipped job, then inspect that job's log.
 
-- If `🐍 Docstrings` reports a stale header, download the run's `pyfiction-docstrings` artifact, replace `bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp` with the generated file, and commit it.
+- If `🐍 Docstrings` reports a stale header, edit the source documentation if needed. Never edit `bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp` by hand. Replace it with the generated header from the run's `pyfiction-docstrings` artifact and commit it.
+- For C++ lint findings, open the `🚨 Clang-Tidy` job summary. On PRs from branches in this repository, the linter also updates a comment on the PR.
 - If a Codecov project or patch status reports a coverage drop, inspect the uncovered lines. A failure in a coverage *job* can also come from building the code, running tests, or uploading the report.
 
 Push fixes to the same branch and check CI again. When a draft is ready, mark it ready for review and request a maintainer review. After a changes-requested review, reply to the findings and re-request review.
+
+(selecting-python-tests)=
 
 ## Selecting Python Tests
 
