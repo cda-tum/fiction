@@ -13,6 +13,6 @@ Importing this package registers every command.
 
 from __future__ import annotations
 
-from . import general, io, logic, physical_design, simulation, technology, verification
+from mnt.fiction.cli.commands import general, io, logic, physical_design, simulation, technology, verification
 
 __all__ = ["general", "io", "logic", "physical_design", "simulation", "technology", "verification"]

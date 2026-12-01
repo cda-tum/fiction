@@ -13,9 +13,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from mnt.fiction.cli.commands.io._common import READ_SUFFIXES, _topology_argument, _type_argument, read_file
 from mnt.fiction.cli.registry import Category, command
-
-from ._common import READ_SUFFIXES, _topology_argument, _type_argument, read_file
 
 if TYPE_CHECKING:
     import argparse
