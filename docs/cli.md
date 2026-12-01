@@ -12,8 +12,8 @@ This guide covers the development shell. From a local checkout, `uv run fiction`
 Alternatively, install a {ref}`preview wheel for your platform <preview-wheels>` and start `fiction`.
 Type `help` at the prompt to list the commands:
 
-```console
-fiction> help
+```text
+help
 ```
 
 `python -m mnt.fiction.cli` starts the same shell in either development installation.

@@ -56,8 +56,8 @@ $ fiction
 
 From either installation, enter this command at the shell prompt in a writable directory to generate a 2-to-1 multiplexer:
 
-```console
-fiction> generate mux -b 1; ortho; cell; write_qca mux.qca
+```text
+generate mux -b 1; ortho; cell; write_qca mux.qca
 ```
 
 `ortho` places and routes the logic network. `cell` maps its gates to QCA cells, and `write_qca` writes
