@@ -18,9 +18,10 @@ include(FetchContent)
 # `--check` to verify them without writing.
 #
 # Each `*_URL` and `*_SHA256` default is guarded by `if(NOT DEFINED ...)` so a
-# caller can point the build at an internal mirror with `-D<DEP>_URL=...`. A
-# plain `set()` would shadow the `-D` value; a `CACHE` entry would go stale when
-# the version changes.
+# caller can point the build at an internal mirror with `-D<DEP>_URL=...`.
+# If the archive differs, pass its hash with `-D<DEP>_SHA256=...`.
+# A plain `set()` would shadow the `-D` value; a `CACHE` entry would go stale
+# when the version changes.
 #
 # None of these declarations uses `FIND_PACKAGE_ARGS`. vendors/CMakeLists.txt
 # reads `<dep>_SOURCE_DIR` and the target names that FetchContent creates, so a

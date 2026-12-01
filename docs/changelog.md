@@ -184,6 +184,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Build system:
 
   - Source builds fetch nlohmann/json from its Git tag archive to avoid expired download links.
+    If `JSON_URL` points to a different archive, set `JSON_SHA256` to its hash.
 
 - Data structures:
 
