@@ -13,7 +13,7 @@ from __future__ import annotations
 import importlib
 import os
 import shutil
-import subprocess  # ruff: ignore[suspicious-subprocess-import] -- runs the lazy-loading check in a fresh interpreter
+import subprocess
 import sys
 from fnmatch import fnmatchcase
 
