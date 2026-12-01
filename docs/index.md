@@ -7,7 +7,7 @@ placement, routing, clocking, and verification.
 
 ## Get started
 
-- {ref}`Try the CLI <cli-pip>` to generate a multiplexer and export its QCA layout using a development wheel.
+- {ref}`Run the released CLI <cli-docker>` with Docker, or {ref}`try the development shell <cli-pip>` to export a first QCA layout.
 - {ref}`Use the Python bindings <python-bindings>` to work with layouts in scripts and notebooks.
 - {ref}`Link the C++ library <header-only>` to use _fiction_ in a CMake project.
 

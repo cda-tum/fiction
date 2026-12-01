@@ -35,7 +35,7 @@ as well as [Python bindings](https://fiction.readthedocs.io/en/latest/getting_st
 that provide data types and algorithms for recurring tasks, e.g., logic network and layout types on different
 abstraction levels, clocking schemes, gate libraries, design automation algorithms, etc. Additionally, _fiction_ comes
 with an ABC-like
-[CLI tool](https://fiction.readthedocs.io/en/latest/getting_started.html#cli-pip)
+[CLI tool](https://fiction.readthedocs.io/en/latest/cli.html)
 that allows quick access to its core functionality.
 
 <p align="center">
@@ -51,41 +51,42 @@ creating an [issue on GitHub](https://github.com/cda-tum/fiction/issues).
 
 To help you get started with _fiction_, pick the interface that best fits your use case:
 
-| Goal                                  | Recommended Path       | Section                                        |
-| ------------------------------------- | ---------------------- | ---------------------------------------------- |
-| Try the development CLI               | 🐍 Development wheel   | [CLI (pip)](#-cli-pip)                         |
-| Run the CLI without installing Python | 🐳 Docker CLI image    | [CLI (Docker)](#-cli-docker)                   |
-| Develop the C++ library               | 💻 Native build        | [Building from source](#-building-from-source) |
-| Integrate into a C++ project          | 📚 Header-only library | [C++ Library](#-c-library)                     |
-| Use Python scripts and notebooks      | 🐍 Python bindings     | [Python Bindings](#-python-bindings)           |
+| Goal                                    | Recommended Path             | Section                                        |
+| --------------------------------------- | ---------------------------- | ---------------------------------------------- |
+| Run the CLI without installing Python   | 🐳 Docker CLI image          | [CLI (Docker)](#-cli-docker)                   |
+| Use Python scripts and notebooks        | 🐍 PyPI package              | [Python Bindings](#-python-bindings)           |
+| Try the CLI from the development branch | 🐍 Checkout or preview wheel | [Development CLI](#-development-cli)           |
+| Develop the C++ library                 | 💻 Native build              | [Building from source](#-building-from-source) |
+| Integrate into a C++ project            | 📚 Header-only library       | [C++ Library](#-c-library)                     |
 
 For a
 full [getting started guide](https://fiction.readthedocs.io/en/latest/getting_started.html), [CLI command list](https://fiction.readthedocs.io/en/latest/cli.html),
 or API reference, see the [documentation](https://fiction.readthedocs.io/en/latest/index.html).
 
-### 🐍 CLI (pip)
-
-The development branch includes a Python shell. Use a
-[wheel for your platform](https://fiction.readthedocs.io/en/latest/getting_started.html#cli-pip) to follow this example.
-Version 0.8.0 uses a separate C++ shell available through [Docker](#-cli-docker).
-After installing the wheel, run this command in a writable directory:
-
-```bash
-fiction -c "generate mux -b 1; ortho; cell; write_qca mux.qca"
-```
-
-This generates a 2-to-1 multiplexer, places and routes it, and writes the QCA cell layout to `mux.qca`.
-Start `fiction` and type `help` to explore the commands interactively.
-
 ### 🐳 CLI (Docker)
 
-Choose a [release tag](https://hub.docker.com/r/mawalter/fiction/tags) to run its CLI. For example, to start the 0.8.0 C++ shell:
+Choose a [release tag](https://hub.docker.com/r/mawalter/fiction/tags) to run its CLI. For example:
 
 ```bash
 docker run --rm -it mawalter/fiction:v0.8.0
 ```
 
-For the Python shell, [build the development image](https://fiction.readthedocs.io/en/latest/getting_started.html#cli-docker).
+Type `help` inside the shell to list the commands in that release.
+
+<a id="-cli-pip"></a>
+
+### 🐍 Development CLI
+
+From a clone with [the build prerequisites](https://fiction.readthedocs.io/en/latest/cli.html#installation),
+run `uv run fiction` to start the development shell. To try it without compiling C++, install a
+[preview wheel](https://fiction.readthedocs.io/en/latest/getting_started.html#preview-wheels) and run `fiction`.
+Enter this command at the shell prompt to generate a 2-to-1 multiplexer and export its layout for QCADesigner:
+
+```text
+generate mux -b 1; ortho; cell; write_qca mux.qca
+```
+
+The output is `mux.qca` in the current directory.
 
 ### 💻 Building from source
 
@@ -133,18 +134,14 @@ Then include what you need:
 
 Ideal for notebooks, exploratory scripts, and integration with Python tooling.
 
-Install the released bindings from PyPI:
+Install the released bindings from PyPI and check that Python can load the native library:
 
 ```bash
 python -m pip install mnt.pyfiction
+python -c "from mnt import pyfiction; print(pyfiction.__version__)"
 ```
 
-```python
-from mnt import pyfiction
-```
-
-For example, version 0.8.0 exports `cartesian_layout` from `mnt.pyfiction`.
-With the [development wheel](#-cli-pip), import it from `mnt.pyfiction.layouts`.
+The [published package guide](https://pypi.org/project/mnt.pyfiction/#description) covers the release.
 
 ---
 

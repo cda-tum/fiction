@@ -8,18 +8,17 @@ Every command also accepts `-h` for its full list of options.
 
 ## Installation
 
-Install the {ref}`development wheel for your platform <cli-pip>` to follow this guide. Start the shell and type
-`help` to list the commands:
+This guide covers the development shell. From a local checkout, `uv run fiction` builds and starts it.
+Alternatively, install a {ref}`preview wheel for your platform <preview-wheels>` and start `fiction`.
+Type `help` at the prompt to list the commands:
 
 ```console
-$ fiction
 fiction> help
 ```
 
 `python -m mnt.fiction.cli` starts the same shell. The `mnt.pyfiction` distribution contains both the
 bindings and the `mnt.fiction.cli` module; the executable is named `fiction`.
 
-From a local checkout, `uv run fiction` builds and installs the project as needed, then starts the shell.
 After installation, `uv run --no-sync fiction` reuses the environment. To build and run an isolated copy,
 use `uvx --from . fiction`. To run a wheel you already built, use
 `uvx --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction`.
@@ -27,7 +26,7 @@ Source builds require the {ref}`C++ build tools <cli-source>` and the Z3 develop
 Set `Z3_ROOT` to the Z3 installation directory if CMake cannot find them.
 The `--from` option selects the package that provides the `fiction` executable, as described in
 [uv's tool documentation](https://docs.astral.sh/uv/guides/tools/#commands-with-different-package-names).
-The {ref}`Docker image built from the development branch <cli-docker>` starts the same shell.
+The {ref}`Docker image built from the development branch <development-docker>` starts the same shell.
 
 ## The shell
 

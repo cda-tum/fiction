@@ -2,19 +2,40 @@
 
 ## Quick Start
 
-Use the {ref}`CLI <cli-pip>` to design a circuit interactively or the {ref}`Python bindings <python-bindings>` to
-run the same algorithms in a script or notebook. For C++ projects, {ref}`link the header-only library <header-only>`
-or {ref}`build the test suite from source <cli-source>`.
-
-The examples on this page use the Python shell and submodules from the development branch.
-For the API and C++ shell shipped with version 0.8.0, see the
-[0.8.0 getting started guide](https://github.com/cda-tum/fiction/blob/v0.8.0/README.md#-getting-started).
+To try a release, run the {ref}`Docker CLI <cli-docker>` or install the Python bindings with
+`python -m pip install mnt.pyfiction`. The [published package guide](https://pypi.org/project/mnt.pyfiction/#description)
+describes the release. The examples below use the {ref}`development shell <cli-pip>` and
+{ref}`Python API <python-bindings>`. For C++ projects, {ref}`link the header-only library <header-only>`
+or {ref}`build the tests from source <cli-source>`.
 
 <span id="cli"></span>
 
+(cli-docker)=
+
+## CLI (Docker)
+
+Select a release tag on [Docker Hub](https://hub.docker.com/r/mawalter/fiction/tags). For example:
+
+```console
+$ docker run --rm -it mawalter/fiction:v0.8.0
+```
+
+Type `help` at the prompt to list the commands in that release.
+
 (cli-pip)=
 
-## CLI (pip)
+## Development CLI
+
+From a clone with [uv](https://docs.astral.sh/uv/), the {ref}`C++ build tools <cli-source>`, and Z3 development
+headers and library, start the shell with:
+
+```console
+$ uv run fiction
+```
+
+(preview-wheels)=
+
+### Preview wheels
 
 To run the development shell without compiling C++, download the `cibw-wheels-<runner>` artifact for your
 operating system and processor from a [main CI run](https://github.com/cda-tum/fiction/actions/workflows/ci.yml?query=branch%3Amain)
@@ -22,35 +43,29 @@ with a successful **Packaging** job. Sign in to GitHub, find **Artifacts** at th
 and download and extract the archive. CI builds for Linux and Windows on x86-64 and ARM64, and for macOS on ARM64.
 Choose `cp311-abi3` for ordinary CPython 3.11–3.15, or `cp315-abi3t` for free-threaded CPython 3.15.
 On Windows ARM64, select `windows-11-arm` and use native ARM64 Python. If the artifact has expired or your
-platform has no wheel, {ref}`build the Docker image <cli-docker>` or follow the source build instructions in {doc}`cli`.
+platform has no wheel, build from a checkout or use the {ref}`development Docker image <development-docker>`.
 
 In your Python environment, replace the path below with the extracted wheel's filename.
 
 ```console
 $ python -m pip install path/to/mnt_pyfiction-<version>-<tags>.whl
-$ fiction --help
+$ fiction
 ```
 
-Run this command in a writable directory to generate a 2-to-1 multiplexer and export its layout:
+### Export a first layout
+
+From either installation, enter this command at the shell prompt in a writable directory to generate a 2-to-1 multiplexer:
 
 ```console
-$ fiction -c "generate mux -b 1; ortho; cell; write_qca mux.qca"
+fiction> generate mux -b 1; ortho; cell; write_qca mux.qca
 ```
 
 `ortho` places and routes the logic network. `cell` maps its gates to QCA cells, and `write_qca` writes
-`mux.qca` in the current directory for use with QCADesigner. For an interactive session, start `fiction`
-and type `help`. See {ref}`cli` for commands and scripting.
+`mux.qca` in the current directory for use with QCADesigner. See {ref}`cli` for commands and scripting.
 
-(cli-docker)=
+(development-docker)=
 
-## CLI (Docker)
-
-To run a released CLI without installing Python, select its version tag on
-[Docker Hub](https://hub.docker.com/r/mawalter/fiction/tags). For the 0.8.0 C++ shell, run:
-
-```console
-$ docker run --rm -it mawalter/fiction:v0.8.0
-```
+### Build the development image
 
 For the Python shell described on this page, build the image from the root of a clone of the development branch:
 
@@ -145,7 +160,7 @@ Use `debug` in place of `dev` or `tests-slim`, and `sanitizers` in place of `dev
 If you used `dev-full` or `tests-full`, configure `debug` with `-DFICTION_Z3=ON -DFICTION_ALGLIB=ON` for
 solver-enabled tests. Use `experiments` to build experiment executables.
 
-Use {ref}`CLI (pip) <cli-pip>` to install the `fiction` shell from the Python package.
+See {ref}`cli-pip` to run the `fiction` shell from a checkout or preview wheel.
 
 (header-only)=
 
@@ -195,14 +210,12 @@ level: its subdirectories map straight to `fiction::fcn`, `fiction::qca`,
 
 ## Python Bindings
 
-The {ref}`development wheel <cli-pip>` installs both the shell and the Python bindings.
+The {ref}`development installation <cli-pip>` provides both the shell and the Python bindings.
 Import the layout type from its submodule:
 
 ```python
 from mnt.pyfiction.layouts import cartesian_layout
 ```
-
-If you installed `mnt.pyfiction==0.8.0` from PyPI, use `from mnt.pyfiction import cartesian_layout` instead.
 
 The Python synopsis is modeled after the C++ API to make it feel as familiar as possible. However, all available Python
 bindings are additionally documented together with the C++ code on this site to make it easier to get started. For each

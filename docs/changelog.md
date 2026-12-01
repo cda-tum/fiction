@@ -98,7 +98,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Documentation:
 
-  - The getting started guide explains how to install the development shell and export a first QCA layout.
+  - The {doc}`project overview <about>` and {doc}`getting started guide <getting_started>` introduce the design flow and
+    installation options. See {doc}`support` to report a problem and {doc}`contributing` to make a change.
 
 - I/O:
 
