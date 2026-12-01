@@ -1,6 +1,6 @@
-name: 🐛 Bug report
-description: Something is not working correctly.
-title: "🐛 <title>"
+name: 🐛 Bug Report
+description: Report a problem or unexpected behavior
+title: "🐛 <brief description of the issue>"
 labels: ["bug"]
 assignees:
   - marcelwa
@@ -8,58 +8,47 @@ body:
   - type: markdown
     attributes:
       value: >-
-        **Thank you for wanting to report a bug for this project!**
+        **Thanks for taking the time to report an issue!**
 
-        ⚠
-        Verify first that your issue is not [already reported on GitHub](https://github.com/cda-tum/fiction/search?q=is%3Aissue&type=issues).
+        ⚠ Before submitting:
+        1. Search [existing issues](https://github.com/cda-tum/fiction/search?q=is%3Aissue&type=issues) to avoid duplicates
+        2. For questions or discussions, please use our [discussions forum](https://github.com/cda-tum/fiction/discussions)
 
-        If you are having general questions, please consider [starting a discussion](https://github.com/cda-tum/fiction/discussions).
-  - type: markdown
-    attributes:
-      value: >-
-        **Environment**
-  - type: input
-    attributes:
-      label: fiction version
-      placeholder: For example, fiction===0.4.0
-    validations:
-      required: true
-  - type: input
-    attributes:
-      label: OS
-      placeholder: For example, Ubuntu 26.04, macOS Big Sur, Windows etc.
-    validations:
-      required: true
-  - type: input
-    attributes:
-      label: Python version
-      placeholder: For example, Python 3.15
-  - type: input
-    attributes:
-      label: C++ compiler
-      placeholder: For example, gcc-10
   - type: textarea
     attributes:
-      label: Additional environment information
-      description: Feel free to add more information about your environment here.
-  - type: textarea
-    attributes:
-      label: Description
-      description: A clear and concise description of what the bug is.
-    validations:
-      required: true
-  - type: textarea
-    attributes:
-      label: Expected behavior
-      description: A clear and concise description of what you expected to happen.
-  - type: textarea
-    attributes:
-      label: How to Reproduce
-      description: Please provide steps to reproduce this bug.
+      label: System and Environment Information
+      description: Provide details about your environment.
       placeholder: |
-        1. Does the bug occur in the CLI, the library, an experiment, or a test?
-        2. When inputting the following file, ...
-        3. When executing the following code/command, ...
-        4. The error ... occurs.
+        - Operating system and version:
+        - fiction version:
+        - Interface (CLI, C++ library, Python bindings, or experiment):
+        - Language versions (e.g., C++, Python, ...):
+        - Compiler or build tool versions (e.g., Clang, GCC, MSVC, ...):
+        - Any relevant dependencies and their versions:
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Bug Description
+      description: Provide a clear and detailed explanation of the issue you are experiencing.
+      placeholder: |
+        What happened?
+        What did you expect to happen instead?
+        Include any error messages or unexpected behavior you observed.
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Steps to Reproduce
+      description: Provide specific steps to reproduce this issue.
+      placeholder: |
+        1. Set up environment with '...'
+        2. Configure workflow using '...'
+        3. Execute command '...'
+        4. Observe error/issue: '...'
+
+        Include any relevant code snippets, workflow configurations, or input files that help demonstrate the problem.
     validations:
       required: true
