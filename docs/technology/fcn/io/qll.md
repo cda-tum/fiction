@@ -7,6 +7,7 @@ each regular cell's type supplies its clock phase. QCA layouts use the phase ass
 
 For ToPoliNano and MagCAD, the writer exports iNML magnets and named input and output pins.
 Place iNML input pins on the left border and output pins on the right border before exporting.
+If a pin is on the wrong border or in the interior, the writer raises `std::invalid_argument` in C++ or `ValueError` in Python.
 
 ::::{tab-set}
 :sync-group: language

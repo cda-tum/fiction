@@ -93,12 +93,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     must outlive the scheme.
   - **Breaking:** Layouts use signed coordinates and `get_extent()` returns width, height, and
     layer counts. Pass the arrangement at construction for shifted Cartesian and hexagonal layouts.
-  - **Breaking:** Use technology-specific QCA, molQCA, and iNML layouts. QCA and iNML assign clock
+  - **Breaking:** Use technology-specific QCA, molQCA, and iNML layouts. All three support
+    {doc}`QLL export <technology/fcn/io/qll>`. QCA and iNML assign clock
     zones by tile, and gate-library application returns the target technology's layout type.
-
-- Documentation:
-
-  - The QCA, molQCA, and iNML export guides now link to the shared QLL writer.
 
 - I/O:
 
