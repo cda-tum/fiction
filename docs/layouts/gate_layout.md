@@ -60,9 +60,12 @@ assert lyt.source(port) == a
 Use `find_object(tile)` to look up an object's ID and `get_tile(id)` for the reverse lookup.
 Moving an object to a free tile preserves its ID and connections. Removing it invalidates
 its ID and disconnects its destinations. Each destination keeps its input port numbers.
+Placing an object on a tile that another object occupies raises `std::invalid_argument` in C++
+or `ValueError` in Python.
 
 An input port identifies a destination object and the argument it receives. For example,
 `connect(a, {wire, 0})` in C++ replaces the source of the wire's first input with `a`.
+An input index outside the object's arity raises `std::out_of_range` in C++ or `IndexError` in Python.
 To trace connections in the other direction, use `foreach_sink` in C++ or `sinks` in Python.
 If one gate receives the same signal at two ports, both are sinks of the source and count toward the source's fanout. Sink order is unspecified.
 
@@ -73,11 +76,13 @@ check placement and clocking. To use the circuit with a logic-network algorithm,
 primary input order and rejects missing inputs and cycles in an output's dependency cone.
 
 A default layout uses the four-phase OPEN scheme. A {doc}`synchronization delay <clocking_state>` extends
-the Hold phase of a clock zone. The circuit still represents combinational logic. Replacing the scheme
+the Hold phase of a clock zone and changes which neighbors clocked traversal can reach.
+The circuit still represents combinational logic. Replacing the scheme
 preserves these delays, and assigning zero removes a synchronization element.
 
 A manual {doc}`obstruction <obstructions>` stays on its tile when an object moves away.
-Clearing it leaves any gate or wire on the tile in place. Use `is_wire` and `num_wires` for physical wires.
+Clearing it leaves any gate or wire in place, so an occupied tile still reports as obstructed.
+Use `is_wire` and `num_wires` for physical wires.
 The identity-function test `is_buf` also returns true for primary inputs and outputs.
 
 ### Try an edit on a copy
@@ -143,15 +148,18 @@ assert edited.get_synchronization_element((1, 1)) == 2
 ## Copy or traverse a layout
 
 A C++ copy, `clone()`, or a Python shallow or deep copy can be edited independently.
-Copies preserve the numeric IDs of corresponding objects. An ID carries no layout identity:
-`contains` can accept a foreign ID if its slot and generation match. Discard old IDs when
+Copies preserve the numeric IDs of corresponding objects. Use an ID with the layout that issued it
+or a copy that still contains the corresponding object. `contains` can accept an unrelated layout's
+ID if its slot and generation match. Discard old IDs when
 replacing the contents of a layout. After moving a whole C++ layout, use its IDs with the destination.
 
 C++ object and terminal visitors allow edits to coordinates, names, clocking, and obstructions.
-Collect IDs before creating or removing objects, reordering terminals, or replacing the whole layout.
+Their callbacks must not create or remove objects, reorder terminals, or replace the whole layout.
+For these edits, collect the IDs and wait until traversal finishes.
 A full `foreach_object` traversal scans one bitmap word per 64 retained slots and visits every live object.
-For $H$ retained slots and $L$ live objects, traversal takes $O(\lceil H/64\rceil + L)$ time,
-excluding the callback.
+For $H$ allocated object slots and $L$ live objects, traversal takes $O(\lceil H/64\rceil + L)$ time
+and constant auxiliary space, excluding the callback. Removing objects leaves their slots available
+for reuse, so a layout can have far fewer live objects than allocated slots.
 
 In `foreach_fanin`, keep the destination object and all of its input connections.
 In `foreach_sink` and `foreach_fanout`, keep the source object and all of its sink connections.
