@@ -2,8 +2,21 @@
 
 ## Quick Start
 
-To try a release, run the {ref}`Docker CLI <cli-docker>` or install the Python bindings with
-`python -m pip install mnt.pyfiction`. The [published package guide](https://pypi.org/project/mnt.pyfiction/#description)
+_fiction_ is primarily developed as a C++20 library with Python bindings.
+The Python package is available on [PyPI](https://pypi.org/project/mnt.pyfiction/):
+
+```console
+$ python -m pip install mnt.pyfiction
+```
+
+Verify the installation:
+
+```console
+$ python -c "from mnt import pyfiction; print(pyfiction.__version__)"
+```
+
+This prints the _fiction_ library version.
+To try the released CLI, run the {ref}`Docker image <cli-docker>`. The [published package guide](https://pypi.org/project/mnt.pyfiction/#description)
 describes the release. The examples below use the {ref}`development shell <cli-pip>` and
 {ref}`Python API <python-bindings>`. For C++ projects, {ref}`link the header-only library <header-only>`
 or {ref}`build the tests from source <cli-source>`.

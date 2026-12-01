@@ -5,7 +5,12 @@ and a command-line interface for Field-coupled Nanocomputing design automation.
 Design and inspect QCA, SiDB, and iNML layouts with algorithms for logic synthesis,
 placement, routing, clocking, and verification.
 
-## Get started
+(get-started)=
+
+## Start with your task
+
+Install the [Python package](https://pypi.org/project/mnt.pyfiction/) or follow the
+{ref}`source-build instructions <cli-source>`. Then choose a starting point:
 
 - {ref}`Run the released CLI <cli-docker>` with Docker, or {ref}`try the development shell <cli-pip>` to export a first QCA layout.
 - {ref}`Use the Python bindings <python-bindings>` to work with layouts in scripts and notebooks.
@@ -19,6 +24,9 @@ then explore {doc}`synthesis <synthesis/synthesis>`,
 {doc}`verification <verification/verification>`.
 The {doc}`technology reference <technology/technology>` covers FCN, QCA, iNML, and SiDB.
 API pages provide C++ and Python tabs where both interfaces exist.
+
+Source code is available on [GitHub](https://github.com/cda-tum/fiction).
+For installation options, platform requirements, and development setup, see {doc}`getting_started`.
 
 ```{toctree}
 :hidden:

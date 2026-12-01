@@ -738,7 +738,7 @@ Cliché or not, "stranger than fiction" expresses exactly how I feel about the t
 
 - Fixed a bug in the z-dimension when determining the aspect ratio for cell-level layouts
 - Fixed an issue in the TTS calculation caused by the automatic base detection being activated
-- Fixed links in the README due to the migration of the `mqt-core` repository to a new namespace
+- Fixed links in the README after the linked repository moved
 - Exclude `ClusterComplete` from simulation engine selection when ALGBLIB is disabled
 - Fixed inconsistencies and various bugs in SiDB simulation/analysis
 - Fixed LT, LE, GT, and LE gate handling in the gate-level-layout and the corresponding read and write functions

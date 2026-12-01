@@ -44,24 +44,25 @@ that allows quick access to its core functionality.
   </a>
 </p>
 
-If you have any questions, feel free to contact us via [nanotech.cda@xcit.tum.de](mailto:nanotech.cda@xcit.tum.de) or by
-creating an [issue on GitHub](https://github.com/cda-tum/fiction/issues).
+<a id="-getting-started"></a>
 
-## 🚀 Getting Started
+## Start with your task
 
-To help you get started with _fiction_, pick the interface that best fits your use case:
+Install [mnt.pyfiction](https://pypi.org/project/mnt.pyfiction/) in a virtual environment to use the released Python bindings.
+For other installation options, follow the
+[source-build instructions](https://fiction.readthedocs.io/en/latest/getting_started.html#cli-source).
+Then choose a starting point:
 
-| Goal                                    | Recommended Path             | Section                                        |
-| --------------------------------------- | ---------------------------- | ---------------------------------------------- |
-| Run the CLI without installing Python   | 🐳 Docker CLI image          | [CLI (Docker)](#-cli-docker)                   |
-| Use Python scripts and notebooks        | 🐍 PyPI package              | [Python Bindings](#-python-bindings)           |
-| Try the CLI from the development branch | 🐍 Checkout or preview wheel | [Development CLI](#-development-cli)           |
-| Develop the C++ library                 | 💻 Native build              | [Building from source](#-building-from-source) |
-| Integrate into a C++ project            | 📚 Header-only library       | [C++ Library](#-c-library)                     |
+| Task                                 | Start here                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------ |
+| **Run the released CLI**             | Start the [Docker CLI](#-cli-docker).                                          |
+| **Use Python scripts and notebooks** | Install the [Python bindings](#-python-bindings).                              |
+| **Export a first layout**            | Use the [development CLI](#-development-cli) from a checkout or preview wheel. |
+| **Develop the C++ library**          | [Build and run the tests](#-building-from-source).                             |
+| **Integrate into a C++ project**     | Link the [header-only library](#-c-library).                                   |
 
-For a
-full [getting started guide](https://fiction.readthedocs.io/en/latest/getting_started.html), [CLI command list](https://fiction.readthedocs.io/en/latest/cli.html),
-or API reference, see the [documentation](https://fiction.readthedocs.io/en/latest/index.html).
+See the [command-line guide](https://fiction.readthedocs.io/en/latest/cli.html)
+for installation paths and command options.
 
 ### 🐳 CLI (Docker)
 
@@ -109,6 +110,12 @@ ctest --preset debug
 
 On Windows with MSVC, run these commands in a Visual Studio developer shell.
 
+See the
+[contribution guide](https://fiction.readthedocs.io/en/latest/contributing.html)
+for development setup and checks. For questions and suggestions, open a
+[discussion](https://github.com/cda-tum/fiction/discussions) or an
+[issue](https://github.com/cda-tum/fiction/issues).
+
 ### 📚 C++ Library
 
 If you want to use _fiction_ as a dependency in your project, use its header-only library.
@@ -132,15 +139,19 @@ Then include what you need:
 
 ### 🐍 Python Bindings
 
-Ideal for notebooks, exploratory scripts, and integration with Python tooling.
-
-Install the released bindings from PyPI and check that Python can load the native library:
+Install the released bindings from PyPI:
 
 ```bash
 python -m pip install mnt.pyfiction
+```
+
+Verify the installation:
+
+```bash
 python -c "from mnt import pyfiction; print(pyfiction.__version__)"
 ```
 
+This prints the _fiction_ library version.
 The [published package guide](https://pypi.org/project/mnt.pyfiction/#description) covers the release.
 
 ---
@@ -350,9 +361,15 @@ Additionally, the [benchmarks](https://github.com/cda-tum/fiction/tree/main/benc
 descriptions of frequently used benchmark sets in Verilog format (`.v`) provided
 by [MNT Bench](https://www.cda.cit.tum.de/mntbench/).
 
-## 📜 Reference
+<a id="-reference"></a>
 
-Since _fiction_ is academic software, we would be thankful if you referred to it by citing the following publications:
+## Cite This
+
+Please cite the work that best fits your use case.
+
+### _fiction_ (the tool)
+
+When citing the software itself or results produced with it, cite the _fiction_ paper:
 
 ```bibtex
 @misc{fiction,
@@ -366,7 +383,9 @@ Since _fiction_ is academic software, we would be thankful if you referred to it
 }
 ```
 
-and
+### The Munich Nanotech Toolkit (the project)
+
+When discussing the overall MNT project or its ecosystem, cite the MNT paper:
 
 ```bibtex
 @inproceedings{mnt,
@@ -388,11 +407,11 @@ Distinguished Professorship Program.
 
 <p align="center">
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/munich-quantum-toolkit/.github/refs/heads/main/docs/_static/logo-tum-dark.svg" width="28%">
-<img src="https://raw.githubusercontent.com/munich-quantum-toolkit/.github/refs/heads/main/docs/_static/logo-tum-light.svg" width="28%" alt="TUM Logo">
+<source media="(prefers-color-scheme: dark)" srcset="https://www.tum.de/typo3conf/ext/in2template/Resources/Public/Images/Backend/tum-logo.svg" width="28%">
+<img src="https://upload.wikimedia.org/wikipedia/commons/c/c8/Logo_of_the_Technical_University_of_Munich.svg" width="28%" alt="TUM Logo">
 </picture>
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <!-- Non-breaking spaces for spacing -->
 <picture>
-<img src="https://raw.githubusercontent.com/munich-quantum-toolkit/.github/refs/heads/main/docs/_static/logo-bavaria.svg" width="16%" alt="Coat of Arms of Bavaria">
+<img src="https://www.bayern.de/wp-content/uploads/2021/09/Grosses-Staatswappen_klein_rgb.png" width="16%" alt="Coat of Arms of Bavaria">
 </picture>
 </p>
