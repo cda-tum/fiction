@@ -10,6 +10,6 @@
 
 from __future__ import annotations
 
-from . import check, equiv
+from mnt.fiction.cli.commands.verification import check, equiv
 
 __all__ = ["check", "equiv"]

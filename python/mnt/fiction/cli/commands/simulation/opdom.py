@@ -39,7 +39,13 @@ if TYPE_CHECKING:
     from mnt.fiction.cli.parsing import Parser
     from mnt.fiction.cli.registry import Result
     from mnt.fiction.cli.session import Session
-from ._common import ENGINES, _active_sidb_layout, _engine_argument, _physical_arguments, _physical_options
+from mnt.fiction.cli.commands.simulation._common import (
+    ENGINES,
+    _active_sidb_layout,
+    _engine_argument,
+    _physical_arguments,
+    _physical_options,
+)
 
 SWEEPS = {
     "epsilon_r": sweep_parameter.EPSILON_R,

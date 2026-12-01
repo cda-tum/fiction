@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from mnt.fiction.cli.parsing import Parser
     from mnt.fiction.cli.registry import Result
     from mnt.fiction.cli.session import Session
-from ._common import _added, _seconds_to_ms
+from mnt.fiction.cli.commands.physical_design._common import _added, _seconds_to_ms
 
 
 def _gold_arguments(parser: Parser) -> None:

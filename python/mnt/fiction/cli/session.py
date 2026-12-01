@@ -38,19 +38,17 @@ from rich.progress import (
 from rich.table import Column
 from rich.text import Text
 
+from mnt.fiction.cli.errors import CommandError, HelpRequested
+from mnt.fiction.cli.parsing import tokenize
+from mnt.fiction.cli.registry import REGISTRY
+from mnt.fiction.cli.statistics import json_value
+from mnt.fiction.cli.stores import CellEntry, GateLayout, Network, Store, describe, element_name, one_line
 from mnt.pyfiction.networks import technology_network
 from mnt.pyfiction.synthesis import convert_network
 
-from .errors import CommandError, HelpRequested
-from .parsing import tokenize
-from .registry import REGISTRY
-from .statistics import json_value
-from .stores import CellEntry, GateLayout, Network, Store, describe, element_name, one_line
-
 if TYPE_CHECKING:
+    from mnt.fiction.cli.registry import Result
     from mnt.pyfiction.synthesis import dynamic_truth_table
-
-    from .registry import Result
 
 STYLES = {
     "result": "dim cyan",

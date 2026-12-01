@@ -14,7 +14,7 @@ from rich.console import Group as RenderGroup
 from rich.markup import escape
 from rich.table import Table
 
-from .topologies import DISPLAY_NAMES
+from mnt.fiction.cli.topologies import DISPLAY_NAMES
 
 GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Size", ("size x", "size y", "size z", "size area")),
