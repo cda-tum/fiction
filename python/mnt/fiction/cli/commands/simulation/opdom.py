@@ -39,7 +39,6 @@ def _opdom_arguments(parser: Parser) -> None:
     _opdom_arguments,
     inputs="Active SiDB layout; gate checks also use the active truth table.",
     example='read and.sqd; tt -e "(ab)"; opdom domain.csv',
-    progress=True,
 )
 def opdom(session: Session, args: argparse.Namespace) -> Result:
     """Preview the operational domain of the active SiDB gate and optionally save CSV or plots.

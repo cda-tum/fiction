@@ -98,8 +98,7 @@ def _run(session: CommandOutput, args: argparse.Namespace) -> dict[str, object] 
     """
     existing_file(args.input, (".sqd",))
     layout = read_sqd_layout(str(args.input), args.input.stem)
-    with session.progress("opdom"):
-        return run_domain(layout, session, args)
+    return run_domain(layout, session, args)
 
 
 if __name__ == "__main__":

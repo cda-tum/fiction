@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import base64
 import builtins
 import importlib
 import json
@@ -18,6 +19,7 @@ import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] -- installed CLI tests use argument lists
 import sys
 import sysconfig
+import zlib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -26,6 +28,7 @@ from rich.console import Console
 from rich.text import Text
 
 from mnt.fiction.cli.opdom import run_domain
+from mnt.fiction.cli.opdom_graphics import bitmap_sequence, graphics_protocol
 from mnt.fiction.cli.registry import REGISTRY
 from mnt.fiction.cli.stores import CellEntry
 from mnt.pyfiction.sidb import lattice_site, sidb_dot_tag, sidb_layout
@@ -83,7 +86,7 @@ def test_opdom_entry_point_csv(
     assert result["num_simulator_invocations"] > 0
     output = capsys.readouterr().out
     assert "3/4 sampled points operational (75.0%)" in output
-    assert output.index("5.1 | ##") < output.index("5 | #.") < output.index("3/4 sampled")
+    assert output.index("5.1 | ####") < output.index("5 | ##..") < output.index("3/4 sampled")
     assert ("wrote" in output) is not quiet
 
 
@@ -110,8 +113,8 @@ def test_preview_without_export(
     standalone = capsys.readouterr().out
     xor_gate.ok("opdom " + " ".join(SMALL_SWEEP))
     for output in (standalone, xor_gate.output):
-        assert "5.1 | ##" in output
-        assert "5 | #." in output
+        assert "5.1 | ####" in output
+        assert "5 | ##.." in output
         assert "epsilon_r (5.6 to 5.7)" in output
         assert "3/4 sampled points operational (75.0%)" in output
     assert set(tmp_path.iterdir()) == before
@@ -137,34 +140,100 @@ def test_terminal_preview_uses_block_cells(xor_gate: Shell, color_system: Litera
     assert (positive_style.color is not None) == (color_system is not None)
 
 
+def test_bitmap_transports_preserve_pixel_positions() -> None:
+    """Decode Kitty RGB and check SIXEL's bit planes across the six-row boundary."""
+    palette = (bytes.fromhex("202124"), bytes.fromhex("bfbfbf"), bytes.fromhex("a78bfa"))
+    rows = [bytes([2, 1])] * 6 + [bytes([0, 2])]
+    kitty = bitmap_sequence(rows, palette, "kitty")
+    header, encoded = kitty.removeprefix("\x1b_G").removesuffix("\x1b\\").split(";")
+    assert "s=2,v=7" in header
+    assert zlib.decompress(base64.b64decode(encoded)) == b"".join(palette[p] for row in rows for p in row)
+    sixel = bitmap_sequence(rows, palette, "sixel")
+    assert '"1;1;2;7' in sixel
+    assert sixel.endswith("#1?~$#2~?$-#0@?$#2?@$\x1b\\")
+
+
+@pytest.mark.parametrize(
+    ("term", "expected"), [("xterm-kitty", "kitty"), ("xterm-ghostty", "kitty"), ("xterm-256color", "text")]
+)
+def test_bitmap_detection_honors_the_output_stream(
+    xor_gate: Shell,
+    monkeypatch: pytest.MonkeyPatch,
+    term: str,
+    expected: str,
+) -> None:
+    """Terminal identity alone cannot send bitmap escapes to a pipe or multiplexer."""
+    for name in ("TERM_PROGRAM", "TMUX", "STY", "KONSOLE_VERSION"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("TERM", term)
+    console = Console(file=xor_gate.buffer, force_terminal=True, no_color=False)
+    assert graphics_protocol(console, "kitty") == "text"
+    monkeypatch.setattr(xor_gate.buffer, "isatty", lambda: True)
+    assert graphics_protocol(console, "auto") == expected
+    monkeypatch.setenv("TMUX", "session")
+    assert graphics_protocol(console, "auto") == "text"
+
+
+def test_inline_bitmap_matches_rectangular_sweep(xor_gate: Shell, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Different axis steps and a wide terminal still produce square device pixels at the sweep aspect."""
+    for name in ("STY", "TMUX"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("TERM", "xterm-kitty")
+    monkeypatch.setattr(xor_gate.buffer, "isatty", lambda: True)
+    xor_gate.session.console = Console(file=xor_gate.buffer, width=80, height=13, force_terminal=True, no_color=False)
+    xor_gate.session.quiet = True
+    # Both axes have two points, but the swept x interval is twice as wide as y.
+    xor_gate.ok("opdom --x-min 5.6 --x-max 5.8 --x-step .2 --y-min 5 --y-max 5.1 --y-step .1")
+    packet = xor_gate.stdout.split("\x1b_G", 1)[1].split("\x1b\\", 1)[0]
+    header, encoded = packet.split(";")
+    assert "s=128,v=64" in header
+    pixels = zlib.decompress(base64.b64decode(encoded))
+    positive = bytes.fromhex("a78bfa")
+    negative = bytes.fromhex("bfbfbf")
+    assert pixels == (positive * 64 + negative * 64) * 64
+
+
 def test_sparse_sketch_preview(xor_gate: Shell) -> None:
     """Unsampled locations and filter-only positives have distinct labels."""
     xor_gate.ok("opdom --sketch -r 1 " + " ".join(SMALL_SWEEP))
     assert "Operational domain sketch" in xor_gate.stdout
-    assert sum(line.split("| ")[1].count("?") for line in xor_gate.stdout.splitlines() if "| " in line) == 3
+    assert sum(line.split("| ")[1].count("??") for line in xor_gate.stdout.splitlines() if "| " in line) == 3
     assert "? unsampled" in xor_gate.stdout
     assert "sampled points potentially operational" in xor_gate.stdout
     assert "1/4 grid points sampled" in xor_gate.stdout
 
 
-def test_preview_projects_conflicting_z_samples(xor_gate: Shell) -> None:
-    """A change along z stays visible in the projected cell."""
+def test_preview_shows_one_z_slice(xor_gate: Shell) -> None:
+    """The lower central z plane of an even sweep has the same map as a 2D sweep at that value."""
     xor_gate.ok("opdom -z mu_minus --z-min -0.32 --z-max -0.31 --z-step 0.01 " + " ".join(SMALL_SWEEP))
-    assert "XY projection over mu_minus [eV], -0.32 to -0.31" in xor_gate.stdout
-    assert "5.1 | ++" in xor_gate.stdout
-    assert "5 | ++" in xor_gate.stdout
-    assert "+ mixed" in xor_gate.stdout
+    assert "mu_minus [eV] = -0.32" in xor_gate.stdout
+    assert "5.1 | ####" in xor_gate.stdout
+    assert "5 | ##.." in xor_gate.stdout
     assert "4/8 sampled points operational" in xor_gate.stdout
 
 
-def test_preview_bins_at_terminal_resolution(xor_gate: Shell) -> None:
-    """A short terminal merges rows while retaining both classifications and physical bounds."""
-    xor_gate.session.console.height = 10
-    xor_gate.ok("opdom -x lambda_tf -y epsilon_r --x-min 5 --x-max 5.19 --y-min 5.6 --y-max 5.79")
-    assert "5.6..5.7 | +#" in xor_gate.stdout
-    assert "lambda_tf [nm] (5 to 5.1)" in xor_gate.stdout
-    assert "+ mixed" in xor_gate.stdout
-    assert "3/4 sampled points operational" in xor_gate.stdout
+def test_preview_fits_square_sweep(xor_gate: Shell) -> None:
+    """A short terminal scales both axes together even when their sample counts differ."""
+    xor_gate.session.console.height = 15
+    xor_gate.ok("opdom --x-min 5 --x-max 6 --x-step .05 --y-min 5 --y-max 6 --y-step .1")
+    rows = [line.partition("| ")[2] for line in xor_gate.stdout.splitlines() if "| " in line]
+    assert len(rows) < 11
+    assert len(rows[0]) == 2 * len(rows)
+    assert "+" not in xor_gate.stdout
+
+
+def test_export_progress_follows_domain(xor_gate: Shell, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each export identifies its own work after computation and before its receipt."""
+    pytest.importorskip("matplotlib")
+    monkeypatch.setenv("TERM", "xterm-256color")
+    xor_gate.session.console = Console(file=xor_gate.buffer, width=120, force_terminal=True, color_system=None)
+    csv, png = tmp_path / "domain.csv", tmp_path / "domain.png"
+    xor_gate.ok(f'opdom "{csv}" --plot "{png}" ' + " ".join(SMALL_SWEEP))
+    output = xor_gate.stdout
+    assert output.index("Computing domain") < output.index("sampled points operational")
+    assert output.index("sampled points operational") < output.index("Writing CSV")
+    assert output.index("Writing CSV") < output.index(f"wrote {csv}")
+    assert output.index("Writing PNG") < output.index(f"wrote {png}")
 
 
 def test_shared_workflow_preserves_options(shell: Shell, wire_with_canvas: sidb_layout, tmp_path: Path) -> None:

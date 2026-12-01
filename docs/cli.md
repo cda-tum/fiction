@@ -62,7 +62,7 @@ commands, `gates`, `random`, `tt`, and `area` have no progress display. Readers 
 retain a spinner because their work has no known total. Quiet mode and nonterminal output disable progress;
 the transient display disappears on completion, interruption, or failure.
 
-Each command uses one row, including parallel executions. Counts combine all workers: `quicksim` reports
+During computation each command uses one row, including parallel executions. Counts combine all workers: `quicksim` reports
 iterations, `opdom` reports fixed samples or dynamic point counts, and `clustercomplete` reports compositions.
 `temp` retains its outer phase progress. Nested simulations do not add rows.
 
@@ -435,13 +435,21 @@ The operational domain is the set of parameter points at which a gate implements
 `opdom` previews it for the active SiDB layout. Add a filename to save the domain as CSV. The input BDL pairs of the layout are
 assumed to be in the order of the truth table's inputs.
 
-The preview groups samples into at most 48 columns by 12 rows and shrinks to fit smaller terminals.
-The x axis increases to the right and the y axis increases upward. In a Unicode terminal, the map
-uses solid blocks (`█`) for operational samples, light shading (`░`) for non-operational samples,
-dense shading (`▓`) for mixed cells, and dots (`·`) for unsampled cells. The legend identifies
-each mark even with color disabled. Sketch mode labels positive cells as potentially operational.
-Redirected output and ASCII terminals use `#`, `.`, `+`, and `?` for the same four states.
-A 3D preview combines all sampled z values at each x-y location.
+The preview fits the numerical x and y sweep extents to the available display area with a
+common scale. The x axis increases to the right and y increases upward. Each display pixel
+takes the status of the nearest grid point. A point skipped by the simulation stays unsampled.
+When a fine grid exceeds the display resolution, small features can fall between displayed
+pixels. Use CSV to inspect the individual sampled points. For a 3D sweep, the preview shows
+the central z plane (the lower one for an even count) and prints its coordinate. Statistics cover
+all z planes.
+
+In a supported terminal, `--preview auto` draws a bitmap up to 640 × 384 pixels. It selects Kitty
+graphics for Kitty and Ghostty, and SIXEL for Konsole 22.04+, WezTerm and iTerm2. Select
+`--preview sixel` or `--preview kitty` in another emulator that supports that protocol.
+`--preview text` selects the character map. Unknown terminals, tmux, screen, and redirected output
+use text automatically. Text mode uses the terminal's reported cell dimensions when available
+and assumes an 8 × 16 pixel cell otherwise. The legend distinguishes operational,
+non-operational, and unsampled points.
 
 Below the map, the command reports the operational fraction of sampled points and computation time.
 Partial sweeps also show how many grid points were sampled. Use `--log FILE` for full statistics,
@@ -525,8 +533,12 @@ as PNG, SVG, PDF, or HTML. Both commands show the preview with or without an exp
 `--show` opens plots after all exports and statistics are written. Viewer failures report an error
 and preserve the exports and statistics. HTML files embed Plotly and work offline, with hover information,
 zoom, pan, 3D rotation, and legend toggles. Both backends draw the returned samples and leave missing
-samples blank. Sketch positives are labeled "Potentially operational". Each output is written atomically;
-if a later output fails, earlier outputs remain. The dedicated command rejects outputs or logs that would
+samples blank. Sketch positives are labeled "Potentially operational".
+
+The computation progress row closes before the preview appears. During export, a separate pulsing
+row names each active file and shows elapsed time. CSV, HTML, and static plots can write concurrently.
+Static plots share one worker, as do HTML exports. Each file is replaced atomically on success.
+If an export fails, completed files remain. The dedicated command rejects outputs or logs that would
 replace its input SQD file. The shell stores layouts without source paths; choose output paths that differ
 from files read into the shell. Statistics logs accept devices such as `/dev/null`; CSV and plot outputs
 require regular files. The dedicated command writes no log when argument or output validation fails.

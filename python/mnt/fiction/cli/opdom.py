@@ -11,8 +11,11 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from typing import TYPE_CHECKING, Any
+
+from rich.progress import BarColumn, Progress, TextColumn, TimeElapsedColumn
 
 from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.opdom_plotting import plot_arguments, write_plot
@@ -47,6 +50,8 @@ from mnt.pyfiction.sidb.simulation.logic import (
 from .simulation import ENGINES, engine_argument, physical_arguments, physical_options
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from mnt.fiction.cli.parsing import Parser
     from mnt.pyfiction.sidb import sidb_layout
     from mnt.pyfiction.synthesis import dynamic_truth_table
@@ -137,6 +142,12 @@ def domain_arguments(parser: Parser, *, require_spec: bool = False) -> None:
         sweep.add_argument(f"--{axis}-min", type=finite_float, default=default[1], help="lower bound of the sweep")
         sweep.add_argument(f"--{axis}-max", type=finite_float, default=default[2], help="upper bound of the sweep")
         sweep.add_argument(f"--{axis}-step", type=finite_float, default=default[3], help="step between samples")
+    parser.add_argument(
+        "--preview",
+        choices=("auto", "text", "kitty", "sixel"),
+        default="auto",
+        help="terminal preview format (default: detect inline graphics, otherwise text)",
+    )
     physical_arguments(parser, base=True)
     engine_argument(parser)
 
@@ -227,16 +238,12 @@ def run_domain(
     """
     args = normalize_options(args)
 
-    params, parameters = domain_parameters(output, args)
-    spec = gate_specification(layout, args, params, fallback_spec)
-    domain, stats = compute_domain(layout, spec, args, params)
+    with output.progress("Computing domain"):
+        params, parameters = domain_parameters(output, args)
+        spec = gate_specification(layout, args, params, fallback_spec)
+        domain, stats = compute_domain(layout, spec, args, params)
     print_domain_preview(output, domain, stats, args)
-    write_csv(domain, args)
-    if args.file is not None:
-        output.info(f"wrote {args.file}")
-    for path in args.plot:
-        write_plot(domain, path, args)
-        output.info(f"wrote {path}")
+    _export_domain(output, domain, args)
     if args.show:
         for path in args.plot:
             try:
@@ -356,6 +363,48 @@ def compute_domain(
         domain = operational_domain_grid_search(layout, spec, stats=stats, **params)
 
     return domain, stats
+
+
+def _export_domain(output: CommandOutput, domain: operational_domain, args: argparse.Namespace) -> None:
+    """Write independent formats concurrently, serializing exports that share a plotting backend."""
+    groups = [
+        [args.file] if args.file is not None else [],
+        [path for path in args.plot if path.suffix.lower() == ".html"],
+        [path for path in args.plot if path.suffix.lower() != ".html"],
+    ]
+    groups = [paths for paths in groups if paths]
+    if not groups:
+        return
+
+    display = Progress(
+        TextColumn("{task.description}", markup=False),
+        BarColumn(),
+        TimeElapsedColumn(),
+        console=output.console,
+        transient=True,
+        disable=output.quiet or not output.console.is_terminal,
+    )
+
+    def write_files(paths: list[Path]) -> None:
+        """Show each destination while its backend converts and writes the domain."""
+        for path in paths:
+            kind = "CSV" if path == args.file else path.suffix[1:].upper()
+            task = display.add_task(f"Writing {kind} · {path.name}", total=None)
+            try:
+                if path == args.file:
+                    write_csv(domain, args)
+                else:
+                    write_plot(domain, path, args)
+            finally:
+                display.remove_task(task)
+            output.info(f"wrote {path}")
+
+    with display:
+        if len(groups) == 1:
+            write_files(groups[0])
+        else:
+            with ThreadPoolExecutor(max_workers=len(groups)) as pool:
+                list(pool.map(write_files, groups))
 
 
 def write_csv(domain: operational_domain, args: argparse.Namespace) -> None:

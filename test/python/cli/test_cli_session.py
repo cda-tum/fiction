@@ -433,7 +433,7 @@ def test_exact_retains_an_active_candidate(progress_display: tuple[Session, Prog
 
 def test_command_progress_is_explicit() -> None:
     """Only the agreed algorithm and I/O commands enable progress."""
-    disabled = {"gates", "random", "tt", "area"}
+    disabled = {"gates", "random", "tt", "area", "opdom"}  # opdom manages computation and export phases
     for name, cmd in REGISTRY.items():
         assert cmd.progress == (cmd.category is not Category.GENERAL and name not in disabled)
 
