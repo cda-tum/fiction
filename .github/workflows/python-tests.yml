@@ -86,10 +86,6 @@ jobs:
           key: sccache-${{ inputs.runs-on }}-python-tests-${{ github.run_id }}
           restore-keys: sccache-${{ inputs.runs-on }}-python-tests-
 
-      - if: runner.os == 'Linux'
-        name: Setup mold
-        uses: rui314/setup-mold@7e4f20ad28a2e8ca6fd0892ccf72e2abb706b9c3 # v1
-
       # `[tool.scikit-build.cmake.define]` sets `FICTION_Z3 = "ON"`, so every platform needs it.
       # On Windows `Z3_ROOT` is also what `python/mnt/__init__.py` reads to register the DLL
       # search path.
@@ -115,12 +111,15 @@ jobs:
         run: echo "UV_PYTHON=cpython-3.11-windows-aarch64-none" >> "$GITHUB_ENV"
 
       - if: runner.os == 'Linux'
-        name: Install external ABC for CLI integration tests
+        name: Install mold and CLI integration test dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes yosys-abc graphviz
-          echo "AIGVERSE_ABC=/usr/bin/yosys-abc" >> "$GITHUB_ENV"
-          echo "FICTION_REQUIRE_ABC=1" >> "$GITHUB_ENV"
+          timeout 10m sudo apt-get update -o Acquire::Retries=3
+          timeout 10m sudo apt-get install --yes -o Acquire::Retries=3 mold yosys-abc graphviz
+          {
+            echo "CMAKE_ARGS=-DCMAKE_LINKER_TYPE=MOLD"
+            echo "AIGVERSE_ABC=/usr/bin/yosys-abc"
+            echo "FICTION_REQUIRE_ABC=1"
+          } >> "$GITHUB_ENV"
 
       # Run the dependency floors on the oldest supported interpreter first.
       - name: ⬇️ Test the lowest supported dependency versions

@@ -51,10 +51,6 @@ jobs:
         with:
           version: ${{ env.Z3_VERSION }}
 
-      - if: runner.os == 'Linux'
-        name: Setup mold
-        uses: rui314/setup-mold@7e4f20ad28a2e8ca6fd0892ccf72e2abb706b9c3 # v1
-
       - name: Select the weekly manylinux wheel cache
         if: runner.os == 'Linux' && runner.arch == 'ARM64' && github.event_name != 'release'
         id: wheel-cache

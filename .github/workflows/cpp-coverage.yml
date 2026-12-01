@@ -37,7 +37,7 @@ jobs:
         # bound the wait instead, and retry the transient failures that bounding surfaces
         run: |
           timeout 10m sudo -E apt-get update -o Acquire::Retries=3
-          timeout 10m sudo -E apt-get install -yq -o Acquire::Retries=3 g++-13 lcov ninja-build
+          timeout 10m sudo -E apt-get install -yq -o Acquire::Retries=3 g++-13 lcov ninja-build mold
 
       - name: Clone Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,9 +54,6 @@ jobs:
           save: ${{ github.ref == 'refs/heads/main' }}
           max-size: 500M
 
-      - name: Setup mold
-        uses: rui314/setup-mold@7e4f20ad28a2e8ca6fd0892ccf72e2abb706b9c3 # v1
-
       - name: Setup Z3 Solver
         id: z3
         uses: cda-tum/setup-z3@0401375ea1e34d77ef35bbeb634f6203f3bcde60 # v1.7.3
@@ -70,7 +67,7 @@ jobs:
       - name: Configure CMake
         # the `coverage` preset keeps unity builds off: gcov attributes lines per
         # translation unit, and a unity build would collapse them into one
-        run: cmake -S . --preset coverage -DCMAKE_CXX_COMPILER=g++-13
+        run: cmake -S . --preset coverage -DCMAKE_CXX_COMPILER=g++-13 -DCMAKE_LINKER_TYPE=MOLD
 
       - name: Build
         run: cmake --build --preset coverage
