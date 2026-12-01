@@ -6,8 +6,9 @@ The QLL writer exports QCA and molQCA layouts as `MolFCN` cells. For molQCA simu
 each regular cell's type supplies its clock phase. QCA layouts use the phase assigned to the cell's clock zone.
 
 For ToPoliNano and MagCAD, the writer exports iNML magnets and named input and output pins.
-Place iNML input pins on the left border and output pins on the right border before exporting.
-If a pin is on the wrong border or in the interior, the writer raises `std::invalid_argument` in C++ or `ValueError` in Python.
+The writer measures horizontal positions from the leftmost occupied column. Place every iNML input pin
+in that column and every output pin `layout.width() - 1` columns to its right.
+A misplaced pin raises `std::invalid_argument` in C++ or `ValueError` in Python.
 
 ::::{tab-set}
 :sync-group: language
