@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-import subprocess  # ruff: ignore[suspicious-subprocess-import] -- bounded native deadlock regression
+import subprocess
 import sys
 import textwrap
 from typing import TYPE_CHECKING, Any
