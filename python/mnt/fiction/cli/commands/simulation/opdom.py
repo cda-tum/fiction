@@ -13,6 +13,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from mnt.fiction.cli.commands.simulation._common import (
+    ENGINES,
+    _active_sidb_layout,
+    _engine_argument,
+    _physical_arguments,
+    _physical_options,
+)
 from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.parsing import finite_float, positive_int
 from mnt.fiction.cli.registry import Category, command
@@ -39,13 +46,6 @@ if TYPE_CHECKING:
     from mnt.fiction.cli.parsing import Parser
     from mnt.fiction.cli.registry import Result
     from mnt.fiction.cli.session import Session
-from mnt.fiction.cli.commands.simulation._common import (
-    ENGINES,
-    _active_sidb_layout,
-    _engine_argument,
-    _physical_arguments,
-    _physical_options,
-)
 
 SWEEPS = {
     "epsilon_r": sweep_parameter.EPSILON_R,

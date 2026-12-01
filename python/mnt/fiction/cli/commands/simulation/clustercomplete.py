@@ -12,6 +12,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from mnt.fiction.cli.commands.simulation._common import (
+    _active_sidb_layout,
+    _physical_arguments,
+    _physical_options,
+    _store_result,
+)
 from mnt.fiction.cli.parsing import integer
 from mnt.fiction.cli.registry import Category, command
 from mnt.pyfiction.sidb.simulation import engines
@@ -22,12 +28,6 @@ if TYPE_CHECKING:
     from mnt.fiction.cli.parsing import Parser
     from mnt.fiction.cli.registry import Result
     from mnt.fiction.cli.session import Session
-from mnt.fiction.cli.commands.simulation._common import (
-    _active_sidb_layout,
-    _physical_arguments,
-    _physical_options,
-    _store_result,
-)
 
 
 def _clustercomplete_arguments(parser: Parser) -> None:

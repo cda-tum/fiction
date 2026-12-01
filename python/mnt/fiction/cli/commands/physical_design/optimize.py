@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from mnt.fiction.cli.commands.physical_design._common import _added, _cartesian_2ddwave, _seconds_to_ms
 from mnt.fiction.cli.parsing import integer, positive_float
 from mnt.fiction.cli.registry import Category, command
 from mnt.pyfiction.physical_design import (
@@ -27,7 +28,6 @@ if TYPE_CHECKING:
     from mnt.fiction.cli.parsing import Parser
     from mnt.fiction.cli.registry import Result
     from mnt.fiction.cli.session import Session
-from mnt.fiction.cli.commands.physical_design._common import _added, _cartesian_2ddwave, _seconds_to_ms
 
 
 def _optimize_arguments(parser: Parser) -> None:

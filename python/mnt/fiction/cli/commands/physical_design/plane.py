@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from mnt.fiction.cli.commands.physical_design._common import _added
 from mnt.fiction.cli.parsing import integer
 from mnt.fiction.cli.registry import Category, command
 from mnt.fiction.cli.statistics import stats_to_dict
@@ -26,7 +27,6 @@ if TYPE_CHECKING:
     from mnt.fiction.cli.registry import Result
     from mnt.fiction.cli.session import Session
 
-from mnt.fiction.cli.commands.physical_design._common import _added
 
 THREE_CLOCK_PHASES = 3
 """``plane -n 3`` asks for the three-phase clocking the library also supports."""
