@@ -15,14 +15,16 @@ once instead of in both command modules.
 from __future__ import annotations
 
 import shutil
-
-# the viewer is the platform's own opener or a command the user typed, both started without a shell
-import subprocess  # ruff: ignore[suspicious-subprocess-import]
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from mnt.fiction.cli.errors import CommandError
+from mnt.fiction.cli.parsing import tokenize
+from mnt.fiction.cli.session import ProgressCallback, ignore_progress
+from mnt.fiction.cli.stores import Network, ground_state
 from mnt.pyfiction.layouts.io import write_dot_layout
 from mnt.pyfiction.mol_qca import mol_qca_layout
 from mnt.pyfiction.mol_qca.io import write_mol_qca_layout_svg
@@ -32,16 +34,11 @@ from mnt.pyfiction.qca.io import write_qca_layout_svg
 from mnt.pyfiction.sidb import sidb_layout
 from mnt.pyfiction.sidb.io import write_sidb_layout_svg
 
-from .errors import CommandError
-from .parsing import tokenize
-from .session import ProgressCallback, ignore_progress
-from .stores import Network, ground_state
-
 if TYPE_CHECKING:
     import argparse
 
-    from .parsing import Parser
-    from .stores import CellEntry, GateLayout
+    from mnt.fiction.cli.parsing import Parser
+    from mnt.fiction.cli.stores import CellEntry, GateLayout
 
 
 def drawing_flags(parser: Parser) -> None:
@@ -180,6 +177,7 @@ def open_viewer(path: Path, program: str | None = None) -> None:
         return
     command = viewer_command(path, program)
     try:
+        # Start the platform opener or the user-specified viewer without a shell.
         subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # ruff: ignore[subprocess-without-shell-equals-true]
     except OSError as error:
         msg = f"cannot open '{path}' with '{command[0]}': {error.strerror}"

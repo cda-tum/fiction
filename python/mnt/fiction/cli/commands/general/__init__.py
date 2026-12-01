@@ -10,9 +10,9 @@
 
 from __future__ import annotations
 
-from . import clear, current, ps, show, store, version
-from . import help as help_command
-from . import print as print_command
-from . import quit as quit_command
+from mnt.fiction.cli.commands.general import clear, current, ps, show, store, version
+from mnt.fiction.cli.commands.general import help as help_command
+from mnt.fiction.cli.commands.general import print as print_command
+from mnt.fiction.cli.commands.general import quit as quit_command
 
 __all__ = ["clear", "current", "help_command", "print_command", "ps", "quit_command", "show", "store", "version"]

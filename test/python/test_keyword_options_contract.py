@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import gc
-import subprocess  # ruff: ignore[suspicious-subprocess-import] -- bounded native guard regressions
+import subprocess
 import sys
 import weakref
 from importlib import import_module

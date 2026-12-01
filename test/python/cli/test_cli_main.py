@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess  # ruff: ignore[suspicious-subprocess-import] -- bounded native crash regressions
+import subprocess
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
