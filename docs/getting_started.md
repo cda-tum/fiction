@@ -52,7 +52,7 @@ $ uv run fiction
 
 To run the development shell without compiling C++, download the `cibw-wheels-<runner>` artifact for your
 operating system and processor from a [main CI run](https://github.com/cda-tum/fiction/actions/workflows/ci.yml?query=branch%3Amain)
-with a successful **Packaging** job. Sign in to GitHub, find **Artifacts** at the bottom of the run summary,
+with a successful **Packaging** wheel job for that runner. Sign in to GitHub, find **Artifacts** at the bottom of the run summary,
 and download and extract the archive. CI builds for Linux and Windows on x86-64 and ARM64, and for macOS on ARM64.
 Choose `cp311-abi3` for ordinary CPython 3.11–3.15, or `cp315-abi3t` for free-threaded CPython 3.15.
 On Windows ARM64, select `windows-11-arm` and use native ARM64 Python. If the artifact has expired or your

@@ -17,8 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - CLI:
 
-  - Install the Python `fiction` shell with `pip install mnt.pyfiction`. It supports completion,
-    scripts, JSON statistics, and progress displays.
+  - Run the Python `fiction` shell from a checkout or {ref}`preview wheel <preview-wheels>`.
+    It supports completion, scripts, JSON statistics, and progress displays.
   - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
     against its source network, including duplicated inputs.
 
