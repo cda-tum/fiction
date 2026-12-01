@@ -6,7 +6,7 @@ into a cell layout, {doc}`apply a gate library </physical_design/apply_gate_libr
 
 (construction-and-capabilities)=
 
-## Place and connect a wire
+## Construct a gate layout
 
 Place a primary input, a wire, and a primary output on three consecutive tiles of a
 2DDWave layout. The wire starts with an empty input. Connect the primary input to port
@@ -72,10 +72,73 @@ check placement and clocking. To use the circuit with a logic-network algorithm,
 {doc}`extract its network </networks/layout_network_extraction>`. Extraction preserves
 primary input order and rejects missing inputs and cycles in an output's dependency cone.
 
-A default layout uses the four-phase OPEN scheme. Replacing the scheme preserves the layout's
-{doc}`synchronization delays <clocking_state>`. A delay of zero removes a synchronization element. A manual {doc}`obstruction <obstructions>`
-stays on its tile when an object moves away. To count only physical wires, use `num_wires`.
-Primary inputs and outputs are counted separately.
+A default layout uses the four-phase OPEN scheme. A {doc}`synchronization delay <clocking_state>` extends
+the Hold phase of a clock zone. The circuit still represents combinational logic. Replacing the scheme
+preserves these delays, and assigning zero removes a synchronization element.
+
+A manual {doc}`obstruction <obstructions>` stays on its tile when an object moves away.
+Clearing it leaves any gate or wire on the tile in place. Use `is_wire` and `num_wires` for physical wires.
+The identity-function test `is_buf` also returns true for primary inputs and outputs.
+
+### Try an edit on a copy
+
+Disconnect a wire on a cloned layout and move it to a new tile. The manual obstruction stays at its
+original position, and the original layout retains the connection.
+
+::::{tab-set}
+:sync-group: language
+
+:::{tab-item} C++
+:sync: cpp
+
+```cpp
+#include <fiction/layouts/gate_layout.hpp>
+
+#include <cassert>
+
+int main()
+{
+    fiction::layouts::cartesian_gate_layout original{{3, 2}};
+    const auto input = original.create_pi("a", {0, 0});
+    const auto wire = original.create_buf(input, {1, 0});
+    auto edited = original.clone();
+    edited.obstruct_coordinate({1, 0});
+    edited.disconnect({wire, 0});
+    edited.move_object(wire, {1, 1});
+    edited.assign_synchronization_element({1, 1}, 2);
+
+    assert(!edited.source({wire, 0}) && original.source({wire, 0}) == input);
+    assert(edited.is_obstructed_coordinate({1, 0}));
+    assert(edited.get_synchronization_element({1, 1}) == 2);
+}
+```
+
+:::
+
+:::{tab-item} Python
+:sync: python
+
+```python
+from mnt.pyfiction.layouts import cartesian_gate_layout, layout_input_port
+
+original = cartesian_gate_layout((3, 2))
+input_signal = original.create_pi("a", (0, 0))
+wire = original.create_buf(input_signal, (1, 0))
+port = layout_input_port(wire, 0)
+edited = original.clone()
+edited.obstruct_coordinate((1, 0))
+edited.disconnect(port)
+edited.move_object(wire, (1, 1))
+edited.assign_synchronization_element((1, 1), 2)
+
+assert edited.source(port) is None and original.source(port) == input_signal
+assert edited.is_obstructed_coordinate((1, 0))
+assert edited.get_synchronization_element((1, 1)) == 2
+```
+
+:::
+
+::::
 
 ## Copy or traverse a layout
 
@@ -84,9 +147,17 @@ Copies preserve the numeric IDs of corresponding objects. An ID carries no layou
 `contains` can accept a foreign ID if its slot and generation match. Discard old IDs when
 replacing the contents of a layout. After moving a whole C++ layout, use its IDs with the destination.
 
-For C++ object and terminal visitors, collect the IDs first if you need to create or remove
-objects or reorder terminals. During connection traversal, keep the traversed object and
-its visited connections intact. Primary inputs and outputs have their own declared order, independent of coordinates.
+C++ object and terminal visitors allow edits to coordinates, names, clocking, and obstructions.
+Collect IDs before creating or removing objects, reordering terminals, or replacing the whole layout.
+A full `foreach_object` traversal scans one bitmap word per 64 retained slots and visits every live object.
+For $H$ retained slots and $L$ live objects, traversal takes $O(\lceil H/64\rceil + L)$ time,
+excluding the callback.
+
+In `foreach_fanin`, keep the destination object and all of its input connections.
+In `foreach_sink` and `foreach_fanout`, keep the source object and all of its sink connections.
+These callbacks can create or remove unrelated objects while preserving those connections.
+
+Primary inputs and outputs have their own declared order, independent of coordinates.
 Use `set_input_order` or `set_output_order` with a permutation of all the corresponding
 terminals to change it. See {doc}`how interfaces are matched </networks/interface_matching>` when comparing circuits.
 

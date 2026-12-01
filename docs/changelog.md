@@ -22,10 +22,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
     against its source network, including duplicated inputs.
 
-- Documentation:
-
-  - The gate layout guide shows how to place a wire and connect its input in C++ and Python.
-
 - Python bindings:
 
   - Added AIG, XAG, and MIG support for network I/O, conversion, mapping, and simulation.
@@ -91,6 +87,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     The old include paths and names have no compatibility aliases.
   - **Breaking:** `gate_level_layout` becomes `gate_layout`. Use object IDs and typed ports in
     place of tile-valued signals. Gate layouts own clocking, synchronization, and obstructions.
+    See the {doc}`gate layout guide <layouts/gate_layout>` for examples of wiring and editing a copy.
   - **Breaking:** On a gate layout, `assign_clock_number` assigns one phase to all layers of a
     tile and ignores `z`. Check designs that assign separate phases to ground and crossing layers.
   - **Breaking:** `clocking::scheme::name()` returns a `std::string_view`. Copy the name if it
