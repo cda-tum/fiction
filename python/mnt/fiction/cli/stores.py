@@ -17,6 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Generic, TypeAlias, TypeVar
 
+from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.topologies import DISPLAY_NAMES, topology_name
 from mnt.pyfiction.fcn import area
 from mnt.pyfiction.inml import inml_layout
@@ -27,8 +28,6 @@ from mnt.pyfiction.qca import qca_layout
 from mnt.pyfiction.sidb import charge_distribution, row_of, sidb_layout
 from mnt.pyfiction.synthesis import dynamic_truth_table
 from mnt.pyfiction.verification import critical_path_length_and_throughput
-
-from .errors import CommandError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator

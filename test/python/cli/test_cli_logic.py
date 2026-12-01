@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import os
-import subprocess  # ruff: ignore[suspicious-subprocess-import] -- bounded native crash regressions
+import subprocess
 import sys
 from typing import TYPE_CHECKING
 

@@ -14,8 +14,8 @@ in-process, which is how the test suite drives it.
 
 from __future__ import annotations
 
-from .app import main
-from .errors import CommandError
-from .session import Session
+from mnt.fiction.cli.app import main
+from mnt.fiction.cli.errors import CommandError
+from mnt.fiction.cli.session import Session
 
 __all__ = ["CommandError", "Session", "main"]
