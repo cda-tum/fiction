@@ -2,9 +2,10 @@
 
 # About _fiction_
 
-_fiction_ is a design automation library for field-coupled nanocomputing (FCN).
-It helps researchers turn a logic network into a physical layout and build new
-placement and routing algorithms {cite:p}`fiction`.
+The name _fiction_ stands for **fi**eld-**c**oupled **t**echnology-**i**ndependent **o**pen **n**anocomputing.
+The library uses [mockturtle](https://github.com/lsils/mockturtle), part of the EPFL Logic Synthesis Libraries,
+to represent logic networks. Researchers use _fiction_ to turn those networks into physical layouts
+or develop new placement and routing algorithms {cite:p}`fiction`.
 
 Consider a circuit described in Verilog. {doc}`Read it as a logic network <networks/io/read_network>`,
 then use {doc}`physical design <physical_design/physical_design>` to place its gates and wires on a clocked grid.
@@ -17,4 +18,5 @@ patterns of quantum-dot cellular automata cells. Other libraries target molecula
 and silicon dangling bonds. For a silicon dangling-bond layout, you can also
 {doc}`simulate its charge distributions <technology/sidb/simulation/engines/example>` directly.
 
-See {doc}`getting_started` to choose between C++, Python, and the command-line interface.
+Use the {ref}`header-only C++ library <header-only>` in a CMake project, the {ref}`Python bindings <python-bindings>`
+in a notebook, or the {ref}`CLI <cli>` to run a design interactively.
