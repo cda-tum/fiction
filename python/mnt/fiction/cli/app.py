@@ -23,12 +23,11 @@ from prompt_toolkit.document import Document
 from prompt_toolkit.history import FileHistory, History
 from prompt_toolkit.styles import Style
 
+from mnt.fiction.cli.errors import CommandError
+from mnt.fiction.cli.parsing import tokenize
+from mnt.fiction.cli.registry import REGISTRY
+from mnt.fiction.cli.session import Session
 from mnt.pyfiction.utils import __version__
-
-from .errors import CommandError
-from .parsing import tokenize
-from .registry import REGISTRY
-from .session import Session
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
@@ -37,7 +36,7 @@ if TYPE_CHECKING:
     from prompt_toolkit.formatted_text import StyleAndTextTuples
 
 # importing the commands package registers every command with the registry
-importlib.import_module(".commands", __package__)
+importlib.import_module("mnt.fiction.cli.commands")
 
 PROMPT_STYLE = Style.from_dict({
     "prompt": "bold",

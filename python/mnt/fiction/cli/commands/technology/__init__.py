@@ -10,6 +10,6 @@
 
 from __future__ import annotations
 
-from . import area, cell
+from mnt.fiction.cli.commands.technology import area, cell
 
 __all__ = ["area", "cell"]

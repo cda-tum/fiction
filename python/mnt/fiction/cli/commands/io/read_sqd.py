@@ -12,16 +12,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from mnt.fiction.cli.commands.io._common import _read_path_argument, read_file
 from mnt.fiction.cli.registry import Category, command
-
-from ._common import read_file
 
 if TYPE_CHECKING:
     import argparse
 
     from mnt.fiction.cli.registry import Result
     from mnt.fiction.cli.session import Session
-from ._common import _read_path_argument
 
 
 @command(
