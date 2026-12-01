@@ -45,6 +45,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     for the physical parameters in C++ engine options.
   - QuickSim returns no result for layouts with charged surface defects.
   - QuickExact locates the changed SiDB directly during two-state Gray-code enumeration.
+    See {ref}`QuickExact <quickexact>` for how to restrict a simulation to two charge states.
   - QuickCell and pruning-only SiDB gate design store site indices for pending combinations and
     construct candidate layouts in the pruning workers, reducing peak memory for large canvases.
     Both `pruning_total` and `time_total` now include enumeration and candidate construction.
@@ -189,11 +190,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - Download and lock tooling requires `uv` 0.13.4 or later to reject compromised eMudhra
     certificate chains. Rebuild older Docker images to pick up the patched `uv`.
-
-- Documentation:
-
-  - The SiDB simulation guide distinguishes exact and heuristic results and shows how to
-    restrict QuickExact to two charge states.
 
 - Gate libraries:
 

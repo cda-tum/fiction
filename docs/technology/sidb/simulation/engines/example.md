@@ -4,8 +4,8 @@ Simulate three SiDBs with negative and neutral charge states. Turn off QuickExac
 base detection to enforce the two-state model. With detection enabled, QuickExact also finds a
 valid distribution with a positive charge on the middle SiDB.
 
-For this layout and these parameters, each of the three two-state ground states has one negative
-SiDB and two neutral SiDBs. The example prints the ground-state count (3) and their energy (0 eV).
+For this layout and these parameters, three charge distributions have the minimum energy of 0 eV.
+Each has one negative SiDB and two neutral SiDBs.
 
 ::::{tab-set}
 :sync-group: language
