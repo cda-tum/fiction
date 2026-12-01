@@ -30,13 +30,14 @@ include(FetchContent)
 # nlohmann_json
 set(JSON_VERSION 3.12.0 CACHE STRING "nlohmann_json version")
 if(NOT DEFINED JSON_URL)
+  # Source archives avoid the expiring redirects used by release assets.
   set(JSON_URL
-      https://github.com/nlohmann/json/releases/download/v${JSON_VERSION}/json.tar.xz
+      https://github.com/nlohmann/json/archive/refs/tags/v${JSON_VERSION}.tar.gz
   )
 endif()
 if(NOT DEFINED JSON_SHA256)
   set(JSON_SHA256
-      42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa)
+      4b92eb0c06d10683f7447ce9406cb97cd4b453be18d7279320f7b2f025c10187)
 endif()
 set(JSON_BuildTests OFF CACHE INTERNAL "")
 FetchContent_Declare(
