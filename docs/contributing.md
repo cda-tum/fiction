@@ -71,6 +71,7 @@ Set up a checkout using {doc}`getting_started`. Install [prek](https://prek.j178
 
 ## Core Guidelines
 
+- Commit early and push often.
 - Focus on a single feature or bug at a time and only touch relevant files.
   Split multiple features into separate contributions.
 - Cover new features and fixes with behavior tests. Extend existing coverage
@@ -86,7 +87,9 @@ Set up a checkout using {doc}`getting_started`. Install [prek](https://prek.j178
 - Be open to feedback and willing to make necessary changes based on code
   reviews.
 
-Put directly related cleanups in separate commits and dependency updates in their own PRs. For a bug fix, add a test that fails on the original code.
+Include directly related fixes and cleanups in separate commits when the same checks cover them. Report unrelated findings and discuss redesigns first. Keep dependency updates in separate pull requests. For a bug fix, add a test that fails on the original code.
+
+Enable EditorConfig support in your editor to apply the repository's indentation, line endings, and final-newline settings. The formatter hooks check the full style.
 
 Run the affected tests and `prek run -a`. See {ref}`selecting-python-tests` for Python changes and run the {ref}`C++ lint session <cpp-static-analysis>` for C++ changes. Start each commit subject and PR title with one plain [gitmoji](https://gitmoji.dev), such as 🐛 for a bug fix or 📝 for documentation.
 
@@ -200,7 +203,7 @@ patch status; Python project coverage is compared with the measured base revisio
 
 Before calling a PR complete, check unresolved review threads in the GitHub conversation or query [GitHub's GraphQL review threads](https://docs.github.com/en/graphql/reference/pulls#pullrequestreviewthread) and inspect `isResolved`. Verify each finding against the current diff. Reply with the commit hash for a finding already fixed, a brief explanation for one that does not apply, or the fix for a valid finding. Consolidate duplicate findings in one reply and leave thread resolution to the reviewer.
 
-The `🚨 Clang-Tidy` job reports compiler lint findings. Fix them or suppress the specific check with a `// NOLINT(check-name)` comment that states the reason.
+The `🚨 Clang-Tidy` job reports static analysis findings. Fix them or suppress the specific check with a `// NOLINT(check-name)` comment that states the reason.
 
 ### Working with CodeRabbit
 
@@ -234,10 +237,6 @@ code quality, please follow these practices:
   ensure to also tag CodeRabbit. Otherwise, you will just get an automatic "It
   seems like the humans are having a chat" response from CodeRabbit anyway,
   which does not add much value.
-
-Note that having your PR reviewed by CodeRabbit does **not** count as an
-AI-assisted contribution for the purpose of the disclosure requirement mentioned
-above.
 
 `.coderabbit.yaml` in the repository root configures which paths are reviewed and what CodeRabbit should not comment on. Update it rather than repeating the same correction by hand.
 
@@ -274,6 +273,10 @@ within an explicitly authorized scope, but you must review their work and remain
 accountable for the result.
 
 Add an `Assisted-by: <Model Name> via <Tool Name>` trailer to any commit whose content an agent authored, and add a line disclosing AI assistance to every public text body an agent wrote or edited: pull request descriptions, issues, discussions, review comments, and replies. One line at the end is enough, and it should name what you actually checked. Titles are exempt.
+
+Note that having your PR reviewed by CodeRabbit does **not** count as an
+AI-assisted contribution for the purpose of the disclosure requirement mentioned
+above.
 
 Agent instructions live in `AGENTS.md` at the repository root and in the subdirectories they apply to. Claude Code 2.1.277 and later can read `AGENTS.md` directly. Its default depends on whether a `CLAUDE.md` or `CLAUDE.local.md` takes precedence. If your setup requires a local `CLAUDE.md`, place `@AGENTS.md` in it and check `/memory` in a fresh session. See the [Claude Code instruction loading rules](https://code.claude.com/docs/en/memory#agentsmd) for supported versions and settings.
 
