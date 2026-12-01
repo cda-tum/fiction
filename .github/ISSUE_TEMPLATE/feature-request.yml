@@ -7,7 +7,7 @@ assignees:
 body:
   - type: markdown
     attributes:
-      value: >
+      value: |
         **Thanks for helping improve this project by suggesting a feature!**
 
         ⚠ Before submitting:
@@ -30,7 +30,7 @@ body:
       label: Proposed Solution
       description: >
         Describe your ideal solution. What would the feature look like? How would it work?
-      placeholder: >-
+      placeholder: |-
         I'd like to see [feature/change] that would:
         - [benefit 1]
         - [benefit 2]

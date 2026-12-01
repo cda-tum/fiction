@@ -1,3 +1,5 @@
+The following license applies to adapted wording in the documentation, README, and GitHub community files.
+
 MIT License
 
 Copyright (c) 2023 - 2026 Chair for Design Automation, TUM

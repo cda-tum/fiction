@@ -19,7 +19,7 @@ Pick the path that fits your time and interests:
 
   Use the _🐛 Bug Report_ template at
   <https://github.com/cda-tum/fiction/issues>. Include steps to
-  reproduce, expected vs. actual behavior, environment, and a minimal example. See {doc}`support` for help finding your version.
+  reproduce, expected vs. actual behavior, environment, and a minimal example.
 
 - 🛠️ Fix bugs:
 
@@ -77,8 +77,7 @@ Set up a checkout using {doc}`getting_started`. Install [prek](https://prek.j178
   where possible; follow the
   [testing priorities](#writing-catch2-tests).
 - Document new features. Describe user-facing changes and required migrations in
-  the PR description. For details, see
-  {doc}`changelog`.
+  the PR description. Record user-facing changes under [Unreleased](changelog.md#unreleased).
 - Document your code thoroughly and ensure it is readable.
 - Keep your code clean by removing debug statements, leftover comments, and
   unrelated code.
@@ -235,6 +234,7 @@ code quality, please follow these practices:
   ensure to also tag CodeRabbit. Otherwise, you will just get an automatic "It
   seems like the humans are having a chat" response from CodeRabbit anyway,
   which does not add much value.
+
 Note that having your PR reviewed by CodeRabbit does **not** count as an
 AI-assisted contribution for the purpose of the disclosure requirement mentioned
 above.
