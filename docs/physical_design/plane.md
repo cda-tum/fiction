@@ -4,10 +4,14 @@
 
 Planar Layout from Network Embedding (PLANE) produces a 2DDWave-clocked gate-level layout without wire
 crossings {cite:p}`nano_2025_3`. It places each network level on one anti-diagonal, preserving the node order
-within that level. Balance the network with unified outputs, then run {ref}`planarization <planarization>` to
-establish the order and insert fanouts. PLANE supports at most two nonconstant fanins and two fanouts per node.
+within that level.
 
-The examples use the full adder in `benchmarks/TOY/FA.v`. Run them from the repository root.
+Balance the network with unified outputs, then run {ref}`planarization <planarization>` to establish the
+order and insert fanouts. Keep planarization's default `fanout_degree` of two. A larger value can produce
+a node with more than two fanouts, which PLANE rejects. Each node can have at most two nonconstant fanins.
+
+The examples read `benchmarks/TOY/FA.v` from a clone of the _fiction_ repository.
+Run them from the clone's root, including when using the Python wheel.
 Planarization can duplicate primary inputs. Keep the input mapping so that
 {ref}`equivalence checking <equiv>` drives each layout input with its original specification input.
 The full adder has three inputs, and its layout has six. The mapped comparison returns `WEAK`
@@ -21,6 +25,9 @@ the throughput must also match.
 :sync: cpp
 
 **Header:** `fiction/physical_design/plane.hpp`
+
+The file reader removes dangling gates. For an in-memory network, use
+`mockturtle::cleanup_dangling` before balancing and ranking so every gate has a path to an output.
 
 ```cpp
 #include <fiction/networks/io/network_reader.hpp>
@@ -46,7 +53,7 @@ int main()
 
     assert(layout.num_crossings() == 0);
     const auto result = fiction::verification::equivalence_checking(source, layout, {.input_mapping = input_mapping});
-    assert(result != fiction::verification::eq_type::NO);
+    assert(result == fiction::verification::eq_type::WEAK);
 }
 ```
 
@@ -67,6 +74,9 @@ int main()
 :::{tab-item} Python
 :sync: python
 
+The Python `planarization` binding removes dangling gates before ranking. It raises `ValueError`
+if the remaining network is unbalanced or its nonconstant outputs end on different levels.
+
 ```python
 from mnt.pyfiction.networks.io import read_network
 from mnt.pyfiction.physical_design import plane
@@ -79,7 +89,7 @@ planar, input_mapping = planarization(balanced)
 layout = plane(planar)
 
 assert layout.num_crossings() == 0
-assert equivalence_checking(source, layout, input_mapping=input_mapping) != eq_type.NO
+assert equivalence_checking(source, layout, input_mapping=input_mapping) == eq_type.WEAK
 ```
 
 ```{eval-rst}
