@@ -192,10 +192,10 @@ repos:
   # shell imports without compiling the extension, and the `docs` group resolves the imports of
   # `docs/conf.py` and its Sphinx extension
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v0.0.112
+    rev: v1.0.0
     hooks:
       - id: ty
-        args: [--no-install-project, --group, docs]
+        args: [--fix, --no-install-project, --group, docs]
         priority: 9
 
   # Format configuration files with prettier

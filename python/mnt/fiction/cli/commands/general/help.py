@@ -56,7 +56,7 @@ def help_command(session: Session, args: argparse.Namespace) -> Result:
         session.output("\nExample: read circuit.v; ortho; check; cell; write_qca circuit.qca", style="note")
         session.output("Use help COMMAND for options and restrictions; help --all for descriptions.", style="note")
         for cmd in REGISTRY.values():
-            if cmd.unavailable:
+            if cmd.unavailable is not None:
                 session.output(f"{cmd.name}: unavailable: {cmd.unavailable}", style="note")
     return None
 

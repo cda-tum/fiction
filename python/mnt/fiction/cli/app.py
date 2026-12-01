@@ -22,6 +22,7 @@ from prompt_toolkit.completion import Completer, Completion, PathCompleter
 from prompt_toolkit.document import Document
 from prompt_toolkit.history import FileHistory, History
 from prompt_toolkit.styles import Style
+from typing_extensions import override
 
 from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.parsing import tokenize
@@ -80,6 +81,7 @@ class CommandCompleter(Completer):
         """Create the completer."""
         self._paths = PathCompleter(expanduser=True)
 
+    @override
     def get_completions(self, document: Document, complete_event: CompleteEvent) -> Iterable[Completion]:
         """Yield the completions for the word before the cursor.
 
@@ -159,6 +161,7 @@ class ForgivingFileHistory(FileHistory):
         self._path = filename
         self._broken = False
 
+    @override
     def store_string(self, string: str) -> None:
         """Append one accepted command to the history file, once and if that works at all.
 

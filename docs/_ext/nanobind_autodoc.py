@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from sphinx import addnodes
 from sphinx.ext.autodoc import AttributeDocumenter, ClassDocumenter, MethodDocumenter, ModuleDocumenter
@@ -75,10 +75,11 @@ def _inline_markup(match: re.Match[str]) -> str:
     Returns:
         RST markup with inline continuations kept out of block-list parsing.
     """
-    if protected := match[1]:
+    protected, literal, continuation = cast("tuple[str, str, str]", match.groups(""))
+    if protected:
         return protected if protected.startswith("```") else re.sub(r"\n\s*", " ", protected)
-    literal = re.sub(r"\n\s*", " ", match[2])
-    return f"``{literal}``" + ("\\ " + match[3] if match[3] else "")
+    literal = re.sub(r"\n\s*", " ", literal)
+    return f"``{literal}``" + ("\\ " + continuation if continuation else "")
 
 
 def prepare_docstring(_app: Sphinx, _what: str, name: str, _obj: object, _options: Options, lines: list[str]) -> None:

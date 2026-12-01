@@ -18,7 +18,7 @@ from mnt.pyfiction.layouts import coordinate, layout_input_port, num_adjacent_co
 from mnt.pyfiction.synthesis import dynamic_truth_table
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from .conftest import GateFactory
 
 
 @pytest.mark.parametrize(
@@ -36,7 +36,7 @@ if TYPE_CHECKING:
         ("xnor", "9"),
     ],
 )
-def test_elementary_truth_tables_keep_input_order(gate_factory: Callable, kind: str, literal: str) -> None:
+def test_elementary_truth_tables_keep_input_order(gate_factory: GateFactory, kind: str, literal: str) -> None:
     layout = gate_factory((3, 3))
     a = layout.create_pi("a", (0, 0))
     b = layout.create_pi("b", (1, 0))
@@ -50,7 +50,7 @@ def test_elementary_truth_tables_keep_input_order(gate_factory: Callable, kind: 
     assert not layout.is_wire_tile((1, 1))
 
 
-def test_wire_and_gate_classification_through_removal(gate_factory: Callable) -> None:
+def test_wire_and_gate_classification_through_removal(gate_factory: GateFactory) -> None:
     layout = gate_factory((5, 2))
     source = layout.create_pi("a", (0, 0))
     wire = layout.create_buf(source, (1, 0))
@@ -76,7 +76,7 @@ def test_wire_and_gate_classification_through_removal(gate_factory: Callable) ->
     assert (layout.num_wires(), layout.num_gates()) == (0, 0)
 
 
-def test_terminal_removal_and_invalid_order_are_atomic(gate_factory: Callable) -> None:
+def test_terminal_removal_and_invalid_order_are_atomic(gate_factory: GateFactory) -> None:
     layout = gate_factory((4, 2))
     a, b, c = [layout.create_pi(name, (x, 0)) for x, name in enumerate(("a", "b", "c"))]
     output = layout.create_po(c, "result", (2, 1))
@@ -100,7 +100,7 @@ def test_terminal_removal_and_invalid_order_are_atomic(gate_factory: Callable) -
         layout.get_output_name(0)
 
 
-def test_duplicate_inputs_and_self_loop_removal(gate_factory: Callable) -> None:
+def test_duplicate_inputs_and_self_loop_removal(gate_factory: GateFactory) -> None:
     layout = gate_factory((2, 1))
     source = layout.create_pi("a", (0, 0))
     gate = layout.create_and(source, source, (1, 0))
@@ -118,7 +118,7 @@ def test_duplicate_inputs_and_self_loop_removal(gate_factory: Callable) -> None:
     assert layout.size() == 1
 
 
-def test_large_arity_ports_survive_copy_removal_and_reuse(gate_factory: Callable) -> None:
+def test_large_arity_ports_survive_copy_removal_and_reuse(gate_factory: GateFactory) -> None:
     layout = gate_factory((6, 3))
     inputs = [layout.create_pi(str(x), (x, 0)) for x in range(5)]
     parity = dynamic_truth_table(5)
@@ -144,7 +144,7 @@ def test_large_arity_ports_survive_copy_removal_and_reuse(gate_factory: Callable
     assert clone.inputs(wire) == [inputs[0]]
 
 
-def test_occupied_move_failure_preserves_topology(gate_factory: Callable) -> None:
+def test_occupied_move_failure_preserves_topology(gate_factory: GateFactory) -> None:
     layout = gate_factory((1, 1))
     source = layout.create_pi("a", (-(2**31), 0))
     wire = layout.create_buf(source, (99, 0, 3))
@@ -163,7 +163,7 @@ def test_occupied_move_failure_preserves_topology(gate_factory: Callable) -> Non
     assert layout.fanout_size(source) == 0
 
 
-def test_crossing_counts_follow_edits_and_copies(gate_factory: Callable) -> None:
+def test_crossing_counts_follow_edits_and_copies(gate_factory: GateFactory) -> None:
     layout = gate_factory((4, 2, 2))
     upper = layout.create_buf((0, 0, 1))
     assert layout.num_crossings() == 0
@@ -188,7 +188,7 @@ def test_crossing_counts_follow_edits_and_copies(gate_factory: Callable) -> None
     assert clone.num_crossings() == 0
 
 
-def test_crossing_counts_exclude_elevated_terminals(gate_factory: Callable) -> None:
+def test_crossing_counts_exclude_elevated_terminals(gate_factory: GateFactory) -> None:
     layout = gate_factory((4, 2, 2))
     for x in range(4):
         layout.create_buf((x, 0))
@@ -202,7 +202,7 @@ def test_crossing_counts_exclude_elevated_terminals(gate_factory: Callable) -> N
     assert layout.num_crossings() == 2
 
 
-def test_sparse_iteration_preserves_membership(gate_factory: Callable) -> None:
+def test_sparse_iteration_preserves_membership(gate_factory: GateFactory) -> None:
     layout = gate_factory((0, 0, 0))
     objects = [layout.create_buf((x, 0)) for x in range(130)]
     kept = [objects[i] for i in (0, 63, 64, 127, 129)]
@@ -219,7 +219,7 @@ def test_sparse_iteration_preserves_membership(gate_factory: Callable) -> None:
     assert clone.contains(replacement)
 
 
-def test_gate_copies_isolate_clocking_geometry_and_constraints(gate_factory: Callable) -> None:
+def test_gate_copies_isolate_clocking_geometry_and_constraints(gate_factory: GateFactory) -> None:
     layout = gate_factory((6, 6), "2DDWave", "original")
     source = layout.create_pi("a", (0, 0))
     gate = layout.create_not(source, (1, 0))
@@ -250,7 +250,7 @@ def test_gate_copies_isolate_clocking_geometry_and_constraints(gate_factory: Cal
 @pytest.mark.parametrize(
     "direction", ["north", "north_east", "east", "south_east", "south", "south_west", "west", "north_west"]
 )
-def test_physical_signal_directions(gate_factory: Callable, direction: str) -> None:
+def test_physical_signal_directions(gate_factory: GateFactory, direction: str) -> None:
     layout = gate_factory((5, 5, 2), "OPEN")
     center = coordinate(2, 2)
     target = getattr(layout, direction)(center)

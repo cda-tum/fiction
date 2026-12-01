@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import re
 from itertools import combinations
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
@@ -22,8 +22,9 @@ from mnt.pyfiction.layouts.io import write_dot_layout
 from mnt.pyfiction.synthesis import dynamic_truth_table
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from pathlib import Path
+
+    from ..conftest import GateFactory
 
 
 def _nodes(text: str) -> list[tuple[str, str, str]]:
@@ -54,10 +55,13 @@ def _edges(text: str) -> list[tuple[str, str]]:
     Returns:
         Every solid source/target pair, retaining multiplicity.
     """
-    return re.findall(r"^([A-Za-z_][A-Za-z_0-9]*) -> ([A-Za-z_][A-Za-z_0-9]*) \[style=solid\];$", text, re.MULTILINE)
+    return cast(
+        "list[tuple[str, str]]",
+        re.findall(r"^([A-Za-z_][A-Za-z_0-9]*) -> ([A-Za-z_][A-Za-z_0-9]*) \[style=solid\];$", text, re.MULTILINE),
+    )
 
 
-def test_empty_geometry(gate_factory: Callable, tmp_path: Path) -> None:
+def test_empty_geometry(gate_factory: GateFactory, tmp_path: Path) -> None:
     """Empty layouts declare every ground tile with the topology's shape and rank direction."""
     layout = gate_factory((3, 3, 1))
     destination = tmp_path / "empty.dot"
@@ -67,7 +71,7 @@ def test_empty_geometry(gate_factory: Callable, tmp_path: Path) -> None:
     assert text.rstrip().endswith("}")
     assert sorted(_nodes(text)) == sorted((f"x{x}y{y}", "", "white") for x in range(3) for y in range(3))
     assert _edges(text) == []
-    cartesian = type(layout) is cartesian_gate_layout
+    cartesian = isinstance(layout, cartesian_gate_layout)
     row = cartesian or layout.get_arrangement() in {arrangement.EVEN_ROW, arrangement.ODD_ROW}
     ranks = [
         " -> ".join(f"x{position if row else line}y{line if row else position}" for position in range(3))
@@ -107,7 +111,7 @@ def test_empty_geometry(gate_factory: Callable, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("indexes", [False, True])
-def test_and_or_labels_colors_and_edges(gate_factory: Callable, tmp_path: Path, *, indexes: bool) -> None:
+def test_and_or_labels_colors_and_edges(gate_factory: GateFactory, tmp_path: Path, *, indexes: bool) -> None:
     """Gate blueprints retain complete interfaces, colors, identities, and logical edges."""
     layout = gate_factory((4, 2, 1), "OPEN")
     a = layout.create_pi("x1", (2, 0))
@@ -141,7 +145,7 @@ def test_and_or_labels_colors_and_edges(gate_factory: Callable, tmp_path: Path, 
     ])
 
 
-def test_crossing_projection_retains_both_paths(gate_factory: Callable, tmp_path: Path) -> None:
+def test_crossing_projection_retains_both_paths(gate_factory: GateFactory, tmp_path: Path) -> None:
     """A two-layer wire crossing keeps both logical routes in its planar DOT projection."""
     layout = gate_factory((3, 3, 2))
     a = layout.create_pi("a", (0, 1))

@@ -17,6 +17,8 @@ import textwrap
 from functools import partial
 from typing import TYPE_CHECKING, NoReturn
 
+from typing_extensions import override
+
 from mnt.fiction.cli.errors import CommandError, HelpRequested
 
 if TYPE_CHECKING:
@@ -31,7 +33,8 @@ class DefaultsFormatter(argparse.RawDescriptionHelpFormatter):
     """
 
     # an override of argparse's method, which does not need the formatter either
-    def _get_help_string(self, action: argparse.Action) -> str:  # ruff: ignore[no-self-use]
+    @override
+    def _get_help_string(self, action: argparse.Action) -> str:
         """Return the option's help, with its default appended when it has a meaningful one.
 
         Args:
@@ -88,6 +91,7 @@ class Parser(argparse.ArgumentParser):
         """
         return self._actions
 
+    @override
     def error(self, message: str) -> NoReturn:
         """Turn a usage error into a :class:`CommandError` that carries the usage line.
 
@@ -101,7 +105,8 @@ class Parser(argparse.ArgumentParser):
         raise CommandError(msg)
 
     # an override of argparse's method, which does not need the parser either
-    def exit(self, status: int = 0, message: str | None = None) -> NoReturn:  # ruff: ignore[no-self-use]
+    @override
+    def exit(self, status: int = 0, message: str | None = None) -> NoReturn:
         """Never exit the process.
 
         Args:
@@ -116,6 +121,7 @@ class Parser(argparse.ArgumentParser):
             raise CommandError(message or "invalid arguments")
         raise HelpRequested(message or "")
 
+    @override
     def format_help(self, formatter: argparse.HelpFormatter | None = None) -> str:
         """Render options with their defaults, the restrictions, and a shell example.
 
@@ -133,6 +139,7 @@ class Parser(argparse.ArgumentParser):
             + f"\n\nExample:\n  {self.example}\n"
         )
 
+    @override
     def print_help(self, file: SupportsWrite[str] | None = None) -> None:
         """Hand the help text to the session instead of writing it to a stream.
 
