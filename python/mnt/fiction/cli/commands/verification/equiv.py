@@ -127,7 +127,7 @@ def _last_two(items: Sequence[T], store: str) -> tuple[T, T]:
     Raises:
         CommandError: When the store holds fewer than two elements.
     """
-    if len(items) < 2:  # ruff: ignore[magic-value-comparison] -- two elements are what a comparison needs
+    if len(items) < 2:
         msg = f"comparing two {store.replace('_', ' ')}s needs two of them in store"
         raise CommandError(msg)
     return items[-2], items[-1]
