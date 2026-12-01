@@ -57,7 +57,7 @@ Follow the PR template. In up to three sentences, explain the problem, what chan
 
 The `🔍 Change` job uses the changed paths to select CI jobs. For example, edits confined to Markdown under `docs/` skip the C++ test matrix. Check the results with `gh pr checks <PR>` or the GitHub **Checks** tab. If the required `🚦 Check` fails, open its log to find the failed or unexpectedly skipped job, then inspect that job's log.
 
-- If `🐍 Docstrings` reports a stale header, edit the source documentation if needed. Never edit `bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp` by hand. Replace it with the generated header from the run's `pyfiction-docstrings` artifact and commit it.
+- If `🐍 Docstrings` reports a stale header, download the `pyfiction-docstrings` artifact from the run for your latest source changes. Use it to replace `bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp` and commit the header. Never edit it by hand.
 - For C++ lint findings, open the `🚨 Clang-Tidy` job summary. On PRs from branches in this repository, the linter also updates a comment on the PR.
 - If a Codecov project or patch status reports a coverage drop, inspect the uncovered lines. A failure in a coverage *job* can also come from building the code, running tests, or uploading the report.
 
