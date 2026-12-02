@@ -23644,6 +23644,19 @@ Raises:
 
 )doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_canvas_filtering_applicable =
+R"doc(Whether an operational check uses canvas pruning for the selected
+strategy and kink policy.
+
+Args:
+    params: Operational parameters.
+    has_canvas: Whether there are canvas SiDBs to enumerate.
+
+Returns:
+    True when the check can apply its pruning filters.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_canvas_of =
 R"doc(Collects the logic dots of a layout into a canvas layout on the same
 lattice.
@@ -23924,7 +23937,8 @@ Returns:
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_is_operational_impl_is_layout_invalid =
 R"doc(Rejects an invalid I/O topology, then runs the pruning filters for one
 input pattern: positive charges, physical infeasibility of the
-expected I/O charge states, and I/O instability.
+expected I/O charge states, and I/O instability. An empty canvas
+requires only the topology check.
 
 Args:
     input_pattern: The input pattern.
@@ -24003,7 +24017,9 @@ Args:
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_is_operational_impl_is_physical_validity_feasible =
 R"doc(Enumerates the charge states of the canvas SiDBs, with the remaining
 SiDBs' charges fixed as set in `state`, and returns the lowest energy
-of a physically valid configuration.
+of a physically valid configuration. For a canvas of C dots the
+dependent dot follows the others. This takes 2^(C-1) configurations in
+base 2 and 3^(C-1) when base 3 admits positive charges.
 
 Args:
     state: Simulation state over the layout with the current input
@@ -25678,6 +25694,7 @@ Raises:
                 differ.
     IndexError: if `input_pattern` exceeds the specification or a
                 lattice basis index is invalid.
+    utils::timeout_error: if the shared deadline expires.
 
 )doc";
 
