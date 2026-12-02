@@ -4,6 +4,11 @@
 
 ## QuickExact
 
+QuickExact uses automatic base detection by default. Even with `base=2`, it includes positive
+charges if the layout and physical parameters allow them. To restrict the search to negative and
+neutral charges, set the base to two and turn off `base_number_detection`, as in the
+{doc}`worked example <example>`.
+
 ::::{tab-set}
 :sync-group: language
 
@@ -71,6 +76,8 @@
 :::
 
 ::::
+
+(exgs)=
 
 ## ExGS
 

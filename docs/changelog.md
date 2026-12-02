@@ -44,7 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     Simulation engines return one layout with separate charge distributions. Use `sim_params`
     for the physical parameters in C++ engine options.
   - QuickSim returns no result for layouts with charged surface defects.
-  - QuickExact locates the changed SiDB directly during two-state Gray-code enumeration.
+  - {ref}`QuickExact <quickexact>` locates the changed SiDB directly during two-state Gray-code enumeration.
   - QuickCell and pruning-only SiDB gate design store site indices for pending combinations and
     construct candidate layouts in the pruning workers, reducing peak memory for large canvases.
     Both `pruning_total` and `time_total` now include enumeration and candidate construction.
