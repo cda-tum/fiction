@@ -278,6 +278,21 @@ namespace detail
 }
 
 /**
+ * @brief Whether an operational check uses canvas pruning for the selected strategy and kink policy.
+ * @param params Operational parameters.
+ * @param has_canvas Whether there are canvas SiDBs to enumerate.
+ * @return True when the check can apply its pruning filters.
+ */
+[[nodiscard]] inline bool canvas_filtering_applicable(const is_operational_params& params,
+                                                      const bool                   has_canvas) noexcept
+{
+    return has_canvas &&
+           params.strategy_to_analyze_operational_status !=
+               is_operational_params::operational_analysis_strategy::SIMULATION_ONLY &&
+           params.op_condition == is_operational_params::operational_condition::REJECT_KINKS;
+}
+
+/**
  * Starts the time budget without extending an enclosing deadline and validates the simulation engine.
  *
  * @param params Operational parameters.
@@ -480,7 +495,8 @@ class is_operational_impl
     {}
     /**
      * Rejects an invalid I/O topology, then runs the pruning filters for one input pattern: positive charges,
-     * physical infeasibility of the expected I/O charge states, and I/O instability.
+     * physical infeasibility of the expected I/O charge states, and I/O instability. An empty canvas requires only
+     * the topology check.
      *
      * @param input_pattern The input pattern.
      * @return The reason the layout is invalid, or `std::nullopt` if the filters accept it.
@@ -492,17 +508,28 @@ class is_operational_impl
         {
             return layout_invalidity_reason::IO_INSTABILITY;
         }
+        if (canvas_lyt.is_empty())
+        {
+            return std::nullopt;
+        }
 
         const auto& lyt_with_input_pattern = layout_with_input_pattern(input_pattern);
 
         const potential_landscape land{lyt_with_input_pattern, parameters.sim_params};
 
-        if (rejects_positive_charges(parameters) && analysis::can_positive_charges_occur(land))
+        const bool reject_positive = rejects_positive_charges(parameters);
+        const bool positive_possible =
+            (parameters.sim_params.base == 3 || reject_positive) && analysis::can_positive_charges_occur(land);
+        if (reject_positive && positive_possible)
         {
             return layout_invalidity_reason::POTENTIAL_POSITIVE_CHARGES;
         }
 
         simulation::detail::simulation_state state{land, model::charge_state::NEGATIVE};
+        if (state.base() == 3 && !positive_possible)
+        {
+            state.assign_base_number(2);
+        }
 
         /** @brief Expected output bits for the current input pattern. */
         const auto output_index = synthesis::evaluate_output(truth_table, input_pattern);
@@ -733,7 +760,8 @@ class is_operational_impl
     }
     /**
      * Enumerates the charge states of the canvas SiDBs, with the remaining SiDBs' charges fixed as set in `state`,
-     * and returns the lowest energy of a physically valid configuration.
+     * and returns the lowest energy of a physically valid configuration. For a canvas of C dots the dependent dot
+     * follows the others. This takes 2^(C-1) configurations in base 2 and 3^(C-1) when base 3 admits positive charges.
      *
      * @param state Simulation state over the layout with the current input pattern; the canvas charges are varied.
      * @return The minimum energy, or `std::nullopt` if no configuration is physically valid.
@@ -763,21 +791,16 @@ class is_operational_impl
 
         auto min_energy = std::numeric_limits<double>::infinity();
 
-        const auto num_free  = canvas.size() - 1;
-        const auto max_index = (uint64_t{1} << num_free) - 1;
-
-        for (uint64_t canvas_index = 0;; ++canvas_index)
+        const auto     free_dots   = canvas | std::views::drop(1);
+        constexpr auto keep_index  = simulation::detail::charge_index_mode::KEEP_CHARGE_INDEX;
+        const auto     last_charge = state.base() == 3 ? model::charge_state::POSITIVE : model::charge_state::NEUTRAL;
+        for (const auto i : free_dots)
+        {
+            state.assign_charge_state_by_index(i, model::charge_state::NEGATIVE, keep_index);
+        }
+        while (true)
         {
             utils::check_deadline(parameters.deadline);
-            for (std::size_t j = 0; j < num_free; ++j)
-            {
-                state.assign_charge_state_by_index(canvas[j + 1],
-                                                   ((canvas_index >> j) & uint64_t{1}) == 0 ?
-                                                       model::charge_state::NEGATIVE :
-                                                       model::charge_state::NEUTRAL,
-                                                   simulation::detail::charge_index_mode::KEEP_CHARGE_INDEX);
-            }
-
             state.update_after_charge_change(simulation::detail::dependent_dot_mode::VARIABLE,
                                              simulation::detail::energy_calculation::KEEP_OLD_ENERGY_VALUE);
 
@@ -791,10 +814,21 @@ class is_operational_impl
                 }
             }
 
-            if (canvas_index == max_index)
+            // Advance the canvas charges as base-2 or base-3 digits without packing them into an integer.
+            const auto next = std::ranges::find_if(free_dots, [&](const auto i)
+                                                   { return state.get_charge_state_by_index(i) != last_charge; });
+            if (next == free_dots.end())
             {
                 break;
             }
+            for (const auto i : std::ranges::subrange{free_dots.begin(), next})
+            {
+                state.assign_charge_state_by_index(i, model::charge_state::NEGATIVE, keep_index);
+            }
+            const auto charge = state.get_charge_state_by_index(*next) == model::charge_state::NEGATIVE ?
+                                    model::charge_state::NEUTRAL :
+                                    model::charge_state::POSITIVE;
+            state.assign_charge_state_by_index(*next, charge, keep_index);
         }
 
         if (std::isinf(min_energy))
@@ -959,11 +993,7 @@ class is_operational_impl
     /**
      * Whether the pruning filters apply: a canvas is given, the strategy asks for filtering, and kinks are rejected.
      */
-    const bool canvas_filtering_applicable{!canvas_lyt.is_empty() &&
-                                           parameters.strategy_to_analyze_operational_status !=
-                                               is_operational_params::operational_analysis_strategy::SIMULATION_ONLY &&
-                                           parameters.op_condition ==
-                                               is_operational_params::operational_condition::REJECT_KINKS};
+    const bool canvas_filtering_applicable{detail::canvas_filtering_applicable(parameters, !canvas_lyt.is_empty())};
     /**
      * Caller-supplied layouts, one per input pattern, or `nullptr`.
      */

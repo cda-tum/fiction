@@ -293,6 +293,7 @@ def test_invalid_specification_raises_value_error(
     spec = [create_and_tt(), create_id_tt()] if mixed_variables else []
     layouts = generate_bdl_input_pattern_layouts(lyt, input_wires)
     for check in (
+        assess_operationality,
         is_operational,
         operational_input_patterns,
         kink_induced_non_operational_input_patterns,
@@ -302,6 +303,21 @@ def test_invalid_specification_raises_value_error(
             check(lyt, spec)
     with pytest.raises(ValueError, match="variables" if mixed_variables else "empty"):
         is_operational(layouts, spec, input_wires, output_wires)
+
+
+def test_detailed_assessment_zero_timeout(
+    and_gate_with_bdl_wires: tuple[sidb_layout, list[bdl_wire], list[bdl_wire]],
+) -> None:
+    """An exhausted budget raises TimeoutError even when per-input rows and results are requested."""
+    layout, _input_wires, _output_wires = and_gate_with_bdl_wires
+    with pytest.raises(TimeoutError, match="deadline"):
+        assess_operationality(
+            layout,
+            [create_and_tt()],
+            timeout=0,
+            termination_cond=is_operational_params_termination_condition.ALL_INPUT_COMBINATIONS_ASSESSED,
+            simulation_results_retention=simulation_results_mode.KEEP_SIMULATION_RESULTS,
+        )
 
 
 def test_quicksim_rejects_charged_defects(

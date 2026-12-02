@@ -26,6 +26,7 @@
 #include "utils/blueprints/layout_blueprints.hpp"
 
 #include <fiction/synthesis/truth_tables.hpp>
+#include <fiction/technology/sidb/lattice.hpp>
 #include <fiction/technology/sidb/layout.hpp>
 #include <fiction/technology/sidb/model/charge_state.hpp>
 #include <fiction/technology/sidb/model/defect.hpp>
@@ -693,6 +694,38 @@ TEST_CASE("BDL wire", "[is-operational]")
 
     CHECK(is_operational(lyt, std::vector<kitty::dynamic_truth_table>{create_id_tt()}, params).first ==
           operational_status::OPERATIONAL);
+}
+
+TEST_CASE("Base-3 pruning agrees with exhaustive simulation for a positive free canvas SiDB", "[is-operational]")
+{
+    auto lyt = blueprints::bdl_wire();
+    lyt.assign_sidb({100, 100, 0}, dot_tag::LOGIC);
+    const lattice_site positive_dot{200, 200, 0};
+    lyt.assign_sidb(positive_dot, dot_tag::LOGIC);
+    lyt.assign_defect({200, 203, 0}, defect{defect_type::UNKNOWN, -1, 0.3, 5.0});
+
+    is_operational_params params{.sim_params   = simulation_parameters{3, -0.32},
+                                 .sim_engine   = engine::EXGS,
+                                 .op_condition = is_operational_params::operational_condition::REJECT_KINKS,
+                                 .simulation_results_retention =
+                                     is_operational_params::simulation_results_mode::KEEP_SIMULATION_RESULTS};
+    const auto            exact = assess_operationality(lyt, {create_id_tt()}, params);
+    REQUIRE(exact.status == operational_status::OPERATIONAL);
+    const auto simulations = exact.extract_simulation_results_per_input();
+    REQUIRE(simulations.size() == 2);
+    for (const auto& simulation : simulations)
+    {
+        REQUIRE_FALSE(simulation.charge_distributions.empty());
+        for (const auto& cd : simulation.charge_distributions)
+        {
+            CHECK(cd.get_charge_state(positive_dot) == charge_state::POSITIVE);
+        }
+    }
+
+    params.strategy_to_analyze_operational_status = is_operational_params::operational_analysis_strategy::FILTER_ONLY;
+    const auto [filtered, calls]                  = is_operational(lyt, {create_id_tt()}, params);
+    CHECK(filtered == exact.status);
+    CHECK(calls == 0);
 }
 
 // to save runtime in the CI, this test is only run in RELEASE mode

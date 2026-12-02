@@ -10,6 +10,9 @@ list of criteria in `post_design_process`. The built-in criteria rank larger gro
 energy gaps first. Minimum isolation uses the weakest input. Average isolation uses inputs
 with an excited state. A gate with no excited state on any input has infinite isolation.
 These criteria require physical simulation with an exact engine. Pruning alone cannot rank gates.
+QuickCell simulates its pruning survivors. In exhaustive and random search, `FILTER_ONLY`
+skips simulation when the check rejects kinks and the candidate contains logic dots.
+Otherwise those searches simulate the candidate and can rank it.
 
 Criteria are applied in list order. A positive `sensitivity` groups scores into intervals
 of that width for tie-breaking. Zero sensitivity and the last criterion use exact scores.

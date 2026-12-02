@@ -317,13 +317,23 @@ class design_gates_impl
         {
             solution_limit = 1;
         }
+        if (params.design_mode == design_gates_params::design_gates_mode::QUICKCELL)
+        {
+            // QuickCell runs its own pruning pass, then physically simulates every survivor.
+            params.operational_params.strategy_to_analyze_operational_status =
+                simulation::logic::is_operational_params::operational_analysis_strategy::SIMULATION_ONLY;
+        }
         if (!params.post_design_process.empty())
         {
             validate_ordering_recipe(params.post_design_process);
+            const auto filter_only =
+                params.operational_params.strategy_to_analyze_operational_status ==
+                simulation::logic::is_operational_params::operational_analysis_strategy::FILTER_ONLY;
             if (params.design_mode == design_gates_params::design_gates_mode::PRUNING_ONLY ||
-                (params.design_mode != design_gates_params::design_gates_mode::QUICKCELL &&
-                 params.operational_params.strategy_to_analyze_operational_status ==
-                     simulation::logic::is_operational_params::operational_analysis_strategy::FILTER_ONLY))
+                (filter_only &&
+                 simulation::logic::detail::canvas_filtering_applicable(
+                     params.operational_params,
+                     params.number_of_canvas_sidbs > 0 || skeleton_layout.num_dots_with_tag(dot_tag::LOGIC) > 0)))
             {
                 throw std::invalid_argument{"Gate ordering requires physical simulation"};
             }
@@ -473,9 +483,6 @@ class design_gates_impl
             }
             return gate_candidates;
         }
-        params.operational_params.strategy_to_analyze_operational_status =
-            simulation::logic::is_operational_params::operational_analysis_strategy::SIMULATION_ONLY;
-
         utils::progress_reporter progress{params.on_progress, "candidates", gate_candidates.size()};
         for_each_in_parallel(
             gate_candidates, [this](layout& candidate) { assess_candidate(candidate); }, done, progress);
@@ -668,18 +675,13 @@ class design_gates_impl
         {
             auto current_layout = skeleton_layout_with_canvas_sidbs(combination);
             auto canvas         = simulation::logic::detail::canvas_of(current_layout);
-            // Without logic dots there is no canvas charge configuration to prune.
-            if (canvas.is_empty())
-            {
-                const std::scoped_lock lock{mutex};
-                gate_candidates.push_back(std::move(current_layout));
-                return;
-            }
+            // An empty canvas needs only the pattern-independent topology check.
+            const auto patterns = canvas.is_empty() ? uint64_t{1} : truth_table.front().num_bits();
             simulation::logic::detail::is_operational_impl is_operational_impl{
                 current_layout,  truth_table,      params.operational_params,
                 input_bdl_wires, output_bdl_wires, std::move(canvas)};
 
-            for (auto i = 0u; i < truth_table.front().num_bits(); ++i)
+            for (uint64_t i = 0; i < patterns; ++i)
             {
                 const auto reason = is_operational_impl.is_layout_invalid(i);
 

@@ -22,6 +22,7 @@
 #include "fiction/technology/sidb/simulation/analysis/can_positive_charges_occur.hpp"
 #include "fiction/technology/sidb/simulation/logic/detect_bdl_wires.hpp"
 #include "fiction/technology/sidb/simulation/logic/is_operational.hpp"
+#include "fiction/utils/execution_timeout.hpp"
 
 #include <kitty/dynamic_truth_table.hpp>
 
@@ -48,6 +49,7 @@ namespace fiction::sidb::simulation::logic
  * @return The operational status.
  * @throws std::invalid_argument if `spec` is empty or truth-table variable counts differ.
  * @throws std::out_of_range if `input_pattern` exceeds the specification or a lattice basis index is invalid.
+ * @throws utils::timeout_error if the shared deadline expires.
  */
 [[nodiscard]] inline operational_status
 verify_logic_match(const layout& lyt, const charge_distribution& cd, const is_operational_params& params,
@@ -60,15 +62,17 @@ verify_logic_match(const layout& lyt, const charge_distribution& cd, const is_op
         throw std::out_of_range("input pattern exceeds the specification");
     }
 
-    if (detail::rejects_positive_charges(params) && analysis::can_positive_charges_occur(lyt, params.sim_params))
+    const auto checked = detail::checked_parameters(params);
+    if (detail::rejects_positive_charges(checked) && analysis::can_positive_charges_occur(lyt, checked.sim_params))
     {
+        utils::check_deadline(checked.deadline);
         return operational_status::NON_OPERATIONAL;
     }
 
-    const detail::is_operational_impl p{lyt, spec, params, input_wires, output_wires, false};
+    const detail::is_operational_impl p{lyt, spec, checked, input_wires, output_wires, false};
 
     const auto [op_status, _] = p.verify_logic_match_of_cd(cd, input_pattern);
-
+    utils::check_deadline(checked.deadline);
     return op_status;
 }
 

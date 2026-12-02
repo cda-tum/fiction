@@ -28,6 +28,7 @@
 #include <fiction/technology/sidb/simulation/logic/detect_bdl_wires.hpp>
 #include <fiction/technology/sidb/simulation/logic/is_operational.hpp>
 #include <fiction/technology/sidb/simulation/logic/verify_logic_match.hpp>
+#include <fiction/utils/execution_timeout.hpp>
 
 #include <kitty/dynamic_truth_table.hpp>
 
@@ -106,6 +107,8 @@ TEST_CASE("Bestagon FO2 gate", "[verify-logic-match]")
         check.op_condition_positive_charges =
             is_operational_params::operational_condition_positive_charges::REJECT_POSITIVE_CHARGES;
         CHECK(status() == operational_status::NON_OPERATIONAL);
+        check.timeout = 0;
+        CHECK_THROWS_AS(status(), utils::timeout_error);
     }
 }
 

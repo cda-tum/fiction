@@ -98,6 +98,14 @@ ALL_INPUT_COMBINATIONS_ASSESSED records each input's status in binary input orde
 KEEP_SIMULATION_RESULTS retains available simulation results for the evaluated inputs.
 A filtered input can have a status without a simulation result.
 TOLERATE_POSITIVE_CHARGES skips the charge precheck. Use base 3 with a compatible engine to simulate positive charges.
+
+Raises:
+    ValueError: If spec is empty, the truth tables have different variable counts, or the number of supplied
+        input-pattern layouts differs from the number of input patterns. Invalid physical parameters, invalid BDL
+        distance bounds, and a canvas site missing from the layout during kink-rejecting filtering also raise
+        ValueError. QuickSim rejects charged defects and base-3 simulation. ClusterComplete rejects finite deadlines.
+    TimeoutError: If the millisecond budget expires. A timeout of zero expires immediately.
+        No partial assessment or per-input rows are returned.
 )doc");
 }
 

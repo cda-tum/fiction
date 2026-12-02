@@ -92,6 +92,42 @@ TEST_CASE("Reject an empty gate specification", "[design-sidb-gates]")
     CHECK_THROWS_AS(design_gates(layout{}, std::vector<kitty::dynamic_truth_table>{}), std::invalid_argument);
 }
 
+TEST_CASE("Pruning an empty canvas checks the skeleton output topology", "[design-sidb-gates]")
+{
+    const auto                skeleton = blueprints::two_input_one_output_skeleton_west_west();
+    const design_gates_params params{.design_mode            = design_gates_params::design_gates_mode::PRUNING_ONLY,
+                                     .number_of_canvas_sidbs = 0};
+    design_gates_stats        stats{};
+
+    CHECK(design_gates(skeleton, std::vector{create_and_tt()}, params, &stats) == std::vector{skeleton});
+    CHECK(stats.number_of_layouts_after_third_pruning == 1);
+    CHECK(design_gates(skeleton, std::vector{create_and_tt(), create_and_tt()}, params, &stats).empty());
+    CHECK(stats.number_of_layouts_after_second_pruning == 1);
+    CHECK(stats.number_of_layouts_after_third_pruning == 0);
+}
+
+TEST_CASE("QuickCell retains a base-3 gate whose added SiDB must be positive", "[design-sidb-gates]")
+{
+    auto skeleton = blueprints::bdl_wire();
+    skeleton.assign_sidb({100, 100, 0}, dot_tag::LOGIC);
+    skeleton.assign_defect({200, 203, 0}, defect{defect_type::UNKNOWN, -1, 0.3, 5.0});
+    const lattice_site added{200, 200, 0};
+    auto               expected = skeleton;
+    expected.assign_sidb(added, dot_tag::LOGIC);
+    const auto          spec = std::vector{create_id_tt()};
+    design_gates_params params{
+        .operational_params = {.sim_params   = simulation_parameters{3, -0.32},
+                               .sim_engine   = engine::EXGS,
+                               .op_condition = is_operational_params::operational_condition::REJECT_KINKS},
+        .canvas             = {added, added}};
+    const auto exact = design_gates(skeleton, spec, params);
+    REQUIRE(exact == std::vector{expected});
+    params.design_mode = design_gates_params::design_gates_mode::PRUNING_ONLY;
+    CHECK(design_gates(skeleton, spec, params) == exact);
+    params.design_mode = design_gates_params::design_gates_mode::QUICKCELL;
+    CHECK(design_gates(skeleton, spec, params) == exact);
+}
+
 TEST_CASE("A gate worker failure cancels siblings and preserves the first error", "[design-sidb-gates]")
 {
     std::atomic<bool>  stop{false};
@@ -415,6 +451,52 @@ TEST_CASE("Use SiQAD XNOR skeleton and generate SiQAD XNOR gate, exhaustive", "[
         }
         CHECK(std::ranges::is_sorted(measured, std::greater{}));
         CHECK(measured.front() != measured.back());
+    }
+    SECTION("Ranked FILTER_ONLY search follows the effective simulation mode")
+    {
+        const auto mode =
+            GENERATE(design_gates_params::design_gates_mode::EXHAUSTIVE,
+                     design_gates_params::design_gates_mode::QUICKCELL, design_gates_params::design_gates_mode::RANDOM);
+        const auto         spec = std::vector{create_xnor_tt()};
+        const lattice_site added{10, 4, 0};
+        auto               expected = lyt;
+        expected.assign_sidb(added, dot_tag::LOGIC);
+        design_gates_params params{
+            .operational_params  = {.sim_params = simulation_parameters{2, -0.32},
+                                    .strategy_to_analyze_operational_status =
+                                        is_operational_params::operational_analysis_strategy::FILTER_ONLY},
+            .design_mode         = mode,
+            .canvas              = {added, added},
+            .post_design_process = {{}}};
+        SECTION("Tolerating kinks uses physical simulation")
+        {
+            CHECK(design_gates(lyt, spec, params) == std::vector{expected});
+        }
+        SECTION("Without any logic dots the operational check simulates even when kinks are rejected")
+        {
+            lyt.assign_sidb(added, dot_tag::NORMAL);
+            params.number_of_canvas_sidbs          = 0;
+            params.operational_params.op_condition = is_operational_params::operational_condition::REJECT_KINKS;
+            CHECK(design_gates(lyt, spec, params) == std::vector{lyt});
+        }
+        SECTION("An applicable filter-only assessment provides no ranking evidence")
+        {
+            const auto logic_dot_on_skeleton = GENERATE(false, true);
+            if (logic_dot_on_skeleton)
+            {
+                lyt                           = expected;
+                params.number_of_canvas_sidbs = 0;
+            }
+            params.operational_params.op_condition = is_operational_params::operational_condition::REJECT_KINKS;
+            if (mode == design_gates_params::design_gates_mode::QUICKCELL)
+            {
+                CHECK(design_gates(lyt, spec, params) == std::vector{expected});
+            }
+            else
+            {
+                CHECK_THROWS_AS(design_gates(lyt, spec, params), std::invalid_argument);
+            }
+        }
     }
     SECTION("Gate ordering rejects incompatible recipes and NaN scores")
     {
