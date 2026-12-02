@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - Query a computed operational domain with `nearest_non_operational` in C++ or Python to
+    get the closest sampled failure, its signed offset from a target, and its Euclidean distance.
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
     equivalence-checking APIs support planarization with duplicated inputs.
   - Long-running algorithms expose progress callbacks, and SiDB design and simulation
@@ -21,9 +23,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     It supports completion, scripts, JSON statistics, and progress displays.
   - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
     against its source network, including duplicated inputs.
+  - `fiction opdom` and shell `opdom` show an aspect-correct domain bitmap in graphics terminals
+    and a text preview elsewhere. Optional CSV, static plot, and HTML exports report progress
+    per file after computation. Input-count errors identify the active BDL wire distance and
+    the options for adjusting wire and pair detection.
+  - Both `opdom` commands group help by workflow. Use `--operational-fraction percent` or
+    `permille` to label plots and `--target X Y [Z]` to mark a target and measure its
+    distance to the nearest sampled non-operational point. Plots show η at the top left
+    and Δ and d at the bottom left.
+  - Domain plots draw operational points above non-operational ones. Marker diameters scale with
+    sweep steps unless a fixed size is supplied. Legend dots keep a fixed size.
+  - `fiction repl` starts the shell explicitly. Bare `fiction`, shell flags, and piped input
+    retain their behavior. Leading `--help` or `-h` shows help for the available commands.
+  - Both `opdom` entry points accept `--algorithm` for all reconstruction methods and `--samples`
+    for random sampling, flood fill, and contour tracing. Legacy flags remain accepted, and
+    `--sketch` enables filter-only analysis.
+  - Operational domain plots validate dependencies and colors before computation and preserve
+    broken-package diagnostics. Viewer failures retain exports and statistics.
+
+- Documentation:
+
+  - Added SiQAD OR gate operational domain plots for all four reconstruction methods.
 
 - Python bindings:
 
+  - `operational_domain.to_numpy()` returns sampled coordinates and operational flags as NumPy
+    arrays. It rejects mismatched dimensions and reports an installation hint when NumPy is missing.
   - Added AIG, XAG, and MIG support for network I/O, conversion, mapping, and simulation.
   - Added on-the-fly SiDB circuit design from routed hexagonal gate layouts.
   - `mnt.pyfiction` ships type stubs and a `py.typed` marker.
@@ -104,6 +129,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Documentation:
 
+  - Installation guides use `uv` for CLI tools and Python environments.
   - The {doc}`project overview <about>` and {doc}`getting started guide <getting_started>` introduce the design flow and
     installation options. See {doc}`support` to report a problem and {doc}`contributing` to make a change.
 
@@ -196,6 +222,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Build system:
 
   - Installed CMake packages now link ALGLIB for ClusterComplete consumers.
+  - Direct Python binding builds request the stable-ABI component on CMake 3.26 and newer.
 
 - Data structures:
 

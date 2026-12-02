@@ -3,10 +3,11 @@
 ## Quick Start
 
 _fiction_ is primarily developed as a C++20 library with Python bindings.
-The Python package is available on [PyPI](https://pypi.org/project/mnt.pyfiction/):
+In an active virtual environment, install the released bindings from [PyPI](https://pypi.org/project/mnt.pyfiction/)
+with [uv](https://docs.astral.sh/uv/):
 
 ```console
-$ python -m pip install mnt.pyfiction
+$ uv pip install mnt.pyfiction
 ```
 
 Verify the installation:
@@ -58,10 +59,10 @@ Choose `cp311-abi3` for ordinary CPython 3.11–3.15, or `cp315-abi3t` for free-
 On Windows ARM64, select `windows-11-arm` and use native ARM64 Python. If the artifact has expired or your
 platform has no wheel, build from a checkout or use the {ref}`development Docker image <development-docker>`.
 
-In your Python environment, replace the path below with the extracted wheel's filename.
+In an active virtual environment, replace the path below with the extracted wheel's filename.
 
 ```console
-$ python -m pip install path/to/mnt_pyfiction-<version>-<tags>.whl
+$ uv pip install path/to/mnt_pyfiction-<version>-<tags>.whl
 $ fiction
 ```
 
@@ -259,14 +260,14 @@ and `potential_landscape.params()`. Its keyword-only constructor uses `base_numb
 In order to set up a virtual environment on UNIX-like systems, you can use the following commands:
 
 ```console
-$ python3 -m venv venv
+$ uv venv venv
 $ source venv/bin/activate
 ```
 
 If you are using Windows, you can use the following commands instead:
 
 ```console
-$ python3 -m venv venv
+$ uv venv venv
 $ venv\Scripts\activate.bat
 ```
 
@@ -323,7 +324,7 @@ sources with `file(GLOB_RECURSE ...)`. Wire the new function into the directory'
 The bindings are built with [nanobind](https://github.com/wjakob/nanobind), which (unlike the previous
 [pybind11](https://github.com/pybind/pybind11)-based setup) is resolved as an installed Python package rather
 than fetched by CMake. When configuring the `pyfiction` preset directly (e.g. for IDE-based iteration, outside
-of `pip install`), make sure the Python interpreter CMake picks up has `nanobind` installed — the project's
+of `uv pip install`), make sure the Python interpreter CMake picks up has `nanobind` installed — the project's
 `uv`-managed virtual environment already does, so pass
 `-DPython_EXECUTABLE=<path_to_repo>/.venv/bin/python3` (or the equivalent `.venv\Scripts\python.exe` on
 Windows) if CMake would otherwise pick up a different interpreter.
@@ -501,5 +502,5 @@ Windows users need to install jemalloc manually. It can be done by following [th
 
 ### Uninstall
 
-If you installed a wheel with pip, run `python -m pip uninstall mnt.pyfiction` in the same environment.
+If you installed a wheel with uv, run `uv pip uninstall mnt.pyfiction` in the same environment.
 For a local CMake test build, the build outputs are in `build-<preset>` inside the checkout.

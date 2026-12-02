@@ -16,7 +16,12 @@ Type `help` at the prompt to list the commands:
 help
 ```
 
-`python -m mnt.fiction.cli` starts the same shell in either development installation.
+From the terminal, `fiction repl` starts the shell explicitly. Bare `fiction` and `fiction repl` both accept
+`-c`, `-f`, `-i`, logging, and quiet options. Piped input executes shell commands without an interactive prompt.
+
+`fiction opdom INPUT.sqd --gate xor` previews an operational domain directly. Use `fiction --help` to list
+the available commands and `fiction opdom --help` for its options. `python -m mnt.fiction.cli` provides
+the same entry points in the Python environment where the development package is installed.
 
 After installation, `uv run --no-sync fiction` reuses the environment. Run _fiction_ in an isolated tool environment with
 [uv](https://docs.astral.sh/uv/guides/tools/):
@@ -64,7 +69,7 @@ commands, `gates`, `random`, `tt`, and `area` have no progress display. Readers 
 retain a spinner because their work has no known total. Quiet mode and nonterminal output disable progress;
 the transient display disappears on completion, interruption, or failure.
 
-Each command uses one row, including parallel executions. Counts combine all workers: `quicksim` reports
+During computation each command uses one row, including parallel executions. Counts combine all workers: `quicksim` reports
 iterations, `opdom` reports fixed samples or dynamic point counts, and `clustercomplete` reports compositions.
 `temp` retains its outer phase progress. Nested simulations do not add rows.
 
@@ -434,8 +439,28 @@ simulator and `--base 2|3` the charge states.
 
 The operational domain is the set of parameter points at which a gate implements the active truth table, see
 [the paper](https://doi.org/10.1145/3611315.3633246).
-`opdom FILE` computes it for the active SiDB layout and writes it as CSV. The input BDL pairs of the layout are
+`opdom` previews it for the active SiDB layout. Add a filename to save the domain as CSV. The input BDL pairs of the layout are
 assumed to be in the order of the truth table's inputs.
+
+The preview fits the numerical x and y sweep extents to the available display area with a
+common scale. The x axis increases to the right and y increases upward. Each display pixel
+takes the status of the nearest grid point. A point skipped by the simulation stays unsampled.
+When a fine grid exceeds the display resolution, small features can fall between displayed
+pixels. Use CSV to inspect the individual sampled points. For a 3D sweep, the preview shows
+the central z plane (the lower one for an even count) and prints its coordinate. Statistics cover
+all z planes.
+
+In a supported terminal, `--preview auto` draws a bitmap up to 640 × 384 pixels. It selects Kitty
+graphics for Kitty and Ghostty, and SIXEL for Konsole 22.04+, WezTerm and iTerm2. Select
+`--preview sixel` or `--preview kitty` in another emulator that supports that protocol.
+`--preview text` selects the character map. Unknown terminals, tmux, screen, and redirected output
+use text automatically. Text mode uses the terminal's reported cell dimensions when available
+and assumes an 8 × 16 pixel cell otherwise. The legend distinguishes operational,
+non-operational, and unsampled points.
+
+Below the map, the command reports the operational fraction of sampled points and computation time.
+Partial sweeps also show how many grid points were sampled. Use `--log FILE` for full statistics,
+including simulator calls and native parameters. `--quiet` keeps the map, summary, and errors.
 
 The x and y axes sweep `epsilon_r` from 1 to 10 and `lambda_tf` from 1 to 10 in steps of 0.1 by default;
 `-x`, `-y`, and `-z` name the swept parameter of each axis (`epsilon_r`, `lambda_tf`, or `mu_minus`), and
@@ -445,10 +470,14 @@ needs its own parameter; sweeping one on two axes would produce a degenerate dom
 axis parameter does not change its range, so set the bounds and step to match. Steps must be positive, minima must
 not exceed maxima, and `epsilon_r` and `lambda_tf` minima must be positive.
 
-Grid search evaluates every point. `-r N`, `-f N`, and `-c N` start random sampling, flood fill, and contour
-tracing from `N` random samples instead. The command always sweeps two or three dimensions. Flood fill and contour
-tracing follow the operational region; in three dimensions contour tracing collects the boundary surface. `-s`
-computes the _operational domain sketch_, which judges every point by
+Both entry points accept `--algorithm grid_search|random_sampling|flood_fill|contour_tracing`.
+Help groups the logic specification, reconstruction, sweeps, plotting, and advanced operational analysis.
+Examples use the named algorithm selector; the legacy algorithm flags remain accepted but are omitted from help.
+Grid search is the default and evaluates every point. Random sampling, flood fill, and contour tracing require
+`--samples N`. Add `--sketch` to any reconstruction method for filter-only analysis. The named selector and
+the existing `-g`, `-r N`, `-f N`, and `-c N` flags are mutually exclusive. The short flags keep their sample
+counts. The command sweeps two or three dimensions. Flood fill and contour tracing follow the operational region.
+In three dimensions contour tracing collects the boundary surface. `-s` computes the _operational domain sketch_, which judges every point by
 filtering alone instead of by simulation: dramatically faster, never rejecting an operational point, but
 reporting some non-operational points as operational. The sketch implies kink rejection and needs a layout with
 `LOGIC` dots for the filters to enumerate; it pairs best with grid search and random sampling. `-o` writes only
@@ -461,7 +490,7 @@ status is `1` when a command fails, which stops the string at that command. `fic
 of a file, one line per line, in the same way; a missing file exits with `2`. `quit` ends either without failing,
 leaving the commands after it unrun. `-i` continues into the interactive shell once the commands are done, and
 `-q` suppresses notices and keeps requested results, including `version`, `print`, `store`, `simulate`, `equiv`,
-and `area`.
+`area`, and the `opdom` preview.
 
 Piped standard input runs as a batch stream without constructing an interactive prompt, for example
 `printf 'version\nquit\n' | fiction --quiet` on a POSIX shell. Scripts must use UTF-8; decoding failures identify
@@ -478,6 +507,114 @@ for filepath in benchmarks/TOY/*.v; do
     fiction -c "read $filepath; ortho; cell; write_qca ${f%.*}.qca"
 done
 ```
+
+(opdom-plots)=
+
+### Dedicated command and plots
+
+The terminal preview and CSV export work with the base installation. For releases that include `fiction opdom`,
+install the `mnt-pyfiction[plot]` extra from PyPI to export PNG, SVG, PDF, or HTML plots.
+
+| Environment | Install command |
+| --- | --- |
+| Standalone CLI | `uv tool install 'mnt-pyfiction[plot]'` |
+| Active virtual environment for scripts or notebooks | `uv pip install 'mnt-pyfiction[plot]'` |
+
+From the root of a development checkout, run `uv tool install '.[plot]'` or `uv pip install '.[plot]'`.
+For a {ref}`preview wheel <preview-wheels>`, run
+`uv pip install 'path/to/mnt_pyfiction-<version>-<tags>.whl[plot]'` in an active virtual environment.
+
+The examples below use the `fiction` executable. In a Python environment, `python -m mnt.fiction.opdom`
+also runs the dedicated command.
+
+```console
+fiction opdom gate.sqd --gate xor
+fiction opdom gate.sqd --gate xor --plot domain.png --plot domain.html
+fiction opdom gate.sqd --table 0110 --algorithm flood_fill --samples 100 --plot domain.html
+fiction opdom gate.sqd --gate xor --algorithm grid_search --sketch --plot sketch.png --plot sketch.html
+fiction -c 'read gate.sqd; tt -t 0110; opdom domain.csv --plot domain.html'
+```
+
+The dedicated command requires an SQD file and an explicit specification: `--gate` selects `id`, `not`,
+`and`, `nand`, `or`, `nor`, `xor`, `xnor`, or `maj`; repeated `--table` or `--expression` options specify
+one function per output. The shell's `opdom` command and `fiction opdom` share argument definitions,
+parameter validation, reconstruction, statistics, and CSV/plot export. The shell uses its active SiDB layout
+and falls back to its active truth table; the dedicated command loads an SQD file and requires an explicit
+specification. Tables use the same binary and hexadecimal conventions as `tt`. Expressions
+use the detected input count, so an expression can leave inputs unused. The shell accepts these options
+as overrides of its active truth table. Every specification must match the detected BDL ports.
+
+The positional arguments differ by context: terminal `fiction opdom INPUT.sqd` reads a layout, while
+shell `opdom OUTPUT.csv` writes a domain for the active layout. Use `--csv FILE` for the dedicated route's CSV output.
+
+Each invocation computes one reconstruction method. Repeat `--plot FILE` to export the same domain
+as PNG, SVG, PDF, or HTML. Both commands show the preview with or without an export.
+`--show` opens plots after all exports and statistics are written. Viewer failures report an error
+and preserve the exports and statistics. HTML files embed Plotly and work offline, with hover information,
+zoom, pan, 3D rotation, and legend toggles. Both backends draw the returned samples and leave missing
+samples blank. Sketch positives are labeled "Potentially operational".
+
+The computation progress row closes before the preview appears. During export, a separate pulsing
+row names each active file and shows elapsed time. CSV, HTML, and static plots can write concurrently.
+Static plots share one worker, as do HTML exports. Each file is replaced atomically on success.
+If an export fails, completed files remain. The dedicated command rejects outputs or logs that would
+replace its input SQD file. The shell stores layouts without source paths; choose output paths that differ
+from files read into the shell. Statistics logs accept devices such as `/dev/null`; CSV and plot outputs
+require regular files. The dedicated command writes no log when argument or output validation fails.
+
+Both commands expose `--threads`, `--timeout-ms`, `--condition tolerate_kinks|reject_kinks`,
+`--strategy simulation_only|filter_only|filter_then_simulation`, and `--input-encoding distance|absence`.
+BDL detection uses `--bdl-pair-min`, `--bdl-pair-max`, and `--bdl-wire-distance`, all in nm.
+Both commands default to a 2.0 nm wire distance. For the SiQAD OR gate, use `--bdl-wire-distance 1.5`
+to keep the two input wires separate. If the input count differs from the specification, the error shows
+the expected and detected counts and the active BDL wire distance. Adjust the wire threshold if
+neighboring wires were grouped or split. Check the pair thresholds if dots were paired incorrectly.
+
+The fixed `--mu-minus` default is −0.32 eV, as in the native simulator. When sweeping other parameters,
+use `--mu-minus -0.28` to hold μ⁻ at −0.28 eV. `--sketch` or `--strategy filter_only` enables Sketch, which
+requires kink rejection and `LOGIC` dots. QuickSim requires base 2 and cannot simulate charged defects. A finite timeout
+bounds the complete computation and is unsupported with ClusterComplete; expiration produces no partial domain.
+
+Plots show a legend and non-operational samples by default. `--no-legend`, `--no-non-operational`, and
+`--no-title` hide them. `--title TEXT` supplies a title. `--operational-color`, `--non-operational-color`,
+`--operational-size`, and `--non-operational-size` control markers; sizes are diameters in points for static
+plots and pixels for HTML. By default, finer steps produce smaller markers. Each active axis
+contributes its step relative to the reference for that parameter (0.1 for εᵣ, 0.1 nm for λTF,
+0.025 eV for μ⁻). At those steps the operational and non-operational diameters are 4 and 2.
+Changing the sweep bounds or the number of visited samples leaves the diameters unchanged.
+Either size option sets a fixed diameter for its class. Legend dots keep a standard size for every sweep.
+Plots draw non-operational samples first.
+`--width` and `--height` set figure dimensions in inches; HTML uses 96 pixels
+per inch. `--dpi` sets static-image resolution. Defaults are 7×6 inches, 300 DPI, purple operational
+samples, yellow Sketch positives, and gray non-operational samples. Use hex colors or names accepted by
+both backends when exporting static plots and HTML together.
+
+#### Sampled fraction and target distance
+
+Use `--operational-fraction percent` or `--operational-fraction permille` to annotate plots with η,
+the number of operational points divided by the number of sampled points. Sketch counts potentially
+operational points. The denominator includes hidden non-operational points and all sampled z slices.
+Use `off` (the default) to omit the annotation. Legend visibility is independent.
+
+```bash
+fiction opdom siqad_or_gate.sqd --gate or --bdl-wire-distance 1.5 \
+    --target 5.6 5 --operational-fraction percent --plot or.svg
+```
+
+`--target X Y [Z]` takes one coordinate per active sweep axis, in axis order and within its bounds.
+The terminal and JSON log report whether the target was sampled and the distance to the nearest
+sampled non-operational point. The signed vector is the sampled point minus the target. For example,
+in an εᵣ, λTF sweep a displacement of `(+0.3, −0.4 nm)` gives a numeric Euclidean distance of 0.5.
+The distance uses unscaled coordinates, so changing units changes the metric. Plots mark the target
+with a plus and draw a line to the selected point. The fraction η appears at the top left when enabled.
+At the bottom left, Δ gives the signed displacement
+in axis order and d gives its Euclidean distance. The values remain visible with `--no-legend`.
+A sampled failing target has distance zero.
+When there are no sampled failures, the target marker appears on its own and the log records a null distance.
+
+An off-grid or unvisited target is labeled unsampled. A finite grid can miss a closer failure between
+samples, and sparse methods can also miss failures on unvisited grid points. Use a finer grid search
+when estimating how much variation the gate tolerates.
 
 ### Statistics log
 

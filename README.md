@@ -75,6 +75,7 @@ docker run --rm -it mawalter/fiction:latest
 Type `help` inside the shell to list the commands in that release.
 
 <a id="-cli-pip"></a>
+<a id="-cli-uv"></a>
 
 ### 🐍 Development CLI
 
@@ -88,6 +89,10 @@ generate mux -b 1; ortho; cell; write_qca mux.qca
 ```
 
 The output is `mux.qca` in the current directory.
+
+From your terminal, `fiction repl` starts the shell explicitly and `fiction opdom` previews an SiDB gate's
+operational domain from an SQD layout. Run `fiction --help` to see the available commands. For plot exports,
+see the [installation instructions for the plotting extra](https://fiction.readthedocs.io/en/latest/cli.html#opdom-plots).
 
 ### 💻 Building from source
 
@@ -139,10 +144,10 @@ Then include what you need:
 
 ### 🐍 Python Bindings
 
-Install the released bindings from PyPI:
+In an active virtual environment, install the released bindings from PyPI with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-python -m pip install mnt.pyfiction
+uv pip install mnt.pyfiction
 ```
 
 Verify the installation:

@@ -196,7 +196,7 @@ repos:
     rev: v1.0.0
     hooks:
       - id: ty
-        args: [--fix, --no-install-project, --group, docs]
+        args: [--fix, --no-install-project, --group, docs, --extra, plot]
         priority: 9
 
   # Format configuration files with prettier

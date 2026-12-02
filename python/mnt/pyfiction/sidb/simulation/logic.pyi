@@ -11,7 +11,10 @@
 import datetime as dt
 import enum
 from collections.abc import Callable, Iterator, Sequence
-from typing import Self, overload
+from typing import Annotated, Self, overload
+
+import numpy as np
+from numpy.typing import NDArray
 
 import mnt.pyfiction.sidb
 import mnt.pyfiction.sidb.simulation
@@ -1103,6 +1106,24 @@ class critical_temperature_domain:
     def values(self) -> list[tuple[operational_status, float]]: ...
     def items(self) -> list[tuple[parameter_point, tuple[operational_status, float]]]: ...
 
+class nearest_non_operational_sample:
+    """A sampled non-operational point and its offset from a query target."""
+
+    @property
+    def point(self) -> parameter_point:
+        """Stored coordinates in sweep dimension order."""
+
+    @property
+    def displacement(self) -> list[float]:
+        """Sample coordinate minus target coordinate on each axis."""
+
+    @property
+    def distance(self) -> float:
+        """
+        Euclidean norm of the displacement in the original numeric
+        coordinates.
+        """
+
 class operational_domain:
     """
     An operational domain is a set of simulation parameter values for
@@ -1168,6 +1189,28 @@ class operational_domain:
             The number of dimensions to sweep over.
         """
 
+    def nearest_non_operational(self, target: parameter_point) -> nearest_non_operational_sample | None:
+        """
+        Finds the closest sampled non-operational point using Euclidean
+        distance in the original numeric coordinates. Equal distances select
+        the lexicographically smallest coordinate vector in sweep dimension
+        order.
+
+        Args:
+            target: Coordinates in sweep dimension order. The target may be
+                    off the sampled grid.
+
+        Returns:
+            The nearest sampled failure, or `std::nullopt` if no sampled point
+            is non-operational.
+
+        Raises:
+            ValueError: If the target or any sample lacks a finite coordinate
+                        for each dimension.
+            OverflowError: If the distance to the nearest sampled failure
+                           exceeds the range of a double.
+        """
+
     def __getitem__(self, arg: parameter_point, /) -> operational_status:
         """
         Returns the operational status stored for the given parameter point, raising a KeyError if it does not exist.
@@ -1188,6 +1231,18 @@ class operational_domain:
     def keys(self) -> list[parameter_point]: ...
     def values(self) -> list[operational_status]: ...
     def items(self) -> list[tuple[parameter_point, operational_status]]: ...
+    def to_numpy(
+        self,
+    ) -> tuple[
+        Annotated[NDArray[np.float64], {"shape": (None, None)}], Annotated[NDArray[np.bool_], {"shape": (None,)}]
+    ]:
+        """
+        Returns the domain as NumPy arrays: a float64 array of shape (points, dimensions) holding the sampled parameter values in dimension order, and a boolean array of length points that is True where the point is operational. Point order is unspecified. Requires NumPy; install it with uv pip install 'mnt-pyfiction[plot]'.
+
+        Raises:
+            ImportError: NumPy is not installed or cannot be imported.
+            ValueError: A point does not match the domain dimension count.
+        """
 
 class operational_domain_value_range:
     """
