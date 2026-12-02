@@ -44,10 +44,12 @@
 #include <kitty/dynamic_truth_table.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <future>
 #include <limits>
 #include <stdexcept>
 #include <thread>
@@ -88,6 +90,37 @@ TEST_CASE("Gate design propagates worker failures", "[design-sidb-gates]")
 TEST_CASE("Reject an empty gate specification", "[design-sidb-gates]")
 {
     CHECK_THROWS_AS(design_gates(layout{}, std::vector<kitty::dynamic_truth_table>{}), std::invalid_argument);
+}
+
+TEST_CASE("A gate worker failure cancels siblings and preserves the first error", "[design-sidb-gates]")
+{
+    std::atomic<bool>  stop{false};
+    std::promise<void> sibling_started{};
+    const auto         started = sibling_started.get_future();
+    bool               sibling_saw_stop{false};
+
+    const auto worker = [&](const std::size_t index)
+    {
+        if (index == 1)
+        {
+            if (started.wait_for(std::chrono::seconds{5}) != std::future_status::ready)
+            {
+                throw std::runtime_error{"Sibling did not start"};
+            }
+            throw std::out_of_range{"Scoring failed"};
+        }
+        sibling_started.set_value();
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+        while (!stop && std::chrono::steady_clock::now() < deadline)
+        {
+            std::this_thread::yield();
+        }
+        sibling_saw_stop = stop;
+        throw std::runtime_error{"Secondary failure while completing the in-flight candidate"};
+    };
+
+    CHECK_THROWS_AS(generators::detail::run_gate_design_workers(2, stop, worker), std::out_of_range);
+    CHECK(sibling_saw_stop);
 }
 
 TEST_CASE("Gate-design timeouts cover every search mode", "[design-sidb-gates]")
@@ -266,7 +299,11 @@ TEST_CASE("Use SiQAD XNOR skeleton and generate SiQAD XNOR gate, exhaustive", "[
                                    .termination_cond = design_gates_params::termination_condition::OBTAINED_N_SOLUTIONS,
                                    .maximum_number_of_solutions = 2,
                                    .available_threads           = 4};
-        const auto          gates = design_gates(lyt, std::vector{create_xnor_tt()}, params);
+        if (mode == design_gates_params::design_gates_mode::RANDOM)
+        {
+            params.termination_cond = design_gates_params::termination_condition::AFTER_FIRST_SOLUTION;
+        }
+        const auto gates = design_gates(lyt, std::vector{create_xnor_tt()}, params);
         REQUIRE(gates.size() == 2);
         CHECK(gates.front() != gates.back());
         params.maximum_number_of_solutions = 0;
@@ -307,6 +344,37 @@ TEST_CASE("Use SiQAD XNOR skeleton and generate SiQAD XNOR gate, exhaustive", "[
         const auto gates           = design_gates(lyt, std::vector{create_xnor_tt()}, params);
         REQUIRE(gates.size() == 4);
         const std::vector<int32_t> expected{12, 13, 10, 11};
+        for (std::size_t i = 0; i < expected.size(); ++i)
+        {
+            CHECK(gates[i].get_dot_tag({expected[i], 4, 0}) == dot_tag::LOGIC);
+        }
+    }
+    SECTION("Negative score bins resolve ties and infinite scores retain their order")
+    {
+        const bool                extreme  = GENERATE(false, true);
+        const auto                largest  = std::numeric_limits<double>::max();
+        const auto                infinity = std::numeric_limits<double>::infinity();
+        const std::vector<double> scores   = extreme ?
+                                                 std::vector<double>{-largest, -infinity, infinity, -largest / 4.0} :
+                                                 std::vector<double>{-1.0, -0.5, infinity, -infinity};
+        design_gates_params       params{.operational_params = {.sim_params = simulation_parameters{2, -0.32}},
+                                         .canvas             = {{10, 4, 0}, {13, 4, 0}},
+                                         .termination_cond =
+                                             design_gates_params::termination_condition::ALL_COMBINATIONS_ENUMERATED};
+        params.post_design_process = {
+            {.metric       = gate_ordering_metric::CUSTOM,
+             .sensitivity  = extreme ? largest * 0.75 : 1.0,
+             .custom_score = [&](const layout& gate, const std::vector<result>&)
+             { return scores.at(static_cast<std::size_t>(gate.dots_with_tag(dot_tag::LOGIC).front().x - 10)); }},
+            {.metric       = gate_ordering_metric::CUSTOM,
+             .custom_score = [&](const layout& gate, const std::vector<result>&)
+             {
+                 const auto x = static_cast<double>(gate.dots_with_tag(dot_tag::LOGIC).front().x);
+                 return extreme ? x : -x;
+             }}};
+        const auto gates = design_gates(lyt, std::vector{create_xnor_tt()}, params);
+        REQUIRE(gates.size() == 4);
+        const auto expected = extreme ? std::vector<int32_t>{12, 13, 10, 11} : std::vector<int32_t>{12, 10, 11, 13};
         for (std::size_t i = 0; i < expected.size(); ++i)
         {
             CHECK(gates[i].get_dot_tag({expected[i], 4, 0}) == dot_tag::LOGIC);

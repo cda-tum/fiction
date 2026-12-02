@@ -195,7 +195,8 @@ inline void validate_ordering_recipe(const std::vector<gate_ordering_criterion>&
             score -= remainder;
             if (remainder < 0.0)
             {
-                score -= criterion.sensitivity;
+                // Keep a finite bucket below the representable range distinct from negative infinity.
+                score = std::max(std::numeric_limits<double>::lowest(), score - criterion.sensitivity);
             }
         }
         key.push_back(score);

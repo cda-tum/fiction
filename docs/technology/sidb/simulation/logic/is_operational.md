@@ -8,6 +8,12 @@ the check stops at the first failing input and discards simulation results. Requ
 simulated input. Inputs decided by a filter have no simulation result and do not count as
 simulator invocations. Both entry points use the same physical parameters and timeout.
 
+The default positive-charge policy rejects inputs that could carry a positive charge in
+base 2 and simulates them in base 3. `TOLERATE_POSITIVE_CHARGES` skips that precheck
+and keeps the selected base. In base 2 the engine considers only negative and neutral
+SiDBs, so an operational verdict applies to those charge states. Use base 3 with a
+compatible engine to include positive charge states in the verdict.
+
 ::::{tab-set}
 :sync-group: language
 

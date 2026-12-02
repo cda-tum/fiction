@@ -122,7 +122,7 @@ class gate_ordering_criterion:
         | None = None,
     ) -> None:
         """
-        Rank higher scores first. A custom score receives the layout and its simulation results in input order.
+        Rank higher scores first. A custom score receives independent copies of the layout and its simulation results in input order. The callback may keep or modify these copies. A NaN score raises ValueError, and callback exceptions propagate to the caller.
         """
 
     @property
@@ -254,7 +254,7 @@ def design_sidb_gates(
         canvas: The canvas: the area canvas SiDBs are placed in, as two opposite corners.
         number_of_canvas_sidbs: Number of canvas SiDBs.
         maximal_random_design_attempts: Maximum number of layouts evaluated by random gate design across all threads.
-        termination_cond: When to stop.
+        termination_cond: Search termination condition. Random search always uses maximum_number_of_solutions.
         maximum_number_of_solutions: Maximum number of distinct solutions for random search or OBTAINED_N_SOLUTIONS.
             Zero returns an empty list in these modes.
         available_threads: Maximum number of search workers. Zero selects hardware concurrency.

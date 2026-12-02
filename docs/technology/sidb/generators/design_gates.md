@@ -17,6 +17,12 @@ Equal final scores have unspecified order. With `OBTAINED_N_SOLUTIONS`, the sear
 after `maximum_number_of_solutions` distinct designs, so the ranking covers the returned
 subset. Set `available_threads` to limit search workers, or leave it at zero for automatic selection.
 
+Random search always uses `maximum_number_of_solutions`, regardless of `termination_cond`.
+It stops after finding that many distinct designs or spending `maximal_random_design_attempts`
+across all workers. The default requests one gate. A zero solution or attempt limit returns an empty result.
+If a search worker or its score function throws, other workers finish their current candidate and stop.
+The caller receives the first reported exception after the workers finish.
+
 ::::{tab-set}
 :sync-group: language
 

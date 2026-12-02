@@ -35,8 +35,8 @@ namespace fiction::sidb::simulation::logic
 /**
  * Checks whether a given charge distribution of a layout implements the expected output for an input pattern: the
  * output BDL pairs have to encode the truth-table entries and, if the parameters reject kinks, the wires have to be
- * free of kinks. If positively charged SiDBs can occur in the layout under the given parameters (base 2 only), the
- * layout is non-operational.
+ * free of kinks. The positive-charge policy rejects a layout before checking its outputs when the selected policy
+ * disallows potential positive charges. The default applies that precheck in base 2.
  *
  * @param lyt The layout the charge distribution belongs to.
  * @param cd The charge distribution to check.
@@ -60,7 +60,7 @@ verify_logic_match(const layout& lyt, const charge_distribution& cd, const is_op
         throw std::out_of_range("input pattern exceeds the specification");
     }
 
-    if (params.sim_params.base == 2 && analysis::can_positive_charges_occur(lyt, params.sim_params))
+    if (detail::rejects_positive_charges(params) && analysis::can_positive_charges_occur(lyt, params.sim_params))
     {
         return operational_status::NON_OPERATIONAL;
     }

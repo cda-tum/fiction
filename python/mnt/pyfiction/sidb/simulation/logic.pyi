@@ -572,13 +572,17 @@ class operational_condition_positive_charges(enum.Enum):
     """Policy for possible positive charges."""
 
     DEFAULT = 0
-    """Reject possible positive charges for two-state simulations."""
+    """
+    Reject possible positive charges in base 2 and simulate them in base 3.
+    """
 
     REJECT_POSITIVE_CHARGES = 1
     """Reject possible positive charges."""
 
     TOLERATE_POSITIVE_CHARGES = 2
-    """Continue the analysis when positive charges are possible."""
+    """
+    Skip the positive-charge precheck. A base-2 verdict covers negative and neutral charges only. Use base 3 with a compatible engine to include positive charge states.
+    """
 
 @overload
 def is_operational(
@@ -1100,6 +1104,7 @@ def assess_operationality(
     ALL_INPUT_COMBINATIONS_ASSESSED records each input's status in binary input order.
     KEEP_SIMULATION_RESULTS retains available simulation results for the evaluated inputs.
     A filtered input can have a status without a simulation result.
+    TOLERATE_POSITIVE_CHARGES skips the charge precheck. Use base 3 with a compatible engine to simulate positive charges.
     """
 
 class parameter_point:

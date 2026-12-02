@@ -39,11 +39,13 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <future>
 #include <iostream>
 #include <iterator>
 #include <limits>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <set>
 #include <stdexcept>
@@ -89,7 +91,7 @@ struct design_gates_params
          */
         AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER,
         /**
-         * Place canvas SiDBs at random until an operational gate is found or the attempt limit is reached.
+         * Sample until maximum_number_of_solutions distinct operational gates are found or the attempts run out.
          */
         RANDOM,
         /**
@@ -120,7 +122,8 @@ struct design_gates_params
      */
     std::size_t maximal_random_design_attempts = 1'000'000;
     /**
-     * When to stop.
+     * Selects when exhaustive and QuickCell searches stop. Random search uses maximum_number_of_solutions for
+     * every setting. Pruning alone returns every survivor unless OBTAINED_N_SOLUTIONS limits the result.
      */
     termination_condition termination_cond = termination_condition::AFTER_FIRST_SOLUTION;
     /**
@@ -189,6 +192,62 @@ struct design_gates_stats
 
 namespace detail
 {
+
+/**
+ * @brief Runs gate-design workers. The first worker or launch failure stops further work and propagates after
+ * every started worker has finished its current candidate.
+ * @tparam Fn Worker callable.
+ * @param count Maximum number of workers.
+ * @param stop Shared flag for cancellation and solution limits.
+ * @param fn Worker body, given its zero-based index.
+ */
+template <typename Fn>
+void run_gate_design_workers(const std::size_t count, std::atomic<bool>& stop, const Fn& fn)
+{
+    std::vector<std::future<void>> workers{};
+    workers.reserve(count);
+    std::once_flag     first_failure{};
+    std::exception_ptr failure{};
+    const auto         cancel = [&]
+    {
+        std::call_once(first_failure,
+                       [&]
+                       {
+                           failure = std::current_exception();
+                           stop    = true;
+                       });
+    };
+    try
+    {
+        for (std::size_t i = 0; i < count && !stop; ++i)
+        {
+            workers.emplace_back(std::async(std::launch::async,
+                                            [&, i]
+                                            {
+                                                try
+                                                {
+                                                    fn(i);
+                                                }
+                                                catch (...)
+                                                {
+                                                    cancel();
+                                                }
+                                            }));
+        }
+    }
+    catch (...)
+    {
+        cancel();
+    }
+    for (auto& worker : workers)
+    {
+        worker.get();
+    }
+    if (failure)
+    {
+        std::rethrow_exception(failure);
+    }
+}
 
 /**
  * Implementation of the gate designers.
@@ -335,81 +394,52 @@ class design_gates_impl
         // the attempts needed until a gate is found are not known in advance, so the total stays unknown
         utils::progress_reporter progress{params.on_progress, "attempts"};
 
-        std::vector<std::future<void>> workers{};
-        workers.reserve(num_threads);
-
-        try
-        {
-            for (std::size_t z = 0; z < num_threads; ++z)
-            {
-                workers.emplace_back(std::async(
-                    std::launch::async,
-                    [this, &attempt_counter, &sites, &progress, attempts]
-                    {
-                        std::mt19937_64 generator{std::random_device{}()};
-
-                        try
-                        {
-                            while (!done)
-                            {
-                                utils::check_deadline(params.operational_params.deadline);
-                                if (attempt_counter.fetch_add(1, std::memory_order_relaxed) >= attempts)
+        run_gate_design_workers(num_threads, done,
+                                [&](std::size_t)
                                 {
-                                    break;
-                                }
-
-                                progress.advance();
-
-                                std::vector<lattice_site> selected_sites{};
-                                selected_sites.reserve(params.number_of_canvas_sidbs);
-                                std::ranges::sample(sites, std::back_inserter(selected_sites),
-                                                    static_cast<std::ptrdiff_t>(params.number_of_canvas_sidbs),
-                                                    generator);
-                                if (solution_limit > 1)
-                                {
-                                    const std::scoped_lock lock{result_mutex};
-                                    if (random_solutions.contains(selected_sites))
+                                    std::mt19937_64 generator{std::random_device{}()};
+                                    while (!done)
                                     {
-                                        continue;
+                                        utils::check_deadline(params.operational_params.deadline);
+                                        if (attempt_counter.fetch_add(1, std::memory_order_relaxed) >= attempts)
+                                        {
+                                            break;
+                                        }
+
+                                        progress.advance();
+
+                                        std::vector<lattice_site> selected_sites{};
+                                        selected_sites.reserve(params.number_of_canvas_sidbs);
+                                        std::ranges::sample(sites, std::back_inserter(selected_sites),
+                                                            static_cast<std::ptrdiff_t>(params.number_of_canvas_sidbs),
+                                                            generator);
+                                        if (solution_limit > 1)
+                                        {
+                                            const std::scoped_lock lock{result_mutex};
+                                            if (random_solutions.contains(selected_sites))
+                                            {
+                                                continue;
+                                            }
+                                        }
+
+                                        auto result_lyt = skeleton_layout;
+                                        for (const auto& site : selected_sites)
+                                        {
+                                            result_lyt.assign_sidb(site, dot_tag::LOGIC);
+                                        }
+
+                                        // neutral defects do not take part in the simulation
+                                        for (const auto& [s, d] : skeleton_layout.defects())
+                                        {
+                                            if (model::is_neutrally_charged_defect(d))
+                                            {
+                                                result_lyt.assign_defect(s, model::defect{model::defect_type::NONE});
+                                            }
+                                        }
+
+                                        assess_candidate(result_lyt, &selected_sites);
                                     }
-                                }
-
-                                auto result_lyt = skeleton_layout;
-                                for (const auto& site : selected_sites)
-                                {
-                                    result_lyt.assign_sidb(site, dot_tag::LOGIC);
-                                }
-
-                                // neutral defects do not take part in the simulation
-                                for (const auto& [s, d] : skeleton_layout.defects())
-                                {
-                                    if (model::is_neutrally_charged_defect(d))
-                                    {
-                                        result_lyt.assign_defect(s, model::defect{model::defect_type::NONE});
-                                    }
-                                }
-
-                                assess_candidate(result_lyt, &selected_sites);
-                            }
-                        }
-                        catch (...)
-                        {
-                            done = true;
-                            throw;
-                        }
-                    }));
-            }
-        }
-        catch (...)
-        {
-            done = true;
-            throw;
-        }
-
-        for (auto& worker : workers)
-        {
-            worker.get();
-        }
+                                });
 
         return take_gates();
     }
@@ -504,8 +534,9 @@ class design_gates_impl
      */
     void assess_candidate(layout& candidate, const std::vector<lattice_site>* sampled_sites = nullptr)
     {
-        auto assessment = simulation::logic::assess_operationality(candidate, truth_table, params.operational_params,
-                                                                   input_bdl_wires, output_bdl_wires);
+        auto checker    = simulation::logic::detail::make_impl(candidate, truth_table, params.operational_params,
+                                                               input_bdl_wires, output_bdl_wires, std::nullopt);
+        auto assessment = checker.run(/* operational_candidates_only = */ true).first;
         if (assessment.status != simulation::logic::operational_status::OPERATIONAL)
         {
             return;
@@ -577,7 +608,7 @@ class design_gates_impl
      * @param progress The reporter to advance after each processed item.
      */
     template <typename Items, typename Fn>
-    void for_each_in_parallel(Items& items, const Fn& fn, const std::atomic<bool>& stop,
+    void for_each_in_parallel(Items& items, const Fn& fn, std::atomic<bool>& stop,
                               utils::progress_reporter& progress) const
     {
         if (items.empty())
@@ -587,36 +618,18 @@ class design_gates_impl
         const std::size_t num_threads = std::min(number_of_threads, items.size());
         const std::size_t chunk_size  = (items.size() + num_threads - 1) / num_threads;
 
-        std::vector<std::future<void>> workers{};
-        workers.reserve(num_threads);
-
-        for (std::size_t i = 0; i < num_threads; ++i)
-        {
-            workers.emplace_back(std::async(std::launch::async,
-                                            [this, i, chunk_size, &items, &fn, &stop, &progress]
-                                            {
-                                                const std::size_t start_index = i * chunk_size;
-                                                const std::size_t end_index =
-                                                    std::min(start_index + chunk_size, items.size());
-
-                                                for (std::size_t j = start_index; j < end_index; ++j)
-                                                {
-                                                    if (stop)
-                                                    {
-                                                        return;
-                                                    }
-                                                    utils::check_deadline(params.operational_params.deadline);
-
-                                                    fn(items[j]);
-                                                    progress.advance();
-                                                }
-                                            }));
-        }
-
-        for (auto& worker : workers)
-        {
-            worker.get();
-        }
+        run_gate_design_workers(num_threads, stop,
+                                [&](const std::size_t i)
+                                {
+                                    const std::size_t start_index = i * chunk_size;
+                                    const std::size_t end_index   = std::min(start_index + chunk_size, items.size());
+                                    for (std::size_t j = start_index; j < end_index && !stop; ++j)
+                                    {
+                                        utils::check_deadline(params.operational_params.deadline);
+                                        fn(items[j]);
+                                        progress.advance();
+                                    }
+                                });
     }
     /**
      * Enumerates site combinations and builds each candidate layout in the worker that checks the pruning filters.
@@ -739,7 +752,7 @@ class design_gates_impl
  * @brief Designs SiDB gates on a skeleton: canvas SiDBs are placed in the canvas area so that the skeleton's input and
  * output wires implement the given Boolean function(s). The design mode chooses between simulating every
  * combination of canvas SiDBs, *QuickCell*'s pruning followed by simulation, random placement, and pruning only.
- * Worker exceptions propagate to the caller after all started workers finish.
+ * A worker or launch failure cancels further candidates and propagates after all in-flight workers finish.
  * Zero canvas SiDBs assess the unmodified skeleton. A nonempty ordering recipe scores the accepted layouts using
  * the simulation results for their own input patterns. The largest score comes first. The order of ties is unspecified.
  * Rankings require physical simulation. Built-in ground-state isolation metrics require an exact simulation engine.
@@ -761,8 +774,9 @@ class design_gates_impl
  * @param params Parameters.
  * @param stats Statistics.
  * @return The designed gates.
- * @throws std::invalid_argument if `spec` is empty, the input wire count differs from the specification, or the
- * ordering recipe is invalid or incompatible with the design or simulation mode.
+ * @throws std::invalid_argument if `spec` is empty, the input wire count differs from the specification, the
+ * truth tables have different variable counts, or the ordering recipe is invalid or incompatible with the design or
+ * simulation mode.
  * @throws utils::timeout_error if the gate-design deadline is reached.
  */
 [[nodiscard]] inline std::vector<layout> design_gates(const layout&                                  skeleton,
@@ -771,15 +785,7 @@ class design_gates_impl
                                                       design_gates_stats*                            stats  = nullptr)
 {
     const auto timed_params = simulation::logic::detail::checked_parameters(params);
-    if (spec.empty())
-    {
-        throw std::invalid_argument{"spec must not be empty"};
-    }
-
-    assert(skeleton.num_pis() > 0 && "skeleton needs input dots");
-    assert(skeleton.num_pos() > 0 && "skeleton needs output dots");
-    assert(std::ranges::adjacent_find(spec, [](const auto& a, const auto& b)
-                                      { return a.num_vars() != b.num_vars(); }) == spec.end());
+    simulation::logic::detail::check_arguments(skeleton, spec);
 
     design_gates_stats        st{};
     detail::design_gates_impl p{skeleton, spec, timed_params, st};

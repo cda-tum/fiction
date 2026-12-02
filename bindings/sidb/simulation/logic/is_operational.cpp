@@ -737,11 +737,13 @@ void register_is_operational(nb::module_& m)
 
     using positive_charges = is_operational_options::operational_condition_positive_charges;
     nb::enum_<positive_charges>(m, "operational_condition_positive_charges", "Policy for possible positive charges.")
-        .value("DEFAULT", positive_charges::DEFAULT, "Reject possible positive charges for two-state simulations.")
+        .value("DEFAULT", positive_charges::DEFAULT,
+               "Reject possible positive charges in base 2 and simulate them in base 3.")
         .value("REJECT_POSITIVE_CHARGES", positive_charges::REJECT_POSITIVE_CHARGES,
                "Reject possible positive charges.")
         .value("TOLERATE_POSITIVE_CHARGES", positive_charges::TOLERATE_POSITIVE_CHARGES,
-               "Continue the analysis when positive charges are possible.");
+               "Skip the positive-charge precheck. A base-2 verdict covers negative and neutral charges only. "
+               "Use base 3 with a compatible engine to include positive charge states.");
 
     detail::register_is_operational_functions(m);
 }

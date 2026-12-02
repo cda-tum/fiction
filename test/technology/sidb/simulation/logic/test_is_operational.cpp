@@ -37,6 +37,7 @@
 #include <fiction/technology/sidb/simulation/potential_landscape.hpp>
 #include <fiction/utils/execution_timeout.hpp>
 
+#include <kitty/bit_operations.hpp>
 #include <kitty/dynamic_truth_table.hpp>
 
 #include <chrono>
@@ -305,6 +306,31 @@ TEST_CASE("SiQAD NAND gate", "[is-operational]")
     {
         CHECK(is_operational(lat, std::vector<kitty::dynamic_truth_table>{create_nand_tt()}, op_params).first ==
               operational_status::OPERATIONAL);
+    }
+    SECTION("Ranked candidates are pruned before retaining costly simulations")
+    {
+        auto late_failure = create_nand_tt();
+        kitty::set_bit(late_failure, 3);
+        const std::vector<kitty::dynamic_truth_table> spec{late_failure};
+        op_params.simulation_results_retention =
+            is_operational_params::simulation_results_mode::KEEP_SIMULATION_RESULTS;
+        const auto evidence = assess_operationality(lat, spec, op_params);
+        REQUIRE(evidence.assessment_per_input.has_value());
+        REQUIRE(evidence.assessment_per_input->size() == 4);
+        CHECK(evidence.simulator_invocations == 3);
+        for (std::size_t i = 0; i < 3; ++i)
+        {
+            CHECK(evidence.assessment_per_input->at(i).status == operational_status::OPERATIONAL);
+            CHECK(evidence.assessment_per_input->at(i).simulation_results.has_value());
+        }
+        CHECK(evidence.assessment_per_input->back().status == operational_status::NON_OPERATIONAL);
+        CHECK_FALSE(evidence.assessment_per_input->back().simulation_results.has_value());
+
+        auto candidate =
+            sidb::simulation::logic::detail::make_impl(lat, spec, op_params, std::nullopt, std::nullopt, std::nullopt);
+        const auto assessment = candidate.run(/* operational_candidates_only = */ true).first;
+        CHECK(assessment.status == operational_status::NON_OPERATIONAL);
+        CHECK(assessment.simulator_invocations == 0);
     }
     SECTION("only pruning")
     {

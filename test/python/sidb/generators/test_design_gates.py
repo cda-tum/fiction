@@ -283,6 +283,9 @@ def test_ranked_and_limited_gate_design(xnor_skeleton: sidb_layout) -> None:
     assert len(limited) == len(set(limited)) == 2
     assert set(limited) <= set(ranked)
 
+    marker = lattice_site(100, 100)
+    retained: list[tuple[sidb_layout, sidb_simulation_result]] = []
+
     def canvas_position(gate: sidb_layout, results: Sequence[sidb_simulation_result]) -> float:
         """Score the added canvas site.
 
@@ -291,6 +294,10 @@ def test_ranked_and_limited_gate_design(xnor_skeleton: sidb_layout) -> None:
         """
         assert len(results) == 4
         (site,) = set(gate.sidbs()) - set(xnor_skeleton.sidbs())
+        gate.assign_sidb(marker)
+        results[0].charge_distributions = []
+        results[0].algorithm_name = "retained"
+        retained.append((gate, results[0]))
         return float(site.x)
 
     custom = gate_ordering_criterion(gate_ordering_metric.CUSTOM, custom_score=canvas_position)
@@ -298,12 +305,50 @@ def test_ranked_and_limited_gate_design(xnor_skeleton: sidb_layout) -> None:
         xnor_skeleton,
         spec,
         termination_cond=termination_condition.ALL_COMBINATIONS_ENUMERATED,
-        post_design_process=[custom],
+        post_design_process=[custom, criterion],
         **options,
     )
     assert [set(gate.sidbs()) - set(xnor_skeleton.sidbs()) for gate in ordered] == [
         {lattice_site(x, 4)} for x in (13, 12, 11, 10)
     ]
+    assert len(retained) == len(ordered)
+    assert all(marker in gate.sidbs() and result.algorithm_name == "retained" for gate, result in retained)
+
+
+@pytest.mark.parametrize("raise_error", [False, True])
+def test_custom_gate_score_propagates_errors(xnor_skeleton: sidb_layout, *, raise_error: bool) -> None:
+    """Worker failures propagate to the caller without publishing partial design statistics."""
+
+    def score(_gate: sidb_layout, _results: Sequence[sidb_simulation_result]) -> float:
+        """Return an invalid score or raise an exception in the worker.
+
+        Returns:
+            A NaN score.
+
+        Raises:
+            RuntimeError: When testing propagation of Python exceptions.
+        """
+        if raise_error:
+            msg = "score callback failed"
+            raise RuntimeError(msg)
+        return float("nan")
+
+    stats = design_sidb_gates_stats()
+    with pytest.raises(
+        RuntimeError if raise_error else ValueError, match="score callback failed" if raise_error else "NaN"
+    ):
+        design_sidb_gates(
+            xnor_skeleton,
+            [create_xnor_tt()],
+            base=2,
+            mu_minus=-0.32,
+            canvas=(lattice_site(10, 4), lattice_site(13, 4)),
+            available_threads=2,
+            termination_cond=termination_condition.ALL_COMBINATIONS_ENUMERATED,
+            post_design_process=[gate_ordering_criterion(gate_ordering_metric.CUSTOM, custom_score=score)],
+            stats=stats,
+        )
+    assert stats.number_of_layouts == 0
 
 
 @pytest.mark.parametrize("first_solution", [False, True])

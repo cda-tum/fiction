@@ -85,6 +85,28 @@ TEST_CASE("Bestagon FO2 gate", "[verify-logic-match]")
                                  std::vector<kitty::dynamic_truth_table>{create_fan_out_tt()}, 0, input_wires,
                                  output_wires) == operational_status::NON_OPERATIONAL);
     }
+
+    SECTION("Positive-charge policy applies to the supplied charge distribution")
+    {
+        bii               = 0;
+        const auto ground = quickexact(*bii, params).groundstates();
+        REQUIRE_FALSE(ground.empty());
+        is_operational_params check{};
+        check.sim_params.epsilon_r = 0.01;
+        const auto status          = [&]
+        { return verify_logic_match(*bii, ground.front(), check, create_fan_out_tt(), 0, input_wires, output_wires); };
+        check.sim_params.base = 2;
+        CHECK(status() == operational_status::NON_OPERATIONAL);
+        check.op_condition_positive_charges =
+            is_operational_params::operational_condition_positive_charges::TOLERATE_POSITIVE_CHARGES;
+        CHECK(status() == operational_status::OPERATIONAL);
+        check.sim_params.base               = 3;
+        check.op_condition_positive_charges = is_operational_params::operational_condition_positive_charges::DEFAULT;
+        CHECK(status() == operational_status::OPERATIONAL);
+        check.op_condition_positive_charges =
+            is_operational_params::operational_condition_positive_charges::REJECT_POSITIVE_CHARGES;
+        CHECK(status() == operational_status::NON_OPERATIONAL);
+    }
 }
 
 TEST_CASE("AND gate mirrored on the x-axis on the H-Si 111 surface", "[verify-logic-match]")

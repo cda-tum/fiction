@@ -176,7 +176,10 @@ struct is_operational_params
         DEFAULT,
         /** @brief Reject potential positive charges in either base. */
         REJECT_POSITIVE_CHARGES,
-        /** @brief Skip the positive-charge precheck and use the selected simulation base. */
+        /**
+         * @brief Skip the positive-charge precheck and simulate in the selected base. A base-2 verdict covers only
+         * negative and neutral charges. Use base 3 with a compatible engine to include positive charge states.
+         */
         TOLERATE_POSITIVE_CHARGES
     };
     /** @brief Selects how many input patterns to assess. */
@@ -256,6 +259,18 @@ struct operational_assessment
 
 namespace detail
 {
+
+/**
+ * @brief Whether an operational check rejects a layout when positive charges are possible.
+ * @param params Selected charge policy and simulation base.
+ * @return True when the positive-charge precheck applies.
+ */
+[[nodiscard]] inline bool rejects_positive_charges(const is_operational_params& params) noexcept
+{
+    using policy = is_operational_params::operational_condition_positive_charges;
+    return params.op_condition_positive_charges == policy::REJECT_POSITIVE_CHARGES ||
+           (params.op_condition_positive_charges == policy::DEFAULT && params.sim_params.base == 2);
+}
 
 /**
  * Starts the time budget without extending an enclosing deadline and validates the simulation engine.
@@ -477,7 +492,7 @@ class is_operational_impl
 
         const potential_landscape land{lyt_with_input_pattern, parameters.sim_params};
 
-        if (rejects_positive_charges() && analysis::can_positive_charges_occur(land))
+        if (rejects_positive_charges(parameters) && analysis::can_positive_charges_occur(land))
         {
             return layout_invalidity_reason::POTENTIAL_POSITIVE_CHARGES;
         }
@@ -506,15 +521,19 @@ class is_operational_impl
      * Assesses the inputs and optionally retains their simulator results. Summary checks can discard a layout
      * during pruning before starting any simulation.
      *
+     * @param operational_candidates_only Gate design needs evidence only for accepted gates. Prune all inputs
+     * before simulation and stop on the first failure when this is true.
      * @return The assessment and the reason for the first non-operational input.
      */
-    [[nodiscard]] std::pair<operational_assessment, non_operationality_reason> run()
+    [[nodiscard]] std::pair<operational_assessment, non_operationality_reason>
+    run(const bool operational_candidates_only = false)
     {
         utils::check_deadline(parameters.deadline);
         check_simulation_engine_support();
         operational_assessment assessment{};
-        const bool assess_all       = parameters.termination_cond ==
-                                      is_operational_params::termination_condition::ALL_INPUT_COMBINATIONS_ASSESSED;
+        const bool assess_all       = !operational_candidates_only &&
+                                      parameters.termination_cond ==
+                                          is_operational_params::termination_condition::ALL_INPUT_COMBINATIONS_ASSESSED;
         const bool keep_simulations = parameters.simulation_results_retention ==
                                       is_operational_params::simulation_results_mode::KEEP_SIMULATION_RESULTS;
         const bool valid_topology   = has_valid_bdl_configuration();
@@ -523,15 +542,9 @@ class is_operational_impl
                                                is_operational_params::operational_analysis_strategy::FILTER_ONLY;
         const auto num_inputs = truth_table.front().num_bits();
 
-        if (assess_all || keep_simulations)
-        {
-            assessment.assessment_per_input.emplace();
-            if (assess_all)
-            {
-                assessment.assessment_per_input->reserve(num_inputs);
-            }
-        }
-        else
+        const bool report_inputs = assess_all || keep_simulations;
+        const bool prune_first   = !report_inputs || operational_candidates_only;
+        if (prune_first)
         {
             if (!valid_topology)
             {
@@ -555,14 +568,22 @@ class is_operational_impl
             }
         }
 
+        if (report_inputs)
+        {
+            assessment.assessment_per_input.emplace();
+            if (assess_all)
+            {
+                assessment.assessment_per_input->reserve(num_inputs);
+            }
+        }
+
         auto first_failure = non_operationality_reason::NONE;
         for (uint64_t i = 0; i < num_inputs; ++i)
         {
             utils::check_deadline(parameters.deadline);
             operational_assessment::operational_assessment_for_input row{};
             auto                                                     reason = non_operationality_reason::NONE;
-            if (!valid_topology ||
-                (assessment.assessment_per_input && canvas_filtering_applicable && is_layout_invalid(i)))
+            if (!valid_topology || (!prune_first && canvas_filtering_applicable && is_layout_invalid(i)))
             {
                 reason = non_operationality_reason::LOGIC_MISMATCH;
             }
@@ -676,7 +697,7 @@ class is_operational_impl
             utils::check_deadline(parameters.deadline);
             const auto& lyt_with_input_pattern = layout_with_input_pattern(i);
 
-            if (rejects_positive_charges() &&
+            if (rejects_positive_charges(parameters) &&
                 analysis::can_positive_charges_occur(lyt_with_input_pattern, parameters.sim_params))
             {
                 non_operational.emplace_back(i, non_operationality_reason::POTENTIAL_POSITIVE_CHARGES);
@@ -943,15 +964,6 @@ class is_operational_impl
      */
     const std::vector<layout>* input_pattern_layouts{nullptr};
     /**
-     * @return Whether to reject an input pattern before simulation if positive charges can occur.
-     */
-    [[nodiscard]] bool rejects_positive_charges() const noexcept
-    {
-        using policy = is_operational_params::operational_condition_positive_charges;
-        return parameters.op_condition_positive_charges == policy::REJECT_POSITIVE_CHARGES ||
-               (parameters.op_condition_positive_charges == policy::DEFAULT && parameters.sim_params.base == 2);
-    }
-    /**
      * @brief Simulates one input pattern and checks all its ground states against the specification.
      * @param input_pattern Binary input pattern.
      * @param invocations Counter incremented when the engine runs.
@@ -962,7 +974,7 @@ class is_operational_impl
                                                            std::optional<result>* retained)
     {
         const auto& lyt = layout_with_input_pattern(input_pattern);
-        if (rejects_positive_charges() && analysis::can_positive_charges_occur(lyt, parameters.sim_params))
+        if (rejects_positive_charges(parameters) && analysis::can_positive_charges_occur(lyt, parameters.sim_params))
         {
             return non_operationality_reason::POTENTIAL_POSITIVE_CHARGES;
         }

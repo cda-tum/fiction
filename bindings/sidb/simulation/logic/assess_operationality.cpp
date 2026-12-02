@@ -97,6 +97,7 @@ The default assessment stops on the first failure and returns the status and inv
 ALL_INPUT_COMBINATIONS_ASSESSED records each input's status in binary input order.
 KEEP_SIMULATION_RESULTS retains available simulation results for the evaluated inputs.
 A filtered input can have a status without a simulation result.
+TOLERATE_POSITIVE_CHARGES skips the charge precheck. Use base 3 with a compatible engine to simulate positive charges.
 )doc");
 }
 
