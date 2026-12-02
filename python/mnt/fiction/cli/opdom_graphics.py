@@ -15,6 +15,7 @@ import os
 import re
 import struct
 import zlib
+from contextlib import suppress
 from typing import TYPE_CHECKING
 
 if os.name == "posix":
@@ -56,13 +57,12 @@ def cell_pixels(console: Console) -> tuple[float, float]:
         Width and height in pixels, assuming 8 by 16 when the terminal supplies no dimensions.
     """
     if os.name == "posix":
-        try:
+        # Redirected streams and terminals without pixel geometry use the fallback below.
+        with suppress(AttributeError, OSError, ValueError):
             geometry = fcntl.ioctl(console.file.fileno(), termios.TIOCGWINSZ, bytes(8))
             rows, columns, width, height = struct.unpack("HHHH", geometry)
             if rows and columns and width and height:
                 return width / columns, height / rows
-        except (AttributeError, OSError, ValueError):
-            pass
     return 8, 16
 
 

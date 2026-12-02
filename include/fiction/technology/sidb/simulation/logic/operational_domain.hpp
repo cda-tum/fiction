@@ -343,8 +343,8 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
                     }
                     distance = std::scalbn(std::sqrt(sum), exponent);
                 }
-                if (!nearest || distance < nearest->distance ||
-                    (distance == nearest->distance && coordinates < nearest->point.get_parameters()))
+                if (!nearest ||
+                    std::tie(distance, coordinates) < std::tie(nearest->distance, nearest->point.get_parameters()))
                 {
                     nearest = nearest_non_operational_sample{.point        = sample,
                                                              .displacement = displacement,

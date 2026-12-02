@@ -109,6 +109,15 @@ TEST_CASE("Nearest sampled non-operational point", "[operational-domain]")
         CHECK(nearest.point.get_parameters() == expected.get_parameters());
     }
 
+    SECTION("One ULP of distance takes precedence over coordinate ordering")
+    {
+        const parameter_point expected{{2.0, -0.5, 5.0}};
+        domain.add_value(expected, {operational_status::NON_OPERATIONAL});
+        domain.add_value(parameter_point{{-std::numeric_limits<double>::epsilon(), -0.5, 5.0}},
+                         {operational_status::NON_OPERATIONAL});
+        CHECK(nearest_to(target).point.get_parameters() == expected.get_parameters());
+    }
+
     SECTION("Targets and stored samples must supply a finite coordinate on each axis")
     {
         const auto invalid =
