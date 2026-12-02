@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 nox.needs_version = ">=2026.08.10"
 nox.options.default_venv_backend = "uv"
 
-if os.environ.get("CI", None):
+if os.environ.get("CI", ""):
     # Without this a runner missing an interpreter skips that session and reports success.
     nox.options.error_on_missing_interpreters = True
 
@@ -67,7 +67,7 @@ def preserve_lockfile(session: nox.Session) -> Generator[None]:
     would overwrite that difference.
     """
     pending = session.run("git", "diff", "--name-only", "--", "uv.lock", external=True, silent=True)
-    if pending and pending.strip():
+    if pending is not None and pending.strip():
         session.error("`uv.lock` differs from HEAD. Commit or restore it before running this session")
 
     with tempfile.TemporaryDirectory() as temp_dir_name:
@@ -222,7 +222,7 @@ def cpp_lint(session: nox.Session) -> None:
         "import pathlib, z3; print(pathlib.Path(z3.__file__).parent)",
         silent=True,
     )
-    if not installed_z3_output:
+    if installed_z3_output in {None, ""}:
         session.error("Could not locate the installed Z3 package")
     installed_z3_root = Path(installed_z3_output.strip())
 

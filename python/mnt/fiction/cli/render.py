@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from rich.console import Group as RenderGroup
 from rich.markup import escape
 from rich.table import Table
@@ -68,7 +70,7 @@ def flatten(description: dict[str, object], prefix: str = "") -> list[tuple[str,
     rows: list[tuple[str, object]] = []
     for key, value in description.items():
         if isinstance(value, dict):
-            rows.extend(flatten(value, f"{prefix}{key} "))
+            rows.extend(flatten(cast("dict[str, object]", value), f"{prefix}{key} "))
         else:
             rows.append((f"{prefix}{key}", value))
     return rows

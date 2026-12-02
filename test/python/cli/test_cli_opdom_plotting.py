@@ -104,10 +104,13 @@ def test_sample_layer_order_and_step_sizes(domain: operational_domain) -> None:
                 "Operational",
             ]
         )
-        diameters = [trace.marker.size for trace in traces]
-        for layer, diameter in zip(layers, diameters, strict=True):
+        diameters: list[float] = []
+        for layer, trace in zip(layers, traces, strict=True):
+            diameter = trace.marker.size
+            assert isinstance(diameter, (int, float))
             assert isinstance(layer, PathCollection)
             assert layer.get_sizes()[0] == pytest.approx(diameter**2)
+            diameters.append(diameter)
         return diameters
 
     baseline = sizes(domain)

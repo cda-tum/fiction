@@ -11,11 +11,10 @@
 import datetime as dt
 import enum
 from collections.abc import Callable, Iterator, Sequence
-from typing import Annotated, overload
+from typing import Annotated, Self, overload
 
 import numpy as np
 from numpy.typing import NDArray
-from typing_extensions import Self
 
 import mnt.pyfiction.sidb
 import mnt.pyfiction.sidb.simulation
@@ -1238,7 +1237,7 @@ class operational_domain:
         Annotated[NDArray[np.float64], {"shape": (None, None)}], Annotated[NDArray[np.bool_], {"shape": (None,)}]
     ]:
         """
-        Returns the domain as NumPy arrays: a float64 array of shape (points, dimensions) holding the sampled parameter values in dimension order, and a boolean array of length points that is True where the point is operational. Point order is unspecified. Requires NumPy; install it with uv pip install 'mnt-pyfiction[plot]'.
+        Returns the domain as NumPy arrays: a float64 array of shape (points, dimensions) holding the sampled parameter values in dimension order, and a boolean array of length points that is True where the point is operational. Point order is unspecified. Requires NumPy. Install it with uv pip install numpy.
 
         Raises:
             ImportError: NumPy is not installed or cannot be imported.

@@ -69,7 +69,7 @@ def show(session: Session, args: argparse.Namespace) -> Result:
     suffix = (
         args.output.suffix.lower()
         if args.output is not None
-        else (".svg" if name == "cell_layout" or shutil.which("dot") else ".dot")
+        else (".svg" if name == "cell_layout" or shutil.which("dot") is not None else ".dot")
     )
     if name == "cell_layout" and suffix != ".svg":
         msg = "cell drawings require an .svg output filename"
@@ -97,7 +97,7 @@ def show(session: Session, args: argparse.Namespace) -> Result:
         write_dot(element, dot_path, indexes=args.indexes, clock_colors=args.clock_colors)
         if suffix == ".svg":
             render_dot(dot_path, path)
-        elif args.output is None and not shutil.which("dot"):
+        elif args.output is None and shutil.which("dot") is None:
             session.output(f"Install Graphviz for SVG viewing; DOT retained at '{path}'")
     session.output(f"wrote {path}")
     if not args.silent and (suffix != ".dot" or args.program or args.output is not None):

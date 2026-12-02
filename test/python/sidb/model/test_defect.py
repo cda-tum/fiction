@@ -63,7 +63,7 @@ def test_explicit_defect_charge(charge: int) -> None:
         (sidb_defect_type.UNKNOWN, -1, 2.0, 4.0),
     ],
 )
-def test_defect_equality(arguments: tuple) -> None:
+def test_defect_equality(arguments: tuple[sidb_defect_type, int, float, float]) -> None:
     """Equality compares type, charge, permittivity, and screening distance."""
     defect = sidb_defect(sidb_defect_type.UNKNOWN, -1, 2.0, 4.0)
     other = sidb_defect(*arguments)

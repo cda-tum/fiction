@@ -40,6 +40,11 @@ from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.parsing import tokenize
 from mnt.fiction.cli.statistics import json_value
 
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
+
 
 @contextmanager
 def atomic_output(path: Path) -> Generator[Path, None, None]:
@@ -94,6 +99,7 @@ def ignore_progress(task: str, done: int, total: int) -> None:
 class TaskBarColumn(BarColumn):
     """Render the bar of a task, and nothing for a spinner."""
 
+    @override
     def __call__(self, task: Task) -> RenderableType:
         """Render the bar of a task.
 
@@ -111,7 +117,8 @@ class TaskBarColumn(BarColumn):
 class CountColumn(ProgressColumn):
     """Render ``done/total`` of a task, only ``done`` while the total is unknown, and nothing for a spinner."""
 
-    def render(self, task: Task) -> Text:  # ruff: ignore[no-self-use] -- rich calls the column's render method
+    @override
+    def render(self, task: Task) -> Text:
         """Render the count of a task.
 
         Args:
@@ -131,6 +138,7 @@ class CountColumn(ProgressColumn):
 class RemainingColumn(TimeRemainingColumn):
     """Render the time remaining of a task, and nothing while its total is unknown."""
 
+    @override
     def render(self, task: Task) -> Text:
         """Render the time remaining of a task.
 

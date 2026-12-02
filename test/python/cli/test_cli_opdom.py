@@ -564,7 +564,7 @@ def test_broken_plot_dependency_preserves_error(
     def broken_numpy(name: str, *args: Any, **kwargs: Any) -> object:
         if name == "numpy":
             msg = "broken NumPy installation"
-            if missing_module:
+            if missing_module is not None:
                 raise ModuleNotFoundError(msg, name=missing_module)
             raise ImportError(msg)
         return original_import(name, *args, **kwargs)

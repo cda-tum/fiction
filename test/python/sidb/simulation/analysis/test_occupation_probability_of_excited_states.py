@@ -30,7 +30,7 @@ from mnt.pyfiction.sidb.simulation.analysis import (
         ([(0.1, state_type.ACCEPTED), (0.1, state_type.REJECTED)], 0.5),
     ],
 )
-def test_gate_probability_degeneracy(states: list, expected: float) -> None:
+def test_gate_probability_degeneracy(states: list[tuple[float, state_type]], expected: float) -> None:
     """Degenerate ground states keep their multiplicity even at low temperature."""
     for temperature in (0.01, 10.0, 1000.0):
         assert occupation_probability_gate_based(states, temperature) == expected

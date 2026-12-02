@@ -89,7 +89,7 @@ def _read_path_argument(parser: Parser) -> None:
 
 def _read_network(session: Session, path: Path, network_type: str, file_format: str | None = None) -> Network:
     """Read a network in the requested format and convert it to the selected type."""
-    suffix = f".{file_format}" if file_format else path.suffix.lower()
+    suffix = f".{file_format}" if file_format not in {None, ""} else path.suffix.lower()
     if suffix in AIGVERSE_NETWORK_SUFFIXES:
         # aigverse reads these two formats, and it only produces AIGs; --type converts from there
         network = (
@@ -184,7 +184,7 @@ def read_file(
         CommandError: The file or selected format is invalid.
     """
     existing_file(path, suffixes)
-    suffix = f".{file_format}" if file_format else path.suffix.lower()
+    suffix = f".{file_format}" if file_format not in {None, ""} else path.suffix.lower()
     if suffix in {".v", ".aig", ".blif", ".aag", ".pla"}:
         network = _read_network(session, path, network_type, file_format)
         session.networks.add(network)

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from statistics import geometric_mean
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.output import atomic_output
@@ -130,7 +130,7 @@ def validate_outputs(args: argparse.Namespace, *, log_path: Path | None = None) 
         except ModuleNotFoundError as error:
             if error.name not in {"numpy", "matplotlib", "plotly"}:
                 raise
-            msg = "plotting requires uv tool install 'mnt-pyfiction[plot]' (or uv pip install in a virtual environment)"
+            msg = "plotting requires mnt-pyfiction[plot]; from the checkout, run `uv sync --extra plot`"
             raise CommandError(msg) from error
         except ValueError as error:
             msg = f"invalid plot color: {error}"
@@ -217,7 +217,8 @@ def _colors(args: argparse.Namespace) -> tuple[str, str]:
     Returns:
         Operational and non-operational colors.
     """
-    return args.operational_color or ("#FBBF24" if args.sketch else "#801A99"), args.non_operational_color
+    default = "#FBBF24" if args.sketch else "#801A99"
+    return cast("str", args.operational_color or default), cast("str", args.non_operational_color)
 
 
 def _marker_scale(domain: operational_domain, args: argparse.Namespace) -> float:
@@ -273,7 +274,7 @@ def _plot_target(domain: operational_domain, args: argparse.Namespace) -> neares
         The CLI's existing measurement or a native query result for a standalone figure.
     """
     if hasattr(args, "nearest_failure"):
-        return args.nearest_failure
+        return cast("nearest_non_operational_sample | None", args.nearest_failure)
     return domain.nearest_non_operational(parameter_point(args.target))
 
 
@@ -300,7 +301,10 @@ def _title(args: argparse.Namespace) -> str:
     Returns:
         The title, or an empty string when hidden.
     """
-    return "" if args.no_title else args.title or ("Operational domain sketch" if args.sketch else "Operational domain")
+    if args.no_title:
+        return ""
+    default = "Operational domain sketch" if args.sketch else "Operational domain"
+    return cast("str", args.title or default)
 
 
 def matplotlib_figure(domain: operational_domain, args: argparse.Namespace) -> Figure:

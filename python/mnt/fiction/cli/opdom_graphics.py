@@ -34,7 +34,7 @@ def graphics_protocol(console: Console, requested: str) -> str:
     if not console.is_terminal or not console.file.isatty() or console.no_color or console.options.ascii_only:
         return "text"
     term = os.environ.get("TERM", "")
-    if os.environ.get("TMUX") or os.environ.get("STY") or term.startswith(("screen", "tmux")):
+    if os.environ.get("TMUX", "") or os.environ.get("STY", "") or term.startswith(("screen", "tmux")):
         return "text"
     if requested != "auto":
         return requested

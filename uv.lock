@@ -3,12 +3,12 @@ revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
-    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
-    "python_full_version == '3.12.*' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
-    "python_full_version < '3.12' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
+    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.13' and python_full_version < '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
+    "python_full_version == '3.12.*' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version == '3.12.*' and platform_machine == 'ARM64' and sys_platform == 'win32'",
+    "python_full_version < '3.12' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version < '3.12' and platform_machine == 'ARM64' and sys_platform == 'win32'",
 ]
 
@@ -723,8 +723,8 @@ version = "0.23"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
-    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
+    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.13' and python_full_version < '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/39/a4/5180d9afc57e8fca05601dd652bdff19604c218814037fe90ffc7625a50a/docutils-0.23.tar.gz", hash = "sha256:746f5060322511280a1e50eb76846ed6bf2342984b2ac04dc42caa1a8d78799e", size = 2303823, upload-time = "2026-05-27T17:41:06.934Z" }
@@ -1450,6 +1450,7 @@ dependencies = [
     { name = "nanobind-backend" },
     { name = "prompt-toolkit" },
     { name = "rich" },
+    { name = "typing-extensions", marker = "python_full_version < '3.12'" },
     { name = "z3-solver" },
 ]
 
@@ -1511,6 +1512,7 @@ requires-dist = [
     { name = "plotly", marker = "extra == 'plot'", specifier = ">=6.0.0" },
     { name = "prompt-toolkit", specifier = ">=3.0.43" },
     { name = "rich", specifier = ">=13.7.0" },
+    { name = "typing-extensions", marker = "python_full_version < '3.12'", specifier = ">=4.4.0" },
     { name = "z3-solver", marker = "platform_machine != 'ARM64' or sys_platform != 'win32'", specifier = ">=4.10.2" },
     { name = "z3-solver", marker = "platform_machine == 'ARM64' and sys_platform == 'win32'", specifier = ">=4.15.8.0" },
 ]
@@ -2349,8 +2351,8 @@ version = "9.2.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
-    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
+    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.13' and python_full_version < '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
 ]
 dependencies = [

@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-import subprocess  # ruff: ignore[suspicious-subprocess-import] -- isolated optional dependency tests
+import subprocess
 import sys
 from collections import Counter
 from typing import TYPE_CHECKING, Any

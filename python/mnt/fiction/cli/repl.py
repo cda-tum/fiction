@@ -28,6 +28,11 @@ from mnt.fiction.cli.registry import REGISTRY
 from mnt.fiction.cli.session import Session
 from mnt.pyfiction.utils import __version__
 
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
 
@@ -76,6 +81,7 @@ class CommandCompleter(Completer):
         """Create the completer."""
         self._paths = PathCompleter(expanduser=True)
 
+    @override
     def get_completions(self, document: Document, complete_event: CompleteEvent) -> Iterable[Completion]:
         """Yield the completions for the word before the cursor.
 
@@ -155,6 +161,7 @@ class ForgivingFileHistory(FileHistory):
         self._path = filename
         self._broken = False
 
+    @override
     def store_string(self, string: str) -> None:
         """Append one accepted command to the history file, once and if that works at all.
 
