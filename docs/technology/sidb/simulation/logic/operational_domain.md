@@ -26,6 +26,13 @@ done
 The 1.5 nm BDL wire threshold keeps the gate's two inputs separate. The other simulation,
 sweep, color, and legend options use the CLI defaults.
 
+After reconstruction, use `domain.nearest_non_operational(target)` to measure the distance to a
+sampled failure without further simulation. Supply a `parameter_point` in sweep-axis order. The
+result contains the selected point, its signed displacement from the target, and the Euclidean
+distance in the original numeric coordinates. If no sampled failure exists, the result is empty
+(`std::nullopt` in C++, `None` in Python). Off-grid targets are supported. Sweep resolution and
+coverage determine how closely this distance approximates a physical boundary.
+
 ::::{tab-set}
 :sync-group: language
 
@@ -43,6 +50,10 @@ sweep, color, and legend options use the CLI defaults.
 ```
 
 ```{doxygenclass} fiction::sidb::simulation::logic::operational_domain
+:members:
+```
+
+```{doxygenstruct} fiction::sidb::simulation::logic::nearest_non_operational_sample
 :members:
 ```
 
@@ -170,6 +181,9 @@ C++ tab for why combining it with flood fill or contour tracing needs a much hig
    :members:
 
 .. autoclass:: mnt.pyfiction.sidb.simulation.logic.operational_domain
+   :members:
+
+.. autoclass:: mnt.pyfiction.sidb.simulation.logic.nearest_non_operational_sample
    :members:
 
 .. autoclass:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain

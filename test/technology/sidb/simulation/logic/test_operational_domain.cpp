@@ -68,6 +68,71 @@ using namespace fiction::sidb::simulation::logic;
 using namespace fiction::synthesis;
 using namespace fiction::utils::math;
 
+TEST_CASE("Nearest sampled non-operational point", "[operational-domain]")
+{
+    operational_domain    domain{{sweep_parameter::LAMBDA_TF, sweep_parameter::MU_MINUS, sweep_parameter::EPSILON_R}};
+    const parameter_point target{{1.0, -0.5, 5.0}};
+    CHECK_FALSE(domain.nearest_non_operational(target).has_value());
+    domain.add_value(target, {operational_status::OPERATIONAL});
+    CHECK_FALSE(domain.nearest_non_operational(target).has_value());
+
+    SECTION("All coordinates affect distance and lexicographic ties")
+    {
+        const parameter_point expected{{0.0, -2.5, 7.0}};
+        domain.add_value(parameter_point{{1.0, -0.5, 10.0}}, {operational_status::NON_OPERATIONAL});
+        domain.add_value(parameter_point{{0.0, 1.5, 3.0}}, {operational_status::NON_OPERATIONAL});
+        domain.add_value(expected, {operational_status::NON_OPERATIONAL});
+
+        const auto nearest = domain.nearest_non_operational(target);
+        REQUIRE(nearest.has_value());
+        CHECK(nearest->point.get_parameters() == expected.get_parameters());
+        CHECK(nearest->displacement == std::vector<double>{-1.0, -2.0, 2.0});
+        CHECK(nearest->distance == 3.0);
+        const auto exact = domain.nearest_non_operational(expected);
+        REQUIRE(exact.has_value());
+        CHECK(exact->distance == 0.0);
+    }
+
+    SECTION("Permuting equal-length displacements preserves the lexicographic tie")
+    {
+        const parameter_point expected{{2.0, 0.5, 10.0}};
+        domain.add_value(expected, {operational_status::NON_OPERATIONAL});
+        domain.add_value(parameter_point{{6.0, 0.5, 6.0}}, {operational_status::NON_OPERATIONAL});
+        const auto nearest = domain.nearest_non_operational(target);
+        REQUIRE(nearest.has_value());
+        CHECK(nearest->point.get_parameters() == expected.get_parameters());
+    }
+
+    SECTION("Targets and stored samples must supply a finite coordinate on each axis")
+    {
+        const auto invalid =
+            GENERATE(parameter_point{{1.0, 2.0}}, parameter_point{{1.0, std::numeric_limits<double>::infinity(), 2.0}});
+        CHECK_THROWS_AS(domain.nearest_non_operational(invalid), std::invalid_argument);
+        domain.add_value(invalid, {operational_status::OPERATIONAL});
+        CHECK_THROWS_AS(domain.nearest_non_operational(target), std::invalid_argument);
+    }
+
+    SECTION("Large distances retain their ordering")
+    {
+        domain.add_value(parameter_point{{-2e200, -0.5, 5.0}}, {operational_status::NON_OPERATIONAL});
+        domain.add_value(parameter_point{{1e200, -0.5, 5.0}}, {operational_status::NON_OPERATIONAL});
+        const auto nearest = domain.nearest_non_operational(target);
+        REQUIRE(nearest.has_value());
+        CHECK(nearest->distance == 1e200);
+    }
+
+    SECTION("Unrepresentable nearest distance raises an error")
+    {
+        const auto maximum = std::numeric_limits<double>::max();
+        domain.add_value(parameter_point{{maximum, maximum, 0.0}}, {operational_status::NON_OPERATIONAL});
+        CHECK_THROWS_AS(domain.nearest_non_operational(target), std::overflow_error);
+        domain.add_value(parameter_point{{1.0, -0.5, 6.0}}, {operational_status::NON_OPERATIONAL});
+        const auto nearest = domain.nearest_non_operational(target);
+        REQUIRE(nearest.has_value());
+        CHECK(nearest->distance == 1.0);
+    }
+}
+
 /** @brief Tests whether mapped values can form a simulation domain. @tparam Mapped Value types. */
 template <typename... Mapped>
 concept domain_values = requires { typename domain<int, Mapped...>; };

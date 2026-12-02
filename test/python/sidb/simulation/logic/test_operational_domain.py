@@ -82,6 +82,24 @@ def test_operational_domain_add_dimension() -> None:
         domain.get_dimension(1)
 
 
+def test_nearest_non_operational_sample() -> None:
+    """The native lookup returns a sampled failure and its displacement in domain axis order."""
+    domain = operational_domain([sweep_parameter.MU_MINUS, sweep_parameter.LAMBDA_TF])
+    target = parameter_point([-0.5, 6.0])
+    domain[target] = operational_status.OPERATIONAL
+    assert domain.nearest_non_operational(target) is None
+
+    domain[parameter_point([-0.125, 5.5])] = operational_status.NON_OPERATIONAL
+    sample = domain.nearest_non_operational(target)
+    assert sample is not None
+    assert sample.point.get_parameters() == [-0.125, 5.5]
+    assert sample.displacement == [0.375, -0.5]
+    assert sample.distance == 0.625
+
+    with pytest.raises(ValueError, match="one finite coordinate per sweep dimension"):
+        domain.nearest_non_operational(parameter_point([6.0]))
+
+
 def test_operational_domain_siqad_or_100_lattice(resources_dir: Path) -> None:
     lyt = read_sqd_layout(str(resources_dir / "siqad_or_gate.sqd"))
 

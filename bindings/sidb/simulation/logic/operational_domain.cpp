@@ -1001,6 +1001,16 @@ void register_operational_domain(nb::module_& m)
 
         ;
 
+    using fiction::sidb::simulation::logic::nearest_non_operational_sample;
+    nb::class_<nearest_non_operational_sample>(m, "nearest_non_operational_sample",
+                                               DOC(fiction_sidb_simulation_logic_nearest_non_operational_sample))
+        .def_ro("point", &nearest_non_operational_sample::point,
+                DOC(fiction_sidb_simulation_logic_nearest_non_operational_sample_point))
+        .def_ro("displacement", &nearest_non_operational_sample::displacement,
+                DOC(fiction_sidb_simulation_logic_nearest_non_operational_sample_displacement))
+        .def_ro("distance", &nearest_non_operational_sample::distance,
+                DOC(fiction_sidb_simulation_logic_nearest_non_operational_sample_distance));
+
     nb::class_<fiction::sidb::simulation::logic::operational_domain>(
         m, "operational_domain", DOC(fiction_sidb_simulation_logic_operational_domain))
         .def(nb::init<>(), DOC(fiction_sidb_simulation_logic_operational_domain_operational_domain))
@@ -1013,6 +1023,8 @@ void register_operational_domain(nb::module_& m)
         .def("get_number_of_dimensions",
              &fiction::sidb::simulation::logic::operational_domain::get_number_of_dimensions,
              DOC(fiction_sidb_simulation_logic_operational_domain_get_number_of_dimensions))
+        .def("nearest_non_operational", &fiction::sidb::simulation::logic::operational_domain::nearest_non_operational,
+             nb::arg("target"), DOC(fiction_sidb_simulation_logic_operational_domain_nearest_non_operational))
 
         // Pythonic interface functions
         .def(

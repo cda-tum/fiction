@@ -223,6 +223,18 @@ enum class sweep_parameter : uint8_t
     MU_MINUS
 };
 /**
+ * A sampled non-operational point and its offset from a query target.
+ */
+struct nearest_non_operational_sample
+{
+    /** Stored coordinates in sweep dimension order. */
+    parameter_point point{};
+    /** Sample coordinate minus target coordinate on each axis. */
+    std::vector<double> displacement{};
+    /** Euclidean norm of the displacement in the original numeric coordinates. */
+    double distance{};
+};
+/**
  * An operational domain is a set of simulation parameter values for which a given SiDB layout is logically operational.
  * This means that a layout is deemed operational if the layout's ground state corresponds with a given Boolean function
  * at the layout's outputs for all possible input combinations. In this implementation, \f$n\f$ BDL input wires and a
@@ -277,6 +289,71 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
     std::size_t get_number_of_dimensions() const noexcept
     {
         return dimensions.size();
+    }
+    /**
+     * Finds the closest sampled non-operational point using Euclidean distance in the original numeric coordinates.
+     * Equal distances select the lexicographically smallest coordinate vector in sweep dimension order.
+     *
+     * @param target Coordinates in sweep dimension order. The target may be off the sampled grid.
+     * @return The nearest sampled failure, or `std::nullopt` if no sampled point is non-operational.
+     * @throws std::invalid_argument If the target or any sample lacks a finite coordinate for each dimension.
+     * @throws std::overflow_error If the distance to the nearest sampled failure exceeds the range of a double.
+     */
+    [[nodiscard]] std::optional<nearest_non_operational_sample>
+    nearest_non_operational(const parameter_point& target) const
+    {
+        const auto validate = [count = dimensions.size()](const std::vector<double>& coordinates)
+        {
+            if (coordinates.size() != count ||
+                !std::ranges::all_of(coordinates, [](const double value) { return std::isfinite(value); }))
+            {
+                throw std::invalid_argument{"expected one finite coordinate per sweep dimension"};
+            }
+        };
+        const auto& origin = target.get_parameters();
+        validate(origin);
+
+        std::optional<nearest_non_operational_sample> nearest{};
+        std::vector<double>                           displacement(origin.size());
+        this->for_each(
+            [&](const parameter_point& sample, const auto& value)
+            {
+                const auto& coordinates = sample.get_parameters();
+                validate(coordinates);
+                if (std::get<0>(value) != operational_status::NON_OPERATIONAL)
+                {
+                    return;
+                }
+                double largest{};
+                for (std::size_t i = 0; i < coordinates.size(); ++i)
+                {
+                    displacement[i] = coordinates[i] - origin[i];
+                    largest         = std::max(largest, std::abs(displacement[i]));
+                }
+                double distance = largest;
+                if (largest != 0.0 && std::isfinite(largest))
+                {
+                    // Power-of-two scaling keeps large and tiny offsets representable when squaring.
+                    const int exponent = std::ilogb(largest);
+                    double    sum{};
+                    for (const auto offset : displacement)
+                    {
+                        const auto scaled = std::scalbn(offset, -exponent);
+                        sum += scaled * scaled;
+                    }
+                    distance = std::scalbn(std::sqrt(sum), exponent);
+                }
+                if (!nearest || distance < nearest->distance ||
+                    (distance == nearest->distance && coordinates < nearest->point.get_parameters()))
+                {
+                    nearest = nearest_non_operational_sample{sample, displacement, distance};
+                }
+            });
+        if (nearest && !std::isfinite(nearest->distance))
+        {
+            throw std::overflow_error{"distance to nearest non-operational sample exceeds the range of a double"};
+        }
+        return nearest;
     }
 
   private:

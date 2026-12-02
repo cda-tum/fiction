@@ -1107,6 +1107,24 @@ class critical_temperature_domain:
     def values(self) -> list[tuple[operational_status, float]]: ...
     def items(self) -> list[tuple[parameter_point, tuple[operational_status, float]]]: ...
 
+class nearest_non_operational_sample:
+    """A sampled non-operational point and its offset from a query target."""
+
+    @property
+    def point(self) -> parameter_point:
+        """Stored coordinates in sweep dimension order."""
+
+    @property
+    def displacement(self) -> list[float]:
+        """Sample coordinate minus target coordinate on each axis."""
+
+    @property
+    def distance(self) -> float:
+        """
+        Euclidean norm of the displacement in the original numeric
+        coordinates.
+        """
+
 class operational_domain:
     """
     An operational domain is a set of simulation parameter values for
@@ -1170,6 +1188,28 @@ class operational_domain:
 
         Returns:
             The number of dimensions to sweep over.
+        """
+
+    def nearest_non_operational(self, target: parameter_point) -> nearest_non_operational_sample | None:
+        """
+        Finds the closest sampled non-operational point using Euclidean
+        distance in the original numeric coordinates. Equal distances select
+        the lexicographically smallest coordinate vector in sweep dimension
+        order.
+
+        Args:
+            target: Coordinates in sweep dimension order. The target may be
+                    off the sampled grid.
+
+        Returns:
+            The nearest sampled failure, or `std::nullopt` if no sampled point
+            is non-operational.
+
+        Raises:
+            ValueError: If the target or any sample lacks a finite coordinate
+                        for each dimension.
+            OverflowError: If the distance to the nearest sampled failure
+                           exceeds the range of a double.
         """
 
     def __getitem__(self, arg: parameter_point, /) -> operational_status:
