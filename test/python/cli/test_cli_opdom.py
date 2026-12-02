@@ -779,9 +779,8 @@ def test_target_distance(xor_gate: Shell, target: list[str], status: str, distan
     assert metric["nearest_non_operational"] == pytest.approx([5.7, 5])
     assert metric["distance"] == pytest.approx(distance)
     assert metric["displacement"] == pytest.approx(delta)
-    assert "Nearest sampled non-operational point" in xor_gate.stdout
-    assert "Δepsilon_r" in xor_gate.stdout
-    assert "Δlambda_tf [nm]" in xor_gate.stdout
+    assert "nearest non-operational (5.7, 5)" in xor_gate.stdout
+    assert f"Δ = ({metric['displacement'][0]:+.6g}, +0 nm)   d = {metric['distance']:.6g}" in xor_gate.stdout
 
 
 def test_target_no_sampled_failure(xor_gate: Shell) -> None:
@@ -791,7 +790,7 @@ def test_target_no_sampled_failure(xor_gate: Shell) -> None:
     assert metric["status"] == "operational"
     assert metric["distance"] is None
     assert metric["nearest_non_operational"] is None
-    assert "No sampled non-operational point" in xor_gate.stdout
+    assert "d unavailable (no non-operational samples)" in xor_gate.stdout
 
 
 @pytest.mark.parametrize("target", ["--target 5", "--target 5.6 5 0", "--target 5.8 5", "-z mu_minus --target 5.6 5"])

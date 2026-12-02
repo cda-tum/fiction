@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 from rich.progress import BarColumn, Progress, TextColumn, TimeElapsedColumn
 
 from mnt.fiction.cli.errors import CommandError
-from mnt.fiction.cli.opdom_plotting import LABELS, plot_arguments, write_plot
+from mnt.fiction.cli.opdom_plotting import plot_arguments, target_metric_text, write_plot
 from mnt.fiction.cli.opdom_preview import print_domain_preview
 from mnt.fiction.cli.output import CommandOutput, open_viewer
 from mnt.fiction.cli.parsing import finite_float, integer, positive_float, positive_int
@@ -310,7 +310,7 @@ def run_domain(
 
 
 def _report_target(output: CommandOutput, domain: operational_domain, args: argparse.Namespace) -> dict[str, object]:
-    """Report the native nearest-sample measurement and share its endpoint with plot exporters.
+    """Report the native nearest-sample measurement and share it with plot exporters.
 
     Returns:
         Target status, failure coordinates, signed displacement, and distance for the statistics log.
@@ -322,25 +322,17 @@ def _report_target(output: CommandOutput, domain: operational_domain, args: argp
         if domain[target] == operational_status.OPERATIONAL:
             status = "potentially operational" if args.sketch else "operational"
     nearest = domain.nearest_non_operational(target)
-    args.nearest_failure = tuple(nearest.point.get_parameters()) if nearest is not None else None
+    args.nearest_failure = nearest
     target_text = ", ".join(f"{value:g}" for value in args.target)
-    output.console.print(f"Target ({target_text}) · {status}", markup=False, highlight=False)
-    if nearest is None:
-        output.console.print("No sampled non-operational point. Distance unavailable.")
-    else:
-        endpoint = ", ".join(f"{value:g}" for value in args.nearest_failure)
-        delta = ", ".join(
-            f"Δ{LABELS[domain.get_dimension(i)][1]} = {value:+.6g}" for i, value in enumerate(nearest.displacement)
-        )
-        output.console.print(
-            f"Nearest sampled non-operational point ({endpoint}) · Euclidean distance {nearest.distance:.6g}\n{delta}",
-            markup=False,
-            highlight=False,
-        )
+    summary = f"Target ({target_text}) · {status}"
+    endpoint = nearest.point.get_parameters() if nearest is not None else None
+    if endpoint is not None:
+        summary += " → nearest non-operational (" + ", ".join(f"{value:g}" for value in endpoint) + ")"
+    output.console.print(f"{summary}\n{target_metric_text(domain, nearest)}", markup=False, highlight=False)
     return {
         "point": list(args.target),
         "status": status,
-        "nearest_non_operational": args.nearest_failure,
+        "nearest_non_operational": endpoint,
         "displacement": nearest.displacement if nearest is not None else None,
         "distance": nearest.distance if nearest is not None else None,
     }

@@ -13,7 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from mnt.pyfiction.sidb.simulation.logic import sweep_parameter
+from mnt.pyfiction.sidb.simulation.logic import parameter_point, sweep_parameter
 
 from .errors import CommandError
 from .output import atomic_output
@@ -27,16 +27,16 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
     from plotly.graph_objects import Figure as PlotlyFigure
 
-    from mnt.pyfiction.sidb.simulation.logic import operational_domain
+    from mnt.pyfiction.sidb.simulation.logic import nearest_non_operational_sample, operational_domain
 
     from .parsing import Parser
 
 LABELS = {
-    sweep_parameter.EPSILON_R: (r"$\epsilon_r$", "epsilon_r"),
-    sweep_parameter.LAMBDA_TF: (r"$\lambda_{\mathrm{TF}}$ [nm]", "lambda_tf [nm]"),
-    sweep_parameter.MU_MINUS: (r"$\mu^{-}$ [eV]", "mu_minus [eV]"),
+    sweep_parameter.EPSILON_R: (r"$\epsilon_r$", "epsilon_r", ""),
+    sweep_parameter.LAMBDA_TF: (r"$\lambda_{\mathrm{TF}}$ [nm]", "lambda_tf [nm]", " nm"),
+    sweep_parameter.MU_MINUS: (r"$\mu^{-}$ [eV]", "mu_minus [eV]", " eV"),
 }
-"""Matplotlib and HTML axis labels, including physical units."""
+"""Matplotlib and plain-text axis labels, and the unit suffix for a displacement."""
 
 DIMENSIONS_3D = 3
 """Number of axes for a three-dimensional plot."""
@@ -238,10 +238,35 @@ def _plot_samples(
         if len(operational):
             scale, unit = (100, "%") if args.operational_fraction == "percent" else (1000, "‰")
             share = scale * len(positive_points) / len(operational)
-            annotation = f"Sampled η = {share:.1f}{unit} ({label.lower()})"
+            annotation = f"η = {share:.1f}{unit}"
         else:
             annotation = "η undefined (no samples)"
     return result, annotation
+
+
+def _plot_target(domain: operational_domain, args: argparse.Namespace) -> nearest_non_operational_sample | None:
+    """Get the measurement for a target plot.
+
+    Returns:
+        The CLI's existing measurement or a native query result for a standalone figure.
+    """
+    if hasattr(args, "nearest_failure"):
+        return args.nearest_failure
+    return domain.nearest_non_operational(parameter_point(args.target))
+
+
+def target_metric_text(domain: operational_domain, nearest: nearest_non_operational_sample | None) -> str:
+    """Format the signed displacement in sweep-axis order and its Euclidean norm.
+
+    Returns:
+        The measurement shared by the terminal and plot captions.
+    """
+    if nearest is None:
+        return "d unavailable (no non-operational samples)"
+    components = ", ".join(
+        f"{value:+.6g}{LABELS[domain.get_dimension(i)][2]}" for i, value in enumerate(nearest.displacement)
+    )
+    return f"Δ = ({components})   d = {nearest.distance:.6g}"
 
 
 def _title(args: argparse.Namespace) -> str:
@@ -283,8 +308,11 @@ def matplotlib_figure(domain: operational_domain, args: argparse.Namespace) -> F
             va="top",
             bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85},
         )
-    if target := getattr(args, "target", None):
-        if failure := getattr(args, "nearest_failure", None):
+    if target := args.target:
+        nearest = _plot_target(domain, args)
+        figure.supxlabel(target_metric_text(domain, nearest), fontsize="small")
+        if nearest is not None:
+            failure = nearest.point.get_parameters()
             axis.plot(
                 *zip(target, failure, strict=True),
                 color=TARGET_COLOR,
@@ -293,7 +321,6 @@ def matplotlib_figure(domain: operational_domain, args: argparse.Namespace) -> F
                 markersize=4,
                 markevery=[1],
                 path_effects=[patheffects.withStroke(linewidth=3, foreground="white")],
-                label="Nearest sampled failure",
                 zorder=5,
             )
         axis.plot(
@@ -360,14 +387,29 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
             showarrow=False,
             bgcolor="rgba(255,255,255,0.85)",
         )
-    if target := getattr(args, "target", None):
-        if failure := getattr(args, "nearest_failure", None):
+    if target := args.target:
+        nearest = _plot_target(domain, args)
+        figure.update_layout(margin_b=98)
+        figure.add_annotation(
+            text=target_metric_text(domain, nearest),
+            x=0.5,
+            y=0,
+            xref="paper",
+            yref="paper",
+            yshift=-65,
+            yanchor="top",
+            showarrow=False,
+        )
+        if nearest is not None:
+            failure = nearest.point.get_parameters()
             figure.add_trace(
                 trace(
                     **dict(zip(axis_names, zip(target, failure, strict=True), strict=True)),
                     mode="lines+markers",
-                    name="Nearest sampled failure",
-                    line={"color": TARGET_COLOR, "dash": "dash"},
+                    name="Nearest non-operational",
+                    legendgroup="target",
+                    showlegend=False,
+                    line={"color": TARGET_COLOR, "width": 3, "dash": "dash"},
                     marker={"color": TARGET_COLOR, "size": [0, 5]},
                 )
             )
@@ -376,6 +418,7 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
                 **{name: [value] for name, value in zip(axis_names, target, strict=True)},
                 mode="markers",
                 name="Target",
+                legendgroup="target",
                 marker={"symbol": "cross", "color": TARGET_COLOR, "size": 8, "line": {"color": "white", "width": 1}},
             )
         )

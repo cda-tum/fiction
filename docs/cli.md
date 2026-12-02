@@ -581,7 +581,9 @@ The terminal and JSON log report whether the target was sampled and the distance
 sampled non-operational point. The signed vector is the sampled point minus the target. For example,
 in an εᵣ, λTF sweep a displacement of `(+0.3, −0.4 nm)` gives a numeric Euclidean distance of 0.5.
 The distance uses unscaled coordinates, so changing units changes the metric. Plots mark the target
-with a plus and draw a line to the selected point. A sampled failing target has distance zero.
+with a plus and draw a line to the selected point. Below the axes, Δ gives the signed displacement
+in axis order and d gives its Euclidean distance. The values remain visible with `--no-legend`.
+A sampled failing target has distance zero.
 When there are no sampled failures, the target marker appears on its own and the log records a null distance.
 
 An off-grid or unvisited target is labeled unsampled. A finite grid can miss a closer failure between

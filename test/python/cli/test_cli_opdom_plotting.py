@@ -133,10 +133,7 @@ def test_sample_fraction_annotation(domain: operational_domain, unit: str, value
     static = plotting.matplotlib_figure(domain, args).axes[0]
     interactive = plotting.plotly_figure(domain, args)
     for annotation in (static.texts[0].get_text(), interactive.layout.annotations[0].text):
-        assert "η" in annotation
-        assert value in annotation
-        assert "potentially operational" in annotation
-        assert "sample" in annotation.lower()
+        assert annotation == f"η = {value}"
 
 
 def test_empty_domain_fraction(domain: operational_domain) -> None:
@@ -154,12 +151,12 @@ def test_target_and_nearest_failure(domain: operational_domain, *, has_failure: 
     """The plus locates the target and the connector identifies even a hidden failure."""
     plotting = importlib.import_module("mnt.fiction.cli.opdom_plotting")
     dimensions = domain.get_number_of_dimensions()
-    args = options("--no-legend", "--no-non-operational")
+    args = options("--no-non-operational", "--operational-fraction", "percent")
     args.target = (5.0, 5.6, -0.32)[:dimensions]
-    args.nearest_failure = (5.1, 5.7, -0.3)[:dimensions] if has_failure else None
+    endpoint = (5.1, 5.7, -0.3)[:dimensions]
     if not has_failure:
-        for point in list(domain):
-            domain[point] = operational_status.OPERATIONAL
+        domain = operational_domain([domain.get_dimension(i) for i in range(dimensions)])
+        domain[parameter_point(args.target)] = operational_status.OPERATIONAL
 
     static = plotting.matplotlib_figure(domain, args)
     static.savefig(BytesIO(), format="svg")
@@ -172,7 +169,7 @@ def test_target_and_nearest_failure(domain: operational_domain, *, has_failure: 
     if has_failure:
         line = connectors[0]
         coordinates = getattr(line, "get_data_3d", line.get_data)()
-        assert np.asarray(coordinates).T.tolist() == [list(args.target), list(args.nearest_failure)]
+        assert np.asarray(coordinates).T.tolist() == [list(args.target), list(endpoint)]
         assert line.get_marker() == "o"
 
     figure = plotting.plotly_figure(domain, args)
@@ -183,9 +180,35 @@ def test_target_and_nearest_failure(domain: operational_domain, *, has_failure: 
     assert len(lines) == int(has_failure)
     if has_failure:
         assert [list(getattr(lines[0], name)) for name in axes] == [
-            [start, end] for start, end in zip(args.target, args.nearest_failure, strict=True)
+            [start, end] for start, end in zip(args.target, endpoint, strict=True)
         ]
         assert "markers" in lines[0].mode
+        assert lines[0].showlegend is False
+        assert lines[0].name == "Nearest non-operational"
+    legend = axis.get_legend()
+    assert legend is not None
+    assert [label.get_text() for label in legend.get_texts()] == ["Operational", "Target"]
+    metric = "d unavailable (no non-operational samples)"
+    if has_failure:
+        metric = (
+            "Δ = (+0.1 nm, +0.1)   d = 0.141421" if dimensions == 2 else "Δ = (+0.1 nm, +0.1, +0.02 eV)   d = 0.142829"
+        )
+    assert metric in [text.get_text() for text in static.texts]
+    assert metric in [item.text for item in figure.layout.annotations]
+
+
+def test_target_caption_without_fraction_or_legend(domain: operational_domain) -> None:
+    """An exact failure has a zero distance in both figures even with all other annotations off."""
+    plotting = importlib.import_module("mnt.fiction.cli.opdom_plotting")
+    args = options("--no-legend", "--no-title")
+    args.target = (5.1, 5.7, -0.3)[: domain.get_number_of_dimensions()]
+    static = plotting.matplotlib_figure(domain, args)
+    interactive = plotting.plotly_figure(domain, args)
+    assert static.axes[0].get_legend() is None
+    assert not interactive.layout.showlegend
+    assert len(interactive.layout.annotations) == 1
+    assert static.texts[0].get_text() == interactive.layout.annotations[0].text
+    assert static.texts[0].get_text().endswith("d = 0")
 
 
 def test_opdom_plot_files(xor_gate: Shell, tmp_path: Path) -> None:
