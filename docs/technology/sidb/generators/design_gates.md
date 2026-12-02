@@ -16,6 +16,7 @@ of that width for tie-breaking. Zero sensitivity and the last criterion use exac
 Equal final scores have unspecified order. With `OBTAINED_N_SOLUTIONS`, the search stops
 after `maximum_number_of_solutions` distinct designs, so the ranking covers the returned
 subset. Set `available_threads` to limit search workers, or leave it at zero for automatic selection.
+Simulation engines can start additional threads within each search worker.
 
 Random search always uses `maximum_number_of_solutions`, regardless of `termination_cond`.
 It stops after finding that many distinct designs or spending `maximal_random_design_attempts`

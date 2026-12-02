@@ -211,7 +211,8 @@ struct is_operational_params
 struct operational_assessment
 {
     /** @brief Verdict and optional simulation result for one input pattern. */
-    struct operational_assessment_for_input
+    // Moving the result's unordered_map can allocate on MSVC. The implicit move propagates that failure.
+    struct operational_assessment_for_input  // NOLINT(bugprone-exception-escape)
     {
         /** @brief Whether this input pattern implements its specified outputs. */
         operational_status status{operational_status::OPERATIONAL};
@@ -242,16 +243,20 @@ struct operational_assessment
      */
     [[nodiscard]] std::vector<simulation::result> extract_simulation_results_per_input() &&
     {
-        auto& rows = assessment_per_input.value();
-        if (std::ranges::any_of(rows, [](const auto& row) { return !row.simulation_results.has_value(); }))
+        // Check the whole assessment before moving any results out of it.
+        if (!assessment_per_input ||
+            std::ranges::any_of(*assessment_per_input, [](const auto& row) { return !row.simulation_results; }))
         {
             throw std::bad_optional_access{};
         }
         std::vector<simulation::result> simulations{};
-        simulations.reserve(rows.size());
-        for (auto& row : rows)
+        simulations.reserve(assessment_per_input->size());
+        for (auto& row : *assessment_per_input)
         {
-            simulations.push_back(std::move(row.simulation_results).value());
+            if (row.simulation_results)
+            {
+                simulations.push_back(std::move(*row.simulation_results));
+            }
         }
         return simulations;
     }
@@ -548,7 +553,7 @@ class is_operational_impl
         {
             if (!valid_topology)
             {
-                return {operational_assessment{operational_status::NON_OPERATIONAL},
+                return {operational_assessment{.status = operational_status::NON_OPERATIONAL},
                         non_operationality_reason::LOGIC_MISMATCH};
             }
             if (canvas_filtering_applicable)
@@ -557,7 +562,7 @@ class is_operational_impl
                 {
                     if (is_layout_invalid(i))
                     {
-                        return {operational_assessment{operational_status::NON_OPERATIONAL},
+                        return {operational_assessment{.status = operational_status::NON_OPERATIONAL},
                                 non_operationality_reason::LOGIC_MISMATCH};
                     }
                 }

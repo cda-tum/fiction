@@ -23,7 +23,6 @@
 #include <fiction/technology/sidb/simulation/result.hpp>
 #include <fiction/utils/math/math_utils.hpp>
 
-#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <vector>
@@ -42,12 +41,12 @@ TEST_CASE("Ground-state isolation measures the gap to the first excited level fo
     charge_distribution degenerate{lyt, charge_state::NEUTRAL};
     charge_distribution excited{lyt, charge_state::POSITIVE};
     ground.assign_energy(-3.0);
-    degenerate.assign_energy(-3.0 + utils::math::ERROR_MARGIN / 2);
+    degenerate.assign_energy(-3.0 + (utils::math::ERROR_MARGIN / 2));
     excited.assign_energy(-1.0);
     result first{.lyt = lyt, .charge_distributions = {excited, degenerate, ground}};
     excited.assign_energy(1.0);
-    result second{.lyt = lyt, .charge_distributions = {ground, excited}};
-    result isolated{.lyt = lyt, .charge_distributions = {ground, degenerate}};
+    const result second{.lyt = lyt, .charge_distributions = {ground, excited}};
+    const result isolated{.lyt = lyt, .charge_distributions = {ground, degenerate}};
 
     const auto scores = ground_state_isolation({first, second, isolated});
     CHECK(scores.minimum == 2.0);

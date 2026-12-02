@@ -21,6 +21,7 @@
 
 #include <fiction/synthesis/truth_tables.hpp>
 #include <fiction/technology/sidb/generators/design_gates.hpp>
+#include <fiction/technology/sidb/simulation/engine.hpp>
 #include <fiction/technology/sidb/simulation/logic/is_operational.hpp>
 
 using namespace fiction;
@@ -58,7 +59,8 @@ void benchmark_assessment(const engine sim_engine)
             const auto assessment = assess_operationality(gate, spec, params);
             REQUIRE(assessment.status == status);
             REQUIRE(assessment.simulator_invocations == calls);
-            REQUIRE(assessment.assessment_per_input.value().size() == spec.front().num_bits());
+            REQUIRE((assessment.assessment_per_input &&
+                     assessment.assessment_per_input->size() == spec.front().num_bits()));
             BENCHMARK("Detailed assessment with retained simulations")
             {
                 return assess_operationality(gate, spec, params);

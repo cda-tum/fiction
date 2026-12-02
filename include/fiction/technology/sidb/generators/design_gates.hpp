@@ -85,19 +85,19 @@ struct design_gates_params
         /**
          * *QuickCell*: prune the canvas layouts with the filters of the operational check, then simulate the rest.
          */
-        QUICKCELL,
+        QUICKCELL = 0,
         /**
          * Simulate every canvas layout.
          */
-        AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER,
+        AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER = 1,
         /**
          * Sample until maximum_number_of_solutions distinct operational gates are found or the attempts run out.
          */
-        RANDOM,
+        RANDOM = 2,
         /**
          * Only run the pruning filters of *QuickCell* and return the surviving candidates.
          */
-        PRUNING_ONLY,
+        PRUNING_ONLY = 3,
         /** Short name for exhaustive gate design. */
         EXHAUSTIVE = AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER
     };
@@ -139,7 +139,9 @@ struct design_gates_params
     std::size_t available_threads{0};
     /**
      * Rank the returned operational gates by the given criteria in order of precedence. An empty recipe skips ranking.
-     * Pruning-only searches do not simulate their candidates and cannot use a recipe.
+     * The default termination returns at most one gate. Use ALL_COMBINATIONS_ENUMERATED to rank every solution of
+     * an exhaustive or QuickCell search. Pruning-only searches do not simulate their candidates and cannot use a
+     * recipe.
      */
     std::vector<gate_ordering_criterion> post_design_process{};
 };

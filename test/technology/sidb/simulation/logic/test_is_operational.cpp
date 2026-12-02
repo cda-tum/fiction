@@ -55,6 +55,26 @@ using namespace fiction::sidb::simulation;
 using namespace fiction::sidb::simulation::logic;
 using namespace fiction::synthesis;
 
+namespace
+{
+
+/**
+ * @brief Returns the per-input assessments expected by a test.
+ * @param assessment Result of the operational check.
+ * @return The rows in input-pattern order.
+ * @throws std::runtime_error if the check omitted the requested rows.
+ */
+const auto& input_rows(const operational_assessment& assessment)
+{
+    if (!assessment.assessment_per_input)
+    {
+        throw std::runtime_error{"expected per-input assessment results"};
+    }
+    return *assessment.assessment_per_input;
+}
+
+}  // namespace
+
 TEST_CASE("Operational checks honor a shared caller deadline", "[is-operational]")
 {
     const auto lyt = blueprints::siqad_or_gate();
@@ -100,10 +120,10 @@ TEST_CASE("Detailed operational assessments report the simulated input patterns 
     CHECK_FALSE(summary.assessment_per_input.has_value());
 
     params.simulation_results_retention = is_operational_params::simulation_results_mode::KEEP_SIMULATION_RESULTS;
-    const auto prefix                   = assess_operationality(lyt, spec, params);
-    REQUIRE(prefix.assessment_per_input.has_value());
-    REQUIRE(prefix.assessment_per_input->size() == 2);
-    CHECK(prefix.assessment_per_input->back().status == operational_status::NON_OPERATIONAL);
+    const auto  prefix                  = assess_operationality(lyt, spec, params);
+    const auto& prefix_rows             = input_rows(prefix);
+    REQUIRE(prefix_rows.size() == 2);
+    CHECK(prefix_rows.back().status == operational_status::NON_OPERATIONAL);
     CHECK(prefix.extract_simulation_results_per_input().size() == 2);
 
     params.termination_cond             = is_operational_params::termination_condition::ALL_INPUT_COMBINATIONS_ASSESSED;
@@ -116,12 +136,12 @@ TEST_CASE("Detailed operational assessments report the simulated input patterns 
     const auto all     = assess_operationality(layouts, spec, params, input_wires, output_wires);
     CHECK(all.status == operational_status::NON_OPERATIONAL);
     CHECK(all.simulator_invocations == 4);
-    REQUIRE(all.assessment_per_input.has_value());
-    REQUIRE(all.assessment_per_input->size() == 4);
+    const auto& all_rows = input_rows(all);
+    REQUIRE(all_rows.size() == 4);
     for (std::size_t i = 0; i < 4; ++i)
     {
         CAPTURE(i);
-        const auto& row = all.assessment_per_input->at(i);
+        const auto& row = all_rows.at(i);
         CHECK(row.status ==
               ((i == 0 || i == 3) ? operational_status::OPERATIONAL : operational_status::NON_OPERATIONAL));
         CHECK_FALSE(row.simulation_results.has_value());
@@ -143,9 +163,9 @@ TEST_CASE("Positive-charge policy controls which inputs reach simulation", "[is-
     const auto blocked          = assess_operationality(lyt, {create_and_tt()}, params);
     CHECK(blocked.status == operational_status::NON_OPERATIONAL);
     CHECK(blocked.simulator_invocations == 0);
-    REQUIRE(blocked.assessment_per_input.has_value());
-    REQUIRE(blocked.assessment_per_input->size() == 4);
-    for (const auto& row : *blocked.assessment_per_input)
+    const auto& blocked_rows = input_rows(blocked);
+    REQUIRE(blocked_rows.size() == 4);
+    for (const auto& row : blocked_rows)
     {
         CHECK(row.status == operational_status::NON_OPERATIONAL);
         CHECK_FALSE(row.simulation_results.has_value());
@@ -314,17 +334,17 @@ TEST_CASE("SiQAD NAND gate", "[is-operational]")
         const std::vector<kitty::dynamic_truth_table> spec{late_failure};
         op_params.simulation_results_retention =
             is_operational_params::simulation_results_mode::KEEP_SIMULATION_RESULTS;
-        const auto evidence = assess_operationality(lat, spec, op_params);
-        REQUIRE(evidence.assessment_per_input.has_value());
-        REQUIRE(evidence.assessment_per_input->size() == 4);
+        const auto  evidence = assess_operationality(lat, spec, op_params);
+        const auto& rows     = input_rows(evidence);
+        REQUIRE(rows.size() == 4);
         CHECK(evidence.simulator_invocations == 3);
         for (std::size_t i = 0; i < 3; ++i)
         {
-            CHECK(evidence.assessment_per_input->at(i).status == operational_status::OPERATIONAL);
-            CHECK(evidence.assessment_per_input->at(i).simulation_results.has_value());
+            CHECK(rows.at(i).status == operational_status::OPERATIONAL);
+            CHECK(rows.at(i).simulation_results.has_value());
         }
-        CHECK(evidence.assessment_per_input->back().status == operational_status::NON_OPERATIONAL);
-        CHECK_FALSE(evidence.assessment_per_input->back().simulation_results.has_value());
+        CHECK(rows.back().status == operational_status::NON_OPERATIONAL);
+        CHECK_FALSE(rows.back().simulation_results.has_value());
 
         auto candidate =
             sidb::simulation::logic::detail::make_impl(lat, spec, op_params, std::nullopt, std::nullopt, std::nullopt);
@@ -981,9 +1001,9 @@ TEST_CASE("Both is_operational entry points apply the same canvas rule", "[is-op
                     is_operational_params::simulation_results_mode::KEEP_SIMULATION_RESULTS;
                 const auto assessment = assess_operationality(lyt, spec, detailed, input_wires, output_wires);
                 CHECK(assessment.simulator_invocations == 0);
-                REQUIRE(assessment.assessment_per_input.has_value());
-                REQUIRE(assessment.assessment_per_input->size() == 2);
-                for (const auto& row : *assessment.assessment_per_input)
+                const auto& rows = input_rows(assessment);
+                REQUIRE(rows.size() == 2);
+                for (const auto& row : rows)
                 {
                     CHECK(row.status == operational_status::OPERATIONAL);
                     CHECK_FALSE(row.simulation_results.has_value());

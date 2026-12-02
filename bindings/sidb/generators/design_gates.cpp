@@ -245,7 +245,8 @@ Args:
         Zero returns an empty list in these modes.
     available_threads: Maximum number of search workers. Zero selects hardware concurrency.
     post_design_process: Scoring criteria in order of precedence. Ranking needs physical simulation.
-        Ground-state isolation requires an exact engine. An empty sequence skips ranking.
+        Ground-state isolation requires an exact engine. The default search returns at most one gate.
+        Use ALL_COMBINATIONS_ENUMERATED to rank every exhaustive or QuickCell solution. An empty sequence skips ranking.
     on_progress: Callback receiving (task, completed, total); None disables progress reporting.
     stats: Statistics object filled by the algorithm; None discards statistics.
     sim_engine: SiDB simulation engine used for operational analysis.
