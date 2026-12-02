@@ -123,7 +123,9 @@ def test_arithmetic_boundaries() -> None:
         ),
     ],
 )
-def test_area_raster_order(first: tuple, last: tuple, expected: list[tuple]) -> None:
+def test_area_raster_order(
+    first: tuple[int, int, int], last: tuple[int, int, int], expected: list[tuple[int, int, int]]
+) -> None:
     """Area traversal includes both corners, accepts either corner order, and retains the basis."""
     wanted = list(starmap(lattice_site, expected))
     assert sites_in_area(lattice_site(*first), lattice_site(*last)) == wanted
@@ -140,6 +142,6 @@ def test_area_raster_order(first: tuple, last: tuple, expected: list[tuple]) -> 
         (lattice.si_111_1x1(), (1, 1, 1), (0.99755, 0.576)),
     ],
 )
-def test_lattice_positions(lat: lattice, position: tuple, expected: tuple[float, float]) -> None:
+def test_lattice_positions(lat: lattice, position: tuple[int, int, int], expected: tuple[float, float]) -> None:
     """Physical positions include negative unit cells and both lattice bases."""
     assert lat.nm_position(lattice_site(*position)) == pytest.approx(expected, abs=1e-5)

@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from mnt.fiction.cli.registry import Category, command
 from mnt.fiction.cli.render import table as render_table
@@ -37,7 +37,7 @@ def check(session: Session, args: argparse.Namespace) -> Result:
     layout = session.gate_layouts.current()
     stats = gate_level_drv_stats()
     gate_level_drvs(layout, on_progress=session.report_progress, statistics=stats)
-    report: dict[str, object] = json.loads(stats.report)
+    report = cast("dict[str, object]", json.loads(stats.report))
     session.output(f"{stats.drvs} violations, {stats.warnings} warnings")
     issues = {key: value for key, value in report.items() if value}
     if (stats.drvs or stats.warnings) and issues:

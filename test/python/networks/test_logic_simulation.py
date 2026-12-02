@@ -42,7 +42,11 @@ def layout(request: pytest.FixtureRequest) -> GateLayout:
     """
     if request.param is cartesian_gate_layout:
         return cartesian_gate_layout()
-    return request.param(arrangement.EVEN_ROW)
+    if request.param is shifted_cartesian_gate_layout:
+        return shifted_cartesian_gate_layout(arrangement.EVEN_ROW)
+    if request.param is hexagonal_gate_layout:
+        return hexagonal_gate_layout(arrangement.EVEN_ROW)
+    pytest.fail(f"unknown layout type {request.param!r}")
 
 
 @pytest.mark.parametrize("cls", NETWORK_TYPES)

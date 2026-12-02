@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.parsing import finite_float, integer, positive_float
@@ -104,6 +104,7 @@ def _store_result(
     description = describe(entry)
     simulation = description["simulation"]
     if isinstance(simulation, dict):
+        simulation = cast("dict[str, object]", simulation)
         energy = simulation["ground_state_energy_ev"]
         session.info(
             f"{simulation['engine']}: {simulation['stable_states']} stable states, ground state energy {energy:.6f} eV"

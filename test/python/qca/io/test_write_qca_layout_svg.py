@@ -65,7 +65,7 @@ def test_tile_clock_labels(tmp_path: Path, clock: int, *, simple: bool) -> None:
     write_qca_layout_svg(layout, str(destination), simple=simple)
 
     document = ET.parse(destination)  # ruff: ignore[suspicious-xml-element-tree-usage] -- Fixed writer output.
-    assert [element.text for element in document.findall(".//{*}tspan") if element.text] == (
+    assert [element.text for element in document.findall(".//{*}tspan") if element.text not in (None, "")] == (
         [] if simple else [str(clock + 1)]
     )
     assert len(document.findall(".//{*}circle")) == (0 if simple else 4)
@@ -90,7 +90,7 @@ def test_synchronized_tile(tmp_path: Path, clock: int, lower_clock: int, *, simp
     assert "fill:#008dc8;" in svg
     assert len(document.findall(".//{*}rect")) == 3
     assert len(document.findall(".//{*}circle")) == (0 if simple else 8)
-    assert sorted(element.text for element in document.findall(".//{*}tspan") if element.text) == (
+    assert sorted(element.text for element in document.findall(".//{*}tspan") if element.text not in (None, "")) == (
         [] if simple else sorted([str(clock + 1), str(lower_clock + 1)])
     )
 
