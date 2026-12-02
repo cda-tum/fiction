@@ -259,6 +259,7 @@ unsafe-fixes = true
 show-fixes = true
 
 [tool.ruff.format]
+preview = true
 docstring-code-format = true
 
 [tool.ruff.lint.per-file-ignores]
@@ -274,21 +275,17 @@ docstring-code-format = true
 # rule's rewrite turns a passing assertion into a failing one
 "test/python/**" = [
     "ANN",
-    "assert",                     # a test suite asserts
     "D",
     "float-equality-comparison",
     "implicit-namespace-package", # an `__init__.py` would let the suite shadow the installed package
     "literal-membership",
-    "magic-value-comparison",     # a test suite compares against the numbers it expects
+    "relative-imports",           # type-only imports from sibling conftest.py files
     "T20",
 ]
 # Documentation tests run trusted Sphinx commands and inspect rendered output.
 "test/docs/**" = [
-    "assert",
     "implicit-namespace-package",
-    "magic-value-comparison",
     "subprocess-without-shell-equals-true",
-    "suspicious-subprocess-import",
 ]
 # `docs/conf.py` is run by path, not imported as a module, so an `__init__.py` would be wrong
 "docs/**" = [ "A", "implicit-namespace-package", "T20" ]
@@ -298,7 +295,6 @@ docstring-code-format = true
 "test/package/run.py" = [
     "implicit-namespace-package",
     "subprocess-without-shell-equals-true",
-    "suspicious-subprocess-import",
 ]
 # `nox -s stubs` generates the stubs: their docstrings come from the Doxygen comments in
 # `include/fiction/`, and their names and signatures from the C++ API
@@ -333,6 +329,9 @@ docstring-code-format = true
     "module-import-not-at-top-of-file", # Allow imports to appear anywhere in Jupyter notebooks
 ]
 
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
 [tool.ruff.lint.isort]
 known-first-party = [ "mnt.fiction", "mnt.pyfiction" ]
 # `future-annotations = true` above lets ruff assume PEP 563 semantics when it rewrites an
@@ -345,9 +344,12 @@ convention = "google"
 [tool.ruff.lint]
 select = [ "ALL" ]
 ignore = [
+    "assert",
+    "C90",                                       # cyclomatic complexity
     # `TD002`/`TD003`/`TD004` stay on and demand that a TODO name an author, link an issue, and
     # end in a colon. `FIX002` fires on every TODO regardless of form, so the two cannot both hold
     "line-contains-todo",
+    "magic-value-comparison",
     # the `license-tools` prek hook writes the per-file copyright headers and rewrites any
     # that departs from the canonical text. Ruff only reports what that hook already fixes,
     # and it matches against a preview default regex that can diverge from the emitted header
@@ -355,6 +357,7 @@ ignore = [
     "missing-trailing-comma",                    # conflicts with the formatter
     "PLR09",                                     # too many <...>
     "single-line-implicit-string-concatenation", # conflicts with the formatter
+    "suspicious-subprocess-import",              # subprocess calls are checked separately
 ]
 future-annotations = true
 

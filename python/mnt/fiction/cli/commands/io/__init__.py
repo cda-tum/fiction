@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from . import (
+from mnt.fiction.cli.commands.io import (
     read,
     read_aiger,
     read_blif,

@@ -10,6 +10,6 @@
 
 from __future__ import annotations
 
-from . import clustercomplete, opdom, quickexact, quicksim, temp
+from mnt.fiction.cli.commands.simulation import clustercomplete, opdom, quickexact, quicksim, temp
 
 __all__ = ["clustercomplete", "opdom", "quickexact", "quicksim", "temp"]
