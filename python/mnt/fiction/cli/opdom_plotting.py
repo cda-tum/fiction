@@ -45,6 +45,8 @@ DIMENSIONS_3D = 3
 TARGET_COLOR = "#1D4ED8"
 """Color shared by the target cross and its connector in both backends."""
 
+PLOT_INSTALL_HINT = "Install plotting support with uv tool install 'mnt-pyfiction[plot]'."
+
 
 def plot_arguments(parser: Parser, files: argparse._ArgumentGroup) -> None:
     """Add options shared by both operational domain entry points.
@@ -53,7 +55,7 @@ def plot_arguments(parser: Parser, files: argparse._ArgumentGroup) -> None:
         parser: The command parser.
         files: The group for output destinations.
     """
-    plot = parser.add_argument_group("plotting (requires mnt-pyfiction[plot])")
+    plot = parser.add_argument_group("plotting", PLOT_INSTALL_HINT)
     files.add_argument(
         "--plot",
         type=Path,
@@ -130,8 +132,7 @@ def validate_outputs(args: argparse.Namespace, *, log_path: Path | None = None) 
         except ModuleNotFoundError as error:
             if error.name not in {"numpy", "matplotlib", "plotly"}:
                 raise
-            msg = "plotting requires mnt-pyfiction[plot]; from the checkout, run `uv sync --extra plot`"
-            raise CommandError(msg) from error
+            raise CommandError(PLOT_INSTALL_HINT) from error
         except ValueError as error:
             msg = f"invalid plot color: {error}"
             raise CommandError(msg) from error

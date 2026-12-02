@@ -91,7 +91,8 @@ generate mux -b 1; ortho; cell; write_qca mux.qca
 The output is `mux.qca` in the current directory.
 
 From your terminal, `fiction repl` starts the shell explicitly and `fiction opdom` previews an SiDB gate's
-operational domain from an SQD layout. Run `fiction --help` to see the available commands.
+operational domain from an SQD layout. Run `fiction --help` to see the available commands. For plot exports,
+see the [installation instructions for the plotting extra](https://fiction.readthedocs.io/en/latest/cli.html#opdom-plots).
 
 ### 💻 Building from source
 

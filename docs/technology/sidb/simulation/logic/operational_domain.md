@@ -10,8 +10,8 @@ Purple marks operational samples, gray marks non-operational samples, and blank 
 Random sampling uses 500 draws; flood fill and contour tracing start from 500 random draws.
 These three methods can produce different samples on each run.
 
-Install the {ref}`development CLI with plotting support <opdom-plots>`, download the gate, and run these commands
-in Bash in the download directory:
+Install `mnt-pyfiction[plot]` using the {ref}`CLI plotting installation instructions <opdom-plots>`.
+Download the gate and run these commands in Bash in the download directory:
 
 ```bash
 fiction opdom siqad_or_gate.sqd --gate or --algorithm grid_search \

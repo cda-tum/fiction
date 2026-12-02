@@ -512,10 +512,18 @@ done
 
 ### Dedicated command and plots
 
-The terminal preview and CSV export work with the base installation. For graphical plots, run
-`uv tool install '.[plot]'` from the root of a development checkout. To install into an active Python
-environment for scripts or notebooks, use `uv pip install '.[plot]'` from the same directory.
-For a {ref}`preview wheel <preview-wheels>`, use `uv pip install 'path/to/mnt_pyfiction-<version>-<tags>.whl[plot]'`.
+The terminal preview and CSV export work with the base installation. For releases that include `fiction opdom`,
+install the `mnt-pyfiction[plot]` extra from PyPI to export PNG, SVG, PDF, or HTML plots.
+
+| Environment | Install command |
+| --- | --- |
+| Standalone CLI | `uv tool install 'mnt-pyfiction[plot]'` |
+| Active virtual environment for scripts or notebooks | `uv pip install 'mnt-pyfiction[plot]'` |
+
+From the root of a development checkout, run `uv tool install '.[plot]'` or `uv pip install '.[plot]'`.
+For a {ref}`preview wheel <preview-wheels>`, run
+`uv pip install 'path/to/mnt_pyfiction-<version>-<tags>.whl[plot]'` in an active virtual environment.
+
 The examples below use the `fiction` executable. In a Python environment, `python -m mnt.fiction.opdom`
 also runs the dedicated command.
 

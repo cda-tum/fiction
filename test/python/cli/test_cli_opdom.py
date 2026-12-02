@@ -99,6 +99,7 @@ def test_opdom_help_groups(shell: Shell, capsys: pytest.CaptureFixture[str]) -> 
     assert main(["--help"]) == 0
     dedicated = capsys.readouterr().out
     for help_text, destinations in ((dedicated, ("--csv", "--log")), (shell.ok("opdom --help"), ("  file ",))):
+        assert "uv tool install 'mnt-pyfiction[plot]'" in help_text
         reconstruction = help_text.split("\nreconstruction:\n", 1)[1].split("\n\n", 1)[0]
         assert "-s, --sketch" in reconstruction
         simulation, terminal = help_text.split("\nsimulation:\n", 1)[1].split("\nterminal output:\n", 1)
@@ -548,7 +549,7 @@ def test_missing_plot_dependency_is_reported_before_computation(
 
     monkeypatch.setattr(builtins, "__import__", without_dependency)
     csv = tmp_path / "domain.csv"
-    assert "mnt-pyfiction[plot]" in xor_gate.fails(
+    assert "uv tool install 'mnt-pyfiction[plot]'" in xor_gate.fails(
         f'opdom "{csv}" --plot "{tmp_path / "plot.html"}" ' + " ".join(SMALL_SWEEP)
     )
     assert not csv.exists()
