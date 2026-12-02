@@ -29,8 +29,5 @@ patterns of quantum-dot cellular automata cells. Other libraries target molecula
 and silicon dangling bonds. For a silicon dangling-bond layout, you can also
 {doc}`simulate its charge distributions <technology/sidb/simulation/engines/example>` directly.
 
-_fiction_ uses [mockturtle](https://github.com/lsils/mockturtle) from the
-[EPFL Logic Synthesis Libraries](https://github.com/lsils/lstools-showcase) to represent logic networks.
-
 Use the {ref}`header-only C++ library <header-only>` in a CMake project, the {ref}`Python bindings <python-bindings>`
 in a notebook, or the {ref}`CLI <cli>` to run a design interactively.
