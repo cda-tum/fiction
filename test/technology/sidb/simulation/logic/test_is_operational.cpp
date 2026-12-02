@@ -700,6 +700,8 @@ TEST_CASE("Base-3 pruning agrees with exhaustive simulation for a positive free 
 {
     auto lyt = blueprints::bdl_wire();
     lyt.assign_sidb({100, 100, 0}, dot_tag::LOGIC);
+    const lattice_site negative_dot{150, 150, 0};
+    lyt.assign_sidb(negative_dot, dot_tag::LOGIC);
     const lattice_site positive_dot{200, 200, 0};
     lyt.assign_sidb(positive_dot, dot_tag::LOGIC);
     lyt.assign_defect({200, 203, 0}, defect{defect_type::UNKNOWN, -1, 0.3, 5.0});
@@ -718,6 +720,7 @@ TEST_CASE("Base-3 pruning agrees with exhaustive simulation for a positive free 
         REQUIRE_FALSE(simulation.charge_distributions.empty());
         for (const auto& cd : simulation.charge_distributions)
         {
+            CHECK(cd.get_charge_state(negative_dot) == charge_state::NEGATIVE);
             CHECK(cd.get_charge_state(positive_dot) == charge_state::POSITIVE);
         }
     }

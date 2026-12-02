@@ -162,6 +162,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - Base-3 SiDB canvas pruning now retains gates that require a positive charge on a free canvas SiDB.
   - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
   - `exact` now returns without examining a layout when the minimum tile count exceeds the area limit, including
     counts above 65,535 and fixed-size searches with dedicated I/O tiles.

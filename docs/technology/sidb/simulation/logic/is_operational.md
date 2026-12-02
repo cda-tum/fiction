@@ -14,6 +14,10 @@ and keeps the selected base. In base 2 the engine considers only negative and ne
 SiDBs, so an operational verdict applies to those charge states. Use base 3 with a
 compatible engine to include positive charge states in the verdict.
 
+Canvas pruning varies the charges on logic dots while holding the other SiDBs at the
+charges assumed by the wire model. Use `SIMULATION_ONLY` to check a layout whose
+non-canvas SiDBs may need different charges.
+
 ::::{tab-set}
 :sync-group: language
 
