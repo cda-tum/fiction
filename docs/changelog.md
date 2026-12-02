@@ -32,7 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     distance to the nearest sampled non-operational point. Plots show η at the top left
     and Δ and d at the bottom left.
   - Domain plots draw operational points above non-operational ones. Marker diameters scale with
-    sweep steps unless a fixed size is supplied.
+    sweep steps unless a fixed size is supplied. Legend dots keep a fixed size.
   - `fiction repl` starts the shell explicitly. Bare `fiction`, shell flags, and piped input
     retain their behavior. Leading `--help` or `-h` shows help for the available commands.
   - Both `opdom` entry points accept `--algorithm` for all reconstruction methods and `--samples`

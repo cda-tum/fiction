@@ -582,7 +582,8 @@ plots and pixels for HTML. By default, finer steps produce smaller markers. Each
 contributes its step relative to the reference for that parameter (0.1 for εᵣ, 0.1 nm for λTF,
 0.025 eV for μ⁻). At those steps the operational and non-operational diameters are 4 and 2.
 Changing the sweep bounds or the number of visited samples leaves the diameters unchanged.
-Either size option sets a fixed diameter for its class. Plots draw non-operational samples first.
+Either size option sets a fixed diameter for its class. Legend dots keep a standard size for every sweep.
+Plots draw non-operational samples first.
 `--width` and `--height` set figure dimensions in inches; HTML uses 96 pixels
 per inch. `--dpi` sets static-image resolution. Defaults are 7×6 inches, 300 DPI, purple operational
 samples, yellow Sketch positives, and gray non-operational samples. Use hex colors or names accepted by

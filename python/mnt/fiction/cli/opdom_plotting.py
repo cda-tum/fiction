@@ -319,7 +319,9 @@ def matplotlib_figure(domain: operational_domain, args: argparse.Namespace) -> F
         A figure ready for PNG, SVG, or PDF export.
     """
     from matplotlib import patheffects  # ruff: ignore[import-outside-top-level] -- optional backend
+    from matplotlib.collections import PathCollection  # ruff: ignore[import-outside-top-level] -- optional backend
     from matplotlib.figure import Figure  # ruff: ignore[import-outside-top-level] -- optional backend
+    from matplotlib.legend_handler import HandlerPathCollection  # ruff: ignore[import-outside-top-level] -- optional backend
 
     dimensions = domain.get_number_of_dimensions()
     figure = Figure(figsize=(args.width, args.height), dpi=args.dpi, layout="constrained")
@@ -376,7 +378,7 @@ def matplotlib_figure(domain: operational_domain, args: argparse.Namespace) -> F
     axis.set_title(_title(args))
     axis.grid(visible=True, color="#E2E8F0", linestyle="--", alpha=0.7)
     if not args.no_legend:
-        axis.legend(loc="upper right")
+        axis.legend(loc="upper right", handler_map={PathCollection: HandlerPathCollection(sizes=[6**2])})
     return figure
 
 
@@ -464,6 +466,7 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
     figure.update_layout(
         title=_title(args),
         showlegend=not args.no_legend,
+        legend={"itemsizing": "constant"},
         template="none",
         paper_bgcolor="white",
         plot_bgcolor="white",

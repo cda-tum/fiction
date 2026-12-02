@@ -95,7 +95,15 @@ def test_sample_layer_order_and_step_sizes(domain: operational_domain) -> None:
             assert isinstance(axis, Axes3D)
             assert not axis.computed_zorder
         layers = sorted(axis.collections, key=lambda layer: layer.get_zorder())
-        traces = plotting.plotly_figure(samples, args).data
+        legend = axis.get_legend()
+        assert legend is not None
+        assert len(legend.legend_handles) == 2
+        for handle in legend.legend_handles:
+            assert isinstance(handle, PathCollection)
+            assert handle.get_sizes().tolist() == [6**2]
+        interactive = plotting.plotly_figure(samples, args)
+        assert interactive.layout.legend.itemsizing == "constant"
+        traces = interactive.data
         assert (
             [layer.get_label() for layer in layers]
             == [trace.name for trace in traces]
