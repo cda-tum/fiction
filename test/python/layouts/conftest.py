@@ -35,7 +35,9 @@ if TYPE_CHECKING:
 
         def __call__(
             self, dimension: Dimension, scheme: str = ..., name: str = ..., /
-        ) -> cartesian_gate_layout | shifted_cartesian_gate_layout | hexagonal_gate_layout: ...
+        ) -> cartesian_gate_layout | shifted_cartesian_gate_layout | hexagonal_gate_layout:
+            """Construct the configured topology with the given dimensions, clocking scheme, and name."""
+            raise NotImplementedError
 
 
 @pytest.fixture(
