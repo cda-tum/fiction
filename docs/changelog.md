@@ -30,6 +30,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Added CPython 3.15 support, including separate wheels for free-threaded CPython 3.15.
   - Published releases include native Windows ARM64 wheels for CPython 3.11–3.15 and free-threaded 3.15.
 
+- Tooling:
+
+  - Select the ClusterComplete Catch2 benchmarks with `[benchmark][clustercomplete]`.
+
 ### Changed
 
 - Algorithms:
@@ -183,6 +187,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - SiDB energy distributions and gate-based critical temperatures count each configuration once
     when energy tolerances overlap. Critical-temperature analysis uses the same energy tolerance
     to distinguish excited states from the ground level.
+
+- Build system:
+
+  - Installed CMake packages now link ALGLIB for ClusterComplete consumers.
 
 - Data structures:
 

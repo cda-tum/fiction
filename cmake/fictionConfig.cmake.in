@@ -51,8 +51,15 @@ function(_fiction_load_package)
   target_link_libraries(fiction::tinyxml2 INTERFACE tinyxml2::tinyxml2)
 
   # ALGLIB (Optional)
-  if(EXISTS "${_fiction_package_prefix}/include/alglib")
+  if(@FICTION_ALGLIB@)
+    set(fiction_NOT_FOUND_MESSAGE
+        "The required ALGLIB dependency is unavailable."
+        PARENT_SCOPE)
+    set(ALGLIB_DIR
+        "${_fiction_package_prefix}/@CMAKE_INSTALL_LIBDIR@/cmake/ALGLIB")
+    find_dependency(ALGLIB CONFIG PATHS "${ALGLIB_DIR}" NO_DEFAULT_PATH)
     fiction_define_imported_target(fiction::alglib "alglib")
+    target_link_libraries(fiction::alglib INTERFACE ALGLIB)
   endif()
 
   set(fiction_FOUND TRUE)
