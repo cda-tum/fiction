@@ -29668,8 +29668,7 @@ Args:
 
 Returns:
     A vector of vectors representing all possible combinations of
-    distributing k entities on n positions. Choosing zero entities
-    yields one empty combination.
+    distributing k entities on n positions.
 
 Raises:
     ValueError: if the number of combinations exceeds the vector's

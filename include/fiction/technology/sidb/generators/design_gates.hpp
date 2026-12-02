@@ -360,8 +360,7 @@ class design_gates_impl
         {
             return {};
         }
-        auto combinations = utils::math::determine_all_combinations_of_distributing_k_entities_on_n_positions(
-            params.number_of_canvas_sidbs, available_sidbs_in_canvas.size(), params.operational_params.deadline);
+        auto combinations = canvas_combinations();
         std::shuffle(combinations.begin(), combinations.end(), std::default_random_engine(std::random_device{}()));
 
         const auto check = [this](const auto& combination)
@@ -641,14 +640,26 @@ class design_gates_impl
                                 });
     }
     /**
+     * @return Canvas site selections, including the unmodified skeleton when no SiDBs are requested.
+     */
+    [[nodiscard]] std::vector<std::vector<std::size_t>> canvas_combinations() const
+    {
+        if (params.number_of_canvas_sidbs == 0)
+        {
+            utils::check_deadline(params.operational_params.deadline);
+            return {{}};
+        }
+        return utils::math::determine_all_combinations_of_distributing_k_entities_on_n_positions(
+            params.number_of_canvas_sidbs, available_sidbs_in_canvas.size(), params.operational_params.deadline);
+    }
+    /**
      * Enumerates site combinations and builds each candidate layout in the worker that checks the pruning filters.
      *
      * @return The surviving candidates.
      */
     [[nodiscard]] std::vector<layout> run_pruning()
     {
-        const auto combinations = utils::math::determine_all_combinations_of_distributing_k_entities_on_n_positions(
-            params.number_of_canvas_sidbs, available_sidbs_in_canvas.size(), params.operational_params.deadline);
+        const auto          combinations = canvas_combinations();
         std::vector<layout> gate_candidates{};
 
         if (combinations.empty())
