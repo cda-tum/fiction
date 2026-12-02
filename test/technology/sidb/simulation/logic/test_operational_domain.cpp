@@ -76,6 +76,15 @@ TEST_CASE("Nearest sampled non-operational point", "[operational-domain]")
     domain.add_value(target, {operational_status::OPERATIONAL});
     CHECK_FALSE(domain.nearest_non_operational(target).has_value());
 
+    const auto nearest_to = [&domain](const parameter_point& point)
+    {
+        if (const auto sample = domain.nearest_non_operational(point); sample.has_value())
+        {
+            return *sample;
+        }
+        throw std::runtime_error{"Expected a sampled non-operational point"};
+    };
+
     SECTION("All coordinates affect distance and lexicographic ties")
     {
         const parameter_point expected{{0.0, -2.5, 7.0}};
@@ -83,14 +92,12 @@ TEST_CASE("Nearest sampled non-operational point", "[operational-domain]")
         domain.add_value(parameter_point{{0.0, 1.5, 3.0}}, {operational_status::NON_OPERATIONAL});
         domain.add_value(expected, {operational_status::NON_OPERATIONAL});
 
-        const auto nearest = domain.nearest_non_operational(target);
-        REQUIRE(nearest.has_value());
-        CHECK(nearest->point.get_parameters() == expected.get_parameters());
-        CHECK(nearest->displacement == std::vector<double>{-1.0, -2.0, 2.0});
-        CHECK(nearest->distance == 3.0);
-        const auto exact = domain.nearest_non_operational(expected);
-        REQUIRE(exact.has_value());
-        CHECK(exact->distance == 0.0);
+        const auto nearest = nearest_to(target);
+        CHECK(nearest.point.get_parameters() == expected.get_parameters());
+        CHECK(nearest.displacement == std::vector<double>{-1.0, -2.0, 2.0});
+        CHECK(nearest.distance == 3.0);
+        const auto exact = nearest_to(expected);
+        CHECK(exact.distance == 0.0);
     }
 
     SECTION("Permuting equal-length displacements preserves the lexicographic tie")
@@ -98,9 +105,8 @@ TEST_CASE("Nearest sampled non-operational point", "[operational-domain]")
         const parameter_point expected{{2.0, 0.5, 10.0}};
         domain.add_value(expected, {operational_status::NON_OPERATIONAL});
         domain.add_value(parameter_point{{6.0, 0.5, 6.0}}, {operational_status::NON_OPERATIONAL});
-        const auto nearest = domain.nearest_non_operational(target);
-        REQUIRE(nearest.has_value());
-        CHECK(nearest->point.get_parameters() == expected.get_parameters());
+        const auto nearest = nearest_to(target);
+        CHECK(nearest.point.get_parameters() == expected.get_parameters());
     }
 
     SECTION("Targets and stored samples must supply a finite coordinate on each axis")
@@ -116,9 +122,8 @@ TEST_CASE("Nearest sampled non-operational point", "[operational-domain]")
     {
         domain.add_value(parameter_point{{-2e200, -0.5, 5.0}}, {operational_status::NON_OPERATIONAL});
         domain.add_value(parameter_point{{1e200, -0.5, 5.0}}, {operational_status::NON_OPERATIONAL});
-        const auto nearest = domain.nearest_non_operational(target);
-        REQUIRE(nearest.has_value());
-        CHECK(nearest->distance == 1e200);
+        const auto nearest = nearest_to(target);
+        CHECK(nearest.distance == 1e200);
     }
 
     SECTION("Unrepresentable nearest distance raises an error")
@@ -127,9 +132,8 @@ TEST_CASE("Nearest sampled non-operational point", "[operational-domain]")
         domain.add_value(parameter_point{{maximum, maximum, 0.0}}, {operational_status::NON_OPERATIONAL});
         CHECK_THROWS_AS(domain.nearest_non_operational(target), std::overflow_error);
         domain.add_value(parameter_point{{1.0, -0.5, 6.0}}, {operational_status::NON_OPERATIONAL});
-        const auto nearest = domain.nearest_non_operational(target);
-        REQUIRE(nearest.has_value());
-        CHECK(nearest->distance == 1.0);
+        const auto nearest = nearest_to(target);
+        CHECK(nearest.distance == 1.0);
     }
 }
 

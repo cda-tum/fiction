@@ -346,7 +346,9 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
                 if (!nearest || distance < nearest->distance ||
                     (distance == nearest->distance && coordinates < nearest->point.get_parameters()))
                 {
-                    nearest = nearest_non_operational_sample{sample, displacement, distance};
+                    nearest = nearest_non_operational_sample{.point        = sample,
+                                                             .displacement = displacement,
+                                                             .distance     = distance};
                 }
             });
         if (nearest && !std::isfinite(nearest->distance))
