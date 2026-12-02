@@ -15270,6 +15270,13 @@ Args:
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_available_sidbs_in_canvas = R"doc(Empty, defect-free sites of the canvas.)doc";
 
+static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_canvas_combinations =
+R"doc(Returns:
+    Canvas site selections, including the unmodified skeleton when no
+    SiDBs are requested.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_design_gates_impl =
 R"doc(Constructor.
 

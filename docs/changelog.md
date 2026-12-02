@@ -163,7 +163,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
-  - Base-3 SiDB canvas pruning now retains gates that require a positive charge on a free canvas SiDB.
   - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
   - `exact` now returns without examining a layout when the minimum tile count exceeds the area limit, including
     counts above 65,535 and fixed-size searches with dedicated I/O tiles.
@@ -172,6 +171,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `exact` now shares its timeout across feasibility checks and requested optimizations. Zero expires
     immediately. An inconclusive check can leave the search without a layout. Constraint generation
     and model extraction can run past the deadline.
+  - Base-3 SiDB canvas pruning now retains gates that require a positive charge on a free canvas SiDB.
   - QuickExact includes previously omitted charge distributions at charge transitions. Rerun
     affected simulations and analyses that depend on their ground states or excited states.
   - Technology mapping preserves constant-one signals and respects the selected comparison gates.
