@@ -444,6 +444,15 @@ $ cmake --build --preset release --parallel
 $ ctest --preset release
 ```
 
+To time ClusterComplete on a Bestagon crossing and diagonal wires, run the tagged Catch2 cases.
+Add `-DFICTION_ENABLE_JEMALLOC=ON` at configure time to compare allocators.
+
+```console
+$ cmake -S . --preset release -DFICTION_BENCHMARK=ON -DFICTION_ALGLIB=ON
+$ cmake --build --preset release --target bench_simulation --parallel
+$ ./build-release/test/benchmark/bench_simulation "[benchmark][clustercomplete]"
+```
+
 ### Noteworthy CMake options
 
 The following CMake options are available which have a potential positive impact on the build process, debugging
