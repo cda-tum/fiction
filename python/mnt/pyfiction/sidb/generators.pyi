@@ -188,8 +188,8 @@ class design_sidb_gates_mode(enum.Enum):
 
     RANDOM = 2
     """
-    Place canvas SiDBs at random until an operational gate is found or the
-    attempt limit is reached.
+    Sample until maximum_number_of_solutions distinct operational gates
+    are found or the attempts run out.
     """
 
     PRUNING_ONLY = 3

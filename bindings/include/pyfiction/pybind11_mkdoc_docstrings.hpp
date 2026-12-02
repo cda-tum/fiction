@@ -15114,8 +15114,16 @@ the given Boolean function(s). The design mode chooses between
 simulating every combination of canvas SiDBs, *QuickCell*'s pruning
 followed by simulation, random placement, and pruning only.
 
-Worker exceptions propagate to the caller after all started workers
-finish.
+A worker or launch failure cancels further candidates and propagates
+after all in-flight workers finish.
+
+Zero canvas SiDBs assess the unmodified skeleton. A nonempty ordering
+recipe scores the accepted layouts using the simulation results for
+their own input patterns. The largest score comes first. The order of
+ties is unspecified.
+
+Rankings require physical simulation. Built-in ground-state isolation
+metrics require an exact simulation engine.
 
 Random placement samples at most `maximal_random_design_attempts`
 candidates without enumerating canvas layouts.
@@ -15146,13 +15154,19 @@ Returns:
     The designed gates.
 
 Raises:
-    ValueError: if `spec` is empty or the input wire count differs
-                from the specification.
+    ValueError: if `spec` is empty, the input wire count differs from
+                the specification, the truth tables have different
+                variable counts, or the ordering recipe is invalid or
+                incompatible with the design or simulation mode.
     utils::timeout_error: if the gate-design deadline is reached.
 
 )doc";
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_params = R"doc(Parameters of the gate designers.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_design_gates_params_available_threads =
+R"doc(Maximum simultaneous gate-design workers. Zero selects hardware
+concurrency, with a fallback of one.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_params_canvas =
 R"doc(The canvas: the area canvas SiDBs are placed in, as two opposite
@@ -15161,6 +15175,8 @@ corners.)doc";
 static const char *mkd_doc_fiction_sidb_generators_design_gates_params_design_gates_mode = R"doc(The design mode.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_params_design_gates_mode_AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER = R"doc(Simulate every canvas layout.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_design_gates_params_design_gates_mode_EXHAUSTIVE = R"doc(Short name for exhaustive gate design.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_params_design_gates_mode_PRUNING_ONLY =
 R"doc(Only run the pruning filters of *QuickCell* and return the surviving
@@ -15171,8 +15187,8 @@ R"doc(*QuickCell*: prune the canvas layouts with the filters of the
 operational check, then simulate the rest.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_params_design_gates_mode_RANDOM =
-R"doc(Place canvas SiDBs at random until an operational gate is found or the
-attempt limit is reached.)doc";
+R"doc(Sample until maximum_number_of_solutions distinct operational gates
+are found or the attempts run out.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_params_design_mode = R"doc(The design mode.)doc";
 
@@ -15180,19 +15196,36 @@ static const char *mkd_doc_fiction_sidb_generators_design_gates_params_maximal_r
 R"doc(Maximum number of layouts evaluated by random gate design across all
 threads.)doc";
 
+static const char *mkd_doc_fiction_sidb_generators_design_gates_params_maximum_number_of_solutions =
+R"doc(Number of distinct solutions requested in OBTAINED_N_SOLUTIONS mode
+and in random search. Zero returns no gates. Exhaustive enumeration
+ignores this limit.)doc";
+
 static const char *mkd_doc_fiction_sidb_generators_design_gates_params_number_of_canvas_sidbs = R"doc(Number of canvas SiDBs.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_params_on_progress = R"doc(Callback that receives the progress of the design mode's main loop.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_params_operational_params = R"doc(Parameters of the operational check.)doc";
 
-static const char *mkd_doc_fiction_sidb_generators_design_gates_params_termination_cond = R"doc(When to stop.)doc";
+static const char *mkd_doc_fiction_sidb_generators_design_gates_params_post_design_process =
+R"doc(Rank the returned operational gates by the given criteria in order of
+precedence. An empty recipe skips ranking. The default termination
+returns at most one gate. Use ALL_COMBINATIONS_ENUMERATED to rank
+every solution of an exhaustive or QuickCell search. Pruning-only
+searches do not simulate their candidates and cannot use a recipe.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_design_gates_params_termination_cond =
+R"doc(Selects when exhaustive and QuickCell searches stop. Random search
+uses maximum_number_of_solutions for every setting. Pruning alone
+returns every survivor unless OBTAINED_N_SOLUTIONS limits the result.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_params_termination_condition = R"doc(When to stop.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_params_termination_condition_AFTER_FIRST_SOLUTION = R"doc(Stop after the first operational gate.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_params_termination_condition_ALL_COMBINATIONS_ENUMERATED = R"doc(Enumerate every combination of canvas SiDBs.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_design_gates_params_termination_condition_OBTAINED_N_SOLUTIONS = R"doc(Stop once maximum_number_of_solutions distinct designs are found.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_stats = R"doc(Statistics of the gate designers.)doc";
 
@@ -15225,6 +15258,16 @@ R"doc(Runtime of exhaustive, QuickCell, or pruning-only search. Includes
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl = R"doc(Implementation of the gate designers.)doc";
 
+static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_assess_candidate =
+R"doc(Assesses one candidate and keeps its gate and sorting key together
+when it is operational.
+
+Args:
+    candidate: Layout to assess, moved on acceptance.
+    sampled_sites: In random mode, the sampled sites in canvas order.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_available_sidbs_in_canvas = R"doc(Empty, defect-free sites of the canvas.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_design_gates_impl =
@@ -15243,16 +15286,16 @@ Raises:
 
 )doc";
 
+static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_done = R"doc(Stops workers after the requested number has been collected.)doc";
+
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_for_each_in_parallel =
-R"doc(Runs `fn` on every item on the configured number of threads; stops
-early once `done` is set and the termination condition asks for the
-first solution only. Worker exceptions propagate after all started
-workers finish.
+R"doc(Runs `fn` on each item until the stop flag is set. Worker exceptions
+propagate after all started workers finish.
 
 Args:
     items: The items.
     fn: The function.
-    done: The stop flag.
+    stop: The stop flag.
     progress: The reporter to advance after each processed item.
 
 Template Args:
@@ -15261,6 +15304,8 @@ Template Args:
 
 )doc";
 
+static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_gates = R"doc(Accepted operational layouts.)doc";
+
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_input_bdl_wires = R"doc(The input wires of the skeleton.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_number_of_threads = R"doc(Number of threads to use.)doc";
@@ -15268,6 +15313,14 @@ static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_numb
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_output_bdl_wires = R"doc(The output wires of the skeleton.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_params = R"doc(Parameters.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_random_solutions = R"doc(Site combinations of accepted random solutions, in canvas order.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_ranking =
+R"doc(Precomputed keys and their accepted gate indices. Empty for an
+unordered search.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_result_mutex = R"doc(Protects accepted gates, their indices and the random solution set.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_run_automatic_exhaustive_gate_designer =
 R"doc(Simulates every combination of canvas SiDBs.
@@ -15297,10 +15350,10 @@ Returns:
 )doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_run_random_design =
-R"doc(Places canvas SiDBs at random until an operational gate is found.
+R"doc(Samples canvas SiDBs until the solution or attempt limit is reached.
 
 Returns:
-    The operational gate, or an empty vector if none was found.
+    Distinct operational gates.
 
 )doc";
 
@@ -15318,9 +15371,37 @@ Returns:
 
 )doc";
 
+static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_solution_limit = R"doc(Maximum number of distinct designs to return.)doc";
+
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_stats = R"doc(Statistics.)doc";
 
+static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_take_gates =
+R"doc(Orders the accepted gates by their precomputed keys after all workers
+have joined.
+
+Returns:
+    The operational gates.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_truth_table = R"doc(The Boolean function(s).)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_detail_gate_ordering_key =
+R"doc(Computes sortable keys once for one gate. Both built-in criteria share
+the same isolation calculation.
+
+Args:
+    gate: Operational gate.
+    inputs: Its simulation results.
+    recipe: Validated ordering criteria.
+
+Returns:
+    The lexicographic sorting key.
+
+Raises:
+    ValueError: If a custom score returns NaN.
+
+)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_random_generator =
 R"doc(The generator's random source, one per thread.
@@ -15329,6 +15410,57 @@ Returns:
     The generator.
 
 )doc";
+
+static const char *mkd_doc_fiction_sidb_generators_detail_run_gate_design_workers =
+R"doc(Runs gate-design workers. The first worker or launch failure stops
+further work and propagates after every started worker has finished
+its current candidate.
+
+Args:
+    count: Maximum number of workers.
+    stop: Shared flag for cancellation and solution limits.
+    fn: Worker body, given its zero-based index.
+
+Template Args:
+    Fn: Worker callable.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_detail_validate_ordering_recipe =
+R"doc(Checks an ordering recipe before starting any worker.
+
+Args:
+    recipe: Criteria in descending precedence.
+
+Raises:
+    ValueError: If a metric or sensitivity is invalid or a custom
+                score is missing.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_gate_ordering_criterion = R"doc(One criterion of a lexicographic gate ordering, highest score first.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_gate_ordering_criterion_custom_score =
+R"doc(For CUSTOM, scores the gate and its simulation results in input-
+pattern order. May run on concurrent workers. The score may be
+infinite. NaN raises ValueError. Callback exceptions propagate.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_gate_ordering_criterion_metric = R"doc(The property used to rank the gate.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_gate_ordering_criterion_sensitivity =
+R"doc(Width of score intervals starting at integer multiples of this value.
+Earlier criteria pass ties within an interval to the next criterion.
+Zero and the final criterion compare exact scores.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_gate_ordering_metric = R"doc(A gate score to maximize.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_gate_ordering_metric_AVERAGE_GROUND_STATE_ISOLATION = R"doc(Mean energy gap over inputs with an excited state.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_gate_ordering_metric_CUSTOM = R"doc(Score supplied by the caller.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_gate_ordering_metric_MINIMUM_GROUND_STATE_ISOLATION =
+R"doc(Smallest energy gap between the ground state and first excited state
+across inputs.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_generate_multiple_random_layouts =
 R"doc(Generates several unique random SiDB layouts with
@@ -15396,6 +15528,35 @@ they are.)doc";
 static const char *mkd_doc_fiction_sidb_generators_generate_random_layout_params_positive_sidbs = R"doc(Positive charge policy.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_generate_random_layout_params_sim_params = R"doc(Physical parameters for the positive charge check.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_ground_state_isolation =
+R"doc(Computes the minimum and average ground-state isolation in two linear
+scans per input. As in simulation::result::groundstates(), energies
+less than the simulation error margin above the minimum are
+degenerate.
+
+Inputs with no excited level have infinite isolation and do not enter
+the finite mean.
+
+Args:
+    inputs: Simulation result for each gate input pattern.
+
+Returns:
+    Minimum and mean isolation in eV.
+
+Raises:
+    ValueError: If the input list or a charge distribution list is
+                empty, or an energy is non-finite.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_ground_state_isolation_scores =
+R"doc(The minimum and the mean of the finite ground-state gaps in eV. Both
+are infinite if no input is excited.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_ground_state_isolation_scores_average = R"doc(The mean gap over inputs with an excited state.)doc";
+
+static const char *mkd_doc_fiction_sidb_generators_ground_state_isolation_scores_minimum = R"doc(The smallest gap over the inputs.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_is_gate_design_impossible =
 R"doc(Checks whether a gate can be designed on a skeleton with defects at
@@ -22652,6 +22813,89 @@ Returns:
 
 )doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_logic_assess_operationality =
+R"doc(Determines whether an SiDB layout implements the given Boolean
+function(s). Every input pattern is applied to the input BDL pairs,
+the ground states are simulated with the configured engine, and the
+charge states of the output BDL pairs are compared with the expected
+truth-table entries. If the layout carries logic dots, they form the
+canvas of the pruning filters that run before any simulation whenever
+the parameters ask for filtering and reject kinks. When per-input
+evidence is requested, assess each pattern in binary order and retain
+the prefix through the first failure, or every pattern in exhaustive
+mode. Filtered inputs have no simulation result. QuickSim rejects
+charged defects before topology and filtering checks and requires base
+2 for simulation.
+
+Args:
+    lyt: The layout to check.
+    spec: The Boolean function(s) it has to implement.
+    params: Parameters.
+
+Returns:
+    The status, simulator invocation count, and any requested per-
+    input assessments.
+
+Raises:
+    ValueError: if `spec` is empty, truth-table variable counts
+                differ, QuickSim encounters charged defects, or a
+                QuickSim simulation requests base 3.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_assess_operationality_2 =
+R"doc(Like the overload above, with the BDL wires and, optionally, the
+canvas given by the caller.
+
+Args:
+    lyt: The layout to check.
+    spec: The Boolean function(s) it has to implement.
+    params: Parameters.
+    input_bdl_wire: The input BDL wires of `lyt`.
+    output_bdl_wire: The output BDL wires of `lyt`.
+    canvas_lyt: The canvas; defaults to the logic dots of `lyt`.
+
+Returns:
+    The status, simulator invocation count, and any requested per-
+    input assessments.
+
+Raises:
+    ValueError: if filtering with rejected kinks encounters a canvas
+                site absent from the layout, `spec` is empty, truth-
+                table variable counts differ, QuickSim encounters
+                charged defects, or a QuickSim simulation requests
+                base 3.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_assess_operationality_3 =
+R"doc(Like the overloads above, but with one layout per input pattern given
+by the caller instead of applying the patterns to the input BDL pairs.
+
+Args:
+    input_pattern_layouts: One layout per input pattern, pattern `0`
+                           first.
+    spec: The Boolean function(s) to implement.
+    params: Parameters.
+    input_bdl_wire: The input BDL wires.
+    output_bdl_wire: The output BDL wires.
+    canvas_lyt: The canvas; defaults to the logic dots of the first
+                layout.
+
+Returns:
+    The status, simulator invocation count, and any requested per-
+    input assessments.
+
+Raises:
+    ValueError: if filtering with rejected kinks encounters a canvas
+                site absent from the layout, `spec` is empty, truth-
+                table variable counts differ, the layout count does
+                not match the number of patterns, QuickSim encounters
+                charged defects, or a QuickSim simulation requests
+                base 3.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_logic_bdl_input_iterator =
 R"doc(Iterator that assigns the input patterns to the input BDL pairs of an
 SiDB layout. Incrementing the iterator advances the input pattern;
@@ -23645,14 +23889,6 @@ Returns:
 
 )doc";
 
-static const char *mkd_doc_fiction_sidb_simulation_logic_detail_is_operational_impl_get_number_of_simulator_invocations =
-R"doc(Number of simulator invocations so far.
-
-Returns:
-    The count.
-
-)doc";
-
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_is_operational_impl_has_valid_bdl_configuration =
 R"doc(Whether the input and output BDL topology supports the requested
 Boolean function.
@@ -23812,10 +24048,18 @@ Returns:
 )doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_is_operational_impl_run =
-R"doc(Runs the operational check.
+R"doc(Assesses the inputs and optionally retains their simulator results.
+Summary checks can discard a layout during pruning before starting any
+simulation.
+
+Args:
+    operational_candidates_only: Gate design needs evidence only for
+                                 accepted gates. Prune all inputs
+                                 before simulation and stop on the
+                                 first failure when this is true.
 
 Returns:
-    The status and, if non-operational, the reason.
+    The assessment and the reason for the first non-operational input.
 
 )doc";
 
@@ -23842,7 +24086,21 @@ Args:
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_is_operational_impl_sidb_layout = R"doc(The layout to check.)doc";
 
-static const char *mkd_doc_fiction_sidb_simulation_logic_detail_is_operational_impl_simulator_invocations = R"doc(Number of simulator invocations.)doc";
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_is_operational_impl_simulate_input =
+R"doc(Simulates one input pattern and checks all its ground states against
+the specification.
+
+Args:
+    input_pattern: Binary input pattern.
+    invocations: Counter incremented when the engine runs.
+    retained: Destination for the complete engine result, or a null
+              pointer to discard it.
+
+Returns:
+    The first failing ground state's reason, a precheck failure, or
+    NONE if the pattern passes.
+
+)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_is_operational_impl_truth_table = R"doc(The Boolean function(s) to implement.)doc";
 
@@ -24463,6 +24721,18 @@ Returns:
 
 )doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_rejects_positive_charges =
+R"doc(Whether an operational check rejects a layout when positive charges
+are possible.
+
+Args:
+    params: Selected charge policy and simulation base.
+
+Returns:
+    True when the positive-charge precheck applies.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_validate_operational_domain_params =
 R"doc(Validates the sweep count, finite ordered bounds, positive finite
 steps, point counts, and the preconditions of the operational domain
@@ -24719,6 +24989,8 @@ static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_o
 R"doc(Condition to decide whether a layout is operational or non-
 operational.)doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_op_condition_positive_charges = R"doc(Positive-charge policy for checks and filters.)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_operational_analysis_strategy =
 R"doc(Simulation method to determine if the layout is operational or non-
 operational. There are three possible
@@ -24776,6 +25048,21 @@ static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_o
 R"doc(Even if the I/O pins show kinks, the layout is still considered as
 operational.)doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_operational_condition_positive_charges =
+R"doc(Policy for checking whether positive charges can occur before
+simulation.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_operational_condition_positive_charges_DEFAULT =
+R"doc(Reject potential positive charges in base 2 and simulate them in base
+3.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_operational_condition_positive_charges_REJECT_POSITIVE_CHARGES = R"doc(Reject potential positive charges in either base.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_operational_condition_positive_charges_TOLERATE_POSITIVE_CHARGES =
+R"doc(Skip the positive-charge precheck and simulate in the selected base. A
+base-2 verdict covers only negative and neutral charges. Use base 3
+with a compatible engine to include positive charge states.)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_sim_engine =
 R"doc(The simulation engine to be used for the operational domain
 computation.)doc";
@@ -24784,9 +25071,25 @@ static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_s
 R"doc(The simulation parameters for the physical simulation of the ground
 state.)doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_simulation_results_mode = R"doc(Selects whether per-input assessments retain the engine's results.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_simulation_results_mode_DISCARD_SIMULATION_RESULTS = R"doc(Release the simulation result after checking its ground states.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_simulation_results_mode_KEEP_SIMULATION_RESULTS = R"doc(Retain the simulation result for each simulated input pattern.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_simulation_results_retention = R"doc(Discard simulation results by default.)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_strategy_to_analyze_operational_status =
 R"doc(Strategy to determine whether a layout is operational or non-
 operational.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_termination_cond = R"doc(Stop at the first non-operational input by default.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_termination_condition = R"doc(Selects how many input patterns to assess.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_termination_condition_ALL_INPUT_COMBINATIONS_ASSESSED = R"doc(Evaluate and report the status of every input pattern.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_termination_condition_ON_FIRST_NON_OPERATIONAL = R"doc(Stop when an input pattern establishes non-operationality.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_is_operational_params_timeout =
 R"doc(Millisecond budget for the complete operation. Gate design, domains,
@@ -24837,6 +25140,53 @@ Raises:
                 QuickSim simulation requests base 3.
 
 )doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_assessment =
+R"doc(The overall verdict and optional evidence obtained during an
+operational assessment.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_assessment_assessment_per_input =
+R"doc(Input patterns in increasing binary order, populated for exhaustive
+assessment or result retention.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_assessment_extract_simulation_results_per_input =
+R"doc(Copies the retained simulation results in input-pattern order.
+
+Returns:
+    One result per assessed input.
+
+Raises:
+    std::bad_optional_access: if per-input assessments or any
+                              simulation results are absent.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_assessment_extract_simulation_results_per_input_2 =
+R"doc(Moves the retained simulation results out of a consumed assessment in
+input-pattern order.
+
+Returns:
+    One result per assessed input.
+
+Raises:
+    std::bad_optional_access: if per-input assessments or any
+                              simulation results are absent.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_assessment_operational_assessment_for_input = R"doc(Verdict and optional simulation result for one input pattern.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_assessment_operational_assessment_for_input_simulation_results =
+R"doc(The engine result if retention was enabled and simulation ran,
+including empty results.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_assessment_operational_assessment_for_input_status = R"doc(Whether this input pattern implements its specified outputs.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_assessment_simulator_invocations =
+R"doc(Number of physical simulations performed, excluding inputs decided by
+filters.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_assessment_status = R"doc(Operational if every input pattern passes the selected checks.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain =
 R"doc(An operational domain is a set of simulation parameter values for
@@ -25306,9 +25656,10 @@ static const char *mkd_doc_fiction_sidb_simulation_logic_verify_logic_match =
 R"doc(Checks whether a given charge distribution of a layout implements the
 expected output for an input pattern: the output BDL pairs have to
 encode the truth-table entries and, if the parameters reject kinks,
-the wires have to be free of kinks. If positively charged SiDBs can
-occur in the layout under the given parameters (base 2 only), the
-layout is non-operational.
+the wires have to be free of kinks. The positive-charge policy rejects
+a layout before checking its outputs when the selected policy
+disallows potential positive charges. The default applies that
+precheck in base 2.
 
 Args:
     lyt: The layout the charge distribution belongs to.
@@ -29300,7 +29651,8 @@ Args:
 
 Returns:
     A vector of vectors representing all possible combinations of
-    distributing k entities on n positions.
+    distributing k entities on n positions. Choosing zero entities
+    yields one empty combination.
 
 Raises:
     ValueError: if the number of combinations exceeds the vector's
