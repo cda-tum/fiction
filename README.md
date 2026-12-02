@@ -53,23 +53,23 @@ For other installation options, follow the
 [source-build instructions](https://fiction.readthedocs.io/en/latest/getting_started.html#cli-source).
 Then choose a starting point:
 
-| Task                                 | Start here                                                                     |
-| ------------------------------------ | ------------------------------------------------------------------------------ |
-| **Run the released CLI**             | Start the [Docker CLI](#-cli-docker).                                          |
-| **Use Python scripts and notebooks** | Install the [Python bindings](#-python-bindings).                              |
-| **Export a first layout**            | Use the [development CLI](#-development-cli) from a checkout or preview wheel. |
-| **Develop the C++ library**          | [Build and run the tests](#-building-from-source).                             |
-| **Integrate into a C++ project**     | Link the [header-only library](#-c-library).                                   |
+| Task                                    | Start here                                                                     |
+| --------------------------------------- | ------------------------------------------------------------------------------ |
+| 🐳 **Run the released CLI**             | Start the [Docker CLI](#-cli-docker).                                          |
+| 🐍 **Use Python scripts and notebooks** | Install the [Python bindings](#-python-bindings).                              |
+| 📐 **Export a first layout**            | Use the [development CLI](#-development-cli) from a checkout or preview wheel. |
+| 💻 **Develop the C++ library**          | [Build and run the tests](#-building-from-source).                             |
+| 📚 **Integrate into a C++ project**     | Link the [header-only library](#-c-library).                                   |
 
 See the [command-line guide](https://fiction.readthedocs.io/en/latest/cli.html)
 for installation paths and command options.
 
 ### 🐳 CLI (Docker)
 
-Choose a [release tag](https://hub.docker.com/r/mawalter/fiction/tags) to run its CLI. For example:
+Run the Docker image tagged `latest`. To run a specific release, choose a [version tag](https://hub.docker.com/r/mawalter/fiction/tags).
 
 ```bash
-docker run --rm -it mawalter/fiction:v0.8.0
+docker run --rm -it mawalter/fiction:latest
 ```
 
 Type `help` inside the shell to list the commands in that release.
@@ -407,11 +407,11 @@ Distinguished Professorship Program.
 
 <p align="center">
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="https://www.tum.de/typo3conf/ext/in2template/Resources/Public/Images/Backend/tum-logo.svg" width="28%">
-<img src="https://upload.wikimedia.org/wikipedia/commons/c/c8/Logo_of_the_Technical_University_of_Munich.svg" width="28%" alt="TUM Logo">
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/munich-quantum-toolkit/.github/refs/heads/main/docs/_static/logo-tum-dark.svg" width="28%">
+<img src="https://raw.githubusercontent.com/munich-quantum-toolkit/.github/refs/heads/main/docs/_static/logo-tum-light.svg" width="28%" alt="TUM Logo">
 </picture>
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <!-- Non-breaking spaces for spacing -->
 <picture>
-<img src="https://www.bayern.de/wp-content/uploads/2021/09/Grosses-Staatswappen_klein_rgb.png" width="16%" alt="Coat of Arms of Bavaria">
+<img src="https://raw.githubusercontent.com/munich-quantum-toolkit/.github/refs/heads/main/docs/_static/logo-bavaria.svg" width="16%" alt="Coat of Arms of Bavaria">
 </picture>
 </p>

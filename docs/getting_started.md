@@ -114,18 +114,6 @@ On Ubuntu 24.04 or later, install the build dependencies with:
 sudo apt-get install build-essential cmake ninja-build python3 python3-dev
 ```
 
-CI tests these compiler and platform combinations:
-
-| Platform                     | Compilers                  |
-| ---------------------------- | -------------------------- |
-| Ubuntu 24.04 (x86-64)        | GCC 13, GCC 14, Clang 18   |
-| Ubuntu 24.04 (ARM64)         | Clang 20                   |
-| Ubuntu 26.04 (x86-64)        | GCC 15, Clang 20, Clang 22 |
-| Ubuntu 26.04 (ARM64)         | Clang 22                   |
-| macOS 15 (ARM64)             | Apple Clang                |
-| Windows Server 2025 (x86-64) | MSVC `v143`, `ClangCL`     |
-| Windows 11 (ARM64)           | MSVC                       |
-
 (building-tests)=
 
 ### Building the tests
