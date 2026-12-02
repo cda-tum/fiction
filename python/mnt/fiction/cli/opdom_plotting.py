@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from statistics import geometric_mean
 from typing import TYPE_CHECKING
 
 from mnt.pyfiction.sidb.simulation.logic import parameter_point, sweep_parameter
@@ -18,6 +19,7 @@ from mnt.pyfiction.sidb.simulation.logic import parameter_point, sweep_parameter
 from .errors import CommandError
 from .output import atomic_output
 from .parsing import positive_float, positive_int
+from .simulation import DEFAULT_SWEEP_STEPS
 
 if TYPE_CHECKING:
     import argparse
@@ -76,9 +78,15 @@ def plot_arguments(parser: Parser, files: argparse._ArgumentGroup) -> None:
     title.add_argument("--title", help="custom plot title")
     plot.add_argument("--operational-color", help="operational marker color; purple, or yellow for Sketch")
     plot.add_argument("--non-operational-color", default="#BFBFBF", help="non-operational marker color")
-    plot.add_argument("--operational-size", type=positive_float, default=4.0, help="operational marker diameter")
     plot.add_argument(
-        "--non-operational-size", type=positive_float, default=2.0, help="non-operational marker diameter"
+        "--operational-size",
+        type=positive_float,
+        help="fixed operational marker diameter (default: scale with sweep steps)",
+    )
+    plot.add_argument(
+        "--non-operational-size",
+        type=positive_float,
+        help="fixed non-operational marker diameter (default: scale with sweep steps)",
     )
     plot.add_argument(
         "--width", type=positive_float, default=7.0, help="figure width in inches (96 pixels/inch for HTML)"
@@ -214,6 +222,21 @@ def _colors(args: argparse.Namespace) -> tuple[str, str]:
     return args.operational_color or ("#FBBF24" if args.sketch else "#801A99"), args.non_operational_color
 
 
+def _marker_scale(domain: operational_domain, args: argparse.Namespace) -> float:
+    """Scale diameters by the relative step on each displayed axis.
+
+    Returns:
+        The geometric mean of the per-axis factors. Each equals one at the reference step
+        and approaches two for very coarse sweeps.
+    """
+    factors = []
+    for index, axis in enumerate(("x", "y", "z")[: domain.get_number_of_dimensions()]):
+        step = getattr(args, f"{axis}_step")
+        reference = DEFAULT_SWEEP_STEPS[domain.get_dimension(index).name.lower()]
+        factors.append(2 * (step / (reference + step)))
+    return geometric_mean(factors)
+
+
 def _plot_samples(
     domain: operational_domain, args: argparse.Namespace
 ) -> tuple[list[tuple[str, str, float, NDArray[np.float64]]], str]:
@@ -230,9 +253,10 @@ def _plot_samples(
     coordinates, operational = domain.to_numpy()
     label = "Potentially operational" if args.sketch else "Operational"
     positive_points = coordinates[operational]
-    result = [(label, colors[0], args.operational_size, positive_points)]
+    scale = _marker_scale(domain, args)
+    result = [(label, colors[0], args.operational_size or 4 * scale, positive_points)]
     if not args.no_non_operational:
-        result.append(("Non-operational", colors[1], args.non_operational_size, coordinates[~operational]))
+        result.append(("Non-operational", colors[1], args.non_operational_size or 2 * scale, coordinates[~operational]))
     annotation = ""
     if args.operational_fraction != "off":
         if len(operational):
@@ -296,21 +320,18 @@ def matplotlib_figure(domain: operational_domain, args: argparse.Namespace) -> F
 
     dimensions = domain.get_number_of_dimensions()
     figure = Figure(figsize=(args.width, args.height), dpi=args.dpi, layout="constrained")
-    axis = figure.add_subplot(projection="3d" if dimensions == DIMENSIONS_3D else None)
+    axis = (
+        figure.add_subplot(projection="3d", computed_zorder=False)
+        if dimensions == DIMENSIONS_3D
+        else figure.add_subplot()
+    )
     series, annotation = _plot_samples(domain, args)
-    for label, color, size, points in series:
-        axis.scatter(*points.T, color=color, s=size**2, label=label)
-    if annotation:
-        axis.annotate(
-            annotation,
-            (0.02, 0.98),
-            xycoords="axes fraction",
-            va="top",
-            bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85},
-        )
+    for rank, (label, color, size, points) in enumerate(series):
+        axis.scatter(*points.T, color=color, s=size**2, linewidths=0, label=label, zorder=2 - rank)
+    metric = ""
     if target := args.target:
         nearest = _plot_target(domain, args)
-        figure.supxlabel(target_metric_text(domain, nearest), fontsize="small")
+        metric = target_metric_text(domain, nearest)
         if nearest is not None:
             failure = nearest.point.get_parameters()
             axis.plot(
@@ -334,6 +355,17 @@ def matplotlib_figure(domain: operational_domain, args: argparse.Namespace) -> F
             label="Target",
             zorder=6,
         )
+    for text, y, anchor in ((annotation, 0.98, "top"), (metric, 0.02, "bottom")):
+        if text:
+            axis.annotate(
+                text,
+                (0.02, y),
+                xycoords="axes fraction",
+                ha="left",
+                va=anchor,
+                zorder=7,
+                bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85},
+            )
     for index, name in enumerate(("x", "y", "z")[:dimensions]):
         getattr(axis, f"set_{name}label")(LABELS[domain.get_dimension(index)][0])
         low, high, step = (getattr(args, f"{name}_{key}") for key in ("min", "max", "step"))
@@ -341,7 +373,7 @@ def matplotlib_figure(domain: operational_domain, args: argparse.Namespace) -> F
     axis.set_title(_title(args))
     axis.grid(visible=True, color="#E2E8F0", linestyle="--", alpha=0.7)
     if not args.no_legend:
-        axis.legend()
+        axis.legend(loc="upper right")
     return figure
 
 
@@ -363,7 +395,8 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
     series, annotation = _plot_samples(domain, args)
     axis_names = ("x", "y", "z")[:dimensions]
     trace = go.Scatter3d if dimensions == DIMENSIONS_3D else go.Scatter
-    for label, color, size, points in series:
+    for rank in reversed(range(len(series))):
+        label, color, size, points = series[rank]
         coordinates = dict(zip(axis_names, points.T, strict=True))
         hover = "<br>".join(f"{labels[index]}: %{{{name}}}" for index, name in enumerate(coordinates))
         figure.add_trace(
@@ -371,35 +404,15 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
                 **coordinates,
                 mode="markers",
                 name=label,
-                marker={"color": color, "size": size},
+                legendrank=rank,
+                marker={"color": color, "size": size, "line": {"width": 0}},
                 hovertemplate=hover + "<extra>" + label + "</extra>",
             )
         )
-    if annotation:
-        figure.add_annotation(
-            text=annotation,
-            x=0.02,
-            y=0.98,
-            xref="paper",
-            yref="paper",
-            xanchor="left",
-            yanchor="top",
-            showarrow=False,
-            bgcolor="rgba(255,255,255,0.85)",
-        )
+    metric = ""
     if target := args.target:
         nearest = _plot_target(domain, args)
-        figure.update_layout(margin_b=98)
-        figure.add_annotation(
-            text=target_metric_text(domain, nearest),
-            x=0.5,
-            y=0,
-            xref="paper",
-            yref="paper",
-            yshift=-65,
-            yanchor="top",
-            showarrow=False,
-        )
+        metric = target_metric_text(domain, nearest)
         if nearest is not None:
             failure = nearest.point.get_parameters()
             figure.add_trace(
@@ -422,6 +435,19 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
                 marker={"symbol": "cross", "color": TARGET_COLOR, "size": 8, "line": {"color": "white", "width": 1}},
             )
         )
+    for text, y, anchor in ((annotation, 0.98, "top"), (metric, 0.02, "bottom")):
+        if text:
+            figure.add_annotation(
+                text=text,
+                x=0.02,
+                y=y,
+                xref="paper",
+                yref="paper",
+                xanchor="left",
+                yanchor=anchor,
+                showarrow=False,
+                bgcolor="rgba(255,255,255,0.85)",
+            )
     axes = {
         f"{name}axis": {
             "title": labels[index],

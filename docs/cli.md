@@ -559,7 +559,12 @@ bounds the complete computation and is unsupported with ClusterComplete; expirat
 Plots show a legend and non-operational samples by default. `--no-legend`, `--no-non-operational`, and
 `--no-title` hide them. `--title TEXT` supplies a title. `--operational-color`, `--non-operational-color`,
 `--operational-size`, and `--non-operational-size` control markers; sizes are diameters in points for static
-plots and pixels for HTML. `--width` and `--height` set figure dimensions in inches; HTML uses 96 pixels
+plots and pixels for HTML. By default, finer steps produce smaller markers. Each active axis
+contributes its step relative to the reference for that parameter (0.1 for εᵣ, 0.1 nm for λTF,
+0.025 eV for μ⁻). At those steps the operational and non-operational diameters are 4 and 2.
+Changing the sweep bounds or the number of visited samples leaves the diameters unchanged.
+Either size option sets a fixed diameter for its class. Plots draw non-operational samples first.
+`--width` and `--height` set figure dimensions in inches; HTML uses 96 pixels
 per inch. `--dpi` sets static-image resolution. Defaults are 7×6 inches, 300 DPI, purple operational
 samples, yellow Sketch positives, and gray non-operational samples. Use hex colors or names accepted by
 both backends when exporting static plots and HTML together.
@@ -581,7 +586,8 @@ The terminal and JSON log report whether the target was sampled and the distance
 sampled non-operational point. The signed vector is the sampled point minus the target. For example,
 in an εᵣ, λTF sweep a displacement of `(+0.3, −0.4 nm)` gives a numeric Euclidean distance of 0.5.
 The distance uses unscaled coordinates, so changing units changes the metric. Plots mark the target
-with a plus and draw a line to the selected point. Below the axes, Δ gives the signed displacement
+with a plus and draw a line to the selected point. The fraction η appears at the top left when enabled.
+At the bottom left, Δ gives the signed displacement
 in axis order and d gives its Euclidean distance. The values remain visible with `--no-legend`.
 A sampled failing target has distance zero.
 When there are no sampled failures, the target marker appears on its own and the log records a null distance.

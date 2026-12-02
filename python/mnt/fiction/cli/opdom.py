@@ -50,7 +50,7 @@ from mnt.pyfiction.sidb.simulation.logic import (
     sweep_parameter,
 )
 
-from .simulation import ENGINES, engine_argument, physical_arguments, physical_options
+from .simulation import DEFAULT_SWEEP_STEPS, ENGINES, engine_argument, physical_arguments, physical_options
 
 if TYPE_CHECKING:
     from mnt.fiction.cli.parsing import Parser
@@ -66,9 +66,9 @@ SWEEPS = {
 
 
 DEFAULT_SWEEPS = {
-    "x": ("epsilon_r", 1.0, 10.0, 0.1),
-    "y": ("lambda_tf", 1.0, 10.0, 0.1),
-    "z": ("mu_minus", -0.5, -0.1, 0.025),
+    "x": ("epsilon_r", 1.0, 10.0),
+    "y": ("lambda_tf", 1.0, 10.0),
+    "z": ("mu_minus", -0.5, -0.1),
 }
 """The default sweep of each axis of ``opdom``."""
 
@@ -149,7 +149,9 @@ def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
         )
         sweep.add_argument(f"--{axis}-min", type=finite_float, default=default[1], help="lower bound of the sweep")
         sweep.add_argument(f"--{axis}-max", type=finite_float, default=default[2], help="upper bound of the sweep")
-        sweep.add_argument(f"--{axis}-step", type=finite_float, default=default[3], help="step between samples")
+        sweep.add_argument(
+            f"--{axis}-step", type=finite_float, default=DEFAULT_SWEEP_STEPS[default[0]], help="step between samples"
+        )
     simulation = parser.add_argument_group("simulation")
     engine_argument(simulation)
     simulation.add_argument("--threads", type=positive_int, help="worker threads; native default when omitted")

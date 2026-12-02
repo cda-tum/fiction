@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 
 
 np = pytest.importorskip("numpy")
+PathCollection = pytest.importorskip("matplotlib.collections").PathCollection
 Axes3D = pytest.importorskip("mpl_toolkits.mplot3d").Axes3D
 pytest.importorskip("plotly")
 
@@ -78,6 +79,52 @@ def test_static_sample_coordinates_and_axes(domain: operational_domain) -> None:
     else:
         assert isinstance(axis, Axes3D)
         assert "mu" in axis.get_zlabel().lower()
+
+
+def test_sample_layer_order_and_step_sizes(domain: operational_domain) -> None:
+    """Both renderers layer positives over negatives and size markers from the configured steps."""
+    plotting = importlib.import_module("mnt.fiction.cli.opdom_plotting")
+    dimensions = domain.get_number_of_dimensions()
+    args = options()
+
+    def sizes(samples: operational_domain) -> list[float]:
+        """Return the HTML diameters after checking their static counterparts and draw order."""
+        figure = plotting.matplotlib_figure(samples, args)
+        axis = figure.axes[0]
+        if dimensions == 3:
+            assert isinstance(axis, Axes3D)
+            assert not axis.computed_zorder
+        layers = sorted(axis.collections, key=lambda layer: layer.get_zorder())
+        traces = plotting.plotly_figure(samples, args).data
+        assert (
+            [layer.get_label() for layer in layers]
+            == [trace.name for trace in traces]
+            == [
+                "Non-operational",
+                "Operational",
+            ]
+        )
+        diameters = [trace.marker.size for trace in traces]
+        for layer, diameter in zip(layers, diameters, strict=True):
+            assert isinstance(layer, PathCollection)
+            assert layer.get_sizes()[0] == pytest.approx(diameter**2)
+        return diameters
+
+    baseline = sizes(domain)
+    assert baseline == pytest.approx([2, 4])
+    args.x_step /= 2
+    fine = sizes(domain)
+    assert all(f < b for f, b in zip(fine, baseline, strict=True))
+    args.x_max *= 2
+    domain[parameter_point([5.2, 5.8, -0.28][:dimensions])] = operational_status.OPERATIONAL
+    assert sizes(domain) == fine
+    args.z_step /= 2
+    if dimensions == 3:
+        assert all(new < old for new, old in zip(sizes(domain), fine, strict=True))
+    else:
+        assert sizes(domain) == fine
+    args.operational_size, args.non_operational_size = 7, 3
+    assert sizes(domain) == [3, 7]
 
 
 def test_interactive_samples_and_visibility(domain: operational_domain) -> None:
@@ -193,8 +240,15 @@ def test_target_and_nearest_failure(domain: operational_domain, *, has_failure: 
         metric = (
             "Δ = (+0.1 nm, +0.1)   d = 0.141421" if dimensions == 2 else "Δ = (+0.1 nm, +0.1, +0.02 eV)   d = 0.142829"
         )
-    assert metric in [text.get_text() for text in static.texts]
-    assert metric in [item.text for item in figure.layout.annotations]
+    eta, measurement = axis.texts
+    assert eta.get_position() == (0.02, 0.98)
+    assert measurement.get_text() == metric
+    assert measurement.get_position() == (0.02, 0.02)
+    assert measurement.get_verticalalignment() == "bottom"
+    top, bottom = figure.layout.annotations
+    assert (top.x, top.y, top.xanchor, top.yanchor) == (0.02, 0.98, "left", "top")
+    assert (bottom.x, bottom.y, bottom.xanchor, bottom.yanchor) == (0.02, 0.02, "left", "bottom")
+    assert bottom.text == metric
 
 
 def test_target_caption_without_fraction_or_legend(domain: operational_domain) -> None:
@@ -207,8 +261,8 @@ def test_target_caption_without_fraction_or_legend(domain: operational_domain) -
     assert static.axes[0].get_legend() is None
     assert not interactive.layout.showlegend
     assert len(interactive.layout.annotations) == 1
-    assert static.texts[0].get_text() == interactive.layout.annotations[0].text
-    assert static.texts[0].get_text().endswith("d = 0")
+    assert static.axes[0].texts[0].get_text() == interactive.layout.annotations[0].text
+    assert static.axes[0].texts[0].get_text().endswith("d = 0")
 
 
 def test_opdom_plot_files(xor_gate: Shell, tmp_path: Path) -> None:

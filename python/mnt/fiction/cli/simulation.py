@@ -25,6 +25,10 @@ ENGINES = {name.lower(): member for name, member in sidb_simulation_engine.__mem
 """The ``--engine`` names and the engines they select; ``clustercomplete`` exists only with ALGLIB."""
 
 
+DEFAULT_SWEEP_STEPS = {"epsilon_r": 0.1, "lambda_tf": 0.1, "mu_minus": 0.025}
+"""Reference sweep steps in each parameter's native units."""
+
+
 def physical_arguments(parser: Parser, *, base: bool, base_default: int = 2, potential: bool = False) -> None:
     """Add shared physical simulation arguments.
 

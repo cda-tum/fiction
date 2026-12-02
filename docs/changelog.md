@@ -29,8 +29,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     the options for adjusting wire and pair detection.
   - Both `opdom` commands group help by workflow. Use `--operational-fraction percent` or
     `permille` to label plots and `--target X Y [Z]` to mark a target and measure its
-    distance to the nearest sampled non-operational point. Plots show the signed displacement and Euclidean distance
-    below the axes.
+    distance to the nearest sampled non-operational point. Plots show η at the top left
+    and Δ and d at the bottom left.
+  - Domain plots draw operational points above non-operational ones. Marker diameters scale with
+    sweep steps unless a fixed size is supplied.
   - `fiction repl` starts the shell explicitly. Bare `fiction`, shell flags, and piped input
     retain their behavior. Leading `--help` or `-h` shows help for the available commands.
   - Both `opdom` entry points accept `--algorithm` for all reconstruction methods and `--samples`
