@@ -87,6 +87,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     The old include paths and names have no compatibility aliases.
   - **Breaking:** `gate_level_layout` becomes `gate_layout`. Use object IDs and typed ports in
     place of tile-valued signals. Gate layouts own clocking, synchronization, and obstructions.
+    See the {doc}`gate layout guide <layouts/gate_layout>` for examples of wiring and editing a copy.
   - **Breaking:** On a gate layout, `assign_clock_number` assigns one phase to all layers of a
     tile and ignores `z`. Check designs that assign separate phases to ground and crossing layers.
   - **Breaking:** `clocking::scheme::name()` returns a `std::string_view`. Copy the name if it
