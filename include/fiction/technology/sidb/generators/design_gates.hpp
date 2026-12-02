@@ -696,7 +696,11 @@ class design_gates_impl
 
     std::vector<layout> result{};
 
-    if (params.design_mode == design_gates_params::design_gates_mode::AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER)
+    if (st.number_of_layouts == 0)
+    {
+        utils::check_deadline(timed_params.operational_params.deadline);
+    }
+    else if (params.design_mode == design_gates_params::design_gates_mode::AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER)
     {
         result = p.run_automatic_exhaustive_gate_designer();
     }
