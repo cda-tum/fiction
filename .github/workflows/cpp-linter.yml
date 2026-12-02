@@ -1,0 +1,80 @@
+name: 🚨 • Clang-Tidy
+
+on:
+  workflow_call:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}-cpp-linter
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  Z3_VERSION: 5.1.0
+
+jobs:
+  clangtidy:
+    name: 🚨 Clang-Tidy
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read # required to check out the repository
+      pull-requests: write # required to post/update the clang-tidy thread comment on the PR
+
+    steps:
+      - name: Clone Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        # a hung apt mirror used to sit here until GitHub's six-hour ceiling killed the job;
+        # bound the wait instead, and retry the transient failures that bounding surfaces
+        run: |
+          timeout 10m sudo -E apt-get update -o Acquire::Retries=3
+          timeout 10m sudo -E apt-get install -yq -o Acquire::Retries=3 cmake python3-dev
+
+      - name: Install nanobind
+        # The lint preset configures the Python bindings, which need nanobind's CMake package
+        # config discoverable via `python -m nanobind --cmake_dir` (see
+        # bindings/CMakeLists.txt); unlike the previous pybind11-based bindings,
+        # this isn't fetched by CMake and must be pip-installed ahead of time
+        run: python3 -m pip install --break-system-packages --disable-pip-version-check "nanobind~=3.1.0"
+
+      - name: Setup Z3 Solver
+        id: z3
+        uses: cda-tum/setup-z3@0401375ea1e34d77ef35bbeb634f6203f3bcde60 # v1.7.3
+        with:
+          version: ${{ env.Z3_VERSION }}
+          platform: linux
+          architecture: x64
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate compilation database
+        # `lint` keeps unity builds off on purpose: Clang-Tidy needs one entry per
+        # translation unit, and a unity build collapses them
+        run: cmake -S . --preset lint
+
+      - name: Run clang-tidy
+        id: linter
+        uses: cpp-linter/cpp-linter-action@f00129419240baeb5d34e89d087f5f013514b309 # v2.24.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          style: ""
+          tidy-checks: ""
+          database: "build-lint"
+          step-summary: true
+          thread-comments: ${{ ((github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && 'update') || 'false' }}
+          ignore: "build-*|libs/*|vendors/*|docs/*|benchmarks/*|bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp|bindings/include/pyfiction/documentation.hpp"
+          version: "21"
+
+      - if: steps.linter.outputs.checks-failed > 0
+        run: exit 1

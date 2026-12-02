@@ -1,0 +1,402 @@
+name: CI
+
+# The thin caller. Every real job lives in a callable workflow beside this file; the only
+# work done here is deciding what runs and aggregating the outcome into `🚦 Check`.
+#
+# Deliberately no `on: paths:` filters. A workflow that `paths:` skips never reports a
+# status context, so it can never be required by branch protection — which is why
+# `docs/readthedocs.org:fiction` used to be the only required check in this repository.
+# Filtering moved into `change-detection.yml`, whose flags skip *jobs* while
+# `🚦 Check` still concludes.
+
+on:
+  push:
+    branches: ["main"]
+  # deliberately unfiltered: a pull request onto any other base still has to report `🚦 Check`,
+  # and a required context that never arrives blocks that pull request forever
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  change-detection:
+    name: 🔍 Change
+    permissions:
+      contents: read # required to check out the repository
+    uses: $/.github/workflows/change-detection.yml
+
+  # One job per OS and compiler, each building and testing Debug and Release. The caller job's
+  # name is the group its checks appear under, so it stays a short label and deliberately does
+  # not mention the matrix — GitHub appends the entry itself, and the called job spells it out:
+  # `🐧 Test (ubuntu-24.04, g++-13) / 🐧 ubuntu-24.04 g++-13`.
+  cpp-tests-ubuntu:
+    name: 🐧 Test
+    permissions:
+      contents: read # required to check out the repository
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-cpp-tests)
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each entry costs a full Debug *and* Release build of a header-only, template-heavy
+        # library, so the matrix carries the ends of each compiler family and one point in
+        # between, not every version. Ubuntu 24.04 covers older compilers; 26.04 covers newer ones.
+        include:
+          - runs-on: ubuntu-24.04
+            compiler: g++-13
+          - runs-on: ubuntu-24.04
+            compiler: g++-14
+          - runs-on: ubuntu-26.04
+            compiler: g++-15
+          - runs-on: ubuntu-24.04
+            compiler: clang++-18
+          - runs-on: ubuntu-26.04
+            compiler: clang++-20
+          - runs-on: ubuntu-26.04
+            compiler: clang++-22
+          - runs-on: ubuntu-24.04-arm
+            compiler: clang++-20
+          - runs-on: ubuntu-26.04-arm
+            compiler: clang++-22
+    uses: $/.github/workflows/cpp-tests-ubuntu.yml
+    with:
+      runs-on: ${{ matrix.runs-on }}
+      compiler: ${{ matrix.compiler }}
+
+  cpp-tests-macos:
+    name: 🍎 Test
+    permissions:
+      contents: read # required to check out the repository
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-cpp-tests)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runs-on: macos-15
+            compiler: clang++
+    uses: $/.github/workflows/cpp-tests-macos.yml
+    with:
+      runs-on: ${{ matrix.runs-on }}
+      compiler: ${{ matrix.compiler }}
+
+  cpp-tests-windows:
+    name: 🪟 Test
+    permissions:
+      contents: read # required to check out the repository
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-cpp-tests)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runs-on: windows-2025
+            toolset: v143
+          - runs-on: windows-2025
+            toolset: ClangCL
+          - runs-on: windows-11-arm
+            toolset: MSVC
+    uses: $/.github/workflows/cpp-tests-windows.yml
+    with:
+      runs-on: ${{ matrix.runs-on }}
+      toolset: ${{ matrix.toolset }}
+
+  cpp-package:
+    name: 📦 C++ Package
+    permissions:
+      contents: read
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-cpp-tests)
+    uses: $/.github/workflows/cpp-package.yml
+
+  cpp-experiments:
+    name: 🧪 Experiments
+    permissions:
+      contents: read # required to check out the repository
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-cpp-tests)
+    uses: $/.github/workflows/cpp-experiments.yml
+
+  cpp-linter:
+    name: 🚨 Lint
+    permissions:
+      contents: read # required to check out the repository
+      pull-requests: write # required to post/update the clang-tidy thread comment on the PR
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-cpp-linter)
+    uses: $/.github/workflows/cpp-linter.yml
+
+  cpp-coverage:
+    name: ☂️ Coverage
+    permissions:
+      contents: read # required to check out the repository
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-cpp-tests)
+    uses: $/.github/workflows/cpp-coverage.yml
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  codeql:
+    name: 📝 CodeQL
+    permissions:
+      actions: read # required by github/codeql-action/init to check the workflow run
+      contents: read # required to check out the repository
+      security-events: write # required to upload the SARIF results
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-codeql)
+    uses: $/.github/workflows/codeql.yml
+
+  python-linter:
+    name: 🐍 Lint
+    permissions:
+      contents: read # required to check out the repository
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-python-linter)
+    uses: $/.github/workflows/python-linter.yml
+
+  # Regenerates the docstring header and fails if the committed one differs. It cannot commit
+  # the regeneration itself; `docstrings.yml` explains why.
+  docstrings:
+    name: 🐍 Docstrings
+    permissions:
+      contents: read # required to check out the repository
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-docstrings)
+    uses: $/.github/workflows/docstrings.yml
+
+  # `nox -s tests` across every supported interpreter and `nox -s minimums` on Python 3.11, both
+  # building the extension from source outside the wheel jobs' `cibuildwheel` path. The caller
+  # job's name is the group its checks appear under, so it stays a short label: GitHub appends
+  # the matrix entry itself, and the called job spells it out as `🐍 ubuntu-24.04`.
+  python-tests:
+    name: 🐍 Test
+    permissions:
+      contents: read # required to check out the repository
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-python-tests)
+    strategy:
+      fail-fast: false
+      matrix:
+        runs-on:
+          [
+            ubuntu-24.04,
+            ubuntu-24.04-arm,
+            macos-15,
+            windows-2025,
+            windows-11-arm,
+          ]
+    uses: $/.github/workflows/python-tests.yml
+    with:
+      runs-on: ${{ matrix.runs-on }}
+
+  python-coverage:
+    name: 🐍 Coverage
+    permissions:
+      contents: read # required to check out the repository
+    needs: [change-detection, python-tests]
+    if: fromJSON(needs.change-detection.outputs.run-python-tests)
+    uses: $/.github/workflows/python-coverage.yml
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  packaging-sdist:
+    name: 🐍 Packaging
+    permissions:
+      contents: read # required to check out the repository
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-packaging)
+    uses: $/.github/workflows/packaging-sdist.yml
+
+  # `[tool.cibuildwheel] test-command` runs the suite against the built wheel on every
+  # interpreter, which is where the abi3 wheel meets one newer than it compiled against.
+  packaging-wheels:
+    name: 🐍 Packaging
+    permissions:
+      contents: read # required to check out the repository
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-packaging)
+    strategy:
+      fail-fast: false
+      matrix:
+        runs-on:
+          [
+            ubuntu-24.04,
+            ubuntu-24.04-arm,
+            macos-15,
+            windows-2025,
+            windows-11-arm,
+          ]
+    uses: $/.github/workflows/packaging-wheels.yml
+    with:
+      runs-on: ${{ matrix.runs-on }}
+
+  docker:
+    name: 🐳 Docker
+    permissions:
+      contents: read # required to check out the repository
+      packages: write # required to push the image to ghcr.io on release
+      attestations: write # required to publish the build provenance attestation on release
+      id-token: write # required by actions/attest-build-provenance to mint the attestation
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-docker)
+    uses: $/.github/workflows/docker.yml
+
+  zizmor:
+    name: 🌈 Zizmor
+    permissions:
+      contents: read # required to check out the repository
+      security-events: write # required to upload results to the code scanning API
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-workflows)
+    uses: $/.github/workflows/zizmor.yml
+
+  # The next five jobs exist so the README can show one badge per platform again. Each
+  # collapses a group into a single check run with a fixed name, which is what
+  # `img.shields.io/github/check-runs/…?nameFilter=` needs: it matches the check run's name
+  # exactly, and the jobs above carry their matrix entry in theirs
+  # (`🐧 Test (ubuntu-24.04, g++-13) / 🐧 ubuntu-24.04 g++-13`), leaving nothing fixed to
+  # point at. They report failed and skipped dependencies. `!cancelled()` lets these
+  # optional summaries stop when the workflow is canceled.
+  #
+  # None of them belong in `required-checks-pass`. They restate jobs the guard already
+  # covers, and CI exposes one required context for branch protection.
+  cpp-tests-ubuntu-badge:
+    name: 🐧 Ubuntu
+    if: ${{ !cancelled() }}
+    needs:
+      - change-detection
+      - cpp-tests-ubuntu
+    runs-on: ubuntu-slim
+    steps:
+      - name: Decide whether the Ubuntu tests succeeded or failed
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          allowed-skips: >-
+            ${{ !fromJSON(needs.change-detection.outputs.run-cpp-tests)
+            && 'cpp-tests-ubuntu' || '' }}
+          jobs: ${{ toJSON(needs) }}
+
+  cpp-tests-macos-badge:
+    name: 🍎 macOS
+    if: ${{ !cancelled() }}
+    needs:
+      - change-detection
+      - cpp-tests-macos
+    runs-on: ubuntu-slim
+    steps:
+      - name: Decide whether the macOS tests succeeded or failed
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          allowed-skips: >-
+            ${{ !fromJSON(needs.change-detection.outputs.run-cpp-tests)
+            && 'cpp-tests-macos' || '' }}
+          jobs: ${{ toJSON(needs) }}
+
+  cpp-tests-windows-badge:
+    name: 🪟 Windows
+    if: ${{ !cancelled() }}
+    needs:
+      - change-detection
+      - cpp-tests-windows
+    runs-on: ubuntu-slim
+    steps:
+      - name: Decide whether the Windows tests succeeded or failed
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          allowed-skips: >-
+            ${{ !fromJSON(needs.change-detection.outputs.run-cpp-tests)
+            && 'cpp-tests-windows' || '' }}
+          jobs: ${{ toJSON(needs) }}
+
+  # `🐳 Docker` produces a single check run today, so its name could be filtered directly.
+  # It gets a badge job anyway: that name embeds the called workflow's job name, and a
+  # change-detection skip would leave the badge grey.
+  docker-badge:
+    name: 🐳 Docker Image
+    if: ${{ !cancelled() }}
+    needs:
+      - change-detection
+      - docker
+    runs-on: ubuntu-slim
+    steps:
+      - name: Decide whether the Docker image build succeeded or failed
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          allowed-skips: >-
+            ${{ !fromJSON(needs.change-detection.outputs.run-docker)
+            && 'docker' || '' }}
+          jobs: ${{ toJSON(needs) }}
+
+  codeql-badge:
+    name: 📝 CodeQL Analysis
+    if: ${{ !cancelled() }}
+    needs:
+      - change-detection
+      - codeql
+    runs-on: ubuntu-slim
+    steps:
+      - name: Decide whether the CodeQL analysis succeeded or failed
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          allowed-skips: >-
+            ${{ !fromJSON(needs.change-detection.outputs.run-codeql)
+            && 'codeql' || '' }}
+          jobs: ${{ toJSON(needs) }}
+
+  # This required check uses `always()` to report failed and canceled dependencies.
+  # GitHub accepts skipped required jobs, so the guard must run after cancellation.
+  required-checks-pass:
+    name: 🚦 Check
+    if: always()
+    needs:
+      - change-detection
+      - cpp-tests-ubuntu
+      - cpp-tests-macos
+      - cpp-tests-windows
+      - cpp-package
+      - cpp-experiments
+      - cpp-linter
+      - cpp-coverage
+      - codeql
+      - python-linter
+      - docstrings
+      - python-tests
+      - python-coverage
+      - packaging-sdist
+      - packaging-wheels
+      - docker
+      - zizmor
+    runs-on: ubuntu-slim
+    steps:
+      - name: Decide whether the needed jobs succeeded or failed
+        # `alls-green` fails on any skip that `allowed-skips` did not predict — a job
+        # skipped because an upstream job died still fails the guard. A hand-rolled
+        # `contains(needs.*.result, 'failure')` would silently pass on lost coverage.
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          allowed-skips: >-
+            ${{ !fromJSON(needs.change-detection.outputs.run-cpp-tests)
+            && 'cpp-tests-ubuntu,cpp-tests-macos,cpp-tests-windows,cpp-package,cpp-experiments,cpp-coverage,' || '' }}
+            ${{ !fromJSON(needs.change-detection.outputs.run-cpp-linter)
+            && 'cpp-linter,' || '' }}
+            ${{ !fromJSON(needs.change-detection.outputs.run-codeql)
+            && 'codeql,' || '' }}
+            ${{ !fromJSON(needs.change-detection.outputs.run-python-linter)
+            && 'python-linter,' || '' }}
+            ${{ !fromJSON(needs.change-detection.outputs.run-docstrings)
+            && 'docstrings,' || '' }}
+            ${{ !fromJSON(needs.change-detection.outputs.run-python-tests)
+            && 'python-tests,python-coverage,' || '' }}
+            ${{ !fromJSON(needs.change-detection.outputs.run-packaging)
+            && 'packaging-sdist,packaging-wheels,' || '' }}
+            ${{ !fromJSON(needs.change-detection.outputs.run-docker)
+            && 'docker,' || '' }}
+            ${{ !fromJSON(needs.change-detection.outputs.run-workflows)
+            && 'zizmor' || '' }}
+          jobs: ${{ toJSON(needs) }}

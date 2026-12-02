@@ -1,72 +1,91 @@
-//
-// Created by simon on 19.06.24.
-//
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
+
+/**
+ * @file
+ * @brief Catch2 benchmarks for `fiction/physical_design/graph_oriented_layout_design.hpp`.
+ * @author Simon Hofmann (simon1hofmann)
+ * @author Marcel Walter (marcelwa)
+ */
 
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "../utils/blueprints/network_blueprints.hpp"
 
-#include <fiction/algorithms/physical_design/graph_oriented_layout_design.hpp>
-#include <fiction/layouts/cartesian_layout.hpp>
-#include <fiction/layouts/clocked_layout.hpp>
-#include <fiction/layouts/coordinates.hpp>
-#include <fiction/layouts/gate_level_layout.hpp>
-#include <fiction/layouts/tile_based_layout.hpp>
-#include <fiction/traits.hpp>
+#include <fiction/physical_design/graph_oriented_layout_design.hpp>
+#include <fiction/synthesis/network_conversion.hpp>
+#include <fiction/types.hpp>
 
 #include <mockturtle/networks/aig.hpp>
 
 using namespace fiction;
+using namespace fiction::networks;
+using namespace fiction::layouts;
+using namespace fiction::physical_design;
 
 TEST_CASE("Benchmark Graph-Oriented Layout Design", "[benchmark]")
 {
-    using gate_layout = gate_level_layout<clocked_layout<tile_based_layout<cartesian_layout<offset::ucoord_t>>>>;
-
-    auto ntk    = blueprints::mux21_network<mockturtle::aig_network>();
-    auto params = fiction::graph_oriented_layout_design_params{};
+    auto ntk = blueprints::mux21_network<mockturtle::aig_network>();
 
     BENCHMARK("graph_oriented_layout_design: high-efficiency")
     {
-        params.mode = graph_oriented_layout_design_params::effort_mode::HIGH_EFFICIENCY;
+        const graph_oriented_layout_design_params params{
+            .mode = graph_oriented_layout_design_params::effort_mode::HIGH_EFFICIENCY};
 
-        return graph_oriented_layout_design<gate_layout>(ntk, params);
+        return graph_oriented_layout_design(fiction::synthesis::convert_network<named_technology_network>(ntk), params);
     };
 
     BENCHMARK("graph_oriented_layout_design: high-effort")
     {
-        params.mode = graph_oriented_layout_design_params::effort_mode::HIGH_EFFORT;
+        const graph_oriented_layout_design_params params{
+            .mode = graph_oriented_layout_design_params::effort_mode::HIGH_EFFORT};
 
-        return graph_oriented_layout_design<gate_layout>(ntk, params);
+        return graph_oriented_layout_design(fiction::synthesis::convert_network<named_technology_network>(ntk), params);
     };
 
     BENCHMARK("graph_oriented_layout_design: highest-effort")
     {
-        params.mode = graph_oriented_layout_design_params::effort_mode::HIGHEST_EFFORT;
+        const graph_oriented_layout_design_params params{
+            .mode = graph_oriented_layout_design_params::effort_mode::HIGHEST_EFFORT};
 
-        return graph_oriented_layout_design<gate_layout>(ntk, params);
+        return graph_oriented_layout_design(fiction::synthesis::convert_network<named_technology_network>(ntk), params);
     };
 
     BENCHMARK("graph_oriented_layout_design: maximum-effort")
     {
-        params.mode = graph_oriented_layout_design_params::effort_mode::MAXIMUM_EFFORT;
-        params.seed = 12345;
+        const graph_oriented_layout_design_params params{
+            .mode = graph_oriented_layout_design_params::effort_mode::MAXIMUM_EFFORT,
+            .seed = 12345};
 
-        return graph_oriented_layout_design<gate_layout>(ntk, params);
+        return graph_oriented_layout_design(fiction::synthesis::convert_network<named_technology_network>(ntk), params);
     };
 
-    ntk                 = blueprints::parity_network<mockturtle::aig_network>();
-    params.return_first = true;
-    params.mode         = graph_oriented_layout_design_params::effort_mode::HIGHEST_EFFORT;
+    ntk = blueprints::parity_network<mockturtle::aig_network>();
     BENCHMARK("graph_oriented_layout_design: single-threading")
     {
-        return graph_oriented_layout_design<gate_layout>(ntk, params);
+        const graph_oriented_layout_design_params params{
+            .mode         = graph_oriented_layout_design_params::effort_mode::HIGHEST_EFFORT,
+            .return_first = true,
+            .seed         = 12345};
+        return graph_oriented_layout_design(fiction::synthesis::convert_network<named_technology_network>(ntk), params);
     };
 
     BENCHMARK("graph_oriented_layout_design: multi-threading")
     {
-        params.enable_multithreading = true;
-        return graph_oriented_layout_design<gate_layout>(ntk, params);
+        const graph_oriented_layout_design_params params{
+            .mode                  = graph_oriented_layout_design_params::effort_mode::HIGHEST_EFFORT,
+            .return_first          = true,
+            .enable_multithreading = true,
+            .seed                  = 12345};
+        return graph_oriented_layout_design(fiction::synthesis::convert_network<named_technology_network>(ntk), params);
     };
 }
 

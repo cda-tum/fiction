@@ -1,0 +1,277 @@
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
+
+/**
+ * @file
+ * @brief Yen's algorithm for the k shortest loop-less paths in a layout.
+ * @author Marcel Walter (marcelwa)
+ */
+
+#pragma once
+
+#include "fiction/layouts/layout_base.hpp"
+#include "fiction/layouts/obstructions.hpp"
+#include "fiction/physical_design/path_finding/a_star.hpp"
+#include "fiction/physical_design/path_finding/cost.hpp"
+#include "fiction/physical_design/routing_utils.hpp"
+
+#include <algorithm>
+#include <cassert>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <utility>
+
+namespace fiction::physical_design::path_finding
+{
+
+/**
+ * Parameters for Yen's \f$k\f$-shortest paths algorithm.
+ */
+struct yen_k_shortest_paths_params
+{
+    /**
+     * Parameters for the internal A* algorithm.
+     */
+    a_star_params astar_params{};
+};
+
+namespace detail
+{
+
+/**
+ * @brief Implements Yen's path enumeration.
+ * @tparam Lyt Layout type.
+ */
+template <typename Lyt>
+class yen_k_shortest_paths_impl
+{
+  public:
+    /**
+     * @brief Initializes the k-shortest-path search.
+     * @param lyt Layout to search.
+     * @param obj Routing endpoints.
+     * @param k Maximum number of paths.
+     * @param p Search parameters.
+     * @param extra Additional routing obstructions.
+     */
+    yen_k_shortest_paths_impl(const Lyt& lyt, const routing_objective obj, const uint32_t k,
+                              const yen_k_shortest_paths_params p, const layouts::obstructions& extra) :
+            layout{lyt},
+            initial_obstructions{extra},
+            search_obstructions{extra},
+            objective{obj},
+            num_shortest_paths{k},
+            params{p}
+    {}
+
+    /**
+     * Enumerate up to k shortest paths in a layout that start at `objective.source` and lead to `objective.target`.
+     *
+     * @return A collection of up to k shortest paths in `layout` from `objective.source` to `objective.target`.
+     */
+    [[nodiscard]] path_collection run()
+    {
+        /** @brief Shortest path between the routing endpoints. */
+        auto shortest_path = a_star(layout, objective, default_distance_functor<Lyt>{}, unit_cost_functor<uint8_t>(),
+                                    params.astar_params, search_obstructions);
+        if (shortest_path.empty())
+        {
+            return {};
+        }
+
+        /** @brief Shortest paths found so far. */
+        path_collection k_shortest_paths{};
+        k_shortest_paths.push_back(std::move(shortest_path));
+
+        // for the number of shortest paths k
+        for (uint32_t k = 1; k < num_shortest_paths; ++k)
+        {
+            const auto& latest_path = k_shortest_paths[k - 1];
+
+            // for all coordinates of the latest path except the last one
+            for (uint32_t i = 0; i < static_cast<int64_t>(latest_path.size()) - 1; ++i)
+            {
+                // create a spur, which is the ith coordinate of the latest path
+                const auto spur = latest_path[i];
+
+                /** @brief Prefix before the current spur coordinate. */
+                layout_coordinate_path root_path{latest_path.cbegin(), latest_path.cbegin() + i};
+
+                // for all previous paths
+                for (const auto& p : k_shortest_paths)
+                {
+                    // if the root path is equal to a previous partial path
+                    // p[i] and p[i + 1] are accessed below, so p must hold at least i + 2 coordinates
+                    if (p.size() > static_cast<std::size_t>(i) + 1 &&
+                        std::ranges::equal(latest_path.cbegin(), latest_path.cbegin() + i + 1, p.cbegin(),
+                                           p.cbegin() + i + 1))
+                    {
+                        // block the connection that was already used in the previous shortest path
+                        search_obstructions.obstruct_connection(p[i], p[i + 1]);
+                    }
+                }
+
+                for (const auto& root : root_path)
+                {
+                    search_obstructions.obstruct_coordinate(root);
+                }
+
+                // find an alternative path from the spur coordinate to the target and check that it is not empty
+                if (const auto spur_path =
+                        a_star(layout, {spur, objective.target}, default_distance_functor<Lyt>{},
+                               unit_cost_functor<uint8_t>(), params.astar_params, search_obstructions);
+                    !spur_path.empty())
+                {
+                    // the final path will be a concatenation of the root path and the spur path
+                    auto& final_path = root_path;
+                    // allocate more memory for the final path (prepare concatenation)
+                    final_path.reserve(root_path.size() + spur_path.size());
+                    // concatenate root path and spur path to get the final path
+                    final_path.insert(final_path.end(), std::make_move_iterator(spur_path.begin()),
+                                      std::make_move_iterator(spur_path.end()));
+
+                    shortest_path_candidates.insert(std::move(final_path));
+                }
+
+                // clear obstructions again (prepare for the next potential path)
+                reset_temporary_obstructions();
+            }
+
+            // if there were no spur paths or if all spur paths have been added to k_shortest_paths already
+            if (shortest_path_candidates.empty())
+            {
+                break;
+            }
+
+            // fetch and remove the lowest cost path from the candidates and add it to k_shortest_paths
+            if (const auto lowest_cost_path_it =
+                    std::ranges::min_element(shortest_path_candidates, [](const auto& p1, const auto& p2)
+                                             { return path_cost(p1) < path_cost(p2); });
+                lowest_cost_path_it != shortest_path_candidates.cend())
+            {
+                /** @brief Candidate detached from the set for transfer to the result. */
+                auto selected = shortest_path_candidates.extract(lowest_cost_path_it);
+                k_shortest_paths.push_back(std::move(selected.value()));
+            }
+        }
+
+        return k_shortest_paths;
+    }
+
+  private:
+    /**
+     * The caller's layout, queried without modification.
+     */
+    const Lyt& layout;
+    /** @brief Caller constraints retained across spur searches. */
+    const layouts::obstructions& initial_obstructions;
+    /** @brief Independent constraints for the current spur search. */
+    layouts::obstructions search_obstructions;
+    /**
+     * Source and target coordinates.
+     */
+    const routing_objective objective;
+    /**
+     * The number of paths to determine, i.e., k.
+     */
+    const uint32_t num_shortest_paths;
+    /**
+     * Routing parameters.
+     */
+    const yen_k_shortest_paths_params params;
+    /**
+     * A set of potential shortest paths.
+     */
+    path_set shortest_path_candidates{};
+    /**
+     * Computes the cost of a path. This function can be adjusted to fetch paths of differing costs.
+     *
+     * Currently, the cost is equal to its length.
+     *
+     * @param p Path whose costs are to be calculated.
+     * @return Costs of path p.
+     */
+    static std::size_t path_cost(const layout_coordinate_path& p)
+    {
+        return p.size();
+    }
+    /**
+     * Resets all temporary obstructions to the caller's obstructions.
+     */
+    void reset_temporary_obstructions()
+    {
+        // copying costs O(|caller obstructions|) per spur node; undo only the spur's own marks if that ever dominates
+        search_obstructions = initial_obstructions;
+    }
+};
+
+}  // namespace detail
+
+/**
+ * Yen's algorithm for finding up to \f$k\f$ shortest paths without loops from a source to a target coordinate. If
+ * \f$k\f$ is larger than the number of possible paths from source to target, the size of the returned path collection
+ * will be smaller than \f$k\f$.
+ *
+ * This implementation uses A* with the default unit-cost heuristic for the layout geometry internally.
+ *
+ * If k is zero, this function returns an empty collection without checking endpoint bounds.
+ *
+ * This function automatically detects whether the given layout implements a clocking interface (see
+ * `gate_layout`) and respects the underlying information flow imposed by `layout`'s clocking scheme. This
+ * algorithm does neither generate duplicate nor looping paths, even in a cyclic clocking scheme. That is, along each
+ * path, each coordinate can occur at maximum once.
+ *
+ * Paths do not pass obstructed coordinates or connections, except that the target is never obstructed. A coordinate
+ * or connection is obstructed if the `obstructions` argument marks it or if the layout's `is_obstructed_coordinate`
+ * or `is_obstructed_connection` reports it. Gate-level layouts report their occupied tiles and existing signal
+ * connections, so paths in gate-level layouts avoid all placed gates and wires.
+ *
+ * If crossings are enabled in the parameters, paths in gate-level layouts may cross other wires on the crossing layer.
+ * Wire crossings are only allowed over other wires and only if the crossing layer is not obstructed. Furthermore, it
+ * is ensured that crossings do not run along another wire but cross only in a single point (orthogonal crossings +
+ * knock-knees/double wires).
+ *
+ * In certain cases it might be desirable to enumerate regular coordinate paths even if the layout implements a clocking
+ * interface. This can be achieved by static-casting the layout to a coordinate layout when calling this function:
+ * @code{.cpp}
+ * fiction::layouts::cartesian_gate_layout layout = ...;
+ * auto k_paths = yen_k_shortest_paths(static_cast<cartesian_layout>(layout), {source, target}, k);
+ * @endcode
+ *
+ * The algorithm is described in \"Finding the K Shortest Loopless Paths in a Network\" by Jin Y. Yen in
+ * Management Science, 1971.
+ *
+ * @tparam Lyt Type of the layout to perform path finding on.
+ * @param layout The layout in which the \f$k\f$ shortest paths are to be found.
+ * @param objective Source-target coordinate pair.
+ * @param k Maximum number of shortest paths to find.
+ * @param params Parameters.
+ * @param obstructions Additional constraints; caller and layout obstructions remain unchanged.
+ * @return A collection of up to \f$k\f$ shortest loop-less paths in `layout` from `objective.source` to
+ * `objective.target`.
+ * @throws std::invalid_argument If k is nonzero and either endpoint lies outside the layout extent.
+ */
+template <typename Lyt>
+    requires std::derived_from<Lyt, layouts::layout_base>
+[[nodiscard]] path_collection yen_k_shortest_paths(const Lyt& layout, const routing_objective& objective,
+                                                   const uint32_t k, const yen_k_shortest_paths_params& params = {},
+                                                   const layouts::obstructions& obstructions = {})
+{
+    if (k == 0)
+    {
+        return {};
+    }
+
+    return detail::yen_k_shortest_paths_impl<Lyt>{layout, objective, k, params, obstructions}.run();
+}
+
+}  // namespace fiction::physical_design::path_finding

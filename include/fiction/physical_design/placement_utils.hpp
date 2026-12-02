@@ -1,0 +1,418 @@
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
+
+/**
+ * @file
+ * @brief Helpers that place network nodes of any arity onto layout tiles.
+ * @author Marcel Walter (marcelwa)
+ * @author Simon Hofmann (simon1hofmann)
+ */
+
+#pragma once
+
+#include "fiction/layouts/gate_layout.hpp"
+#include "fiction/layouts/layout_base.hpp"
+#include "fiction/networks/network_utils.hpp"
+#include "fiction/types.hpp"
+
+#include <kitty/operations.hpp>
+#include <mockturtle/utils/node_map.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+
+namespace fiction::physical_design
+{
+/**
+ * Place 0-input gates.
+ *
+ * @tparam Geometry Coordinate geometry of the gate-level layout.
+ * @param lyt Gate-level layout in which to place a 0-input gate.
+ * @param t Tile in `lyt` to place the gate onto.
+ * @param ntk Network whose node is to be placed.
+ * @param n Node in `ntk` to place onto `t` in `lyt`.
+ * @return Output port pointing to the placed gate in `lyt`.
+ */
+template <typename Geometry>
+[[nodiscard]] typename fiction::layouts::gate_layout<Geometry>::object_id
+place(fiction::layouts::gate_layout<Geometry>& lyt, const fiction::layouts::layout_base::coordinate& t,
+      const fiction::networks::named_technology_network&       ntk,
+      const fiction::networks::named_technology_network::node& n)
+{
+    if (ntk.is_pi(n))
+    {
+        return lyt.create_pi(ntk.has_name(ntk.make_signal(n)) ? ntk.get_name(ntk.make_signal(n)) : "", t);
+    }
+    throw std::invalid_argument("Unsupported gate function");
+}
+/**
+ * Place 1-input gates.
+ *
+ * @tparam Geometry Coordinate geometry of the gate-level layout.
+ * @param lyt Gate-level layout in which to place a 1-input gate.
+ * @param t Tile in `lyt` to place the gate onto.
+ * @param ntk Network whose node is to be placed.
+ * @param n Node in `ntk` to place onto `t` in `lyt`.
+ * @param a Incoming signal to the newly placed gate in `lyt`.
+ * @return Output port pointing to the placed gate in `lyt`.
+ */
+template <typename Geometry>
+[[nodiscard]] typename fiction::layouts::gate_layout<Geometry>::object_id
+place(fiction::layouts::gate_layout<Geometry>& lyt, const fiction::layouts::layout_base::coordinate& t,
+      const fiction::networks::named_technology_network&                 ntk,
+      const fiction::networks::named_technology_network::node&           n,
+      const typename fiction::layouts::gate_layout<Geometry>::object_id& a)
+{
+    if (ntk.is_inv(n))
+    {
+        return lyt.create_not(a, t);
+    }
+    if (ntk.is_buf(n))
+    {
+        return lyt.create_buf(a, t);
+    }
+    throw std::invalid_argument("Unsupported gate function");
+}
+
+/**
+ * Place 2-input gates.
+ *
+ * @tparam Geometry Coordinate geometry of the gate-level layout.
+ * @param lyt Gate-level layout in which to place a 2-input gate.
+ * @param t Tile in `lyt` to place the gate onto.
+ * @param ntk Network whose node is to be placed.
+ * @param n Node in `ntk` to place onto `t` in `lyt`.
+ * @param a First incoming signal to the newly placed gate in `lyt`.
+ * @param b Second incoming signal to the newly placed gate in `lyt`.
+ * @param c Third optional incoming constant value signal to the newly placed gate in `lyt`. Might change the gate
+ * function when set, e.g., from a MAJ to an AND if `c == false`. If no network fanin is constant, `c` replaces
+ * the third input.
+ * @return Output port pointing to the placed gate in `lyt`.
+ */
+template <typename Geometry>
+[[nodiscard]] typename fiction::layouts::gate_layout<Geometry>::object_id
+place(fiction::layouts::gate_layout<Geometry>& lyt, const fiction::layouts::layout_base::coordinate& t,
+      const fiction::networks::named_technology_network&                 ntk,
+      const fiction::networks::named_technology_network::node&           n,
+      const typename fiction::layouts::gate_layout<Geometry>::object_id& a,
+      const typename fiction::layouts::gate_layout<Geometry>::object_id& b, const std::optional<bool>& c = std::nullopt)
+{
+    if (ntk.is_and(n))
+    {
+        return lyt.create_and(a, b, t);
+    }
+    if (ntk.is_or(n))
+    {
+        return lyt.create_or(a, b, t);
+    }
+    if (ntk.is_xor(n))
+    {
+        return lyt.create_xor(a, b, t);
+    }
+    if (ntk.is_nand(n))
+    {
+        return lyt.create_nand(a, b, t);
+    }
+    if (ntk.is_nor(n))
+    {
+        return lyt.create_nor(a, b, t);
+    }
+    if (ntk.is_lt(n))
+    {
+        return lyt.create_lt(a, b, t);
+    }
+    if (ntk.is_le(n))
+    {
+        return lyt.create_le(a, b, t);
+    }
+    if (ntk.is_gt(n))
+    {
+        return lyt.create_gt(a, b, t);
+    }
+    if (ntk.is_ge(n))
+    {
+        return lyt.create_ge(a, b, t);
+    }
+    if (ntk.is_maj(n))
+    {
+        if (!c.has_value())
+        {
+            throw std::invalid_argument("A two-input majority placement requires a constant input");
+        }
+
+        if (*c)  // constant signal c points to 1
+        {
+            return lyt.create_or(a, b, t);
+        }
+        // constant signal c points to 0
+        return lyt.create_and(a, b, t);
+    }
+    if (ntk.is_function(n))
+    {
+        if (c.has_value())
+        {
+            auto function = ntk.node_function(n);
+            if (function.num_vars() != 3)
+            {
+                throw std::invalid_argument("Constant reduction requires a three-input function");
+            }
+            uint8_t constant_index{2};
+            ntk.foreach_fanin(n,
+                              [&](const auto& f, const auto index)
+                              {
+                                  if (ntk.is_constant(ntk.get_node(f)))
+                                  {
+                                      constant_index = static_cast<uint8_t>(index);
+                                  }
+                              });
+            for (auto index = constant_index; index < 2; ++index)
+            {
+                kitty::swap_inplace(function, index, static_cast<uint8_t>(index + 1));
+            }
+            if (*c)
+            {
+                kitty::cofactor1_inplace(function, uint8_t{2});
+            }
+            else
+            {
+                kitty::cofactor0_inplace(function, uint8_t{2});
+            }
+            return lyt.create_gate({a, b}, kitty::shrink_to(function, 2), t);
+        }
+
+        return lyt.create_gate({a, b}, ntk.node_function(n), t);
+    }
+
+    throw std::invalid_argument("Unsupported gate function");
+}
+/**
+ * Place 3-input gates.
+ *
+ * @tparam Geometry Coordinate geometry of the gate-level layout.
+ * @param lyt Gate-level layout in which to place a 3-input gate.
+ * @param t Tile in `lyt` to place the gate onto.
+ * @param ntk Network whose node is to be placed.
+ * @param n Node in `ntk` to place onto `t` in `lyt`.
+ * @param a First incoming signal to the newly placed gate in `lyt`.
+ * @param b Second incoming signal to the newly placed gate in `lyt`.
+ * @param c Third incoming signal to the newly placed gate in `lyt`.
+ * @return Output port pointing to the placed gate in `lyt`.
+ */
+template <typename Geometry>
+[[nodiscard]] typename fiction::layouts::gate_layout<Geometry>::object_id
+place(fiction::layouts::gate_layout<Geometry>& lyt, const fiction::layouts::layout_base::coordinate& t,
+      const fiction::networks::named_technology_network&                 ntk,
+      const fiction::networks::named_technology_network::node&           n,
+      const typename fiction::layouts::gate_layout<Geometry>::object_id& a,
+      const typename fiction::layouts::gate_layout<Geometry>::object_id& b,
+      const typename fiction::layouts::gate_layout<Geometry>::object_id& c)
+{
+    if (ntk.is_maj(n))
+    {
+        return lyt.create_maj(a, b, c, t);
+    }
+    if (ntk.is_function(n))
+    {
+        return lyt.create_gate({a, b, c}, ntk.node_function(n), t);
+    }
+
+    throw std::invalid_argument("Unsupported gate function");
+}
+/**
+ * Place any gate from a network. This function automatically identifies the arity of the passed node and fetches its
+ * incoming signals from the given network and a provided `mockturtle::node_map`. This function does not update the
+ * `mockturtle::node_map`.
+ *
+ * @tparam Geometry Coordinate geometry of the gate-level layout.
+ * @param lyt Gate-level layout in which to place any gate.
+ * @param t Tile in `lyt` to place the gate onto.
+ * @param ntk Network whose node is to be placed.
+ * @param n Node in `ntk` to place onto `t` in `lyt`.
+ * @param node2pos Mapping from network nodes to layout output ports. The
+ * map is used to fetch location of the fanins. The `mockturtle::node_map` is not updated by this function.
+ * @return Output port of the newly placed gate in `lyt`.
+ * @throws std::out_of_range If a fanin node index is outside `node2pos`.
+ */
+template <typename Geometry>
+[[nodiscard]] typename fiction::layouts::gate_layout<Geometry>::object_id
+place(fiction::layouts::gate_layout<Geometry>& lyt, const fiction::layouts::layout_base::coordinate& t,
+      const fiction::networks::named_technology_network&                       ntk,
+      const fiction::networks::named_technology_network::node&                 n,
+      const mockturtle::node_map<typename fiction::layouts::gate_layout<Geometry>::object_id,
+                                 fiction::networks::named_technology_network>& node2pos)
+{
+    const auto fc = networks::fanins(ntk, n);
+
+    /** @brief Number of nonconstant inputs to dispatch. */
+    const auto num_fanins = fc.fanin_nodes.size();
+
+    if (num_fanins == 0)
+    {
+        return place(lyt, t, ntk, n);
+    }
+    if (num_fanins == 1)
+    {
+        return place(lyt, t, ntk, n, node2pos.at(fc.fanin_nodes[0]));
+    }
+    if (num_fanins == 2)
+    {
+        return place(lyt, t, ntk, n, node2pos.at(fc.fanin_nodes[0]), node2pos.at(fc.fanin_nodes[1]), fc.constant_fanin);
+    }
+    if (num_fanins == 3)
+    {
+        return place(lyt, t, ntk, n, node2pos.at(fc.fanin_nodes[0]), node2pos.at(fc.fanin_nodes[1]),
+                     node2pos.at(fc.fanin_nodes[2]));
+    }
+
+    throw std::invalid_argument("Unsupported gate input count");
+}
+/**
+ * A container class to help identify layout locations of branching nodes like fanouts. When a node from a network is to
+ * placed in a layout, fetching the node's fanins and looking for their locations in the layout does not work properly
+ * when branching nodes like fanouts are involved that got extended by wire nodes. This container solves that issue.
+ *
+ * @tparam fanout_size Maximum fanout size possible in the layout and/or the network.
+ */
+template <uint16_t fanout_size = 2>
+struct branching_signal_container
+{
+    /**
+     * Branch type.
+     */
+    struct branching_signal
+    {
+        /**
+         * Destination network node.
+         */
+        const fiction::networks::named_technology_network::node ntk_node;
+        /**
+         * Output port at the end of the route.
+         */
+        layouts::layout_object_id lyt_signal;
+
+        /**
+         * Associates a network destination with a layout output port.
+         */
+        branching_signal(const fiction::networks::named_technology_network::node& n,
+                         const layouts::layout_object_id&                         s) :
+                ntk_node{n},
+                lyt_signal{s}
+        {}
+    };
+    /**
+     * Accesses the branching container to find the location of a given node `n`. Returns the signal to that location if
+     * it was already stored or the default signal, otherwise.
+     *
+     * @param n Node whose branching position is desired.
+     * @return Signal to `n`'s layout location or the default signal if it wasn't found.
+     */
+    [[nodiscard]] layouts::layout_object_id operator[](const fiction::networks::named_technology_network::node& n) const
+    {
+        if (const auto branch =
+                std::ranges::find_if(branches, [&n](const auto& b) { return b != nullptr && b->ntk_node == n; });
+            branch != branches.cend())
+        {
+            return (*branch)->lyt_signal;
+        }
+
+        return {};
+    }
+    /**
+     * Updates the given node's branch by another layout signal, thereby, creating a new branch or updating the position
+     * of an existing one, e.g., if further wire segments were moving the head of the branch.
+     *
+     * @param ntk_node Node whose branch is to be updated.
+     * @param lyt_signal New signal pointing to the end of the branch.
+     */
+    void update_branch(const fiction::networks::named_technology_network::node& ntk_node,
+                       const layouts::layout_object_id&                         lyt_signal)
+    {
+        for (auto i = 0u; i < branches.size(); ++i)
+        {
+            if (const auto b = branches[i]; b != nullptr)
+            {
+                if (b->ntk_node == ntk_node)
+                {
+                    b->lyt_signal = lyt_signal;
+
+                    return;
+                }
+            }
+            else
+            {
+                branches[i] = std::make_shared<branching_signal>(ntk_node, lyt_signal);
+
+                return;
+            }
+        }
+    }
+
+  private:
+    /**
+     * Storage for all branches.
+     */
+    std::array<std::shared_ptr<branching_signal>, fanout_size> branches{};
+};
+/**
+ * Place any gate from a network. This function automatically identifies the arity of the passed node and fetches its
+ * incoming signals from the given network and a provided branching_signal_container `mockturtle::node_map`. This
+ * function does not update the `mockturtle::node_map`.
+ *
+ * @tparam Geometry Coordinate geometry of the gate-level layout.
+ * @param lyt Gate-level layout in which to place any gate.
+ * @param t Tile in `lyt` to place the gate onto.
+ * @param ntk Network whose node is to be placed.
+ * @param n Node in `ntk` to place onto `t` in `lyt`.
+ * @param node2pos Mapping from network nodes to layout output ports via
+ * branches. The map is used to fetch location of the fanins. The `mockturtle::node_map` is not updated by this
+ * function.
+ * @return Output port of the newly placed gate in `lyt`.
+ * @throws std::out_of_range If a fanin node index is outside `node2pos`.
+ */
+template <typename Geometry, uint16_t fanout_size = 2>
+[[nodiscard]] typename fiction::layouts::gate_layout<Geometry>::object_id
+place(fiction::layouts::gate_layout<Geometry>& lyt, const fiction::layouts::layout_base::coordinate& t,
+      const fiction::networks::named_technology_network&       ntk,
+      const fiction::networks::named_technology_network::node& n,
+      const mockturtle::node_map<branching_signal_container<fanout_size>, fiction::networks::named_technology_network>&
+          node2pos)
+{
+    const auto fc = networks::fanins(ntk, n);
+
+    /** @brief Number of nonconstant inputs to dispatch. */
+    const auto num_fanins = fc.fanin_nodes.size();
+
+    if (num_fanins == 0)
+    {
+        return place(lyt, t, ntk, n);
+    }
+    if (num_fanins == 1)
+    {
+        return place(lyt, t, ntk, n, node2pos.at(fc.fanin_nodes[0])[n]);
+    }
+    if (num_fanins == 2)
+    {
+        return place(lyt, t, ntk, n, node2pos.at(fc.fanin_nodes[0])[n], node2pos.at(fc.fanin_nodes[1])[n],
+                     fc.constant_fanin);
+    }
+    if (num_fanins == 3)
+    {
+        return place(lyt, t, ntk, n, node2pos.at(fc.fanin_nodes[0])[n], node2pos.at(fc.fanin_nodes[1])[n],
+                     node2pos.at(fc.fanin_nodes[2])[n]);
+    }
+
+    throw std::invalid_argument("Unsupported gate input count");
+}
+
+}  // namespace fiction::physical_design

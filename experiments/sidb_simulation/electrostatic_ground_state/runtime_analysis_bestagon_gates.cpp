@@ -1,32 +1,54 @@
-//
-// Created by Jan Drewniok on 17.05.24.
-//
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
+
+/**
+ * @file
+ * @brief Runtime of the SiDB simulation engines on the Bestagon gates.
+ * @author Jan Drewniok (Drewniok)
+ * @author Marcel Walter (marcelwa)
+ */
 
 #include "fiction_experiments.hpp"
 
-#include <fiction/algorithms/iter/bdl_input_iterator.hpp>
-#include <fiction/algorithms/simulation/sidb/exhaustive_ground_state_simulation.hpp>
-#include <fiction/algorithms/simulation/sidb/quickexact.hpp>
-#include <fiction/algorithms/simulation/sidb/quicksim.hpp>
-#include <fiction/algorithms/simulation/sidb/sidb_simulation_parameters.hpp>
-#include <fiction/algorithms/simulation/sidb/time_to_solution.hpp>
-#include <fiction/io/read_sqd_layout.hpp>
-#include <fiction/layouts/coordinates.hpp>
-#include <fiction/types.hpp>
-#include <fiction/utils/truth_table_utils.hpp>
+#include <fiction/synthesis/truth_tables.hpp>
+#include <fiction/technology/sidb/io/read_sqd_layout.hpp>
+#include <fiction/technology/sidb/model/simulation_parameters.hpp>
+#include <fiction/technology/sidb/simulation/analysis/time_to_solution.hpp>
+#include <fiction/technology/sidb/simulation/engines/exhaustive_ground_state_simulation.hpp>
+#include <fiction/technology/sidb/simulation/engines/quickexact.hpp>
+#include <fiction/technology/sidb/simulation/engines/quicksim.hpp>
+#include <fiction/technology/sidb/simulation/logic/bdl_input_iterator.hpp>
 
 #include <fmt/format.h>
+#include <kitty/dynamic_truth_table.hpp>
 #include <mockturtle/utils/stopwatch.hpp>
 
 #include <array>
+#include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <string>
 #include <utility>
 #include <vector>
 
 using namespace fiction;
+using namespace fiction::sidb::io;
+using namespace fiction::sidb::model;
+using namespace fiction::sidb::simulation::analysis;
+using namespace fiction::sidb::simulation::engines;
+using namespace fiction::sidb::simulation::logic;
+using namespace fiction::synthesis;
 
-int main()  // NOLINT
+/** @brief Runs the experiment. @return EXIT_SUCCESS on success, EXIT_FAILURE on error. */
+int main()
+try
 {
     experiments::experiment<std::string, std::size_t, double, double, double, double, double> simulation_exp{
         "Benchmark",
@@ -40,24 +62,24 @@ int main()  // NOLINT
 
     static const std::string folder = fmt::format("{}sidb_gate_libraries/bestagon_gates/", EXPERIMENTS_PATH);
 
-    static const std::array<std::pair<std::string, std::vector<tt>>, 12> gates = {
+    static const std::array<std::pair<std::string, std::vector<kitty::dynamic_truth_table>>, 12> gates = {
         std::make_pair("hourglass", create_crossing_wire_tt()),
         std::make_pair("cx", create_crossing_wire_tt()),
         std::make_pair("ha", create_half_adder_tt()),
-        std::make_pair("and", std::vector<tt>{create_and_tt()}),
-        std::make_pair("xor", std::vector<tt>{create_xor_tt()}),
-        std::make_pair("or", std::vector<tt>{create_or_tt()}),
-        std::make_pair("xnor", std::vector<tt>{create_xnor_tt()}),
-        std::make_pair("fo2", std::vector<tt>{create_fan_out_tt()}),
-        std::make_pair("nor", std::vector<tt>{create_nor_tt()}),
-        std::make_pair("nand", std::vector<tt>{create_nand_tt()}),
-        std::make_pair("inv", std::vector<tt>{create_not_tt()}),
-        std::make_pair("wire", std::vector<tt>{create_id_tt()})};
+        std::make_pair("and", std::vector<kitty::dynamic_truth_table>{create_and_tt()}),
+        std::make_pair("xor", std::vector<kitty::dynamic_truth_table>{create_xor_tt()}),
+        std::make_pair("or", std::vector<kitty::dynamic_truth_table>{create_or_tt()}),
+        std::make_pair("xnor", std::vector<kitty::dynamic_truth_table>{create_xnor_tt()}),
+        std::make_pair("fo2", std::vector<kitty::dynamic_truth_table>{create_fan_out_tt()}),
+        std::make_pair("nor", std::vector<kitty::dynamic_truth_table>{create_nor_tt()}),
+        std::make_pair("nand", std::vector<kitty::dynamic_truth_table>{create_nand_tt()}),
+        std::make_pair("inv", std::vector<kitty::dynamic_truth_table>{create_not_tt()}),
+        std::make_pair("wire", std::vector<kitty::dynamic_truth_table>{create_id_tt()})};
 
-    const sidb_simulation_parameters        sim_params{2, -0.32};
-    const quicksim_params                   qs_params{sim_params};
-    const quickexact_params<siqad::coord_t> qe_params{sim_params};
-    const time_to_solution_params           tts_params{};
+    const simulation_parameters   sim_params{2, -0.32};
+    const quicksim_params         qs_params{.sim_params = sim_params};
+    const quickexact_params       qe_params{.sim_params = sim_params};
+    const time_to_solution_params tts_params{};
 
     double      total_runtime_exhaustive      = 0.0;
     double      total_runtime_quickexact      = 0.0;
@@ -68,7 +90,7 @@ int main()  // NOLINT
 
     for (const auto& [gate, truth_table] : gates)
     {
-        const auto layout = read_sqd_layout<sidb_100_cell_clk_lyt_siqad>(fmt::format("{}{}.sqd", folder, gate));
+        const auto layout = read_sqd_layout(fmt::format("{}{}.sqd", folder, gate));
 
         double      runtime_exhaustive      = 0;
         double      runtime_quickexact      = 0;
@@ -92,7 +114,7 @@ int main()  // NOLINT
         quicksim_single_runtime += stats.mean_single_runtime;
 
         // simulate layout with all input patterns
-        auto       bii                = bdl_input_iterator<sidb_100_cell_clk_lyt_siqad>{layout};
+        auto       bii                = bdl_input_iterator{layout};
         const auto num_input_patterns = truth_table.front().num_bits();
 
         for (auto i = 0u; i < num_input_patterns; ++i, ++bii)
@@ -131,4 +153,11 @@ int main()  // NOLINT
     simulation_exp.table();
 
     return EXIT_SUCCESS;
+}
+catch (const std::exception& exception)
+{
+    static_cast<void>(std::fputs("[e] Experiment failed: ", stderr));
+    static_cast<void>(std::fputs(exception.what(), stderr));
+    static_cast<void>(std::fputc('\n', stderr));
+    return EXIT_FAILURE;
 }

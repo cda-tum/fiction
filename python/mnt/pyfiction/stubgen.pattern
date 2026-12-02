@@ -1,0 +1,16 @@
+^mnt\.pyfiction\.utils\.__compiled_date__$:
+    __compiled_date__: str
+
+^mnt\.pyfiction\.sidb\.generators\.design_sidb_gates_mode\.EXHAUSTIVE$:
+    EXHAUSTIVE = AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER
+
+^mnt\.pyfiction\.utils\.__compiled_time__$:
+    __compiled_time__: str
+
+^mnt\.pyfiction\.utils\.__suffix__$:
+    __version__: str
+
+^mnt\.pyfiction\.synthesis\.technology_mapping_stats\.mapper_stats$:
+    @property
+    def mapper_stats(self) -> mnt.pyfiction.synthesis.mapper_stats:
+        """Statistics for mockturtle's mapper."""

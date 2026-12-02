@@ -1,0 +1,118 @@
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
+
+/**
+ * @file
+ * @brief Minimum potential that induces a charge transition in an SiDB layout.
+ * @author Jan Drewniok (Drewniok)
+ * @author Marcel Walter (marcelwa)
+ * @author Simon Hofmann (simon1hofmann)
+ */
+
+#pragma once
+
+#include "fiction/technology/sidb/layout.hpp"
+#include "fiction/technology/sidb/simulation/analysis/physical_population_stability.hpp"
+#include "fiction/technology/sidb/simulation/logic/bdl_input_iterator.hpp"
+#include "fiction/utils/execution_timeout.hpp"
+
+#include <kitty/dynamic_truth_table.hpp>
+
+#include <algorithm>
+#include <cassert>
+#include <limits>
+#include <optional>
+#include <vector>
+
+namespace fiction::sidb::simulation::analysis
+{
+
+/**
+ * This struct stores the parameters required to simulate the band bending resilience of an SiDB layout
+ */
+struct band_bending_resilience_params
+{
+    /**
+     * Population stability parameters. Their timeout bounds the entire resilience calculation across all input
+     * patterns.
+     */
+    physical_population_stability_params assess_population_stability_params{};
+    /**
+     * Parameters for the input BDL iterator.
+     */
+    sidb::simulation::logic::bdl_input_iterator_params bdl_iterator_params{};
+};
+/**
+ * Calculates the band bending resilience of an SiDB gate: the minimum potential change (unit: V) that any charge
+ * transition requires in the ground state of any input pattern. A larger value means the gate tolerates more band
+ * bending before its ground state changes.
+ *
+ * @param lyt The gate layout.
+ * @param spec The Boolean function(s) the gate implements; determines the number of input patterns.
+ * @param params Parameters.
+ * @param transition_type The transition to consider; all transitions if omitted.
+ * @return The minimum potential difference over all input patterns, or infinity if the input wires cannot represent
+ * the specification or no charge transition exists.
+ */
+[[nodiscard]] inline double band_bending_resilience(const layout&                                  lyt,
+                                                    const std::vector<kitty::dynamic_truth_table>& spec,
+                                                    const band_bending_resilience_params&          params = {},
+                                                    const std::optional<transition_type> transition_type = std::nullopt)
+{
+    auto population_params     = params.assess_population_stability_params;
+    population_params.deadline = utils::make_deadline(population_params.timeout, population_params.deadline);
+    utils::check_deadline(population_params.deadline);
+    assert(lyt.num_pis() > 0 && "skeleton needs input dots");
+    assert(lyt.num_pos() > 0 && "skeleton needs output dots");
+    assert(!spec.empty());
+    // all elements in tts must have the same number of variables
+    assert(std::ranges::adjacent_find(spec, [](const auto& a, const auto& b)
+                                      { return a.num_vars() != b.num_vars(); }) == spec.cend());
+
+    logic::bdl_input_iterator bii{lyt, params.bdl_iterator_params};
+
+    if (!bii.is_valid() || bii.num_input_pairs() != spec.front().num_vars())
+    {
+        return std::numeric_limits<double>::infinity();
+    }
+
+    double minimal_pop_stability_for_all_inputs = std::numeric_limits<double>::infinity();
+
+    for (auto i = 0u; i < spec.front().num_bits(); ++i, ++bii)
+    {
+        const auto pop_stability = physical_population_stability(*bii, population_params);
+
+        if (pop_stability.empty())
+        {
+            continue;
+        }
+
+        const auto& ground_state_stability = pop_stability.front();
+
+        if (transition_type.has_value())
+        {
+            minimal_pop_stability_for_all_inputs =
+                std::min(minimal_pop_stability_for_all_inputs,
+                         ground_state_stability.transition_potentials.at(*transition_type).second);
+        }
+        else
+        {
+            for (const auto& transition : ground_state_stability.transition_potentials)
+            {
+                minimal_pop_stability_for_all_inputs =
+                    std::min(minimal_pop_stability_for_all_inputs, transition.second.second);
+            }
+        }
+    }
+
+    return minimal_pop_stability_for_all_inputs;
+}
+
+}  // namespace fiction::sidb::simulation::analysis

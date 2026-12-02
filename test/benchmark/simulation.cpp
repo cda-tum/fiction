@@ -1,99 +1,136 @@
-//
-// Created by Jan Drewniok on 22.11.23.
-//
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
+
+/**
+ * @file
+ * @brief Catch2 benchmarks comparing the SiDB simulation engines on a Bestagon gate.
+ * @author Jan Drewniok (Drewniok)
+ * @author Willem Lambooy (wlambooy)
+ * @author Marcel Walter (marcelwa)
+ */
 
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include <fiction/algorithms/physical_design/apply_gate_library.hpp>
-#include <fiction/algorithms/simulation/sidb/clustercomplete.hpp>
-#include <fiction/algorithms/simulation/sidb/quickexact.hpp>
-#include <fiction/algorithms/simulation/sidb/quicksim.hpp>
-#include <fiction/layouts/gate_level_layout.hpp>
-#include <fiction/technology/cell_technologies.hpp>
-#include <fiction/technology/sidb_bestagon_library.hpp>
-#include <fiction/traits.hpp>
-#include <fiction/types.hpp>
+#include <fiction/layouts/arrangement.hpp>
+#include <fiction/layouts/gate_layout.hpp>
+#include <fiction/physical_design/apply_gate_library.hpp>
+#include <fiction/technology/sidb/bestagon_library.hpp>
+#include <fiction/technology/sidb/layout.hpp>
+#include <fiction/technology/sidb/simulation/engines/clustercomplete.hpp>
+#include <fiction/technology/sidb/simulation/engines/quickexact.hpp>
+#include <fiction/technology/sidb/simulation/engines/quicksim.hpp>
 
 #include <cstdint>
 
 using namespace fiction;
+using namespace fiction::layouts;
+using namespace fiction::physical_design;
+using namespace fiction::sidb;
+using namespace fiction::sidb::model;
+using namespace fiction::sidb::simulation::engines;
 
-using lattice       = sidb_100_cell_clk_lyt;
-using lattice_siqad = sidb_100_cell_clk_lyt_siqad;
+namespace
+{
+
+/**
+ * @brief Construct the Bestagon crossing shared by the simulator benchmarks.
+ * @return The crossing layout.
+ */
+[[nodiscard]] layout bestagon_crossing()
+{
+    layout lyt{};
+
+    lyt.assign_sidb({36, 1, 0}, dot_tag::INPUT);
+    lyt.assign_sidb({2, 1, 0}, dot_tag::INPUT);
+
+    lyt.assign_sidb({0, 0, 0}, dot_tag::INPUT);
+    lyt.assign_sidb({38, 0, 0}, dot_tag::INPUT);
+
+    lyt.assign_sidb({6, 2, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({20, 12, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({8, 3, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({14, 5, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({14, 11, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({12, 4, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({14, 15, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({26, 4, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({14, 9, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({24, 15, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({12, 16, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({18, 9, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({26, 16, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({24, 13, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({24, 5, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({30, 3, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({16, 13, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({32, 2, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({20, 8, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({30, 17, 0}, dot_tag::OUTPUT);
+    lyt.assign_sidb({6, 18, 0}, dot_tag::OUTPUT);
+
+    lyt.assign_sidb({32, 18, 0}, dot_tag::OUTPUT);
+    lyt.assign_sidb({8, 17, 0}, dot_tag::OUTPUT);
+
+    lyt.assign_sidb({2, 19, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({36, 19, 0}, dot_tag::NORMAL);
+
+    return lyt;
+}
+
+}  // namespace
 
 TEST_CASE("Benchmark simulators", "[benchmark]")
 {
-    // crossing bestagon gate
-    lattice_siqad lyt{};
-
-    lyt.assign_cell_type({36, 1, 0}, sidb_technology::cell_type::INPUT);
-    lyt.assign_cell_type({2, 1, 0}, sidb_technology::cell_type::INPUT);
-
-    lyt.assign_cell_type({0, 0, 0}, sidb_technology::cell_type::INPUT);
-    lyt.assign_cell_type({38, 0, 0}, sidb_technology::cell_type::INPUT);
-
-    lyt.assign_cell_type({6, 2, 0}, sidb_technology::cell_type::NORMAL);
-    lyt.assign_cell_type({20, 12, 0}, sidb_technology::cell_type::NORMAL);
-    lyt.assign_cell_type({8, 3, 0}, sidb_technology::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 5, 0}, sidb_technology::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 11, 1}, sidb_technology::cell_type::NORMAL);
-
-    lyt.assign_cell_type({12, 4, 0}, sidb_technology::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 15, 0}, sidb_technology::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 4, 0}, sidb_technology::cell_type::NORMAL);
-
-    lyt.assign_cell_type({14, 9, 0}, sidb_technology::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 15, 0}, sidb_technology::cell_type::NORMAL);
-    lyt.assign_cell_type({12, 16, 0}, sidb_technology::cell_type::NORMAL);
-
-    lyt.assign_cell_type({18, 9, 0}, sidb_technology::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 16, 0}, sidb_technology::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 13, 1}, sidb_technology::cell_type::NORMAL);
-
-    lyt.assign_cell_type({24, 5, 0}, sidb_technology::cell_type::NORMAL);
-    lyt.assign_cell_type({30, 3, 0}, sidb_technology::cell_type::NORMAL);
-    lyt.assign_cell_type({16, 13, 1}, sidb_technology::cell_type::NORMAL);
-
-    lyt.assign_cell_type({32, 2, 0}, sidb_technology::cell_type::NORMAL);
-    lyt.assign_cell_type({20, 8, 0}, sidb_technology::cell_type::NORMAL);
-
-    lyt.assign_cell_type({30, 17, 0}, sidb_technology::cell_type::OUTPUT);
-    lyt.assign_cell_type({6, 18, 0}, sidb_technology::cell_type::OUTPUT);
-
-    lyt.assign_cell_type({32, 18, 0}, sidb_technology::cell_type::OUTPUT);
-    lyt.assign_cell_type({8, 17, 0}, sidb_technology::cell_type::OUTPUT);
-
-    lyt.assign_cell_type({2, 19, 0}, sidb_technology::cell_type::NORMAL);
-    lyt.assign_cell_type({36, 19, 0}, sidb_technology::cell_type::NORMAL);
+    const auto lyt = bestagon_crossing();
 
     BENCHMARK("QuickExact")
     {
-        const quickexact_params<cell<lattice_siqad>> sim_params{sidb_simulation_parameters{2, -0.32}};
-        return quickexact<lattice_siqad>(lyt, sim_params);
+        const quickexact_params sim_params{.sim_params = simulation_parameters{2, -0.32}};
+        return quickexact(lyt, sim_params);
     };
 
     BENCHMARK("QuickSim")
     {
-        const quicksim_params quicksim_params{sidb_simulation_parameters{2, -0.32}};
-        return quicksim<lattice_siqad>(lyt, quicksim_params);
+        const quicksim_params qs_params{.sim_params = simulation_parameters{2, -0.32}};
+        return quicksim(lyt, qs_params);
     };
+}
 
 #if (FICTION_ALGLIB_ENABLED)
+TEST_CASE("Benchmark ClusterComplete on a Bestagon crossing", "[benchmark][clustercomplete]")
+{
+    const auto lyt = bestagon_crossing();
+
     BENCHMARK("ClusterComplete (multi-threaded)")
     {
-        const clustercomplete_params<cell<lattice_siqad>> sim_params{sidb_simulation_parameters{3, -0.32}};
-        return clustercomplete<lattice_siqad>(lyt, sim_params);
+        const clustercomplete_params sim_params{.sim_params = simulation_parameters{3, -0.32}};
+        return clustercomplete(lyt, sim_params);
     };
 
     BENCHMARK("ClusterComplete (single-threaded)")
     {
-        const clustercomplete_params<cell<lattice_siqad>> sim_params{
-            sidb_simulation_parameters{3, -0.32}, {}, {}, 6, 6, 1};
-        return clustercomplete<lattice_siqad>(lyt, sim_params);
+        const clustercomplete_params sim_params{.sim_params = simulation_parameters{3, -0.32},
+                                                .validity_witness_partitioning_max_cluster_size_gss = 6,
+                                                .num_overlapping_witnesses_limit_gss                = 6,
+                                                .available_threads                                  = 1};
+        return clustercomplete(lyt, sim_params);
     };
-#endif  // FICTION_ALGLIB_ENABLED
 }
+#endif  // FICTION_ALGLIB_ENABLED
 //      Mac M1, Sequoia 15.2, Apple clang version 14.0.3 (16.12.24)
 //
 //      Before PR #679:
@@ -267,14 +304,16 @@ TEST_CASE("Benchmark simulators", "[benchmark]")
 //                                           56.9453 us       49.6048 us      67.6442 us
 
 #if (FICTION_ALGLIB_ENABLED)
-TEST_CASE("Benchmark ClusterComplete", "[benchmark]")
+TEST_CASE("Benchmark ClusterComplete", "[benchmark][clustercomplete]")
 {
-    // number of non-terminating segments of a diagonal wire
+    /** @brief Create a diagonal wire with the given number of non-terminating segments. */
     const auto create_diagonal_wire_with_n_non_terminating_segments = [](const uint64_t n)
     {
-        hex_odd_row_gate_clk_lyt lyt{{(n + 1) / 2, n + 1}};
+        /** @brief Frame containing every wire segment and terminal. */
+        hexagonal_gate_layout lyt{arrangement::ODD_ROW, {((n + 1) / 2) + 1, n + 2}};
 
-        uint64_t signal = lyt.create_pi("a", {0, 0});
+        /** @brief Output port of the most recent wire segment. */
+        auto signal = lyt.create_pi("a", {0, 0});
 
         for (uint64_t i = 1; i < n + 1; i++)
         {
@@ -283,25 +322,31 @@ TEST_CASE("Benchmark ClusterComplete", "[benchmark]")
 
         lyt.create_po(signal, "o", {(n + 1) / 2, n + 1});
 
+        CHECK(lyt.num_wires() == n);
+        lyt.foreach_object([&lyt](const auto id) { CHECK(lyt.is_within_bounds(lyt.get_tile(id))); });
+
         return lyt;
     };
 
-    const lattice cl_4_seg{apply_gate_library<sidb_100_cell_clk_lyt, sidb_bestagon_library, hex_odd_row_gate_clk_lyt>(
-        create_diagonal_wire_with_n_non_terminating_segments(2))};
+    const auto cl_4_seg =
+        (apply_gate_library<bestagon_library>(create_diagonal_wire_with_n_non_terminating_segments(2)));
 
     BENCHMARK("4 Segment Diagonal Bestagon Wire (multi-threaded)")
     {
-        const clustercomplete_params<> sim_params{sidb_simulation_parameters{3, -0.32}};
-        return clustercomplete<lattice>(cl_4_seg, sim_params);
+        const clustercomplete_params sim_params{.sim_params = simulation_parameters{3, -0.32}};
+        return clustercomplete(cl_4_seg, sim_params);
     };
 
-    const lattice cl_3_seg{apply_gate_library<sidb_100_cell_clk_lyt, sidb_bestagon_library, hex_odd_row_gate_clk_lyt>(
-        create_diagonal_wire_with_n_non_terminating_segments(1))};
+    const auto cl_3_seg =
+        (apply_gate_library<bestagon_library>(create_diagonal_wire_with_n_non_terminating_segments(1)));
 
     BENCHMARK("3 Segment Diagonal Bestagon Wire (single-threaded)")
     {
-        const clustercomplete_params<> sim_params{sidb_simulation_parameters{3, -0.32}, {}, {}, 6, 6, 1};
-        return clustercomplete<lattice>(cl_3_seg, sim_params);
+        const clustercomplete_params sim_params{.sim_params = simulation_parameters{3, -0.32},
+                                                .validity_witness_partitioning_max_cluster_size_gss = 6,
+                                                .num_overlapping_witnesses_limit_gss                = 6,
+                                                .available_threads                                  = 1};
+        return clustercomplete(cl_3_seg, sim_params);
     };
 }
 #endif  // FICTION_ALGLIB_ENABLED

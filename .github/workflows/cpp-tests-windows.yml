@@ -1,0 +1,113 @@
+name: 🪟 • C++ Tests
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: The runner to execute on
+        required: true
+        type: string
+      toolset:
+        description: The toolchain label for MSVC or ClangCL
+        required: true
+        type: string
+
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.head_ref || github.run_id }}-cpp-tests-${{
+    inputs.runs-on }}-${{ inputs.toolset }}
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: pwsh # use pwsh as directory handling does not seem to work with bash
+
+env:
+  Z3_VERSION: 5.1.0
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
+  CTEST_PARALLEL_LEVEL: 4
+  COMPILER: cl
+  # ccache refuses to cache a compilation that uses a precompiled header unless told that
+  # the PCH's macro definitions and __DATE__/__TIME__ expansions can be ignored. On Unix
+  # cmake/Cache.cmake wraps the launcher with this; on Windows it cannot, so it is set here
+  # instead — otherwise turning PCH on for the CI presets turns caching off.
+  CCACHE_SLOPPINESS: pch_defines,time_macros
+
+jobs:
+  build_and_test:
+    name: 🪟 ${{ inputs.runs-on }} ${{ inputs.toolset }}
+    runs-on: ${{ inputs.runs-on }}
+    permissions:
+      contents: read # required to check out the repository
+
+    steps:
+      - name: Clone Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.x"
+
+      - name: Set up MSVC development environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+
+      - name: Select Visual Studio ClangCL
+        if: inputs.toolset == 'ClangCL'
+        run: |
+          # Use the Clang that ships with the selected MSVC standard library.
+          $clangCl = Join-Path $env:VCINSTALLDIR 'Tools\Llvm\x64\bin\clang-cl.exe'
+          & $clangCl --version
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "COMPILER=$clangCl"
+
+      - name: Setup ccache
+        uses: hendrikmuhs/ccache-action@5ebbd400eff9e74630f759d94ddd7b6c26299639 # v1.2
+        with:
+          key: "${{ inputs.runs-on }}-${{ inputs.toolset }}"
+          variant: ccache
+          # Only `main` writes; pull requests restore its cache. Caches are
+          # branch-scoped and the repository shares a 10 GB budget.
+          save: ${{ github.ref == 'refs/heads/main' }}
+          max-size: 800M
+
+      - name: Setup Z3 Solver
+        id: z3
+        uses: cda-tum/setup-z3@0401375ea1e34d77ef35bbeb634f6203f3bcde60 # v1.7.3
+        with:
+          version: ${{ env.Z3_VERSION }}
+
+      # Build and test pipeline for Debug mode.
+      # jemalloc is absent throughout: it cannot be downloaded and linked automatically on
+      # Windows, which is why the Linux and macOS Release builds layer it on and this one does not
+
+      - name: Configure CMake (Debug)
+        run: >
+          cmake -S . --preset ci-debug
+          -DCMAKE_CXX_COMPILER="$env:COMPILER"
+          -DCMAKE_C_COMPILER="$env:COMPILER"
+
+      - name: Build (Debug)
+        run: cmake --build --preset ci-debug
+
+      - name: Test (Debug)
+        run: ctest --preset ci-debug --output-on-failure --repeat until-pass:3
+
+      # MSVC regenerates the PCH on each runner, invalidating cached Release test objects.
+      - name: Configure CMake (Release)
+        run: >
+          cmake -S . --preset ci-release
+          -DCMAKE_CXX_COMPILER="$env:COMPILER"
+          -DCMAKE_C_COMPILER="$env:COMPILER"
+          $(if ($env:COMPILER -eq 'cl') { '-DFICTION_ENABLE_PCH=OFF' })
+
+      - name: Build (Release)
+        run: cmake --build --preset ci-release
+
+      - name: Test (Release)
+        run: ctest --preset ci-release --output-on-failure --repeat until-pass:3

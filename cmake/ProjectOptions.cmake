@@ -28,11 +28,12 @@ macro(fiction_setup_options)
   option(FICTION_ENABLE_SANITIZER_UNDEFINED "Enable undefined sanitizer" OFF)
   option(FICTION_ENABLE_SANITIZER_THREAD "Enable thread sanitizer" OFF)
   option(FICTION_ENABLE_SANITIZER_MEMORY "Enable memory sanitizer" OFF)
-  option(FICTION_ENABLE_UNITY_BUILD "Enable unity builds" OFF)
   option(FICTION_ENABLE_PCH "Enable precompiled headers" OFF)
   option(FICTION_ENABLE_CACHE "Enable ccache" ON)
   option(FICTION_LIGHTWEIGHT_DEBUG_BUILDS
          "Reduce memory consumption of Debug builds" OFF)
+  option(FICTION_ENABLE_TIME_TRACE
+         "Emit Clang -ftime-trace compilation profiles" OFF)
 
   if(NOT PROJECT_IS_TOP_LEVEL)
     mark_as_advanced(
@@ -43,11 +44,11 @@ macro(fiction_setup_options)
       FICTION_ENABLE_SANITIZER_UNDEFINED
       FICTION_ENABLE_SANITIZER_THREAD
       FICTION_ENABLE_SANITIZER_MEMORY
-      FICTION_ENABLE_UNITY_BUILD
       FICTION_ENABLE_COVERAGE
       FICTION_ENABLE_PCH
       FICTION_ENABLE_CACHE
-      FICTION_LIGHTWEIGHT_DEBUG_BUILDS)
+      FICTION_LIGHTWEIGHT_DEBUG_BUILDS
+      FICTION_ENABLE_TIME_TRACE)
   endif()
 
 endmacro()
@@ -70,8 +71,8 @@ macro(fiction_local_options)
   add_library(fiction_options INTERFACE)
 
   include(cmake/CompilerWarnings.cmake)
-  fiction_set_project_warnings(fiction_warnings ${FICTION_WARNINGS_AS_ERRORS}
-                               "" "" "")
+  fiction_set_project_warnings(fiction_warnings ${FICTION_WARNINGS_AS_ERRORS} ""
+                               "" "")
 
   target_compile_options(
     fiction_options
@@ -86,9 +87,6 @@ macro(fiction_local_options)
     fiction_options ${FICTION_ENABLE_SANITIZER_ADDRESS}
     ${FICTION_ENABLE_SANITIZER_LEAK} ${FICTION_ENABLE_SANITIZER_UNDEFINED}
     ${FICTION_ENABLE_SANITIZER_THREAD} ${FICTION_ENABLE_SANITIZER_MEMORY})
-
-  set_target_properties(fiction_options
-                        PROPERTIES UNITY_BUILD ${FICTION_ENABLE_UNITY_BUILD})
 
   if(FICTION_ENABLE_CACHE)
     include(cmake/Cache.cmake)
@@ -108,13 +106,32 @@ macro(fiction_local_options)
     endif()
   endif()
 
+  # Emit one JSON profile next to every object file, recording where the
+  # compiler spent its time. Aggregate them with ClangBuildAnalyzer; see
+  # docs/getting_started.md.
+  if(FICTION_ENABLE_TIME_TRACE)
+    if(CMAKE_CXX_COMPILER_ID MATCHES ".*Clang")
+      target_compile_options(fiction_options INTERFACE -ftime-trace)
+    else()
+      message(
+        WARNING
+          "-ftime-trace is a Clang feature; FICTION_ENABLE_TIME_TRACE has no effect for ${CMAKE_CXX_COMPILER_ID}."
+      )
+    endif()
+  endif()
+
   # This applies a memory optimization for Debug builds which may be used to
   # conform to memory limitations
   if(FICTION_LIGHTWEIGHT_DEBUG_BUILDS)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+      # /Z7 also makes Debug compilations cacheable; ccache refuses /Zi. The
+      # format has to be set, not just the flag, or CMake appends /Zi after it.
+      set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "Embedded")
+      string(REGEX REPLACE "/Zi" "" CMAKE_CXX_FLAGS_DEBUG
+             "${CMAKE_CXX_FLAGS_DEBUG}")
       set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} /Z7 /Ob0")
-    elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID
-                                                   MATCHES ".*Clang")
+    elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
+           OR CMAKE_CXX_COMPILER_ID MATCHES ".*Clang")
       set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g1 -fno-inline")
     else()
       message(

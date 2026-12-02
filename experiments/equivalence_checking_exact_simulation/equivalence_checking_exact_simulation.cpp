@@ -1,23 +1,37 @@
-//
-// Created by Jan Drewniok on 03.03.24.
-//
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
 
-#include <fiction/algorithms/simulation/sidb/clustercomplete.hpp>
-#include <fiction/algorithms/simulation/sidb/equivalence_check_for_simulation_results.hpp>
-#include <fiction/algorithms/simulation/sidb/exhaustive_ground_state_simulation.hpp>
-#include <fiction/algorithms/simulation/sidb/quickexact.hpp>
-#include <fiction/algorithms/simulation/sidb/sidb_simulation_parameters.hpp>
-#include <fiction/layouts/coordinates.hpp>
-#include <fiction/technology/cell_technologies.hpp>
-#include <fiction/traits.hpp>
-#include <fiction/types.hpp>
-#include <fiction/utils/layout_utils.hpp>
-#include <fiction/utils/math_utils.hpp>
+/**
+ * @file
+ * @brief Cross-checks the exact SiDB simulation engines against each other.
+ * @author Jan Drewniok (Drewniok)
+ * @author Marcel Walter (marcelwa)
+ * @author Willem Lambooy (wlambooy)
+ */
+
+#include <fiction/technology/sidb/lattice.hpp>
+#include <fiction/technology/sidb/layout.hpp>
+#include <fiction/technology/sidb/model/simulation_parameters.hpp>
+#include <fiction/technology/sidb/simulation/check_simulation_results_for_equivalence.hpp>
+#include <fiction/technology/sidb/simulation/engines/clustercomplete.hpp>
+#include <fiction/technology/sidb/simulation/engines/exhaustive_ground_state_simulation.hpp>
+#include <fiction/technology/sidb/simulation/engines/quickexact.hpp>
+#include <fiction/utils/math/combination_utils.hpp>
 
 #include <fmt/format.h>
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
 #include <iostream>
 #include <iterator>
 #include <mutex>
@@ -26,19 +40,26 @@
 #include <vector>
 
 using namespace fiction;
+using namespace fiction::sidb;
+using namespace fiction::sidb::model;
+using namespace fiction::sidb::simulation;
+using namespace fiction::sidb::simulation::engines;
+using namespace fiction::utils::math;
 
 // This script verifies the equivalence between ExGS and QuickExact. It generates all layouts consisting of
 // 4 SiDBs within an 11x11 spanned area. The simulation is then executed using both simulators, and the results
 // are compared.
 
-int main()  // NOLINT
+/** @brief Runs the experiment. @return EXIT_SUCCESS on success, EXIT_FAILURE on error. */
+int main()
+try
 {
-    const auto all_cells_in_region = all_coordinates_in_spanned_area<offset::ucoord_t>({0, 0}, {10, 10});
+    const auto all_sites_in_region = sites_in_area(site_at_row(0, 0), site_at_row(10, 10));
 
     const auto all_distributions =
-        determine_all_combinations_of_distributing_k_entities_on_n_positions(4, all_cells_in_region.size());
+        determine_all_combinations_of_distributing_k_entities_on_n_positions(4, all_sites_in_region.size());
 
-    const auto params = sidb_simulation_parameters{3, -0.32};
+    const auto params = simulation_parameters{3, -0.32};
 
     uint64_t quickexact_non_equivalence_counter      = 0;
     uint64_t clustercomplete_non_equivalence_counter = 0;
@@ -74,31 +95,30 @@ int main()  // NOLINT
             {
                 for (uint64_t ix = start; ix <= end; ++ix)
                 {
-                    sidb_100_cell_clk_lyt lyt{};
+                    layout lyt{};
 
                     for (const auto idx : *std::next(all_distributions.cbegin(), static_cast<int64_t>(ix)))
                     {
-                        lyt.assign_cell_type(all_cells_in_region[idx], sidb_technology::cell_type::NORMAL);
+                        lyt.assign_sidb(all_sites_in_region[idx], dot_tag::NORMAL);
                     }
 
                     auto result_exgs       = exhaustive_ground_state_simulation(lyt, params);
-                    auto result_quickexact = quickexact(lyt, quickexact_params<cell<sidb_100_cell_clk_lyt>>{params});
+                    auto result_quickexact = quickexact(lyt, quickexact_params{.sim_params = params});
 
                     if (!check_simulation_results_for_equivalence(result_exgs, result_quickexact))
                     {
-                        const std::lock_guard lock{mutex_qe};
+                        const std::scoped_lock lock{mutex_qe};
                         quickexact_non_equivalence_counter++;
                     }
 
 #if (FICTION_ALGLIB_ENABLED)
-                    clustercomplete_params<cell<sidb_100_cell_clk_lyt>> cc_params{params};
-                    cc_params.available_threads = 1;
+                    const clustercomplete_params cc_params{.sim_params = params, .available_threads = 1};
 
                     auto result_clustercomplete = clustercomplete(lyt, cc_params);
 
                     if (!check_simulation_results_for_equivalence(result_exgs, result_clustercomplete))
                     {
-                        const std::lock_guard lock{mutex_cc};
+                        const std::scoped_lock lock{mutex_cc};
                         clustercomplete_non_equivalence_counter++;
                     }
 #endif  // FICTION_ALGLIB_ENABLED
@@ -119,4 +139,11 @@ int main()  // NOLINT
                              quickexact_non_equivalence_counter, clustercomplete_non_equivalence_counter);
 
     return EXIT_SUCCESS;
+}
+catch (const std::exception& exception)
+{
+    static_cast<void>(std::fputs("[e] Experiment failed: ", stderr));
+    static_cast<void>(std::fputs(exception.what(), stderr));
+    static_cast<void>(std::fputc('\n', stderr));
+    return EXIT_FAILURE;
 }

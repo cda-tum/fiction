@@ -1,32 +1,53 @@
-//
-// Created by marcel on 22.07.24.
-//
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
 
-#include "fiction_experiments.hpp"  // experiment class
+/**
+ * @file
+ * @brief Three-dimensional operational domains of the SiQAD gates.
+ * @author Marcel Walter (marcelwa)
+ * @author Jan Drewniok (Drewniok)
+ */
 
-#include <fiction/algorithms/simulation/sidb/operational_domain.hpp>      // operational domain computation algorithms
-#include <fiction/algorithms/simulation/sidb/sidb_simulation_engine.hpp>  // SiDB simulation engines
-#include <fiction/algorithms/simulation/sidb/sidb_simulation_parameters.hpp>  // SiDB simulation parameters
-#include <fiction/io/read_sqd_layout.hpp>                                     // reader for SiDB layouts
-#include <fiction/io/write_operational_domain.hpp>                            // writer for operational domains
-#include <fiction/types.hpp>                    // pre-defined types suitable for the FCN domain
-#include <fiction/utils/truth_table_utils.hpp>  // truth tables helper functions
+#include <fiction/synthesis/truth_tables.hpp>                                  // truth tables helper functions
+#include <fiction/technology/sidb/io/read_sqd_layout.hpp>                      // reader for SiDB layouts
+#include <fiction/technology/sidb/model/simulation_parameters.hpp>             // SiDB simulation parameters
+#include <fiction/technology/sidb/simulation/engine.hpp>                       // SiDB simulation engines
+#include <fiction/technology/sidb/simulation/io/write_operational_domain.hpp>  // writer for operational domains
+#include <fiction/technology/sidb/simulation/logic/operational_domain.hpp>  // operational domain computation algorithms
 
-#include <fmt/format.h>                    // string formatting
+#include <fmt/format.h>  // string formatting
+#include <kitty/dynamic_truth_table.hpp>
 #include <mockturtle/utils/stopwatch.hpp>  // stopwatch for measuring time
 
 #include <array>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
-#include <filesystem>
-#include <iostream>
+#include <exception>
 #include <string>
 #include <utility>
 #include <vector>
 
-using namespace fiction;
+#include <experiments.hpp>
 
-int main()  // NOLINT
+using namespace fiction;
+using namespace fiction::sidb::io;
+using namespace fiction::sidb::model;
+using namespace fiction::sidb::simulation;
+using namespace fiction::sidb::simulation::io;
+using namespace fiction::sidb::simulation::logic;
+using namespace fiction::synthesis;
+
+/** @brief Runs the experiment. @return EXIT_SUCCESS on success, EXIT_FAILURE on error. */
+int main()
+try
 {
     experiments::experiment<std::string, uint64_t, uint64_t, double, uint64_t, double, uint64_t, double, uint64_t,
                             double, uint64_t, double, uint64_t, double>
@@ -46,46 +67,36 @@ int main()  // NOLINT
             "op. (FF)",
             "sim calls (FF)",
             "t in s (FF)"  // Flood Fill
-        };
+    };
 
     // simulation parameters
-    sidb_simulation_parameters sim_params{};
-    sim_params.base     = 2;
-    sim_params.mu_minus = -0.28;
+    const simulation_parameters sim_params{2, -0.28};
 
     // operational domain parameters
-    operational_domain_params op_domain_params{};
-    op_domain_params.operational_params.simulation_parameters = sim_params;
     // reducing the threshold for the interdistance between two BDL wires makes sure that not both BDL pairs of the
     // SiQAD OR gate are put inside the same detected I/O pin.
-    op_domain_params.operational_params.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance = 1.5;
-    op_domain_params.operational_params.sim_engine = sidb_simulation_engine::QUICKEXACT;
-    op_domain_params.sweep_dimensions              = {{sweep_parameter::EPSILON_R},
-                                                      {sweep_parameter::LAMBDA_TF},
-                                                      {sweep_parameter::MU_MINUS}};
-    op_domain_params.sweep_dimensions[0].min       = 1.0;
-    op_domain_params.sweep_dimensions[0].max       = 10.0;
-    op_domain_params.sweep_dimensions[0].step      = 0.05;
-    op_domain_params.sweep_dimensions[1].min       = 1.0;
-    op_domain_params.sweep_dimensions[1].max       = 10.0;
-    op_domain_params.sweep_dimensions[1].step      = 0.05;
-    op_domain_params.sweep_dimensions[2].min       = -0.50;
-    op_domain_params.sweep_dimensions[2].max       = -0.10;
-    op_domain_params.sweep_dimensions[2].step      = 0.0025;
+    const operational_domain_params op_domain_params{
+        .operational_params = {.sim_params                = sim_params,
+                               .sim_engine                = engine::QUICKEXACT,
+                               .input_bdl_iterator_params = {.bdl_wire_params = {.threshold_bdl_interdistance = 1.5}}},
+        .sweep_dimensions   = {{.dimension = sweep_parameter::EPSILON_R, .min = 1.0, .max = 10.0, .step = 0.05},
+                               {.dimension = sweep_parameter::LAMBDA_TF, .min = 1.0, .max = 10.0, .step = 0.05},
+                               {.dimension = sweep_parameter::MU_MINUS, .min = -0.50, .max = -0.10, .step = 0.0025}}};
 
     // write operational domain parameters
-    write_operational_domain_params write_op_domain_params{};
-    write_op_domain_params.non_operational_tag = "0";
-    write_op_domain_params.operational_tag     = "1";
-    write_op_domain_params.writing_mode        = write_operational_domain_params::sample_writing_mode::OPERATIONAL_ONLY;
+    const write_operational_domain_params write_op_domain_params{
+        .operational_tag     = "1",
+        .non_operational_tag = "0",
+        .writing_mode        = write_operational_domain_params::sample_writing_mode::OPERATIONAL_ONLY};
 
     static const std::string folder = fmt::format("{}sidb_gate_libraries/siqad_gates/", EXPERIMENTS_PATH);
 
-    static const std::array<std::pair<std::string, std::vector<tt>>, 5> gates = {
-        std::make_pair("and", std::vector<tt>{create_and_tt()}),
-        std::make_pair("nand", std::vector<tt>{create_nand_tt()}),
-        std::make_pair("xnor", std::vector<tt>{create_xnor_tt()}),
-        std::make_pair("xor", std::vector<tt>{create_xor_tt()}), std::make_pair("or", std::vector<tt>{create_or_tt()})};
+    static const std::array<std::pair<std::string, std::vector<kitty::dynamic_truth_table>>, 5> gates = {
+        std::make_pair("and", std::vector<kitty::dynamic_truth_table>{create_and_tt()}),
+        std::make_pair("nand", std::vector<kitty::dynamic_truth_table>{create_nand_tt()}),
+        std::make_pair("xnor", std::vector<kitty::dynamic_truth_table>{create_xnor_tt()}),
+        std::make_pair("xor", std::vector<kitty::dynamic_truth_table>{create_xor_tt()}),
+        std::make_pair("or", std::vector<kitty::dynamic_truth_table>{create_or_tt()})};
 
     // total number of samples
     static std::size_t total_samples_gs = 0;
@@ -104,7 +115,7 @@ int main()  // NOLINT
 
     for (const auto& [gate, truth_table] : gates)
     {
-        const auto lyt = read_sqd_layout<sidb_100_cell_clk_lyt_siqad>(fmt::format("{}/{}.sqd", folder, gate), gate);
+        const auto lyt = read_sqd_layout(fmt::format("{}/{}.sqd", folder, gate), gate);
 
         // operational domain stats
         operational_domain_stats op_domain_stats_gs{};
@@ -158,7 +169,7 @@ int main()  // NOLINT
 
         opdomain_exp(
             // Benchmark
-            gate, lyt.num_cells(),
+            gate, lyt.num_dots(),
 
             // Grid Search
             op_domain_stats_gs.num_evaluated_parameter_combinations, operational_percentage_gs,
@@ -198,4 +209,11 @@ int main()  // NOLINT
     opdomain_exp.table();
 
     return EXIT_SUCCESS;
+}
+catch (const std::exception& exception)
+{
+    static_cast<void>(std::fputs("[e] Experiment failed: ", stderr));
+    static_cast<void>(std::fputs(exception.what(), stderr));
+    static_cast<void>(std::fputc('\n', stderr));
+    return EXIT_FAILURE;
 }

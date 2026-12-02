@@ -2,7 +2,7 @@
   "version": 4,
   "cmakeMinimumRequired": {
     "major": 3,
-    "minor": 23,
+    "minor": 26,
     "patch": 0
   },
   "configurePresets": [
@@ -10,111 +10,245 @@
       "name": "base",
       "hidden": true,
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/${presetName}",
+      "binaryDir": "${sourceDir}/build-${presetName}",
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "FICTION_ENABLE_CACHE": "ON"
       }
     },
     {
-      "name": "dev",
-      "displayName": "Development",
-      "description": "Debug build for development",
+      "name": "cpp-tests",
+      "hidden": true,
       "inherits": "base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "FICTION_WARNINGS_AS_ERRORS": "OFF",
-        "FICTION_TEST": "ON"
+        "FICTION_TEST": "ON",
+        "FICTION_WARNINGS_AS_ERRORS": "OFF"
       }
     },
     {
-      "name": "dev-asan",
-      "displayName": "Development (ASan)",
-      "description": "Debug build with Address Sanitizer",
-      "inherits": "dev",
+      "name": "solvers",
+      "hidden": true,
       "cacheVariables": {
-        "FICTION_ENABLE_SANITIZER_ADDRESS": "ON",
-        "FICTION_ENABLE_SANITIZER_LEAK": "ON",
-        "FICTION_ENABLE_SANITIZER_UNDEFINED": "ON"
+        "FICTION_Z3": "ON",
+        "FICTION_ALGLIB": "ON"
+      }
+    },
+    {
+      "name": "debug",
+      "displayName": "C++ tests (Debug)",
+      "description": "Fast local C++ test builds with precompiled headers and reduced debug information",
+      "inherits": "cpp-tests",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "FICTION_ENABLE_PCH": "ON",
+        "FICTION_LIGHTWEIGHT_DEBUG_BUILDS": "ON"
       }
     },
     {
       "name": "release",
-      "displayName": "Release",
-      "description": "Release build with optimizations",
-      "inherits": "base",
+      "displayName": "C++ tests (Release)",
+      "description": "Optimized C++ test builds with IPO when supported",
+      "inherits": "cpp-tests",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "FICTION_WARNINGS_AS_ERRORS": "ON",
         "FICTION_ENABLE_IPO": "ON"
       }
     },
     {
-      "name": "ci",
-      "displayName": "CI",
-      "description": "Configuration for Continuous Integration",
-      "inherits": "base",
+      "name": "sanitizers",
+      "displayName": "C++ tests with sanitizers",
+      "description": "Debug tests with AddressSanitizer and UndefinedBehaviorSanitizer on Linux and macOS",
+      "inherits": "debug",
+      "condition": {
+        "type": "inList",
+        "string": "${hostSystemName}",
+        "list": ["Linux", "Darwin"]
+      },
+      "cacheVariables": {
+        "FICTION_ENABLE_SANITIZER_ADDRESS": "ON",
+        "FICTION_ENABLE_SANITIZER_UNDEFINED": "ON"
+      }
+    },
+    {
+      "name": "coverage",
+      "displayName": "C++ test coverage",
+      "description": "Debug tests with Z3, ALGLIB, and coverage instrumentation for lcov",
+      "inherits": ["cpp-tests", "solvers"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_UNITY_BUILD": "OFF",
+        "FICTION_ENABLE_COVERAGE": "ON"
+      }
+    },
+    {
+      "name": "experiments",
+      "displayName": "Research experiments",
+      "description": "Optimized experiment executables with Z3 and ALGLIB enabled",
+      "inherits": ["base", "solvers"],
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "FICTION_WARNINGS_AS_ERRORS": "ON",
-        "FICTION_ENABLE_IPO": "OFF"
+        "FICTION_EXPERIMENTS": "ON",
+        "FICTION_TEST": "OFF",
+        "FICTION_WARNINGS_AS_ERRORS": "OFF"
+      }
+    },
+    {
+      "name": "pyfiction",
+      "displayName": "Python binding development",
+      "description": "Build the pyfiction extension modules directly with the wheel build type",
+      "inherits": ["base", "solvers"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "FICTION_TEST": "OFF",
+        "FICTION_PYTHON_BINDINGS": "ON"
+      }
+    },
+    {
+      "name": "lint",
+      "displayName": "Clang-Tidy compilation database",
+      "description": "Generate compile commands for tests, benchmarks, experiments, and Python bindings",
+      "inherits": ["cpp-tests", "solvers"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_UNITY_BUILD": "OFF",
+        "FICTION_BENCHMARK": "ON",
+        "FICTION_EXPERIMENTS": "ON",
+        "FICTION_PYTHON_BINDINGS": "ON"
+      }
+    },
+    {
+      "name": "ci-common",
+      "hidden": true,
+      "inherits": ["cpp-tests", "solvers"],
+      "cacheVariables": {
+        "FICTION_BENCHMARK": "OFF",
+        "FICTION_EXPERIMENTS": "OFF",
+        "FICTION_ENABLE_PCH": "ON"
+      }
+    },
+    {
+      "name": "ci-debug",
+      "displayName": "CI C++ tests (Debug)",
+      "description": "Debug test matrix baseline with Z3 and ALGLIB enabled",
+      "inherits": ["ci-common", "debug"]
+    },
+    {
+      "name": "ci-release",
+      "displayName": "CI C++ tests (Release)",
+      "description": "Release test matrix baseline with Z3 and ALGLIB enabled",
+      "inherits": "ci-common",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "ci-codeql",
+      "displayName": "CI CodeQL analysis",
+      "description": "Debug test build with precompiled headers disabled for CodeQL extraction",
+      "inherits": "ci-debug",
+      "cacheVariables": {
+        "FICTION_ENABLE_PCH": "OFF"
       }
     }
   ],
   "buildPresets": [
     {
-      "name": "dev",
-      "configurePreset": "dev"
-    },
-    {
-      "name": "dev-asan",
-      "configurePreset": "dev-asan"
+      "name": "debug",
+      "configurePreset": "debug"
     },
     {
       "name": "release",
       "configurePreset": "release"
     },
     {
-      "name": "ci",
-      "configurePreset": "ci"
+      "name": "sanitizers",
+      "configurePreset": "sanitizers",
+      "condition": {
+        "type": "inList",
+        "string": "${hostSystemName}",
+        "list": ["Linux", "Darwin"]
+      }
+    },
+    {
+      "name": "coverage",
+      "configurePreset": "coverage"
+    },
+    {
+      "name": "experiments",
+      "configurePreset": "experiments"
+    },
+    {
+      "name": "pyfiction",
+      "configurePreset": "pyfiction"
+    },
+    {
+      "name": "lint",
+      "configurePreset": "lint"
+    },
+    {
+      "name": "ci-debug",
+      "configurePreset": "ci-debug"
+    },
+    {
+      "name": "ci-release",
+      "configurePreset": "ci-release"
+    },
+    {
+      "name": "ci-codeql",
+      "configurePreset": "ci-codeql"
     }
   ],
   "testPresets": [
     {
-      "name": "dev",
-      "configurePreset": "dev",
+      "name": "test-defaults",
+      "hidden": true,
       "output": {
         "outputOnFailure": true
       },
       "execution": {
-        "noTestsAction": "error",
-        "stopOnFailure": false
+        "noTestsAction": "error"
       }
     },
     {
-      "name": "dev-asan",
-      "configurePreset": "dev-asan",
-      "output": {
-        "outputOnFailure": true
+      "name": "debug",
+      "inherits": "test-defaults",
+      "configurePreset": "debug"
+    },
+    {
+      "name": "release",
+      "inherits": "test-defaults",
+      "configurePreset": "release"
+    },
+    {
+      "name": "sanitizers",
+      "inherits": "test-defaults",
+      "configurePreset": "sanitizers",
+      "condition": {
+        "type": "inList",
+        "string": "${hostSystemName}",
+        "list": ["Linux", "Darwin"]
+      },
+      "environment": {
+        "UBSAN_OPTIONS": "halt_on_error=1:$penv{UBSAN_OPTIONS}"
       },
       "execution": {
-        "noTestsAction": "error",
         "stopOnFailure": true
       }
     },
     {
-      "name": "release",
-      "configurePreset": "release",
-      "output": {
-        "outputOnFailure": true
-      }
+      "name": "coverage",
+      "inherits": "test-defaults",
+      "configurePreset": "coverage"
     },
     {
-      "name": "ci",
-      "configurePreset": "ci",
-      "output": {
-        "outputOnFailure": true
-      }
+      "name": "ci-debug",
+      "inherits": "test-defaults",
+      "configurePreset": "ci-debug"
+    },
+    {
+      "name": "ci-release",
+      "inherits": "test-defaults",
+      "configurePreset": "ci-release"
     }
   ]
 }

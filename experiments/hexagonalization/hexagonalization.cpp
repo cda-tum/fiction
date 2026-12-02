@@ -1,42 +1,72 @@
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
+
+/**
+ * @file
+ * @brief Cartesian-to-hexagonal layout mapping across the benchmark set.
+ * @author Simon Hofmann (simon1hofmann)
+ * @author Marcel Walter (marcelwa)
+ */
+
 #include "fiction_experiments.hpp"
 
-#include <fiction/algorithms/physical_design/apply_gate_library.hpp>  // layout conversion to cell-level
-#include <fiction/algorithms/physical_design/hexagonalization.hpp>    // layout conversion to hexagonal gird
-#include <fiction/algorithms/physical_design/orthogonal.hpp>  // scalable heuristic for physical design of FCN layouts
-#include <fiction/algorithms/properties/critical_path_length_and_throughput.hpp>  // critical path and throughput calculations
-#include <fiction/algorithms/verification/equivalence_checking.hpp>               // SAT-based equivalence checking
-#include <fiction/technology/area.hpp>                                            // area requirement calculations
-#include <fiction/technology/cell_technologies.hpp>                               // cell implementations
-#include <fiction/technology/sidb_bestagon_library.hpp>                           // a pre-defined SiDB gate library
-#include <fiction/technology/technology_mapping_library.hpp>  // pre-defined gate types for technology mapping
-#include <fiction/traits.hpp>                                 // traits for type-checking
-#include <fiction/types.hpp>                                  // pre-defined types suitable for the FCN domain
+#include <fiction/layouts/cartesian_layout.hpp>
+#include <fiction/layouts/gate_layout.hpp>
+#include <fiction/physical_design/apply_gate_library.hpp>  // layout conversion to cell-level
+#include <fiction/physical_design/hexagonalization.hpp>    // layout conversion to hexagonal gird
+#include <fiction/physical_design/orthogonal.hpp>          // scalable heuristic for physical design of FCN layouts
+#include <fiction/synthesis/network_conversion.hpp>
+#include <fiction/synthesis/technology_mapping_library.hpp>  // pre-defined gate types for technology mapping
+#include <fiction/technology/fcn/area.hpp>                   // area requirement calculations
+#include <fiction/technology/sidb/bestagon_library.hpp>      // a pre-defined SiDB gate library
+#include <fiction/technology/sidb/layout.hpp>                // SiDB layouts
+#include <fiction/types.hpp>                                 // pre-defined types suitable for the FCN domain
+#include <fiction/verification/critical_path_length_and_throughput.hpp>  // critical path and throughput calculations
+#include <fiction/verification/equivalence_checking.hpp>                 // SAT-based equivalence checking
 
-#include <fmt/format.h>                                        // output formatting
-#include <lorina/genlib.hpp>                                   // Genlib file parsing
-#include <lorina/lorina.hpp>                                   // Verilog/BLIF/AIGER/... file parsing
+#include <fmt/format.h>  // output formatting
+#include <lorina/common.hpp>
+#include <lorina/genlib.hpp>  // Genlib file parsing
+#include <lorina/verilog.hpp>
 #include <mockturtle/algorithms/cut_rewriting.hpp>             // logic optimization with cut rewriting
 #include <mockturtle/algorithms/mapper.hpp>                    // Technology mapping on the logic level
 #include <mockturtle/algorithms/node_resynthesis/xag_npn.hpp>  // NPN databases for cut rewriting of XAGs and AIGs
 #include <mockturtle/io/genlib_reader.hpp>                     // call-backs to read Genlib files into gate libraries
 #include <mockturtle/io/verilog_reader.hpp>                    // call-backs to read Verilog files into networks
 #include <mockturtle/networks/xag.hpp>                         // XOR-AND-inverter graphs
-#include <mockturtle/utils/tech_library.hpp>                   // technology library utils
+#include <mockturtle/utils/stopwatch.hpp>
+#include <mockturtle/utils/tech_library.hpp>  // technology library utils
+#include <mockturtle/views/depth_view.hpp>
 
-#include <cassert>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
-int main()  // NOLINT
-{
-    using gate_lyt = fiction::gate_level_layout<
-        fiction::clocked_layout<fiction::tile_based_layout<fiction::cartesian_layout<fiction::offset::ucoord_t>>>>;
-    using hex_lyt  = fiction::hex_even_row_gate_clk_lyt;
-    using cell_lyt = fiction::sidb_cell_clk_lyt;
+using namespace fiction;
+using namespace fiction::networks;
+using namespace fiction::fcn;
+using namespace fiction::layouts;
+using namespace fiction::physical_design;
+using namespace fiction::sidb;
+using namespace fiction::synthesis;
+using namespace fiction::verification;
 
+/** @brief Run the experiment. @return EXIT_SUCCESS on success, EXIT_FAILURE on error. */
+int main()
+try
+{
     experiments::experiment<std::string, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
                             uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint32_t, uint32_t, uint64_t,
                             uint64_t, double, double, std::string, uint64_t, double>
@@ -78,25 +108,27 @@ int main()  // NOLINT
 
     // instantiate a technology mapping library
     std::stringstream library_stream{};
-    library_stream << fiction::GATE_ZERO << fiction::GATE_ONE << fiction::GATE_BUF << fiction::GATE_INV
-                   << fiction::GATE_AND2 << fiction::GATE_NAND2 << fiction::GATE_OR2 << fiction::GATE_NOR2
-                   << fiction::GATE_XOR2 << fiction::GATE_XNOR2;
+    library_stream << GATE_ZERO << GATE_ONE << GATE_BUF << GATE_INV << GATE_AND2 << GATE_NAND2 << GATE_OR2 << GATE_NOR2
+                   << GATE_XOR2 << GATE_XNOR2;
 
     std::vector<mockturtle::gate> gates{};
 
     // parameters for technology mapping
     const mockturtle::map_params map_params{};
 
-    const auto read_genlib_result = lorina::read_genlib(library_stream, mockturtle::genlib_reader{gates});  // NOLINT
-    assert(read_genlib_result == lorina::return_code::success);
+    const auto read_genlib_result = lorina::read_genlib(library_stream, mockturtle::genlib_reader{gates});
+    if (read_genlib_result != lorina::return_code::success)
+    {
+        throw std::runtime_error{"Failed to read GENLIB library."};
+    }
     const mockturtle::tech_library<2> gate_lib{gates};
 
     // stats for ortho
-    fiction::orthogonal_physical_design_stats orthogonal_stats{};
+    orthogonal_physical_design_stats orthogonal_stats{};
     // params for hexagonalization
-    const fiction::hexagonalization_params hexagonalization_params{};
+    const hexagonalization_params hexagonalization_params{};
     // stats for hexagonalization
-    fiction::hexagonalization_stats hexagonalization_stats{};
+    hexagonalization_stats hexagonalization_stats{};
 
     static constexpr const uint64_t bench_select = fiction_experiments::all & ~fiction_experiments::log2 &
                                                    ~fiction_experiments::sqrt & ~fiction_experiments::multiplier;
@@ -106,10 +138,12 @@ int main()  // NOLINT
         fmt::print("[i] processing {}\n", benchmark);
         mockturtle::xag_network xag{};
 
-        const auto read_verilog_result =                                          // NOLINT
-            lorina::read_verilog(fiction_experiments::benchmark_path(benchmark),  // NOLINT
-                                 mockturtle::verilog_reader(xag));                // NOLINT
-        assert(read_verilog_result == lorina::return_code::success);
+        const auto read_verilog_result =
+            lorina::read_verilog(fiction_experiments::benchmark_path(benchmark), mockturtle::verilog_reader(xag));
+        if (read_verilog_result != lorina::return_code::success)
+        {
+            throw std::runtime_error{"Failed to read Verilog benchmark."};
+        }
 
         // compute depth
         const mockturtle::depth_view depth_xag{xag};
@@ -125,45 +159,55 @@ int main()  // NOLINT
         const mockturtle::depth_view depth_mapped_network{mapped_network};
 
         // perform layout generation with an SMT-based exact algorithm
-        const auto gate_level_layout = fiction::orthogonal<gate_lyt>(mapped_network, {}, &orthogonal_stats);
+        const auto gate_layout = orthogonal<cartesian_layout>(convert_network<named_technology_network>(mapped_network),
+                                                              {}, &orthogonal_stats);
 
         // compute critical path and throughput
-        const auto cp_tp = fiction::critical_path_length_and_throughput(gate_level_layout);
+        const auto cp_tp = critical_path_length_and_throughput(gate_layout);
 
-        const auto hex_layout = fiction::hexagonalization<hex_lyt, gate_lyt>(gate_level_layout, hexagonalization_params,
-                                                                             &hexagonalization_stats);
+        const auto hex_layout = hexagonalization(gate_layout, hexagonalization_params, &hexagonalization_stats);
 
         // check equivalence
-        fiction::equivalence_checking_stats eq_stats{};
-        fiction::equivalence_checking(gate_level_layout, hex_layout, &eq_stats);
+        equivalence_checking_stats eq_stats{};
+        equivalence_checking(gate_layout, hex_layout, &eq_stats);
 
-        const std::string eq_result = eq_stats.eq == fiction::eq_type::STRONG ? "STRONG" :
-                                      eq_stats.eq == fiction::eq_type::WEAK   ? "WEAK" :
-                                                                                "NO";
+        std::string eq_result{"NO"};
+        if (eq_stats.eq == eq_type::STRONG)
+        {
+            eq_result = "STRONG";
+        }
+        else if (eq_stats.eq == eq_type::WEAK)
+        {
+            eq_result = "WEAK";
+        }
 
         // apply gate library
-        const auto cell_level_layout =
-            fiction::apply_gate_library<cell_lyt, fiction::sidb_bestagon_library>(hex_layout);
+        const auto cell_level_layout = apply_gate_library<bestagon_library>(hex_layout);
 
-        // compute area
-        fiction::area_stats                            area_stats{};
-        fiction::area_params<fiction::sidb_technology> area_ps{};
-        fiction::area(cell_level_layout, area_ps, &area_stats);
+        // the area of the Cartesian cell grid that the Bestagon tiles span
+        area_stats area_stats{};
+        area(cartesian_layout{cell_grid_extent<bestagon_library>(hex_layout)}, area_params<layout>{}, &area_stats);
 
         // log results
-        hexagonalization_exp(benchmark, xag.num_pis(), xag.num_pos(), xag.num_gates(), depth_xag.depth(),
-                             cut_xag.num_gates(), depth_cut_xag.depth(), mapped_network.num_gates(),
-                             depth_mapped_network.depth(), gate_level_layout.x() + 1, gate_level_layout.y() + 1,
-                             (gate_level_layout.x() + 1) * (gate_level_layout.y() + 1), (hex_layout.x() + 1),
-                             (hex_layout.y() + 1), (hex_layout.x() + 1) * (hex_layout.y() + 1),
-                             gate_level_layout.num_gates(), gate_level_layout.num_wires(), cp_tp.critical_path_length,
-                             cp_tp.throughput, mockturtle::to_seconds(orthogonal_stats.time_total),
-                             mockturtle::to_seconds(hexagonalization_stats.time_total), eq_result,
-                             cell_level_layout.num_cells(), area_stats.area);
+        hexagonalization_exp(
+            benchmark, xag.num_pis(), xag.num_pos(), xag.num_gates(), depth_xag.depth(), cut_xag.num_gates(),
+            depth_cut_xag.depth(), mapped_network.num_gates(), depth_mapped_network.depth(), gate_layout.width(),
+            gate_layout.height(), gate_layout.area(), hex_layout.width(), hex_layout.height(), hex_layout.area(),
+            gate_layout.num_gates(), gate_layout.num_wires() + gate_layout.num_pis() + gate_layout.num_pos(),
+            cp_tp.critical_path_length, cp_tp.throughput, mockturtle::to_seconds(orthogonal_stats.time_total),
+            mockturtle::to_seconds(hexagonalization_stats.time_total), eq_result, cell_level_layout.num_dots(),
+            area_stats.area);
 
         hexagonalization_exp.save();
         hexagonalization_exp.table();
     }
 
     return EXIT_SUCCESS;
+}
+catch (const std::exception& exception)
+{
+    static_cast<void>(std::fputs("[e] Experiment failed: ", stderr));
+    static_cast<void>(std::fputs(exception.what(), stderr));
+    static_cast<void>(std::fputc('\n', stderr));
+    return EXIT_FAILURE;
 }

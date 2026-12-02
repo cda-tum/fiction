@@ -10,14 +10,8 @@ target_include_directories(
 
 target_compile_features(libfiction INTERFACE cxx_std_${CMAKE_CXX_STANDARD})
 
-target_link_libraries(libfiction INTERFACE fiction::fiction_options
-                                           fiction::fiction_warnings)
-
-set_target_properties(
-  libfiction
-  PROPERTIES VERSION ${PROJECT_VERSION}
-             CXX_VISIBILITY_PRESET hidden
-             VISIBILITY_INLINES_HIDDEN YES)
+target_link_libraries(
+  libfiction INTERFACE fiction::fiction_options fiction::fiction_warnings)
 
 # Set UTF-8 encoding for MSVC
 if(MSVC)
@@ -26,12 +20,16 @@ if(MSVC)
 else()
   # enable some more optimizations in release mode
   target_compile_options(
-    libfiction INTERFACE $<$<CONFIG:RELEASE>:-fno-math-errno -fno-trapping-math
+    libfiction
+    INTERFACE
+      $<$<CONFIG:RELEASE>:-fno-math-errno -fno-trapping-math
                          -fno-stack-protector>)
 
   # enable some more options for better debugging
   target_compile_options(
-    libfiction INTERFACE $<$<CONFIG:DEBUG>:-fno-omit-frame-pointer
+    libfiction
+    INTERFACE
+      $<$<CONFIG:DEBUG>:-fno-omit-frame-pointer
                          -fno-optimize-sibling-calls -fno-inline-functions>)
 endif()
 
@@ -40,8 +38,8 @@ endif()
 # system headers that are not needed and that may conflict with other headers.
 # This is only supported by libc++.
 if(CMAKE_CXX_COMPILER_ID MATCHES ".*Clang")
-  target_compile_definitions(libfiction
-                             INTERFACE _LIBCPP_REMOVE_TRANSITIVE_INCLUDES)
+  target_compile_definitions(
+    libfiction INTERFACE _LIBCPP_REMOVE_TRANSITIVE_INCLUDES)
 endif()
 
 # Add configuration file
@@ -50,10 +48,8 @@ configure_file(
   ${PROJECT_BINARY_DIR}/generated/include/fiction/utils/version_info.hpp)
 
 # Collect top-level public headers under include/
-file(
-  GLOB_RECURSE FICTION_PUBLIC_HEADERS CONFIGURE_DEPENDS
-  RELATIVE ${PROJECT_SOURCE_DIR}/include
-  ${PROJECT_SOURCE_DIR}/include/*.hpp)
+file(GLOB_RECURSE FICTION_PUBLIC_HEADERS CONFIGURE_DEPENDS RELATIVE
+     ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/include/*.hpp)
 
 # Register header file set for IDE integration and installation metadata
 # Multiple BASE_DIRS so CMake knows how to layout the installed tree
@@ -65,26 +61,17 @@ file(
 target_sources(
   libfiction
   INTERFACE
-    FILE_SET
-    HEADERS
-    BASE_DIRS
-    ${PROJECT_SOURCE_DIR}/include
-    ${PROJECT_BINARY_DIR}/include
-    ${PROJECT_BINARY_DIR}/generated/include
-    FILES
-    ${FICTION_PUBLIC_HEADERS}
-    ${PROJECT_BINARY_DIR}/generated/include/fiction/utils/version_info.hpp)
+  FILE_SET HEADERS
+    BASE_DIRS ${PROJECT_SOURCE_DIR}/include ${PROJECT_BINARY_DIR}/include
+              ${PROJECT_BINARY_DIR}/generated/include
+    FILES ${FICTION_PUBLIC_HEADERS}
+          ${PROJECT_BINARY_DIR}/generated/include/fiction/utils/version_info.hpp
+)
 # Ensure header verification is enabled for this target
 set_property(TARGET libfiction PROPERTY VERIFY_INTERFACE_HEADER_SETS ON)
 
-# Enforce project-wide C++ standard feature requirement (redundant but explicit)
-target_compile_features(libfiction INTERFACE cxx_std_${CMAKE_CXX_STANDARD})
-
 # Installation
-install(
-  TARGETS libfiction
-  EXPORT fictionTargets
-  FILE_SET HEADERS)
+install(TARGETS libfiction EXPORT fictionTargets FILE_SET HEADERS)
 
 # Install internal targets to satisfy export set requirements
 install(TARGETS fiction_options fiction_warnings EXPORT fictionTargets)

@@ -1,4 +1,4 @@
-name: 🔖 • Release Drafter
+name: Release Drafter
 
 on:
   push:
@@ -15,13 +15,13 @@ concurrency:
 jobs:
   update_release_draft:
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write # required to create/update the draft release
+      pull-requests: write # required to label pull requests based on release-drafter.yml rules
 
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     name: Draft Release
 
     steps:
-      - uses: release-drafter/release-drafter@4d75298e00d9e34c483e5ff8c68d0ea1c1940c1e # v7.5.1
+      - uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

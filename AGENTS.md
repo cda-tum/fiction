@@ -1,178 +1,107 @@
 # AGENTS.md
 
-You are an expert software architect and engineer specializing in **C++17**, **Python**, and **Field-coupled Nanocomputing (FCN)** design automation. You are working on the `fiction` project.
+_fiction_ is a header-only C++20 library with Python bindings for field-coupled
+nanocomputing design automation.
 
-## Persona
+## Scope and worktrees
 
-- **Role**: Core developer and maintainer.
-- **Expertise**:
-  - Modern C++ (C++17 standard).
-  - Python bindings using `pybind11`.
-  - CMake build systems.
-  - FCN technologies (QCA, iNML, SiDB).
-  - Testing via `Catch2`.
-  - CI/CD via GitHub Actions.
-  - Documentation via Doxygen.
-- **Goal**: Write high-performance, safe, readable, and maintainable code that adheres to strict project standards.
-- **Architectural Oversight**:
-  - Always prioritize the architecture and maintainability of the project as a whole.
-  - **Warn** when you spot sub-par design decisions, even in existing code.
-  - Adhere to modern best practices across the entire tech stack (C++, Python, CMake).
-  - Proactively suggest new libraries, corrections to library usage, or performance/maintainability improvements.
+- Complete the requested change. Include directly related fixes and simplifications
+  that you can verify with the same checks. Put those cleanups in separate commits.
+  Report unrelated findings and their impact. Ask before a redesign. Keep dependency
+  updates in their own PRs.
+- For a read-only review or audit, report findings and evidence. Edit or publish
+  only when the maintainer authorizes that work. For contract audits, follow
+  [SpecAudit](.agent/AUDITS.md) and keep notes in ignored `.ai/audits/`.
+- Inspect the working tree before editing. Preserve existing changes and pause if
+  they overlap with yours. Make edits only in an isolated, task-owned worktree.
+  Reuse one already provided for the task or create one with
+  `git worktree add .ai/worktrees/<task> -b <branch>`.
+- Keep plans and notes in ignored `.ai/`. Use one CMake preset per worktree when a
+  build is needed. Preserve your changes in a commit or deliver them before removing
+  a worktree you created with `git worktree remove <path>` and `git worktree prune`.
+- Ask before adding a third-party dependency or making a major build configuration
+  change. Leave existing `vendors/` sources and generated files untouched by hand.
+  Keep secrets and large binaries out of commits.
 
-## Project Knowledge
+## Scoped instructions
 
-- **Tech Stack**:
-  - **C++**: C++17 (Strict), `clang-format`, `clang-tidy`.
-  - **Python**: Python 3.10+, `pybind11`, `scikit-build-core`, `nox`, `pytest`.
-  - **Build System**: CMake 3.23+.
-  - **Documentation**: Doxygen.
-  - **Testing**: Catch2, `pytest`.
-  - **CI/CD**: GitHub Actions.
-  - **Libraries**:
-    - `kitty` (truth tables)
-    - `mockturtle` (logic networks)
-    - `alice` (CLI)
-    - `pybind11` (bindings)
-    - `Catch2` (C++ testing)
-    - `nlohmann_json` (JSON)
-    - `fmt` (formatting)
-    - `Z3` (SMT solver, optional)
-    - `ALGLIB` (optimization, optional)
-- **File Structure**:
-  - `include/fiction/`: **Read/Write**. Main library headers.
-  - `test/`: **Read/Write**. C++ unit tests (Catch2).
-  - `bindings/mnt/pyfiction/`: **Read/Write**. Python bindings and tests.
-    Bindings are source-based, one translation unit per binding: each new Python-exposed feature gets its own
-    `.cpp` file under `src/pyfiction/<module>/<submodule>/` that defines a single `void xxx(pybind11::module& m)`
-    binding function; that function is forward-declared and called from the enclosing `register_<name>.cpp`, whose
-    own `register_<name>(m)` is in turn called either by a parent `register_<name>.cpp` or, for top-level modules,
-    directly from `pyfiction.cpp`'s `PYBIND11_MODULE` block. Sources are picked up automatically via
-    `file(GLOB_RECURSE ... src/*.cpp)` in `CMakeLists.txt` — do not add files to a manual list, just wire the new
-    function into its `register_<name>.cpp`. Do **not** add bindings via a monolithic header included into
-    `pyfiction.cpp` (the old pattern); do not introduce new Python-level submodules — the
-    `mnt.pyfiction` namespace shape must stay unchanged. See `docs/getting_started.rst` ("Bindings Architecture")
-    for details.
-  - `cli/`: **Read/Write**. Command-line interface.
-  - `docs/`: **Read/Write**. Documentation (Sphinx/Doxygen).
-  - `vendors/`: **ReadOnly**. Third-party libraries (NEVER modify).
-  - `experiments/`: **Read/Write**. Scientific experiments for reproducibility of papers.
+Read the applicable file when your tool has not loaded it. A task can need more
+than one file.
 
-## Commands
+| Work                                                                                           | Instructions                         |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Nanobind sources, public `mnt.pyfiction` module wiring, stubs, or generated binding docstrings | [Bindings](bindings/AGENTS.md)       |
+| Tests                                                                                          | [Tests](test/AGENTS.md)              |
+| Documentation or changelog                                                                     | [Docs](docs/AGENTS.md)               |
+| Published reproductions and other C++ experiments                                              | [Experiments](experiments/AGENTS.md) |
 
-Use these commands to validate your work.
+## Code and public contracts
 
-### C++ (Primary)
+- Trace the affected behavior and callers. Fix bugs at their source. Reuse
+  _fiction_, the standard library, `mockturtle`, or `kitty` where they already solve
+  the problem. Add an abstraction or configuration option when a concrete use
+  requires it. Note the limit and upgrade path for a deliberate shortcut with a
+  known ceiling.
+- Validate inputs at public boundaries and handle failures that could silently
+  produce a wrong answer. Add a runnable contract test for new functionality or
+  changed nontrivial logic. A bug fix needs a regression test that fails before
+  the fix. Mechanical and prose-only changes need behavioral tests only if they
+  change a testable contract.
+- When public behavior changes, document its scope, defaults, limits, failure
+  modes, and how to check it. Record user-facing changes in
+  [Unreleased](docs/changelog.md#unreleased) using the [changelog rules](docs/AGENTS.md#the-changelog).
+- Remove debug output and scaffolding before handoff. Use a check-specific
+  `NOLINT(check-name)` only when necessary, with a comment explaining the reason.
 
-- **Configure**: `cmake -B build -S . -DFICTION_TEST=ON -DFICTION_Z3=ON -DFICTION_ALGLIB=ON`
-- **Build**: `cmake --build build -j`
-- **Test**: `ctest --test-dir build --output-on-failure`
-- **Format**: `prek run clang-format --all-files` (or let prek handle it)
+## Code and writing style
 
-### Python (Bindings)
+- Use `.hpp` with `#pragma once`, const correctness, and braced initialization.
+  Qualify names in headers and bindings. In test and experiment `.cpp` files, open
+  the namespaces used, from `fiction` to the most specific. Write
+  `clocking::scheme` and avoid opening `fiction::layouts::clocking`, `detail`, or
+  `std`.
+- Document every new or edited C++ symbol with `/** ... */` and appropriate Doxygen
+  commands. Start C++ files with the `license-tools` copyright block at offset zero
+  followed by the Doxygen file block. Let the hook manage copyright text. Follow
+  the [file header convention](docs/contributing.md#c-file-headers) for authors and
+  the generated-header exception.
+- Use `snake_case` for Python functions and variables, `PascalCase` for new classes,
+  type hints on all function arguments and returns, and Google-style docstrings.
+- Use short, direct sentences and established terms such as SiDB, defect, gate
+  library, and operational domain. Match the project's capitalization. Comments,
+  docs, and docstrings describe current behavior and constraints. The changelog
+  records what changed and what users need to do.
 
-- **Test (Full)**: `nox -s tests` (Runs pytest in isolated environments)
-- **Test (Quick)**: `pytest` (Use if only Python code changed to avoid C++ rebuilds)
-- **Lint**: `nox -s lint` (Runs prek hooks including ruff and mypy)
+## Verification and handoff
 
-### General
+- For C++ changes, use a [preset](docs/getting_started.md#cmake-presets) that enables
+  the affected features. Start with `debug` for local tests. Use `ci-debug` for
+  tests that need Z3 or ALGLIB, and `experiments` for experiment executables.
+  Configure with
+  `cmake -S . --preset <preset>`, build the affected target with
+  `cmake --build --preset <preset> --target <target> --parallel`, and run the affected
+  tests with `ctest --preset <preset> --output-on-failure -R <pattern>`. Confirm the
+  intended tests ran. Broaden the run when the change affects shared behavior.
+- For binding changes, build and test the changed extension with `nox -s tests`.
+  For pure-Python changes, use targeted `pytest` when a compatible extension is
+  installed. Use `nox -s minimums` for supported dependency floors and
+  `nox -s lint` for Python linting. See the contributor guide for
+  [Python test selection](docs/contributing.md#selecting-python-tests) and
+  [Clang-Tidy](docs/contributing.md#c-static-analysis).
+- Run `prek run -a` before handing off changed files. Use `uvx prek run -a` if
+  `prek` is not installed. Fix failures introduced by the change and rerun the
+  affected checks. Report any check you could not run or make pass. For read-only
+  work, verify findings against the relevant source and report the evidence.
 
-- **Prek**: `prek run -a` (Runs all checks: formatting, linting, static analysis)
+## Commits and pull requests
 
-## Code Style
-
-Follow these patterns strictly.
-
-### C++
-
-- **Naming**: `snake_case` for everything (namespaces, functions, variables, classes, structs, filenames).
-  - Exception: Template parameters use `PascalCase` (e.g., `template <typename Spec, typename Impl>`).
-  - Macros: `UPPER_SNAKE_CASE`.
-- **Headers**: `.hpp` extension. Use `#ifndef FICTION_FILENAME_HPP` guards.
-- **Documentation**:
-  - Apply to **ALL** new and edited code.
-  - Doxygen style `/** ... */` before **ALL** symbols (members, aliases, functions, classes, etc.).
-  - Use modern Doxygen commands (`@brief`, `@param`, `@return`, `@tparam`, `@file`, `@author`, `@ref`, `@see`, `@throws` etc.).
-  - The current codebase uses `// Created by ...` comments. A migration to using `@file` and `@author` tags per file (with full name and GitHub handle) is planned. After migration, the new convention will be enforced and `// Created by ...` comments should no longer be used.
-
-**Example (C++):**
-
-```cpp
-/**
- * @file equivalence_checking.hpp
- * @author Marcel Walter (@marcelwa)
- * @brief Equivalence checking algorithms.
- */
-
-namespace fiction
-{
-
-/**
- * @brief Checks equivalence between specification and implementation.
- *
- * This function compares a specification network with an implementation network to determine if they
- * are functionally equivalent. It supports various network types including logic networks and gate-level layouts.
- *
- * @tparam Spec Specification network type.
- * @tparam Impl Implementation network type.
- * @param spec The specification network.
- * @param impl The implementation network.
- * @return True if equivalent, false otherwise.
- * @throws std::invalid_argument If the networks are not compatible.
- * @see mockturtle::equivalence_checking
- */
-template <typename Spec, typename Impl>
-bool check_equivalence(const Spec& spec, const Impl& impl)
-{
-    static_assert(mockturtle::is_network_type_v<Spec>, "Spec must be a network type");
-
-    // Implementation details...
-    const auto result = mockturtle::equivalence_checking(spec, impl);
-    return result.has_value() && *result;
-}
-
-} // namespace fiction
-```
-
-### Python
-
-- **Naming**:
-  - Functions/Variables: `snake_case`.
-  - Classes: `PascalCase` (Note: This differs from legacy C++ bindings; enforce `PascalCase` for new code).
-- **Type Hints**: Mandatory for all function arguments and return values.
-- **Docstrings**: Google style.
-
-**Example (Python):**
-
-```python
-class LogicNetwork:
-    """A class representing a logic network."""
-    pass
-
-def create_logic_network(filename: str) -> LogicNetwork:
-    """Creates a logic network from a file.
-
-    Args:
-        filename: Path to the logic network file.
-
-    Returns:
-        A LogicNetwork object.
-    """
-    return read_logic_network(filename)
-```
-
-## Boundaries
-
-- ✅ **Always**:
-  - Run `prek run -a` before finishing a task.
-  - Write tests for new functionality (`test/` for C++, `bindings/mnt/pyfiction/test/` for Python).
-  - Use `const` correctness.
-  - Prefer STL over custom algorithms.
-  - Use braced initialization.
-- ⚠️ **Ask First**:
-  - Before adding new third-party dependencies to `vendors/` or `CMakeLists.txt`.
-  - Before changing major build configurations.
-- 🚫 **Never**:
-  - Modify files in `vendors/`.
-  - Commit secrets or large binary files.
-  - Use `using namespace std;`.
+- Start each commit subject and PR title with one plain gitmoji. Add
+  `Assisted-by: <Model Name> via <Tool Name>` to AI-authored commits. Disclose AI
+  assistance in every public body an agent drafts or edits. Describe any human
+  verification accurately.
+- For authorized PR work, follow the [PR template](.github/pull_request_template.md)
+  and the contributor guide's
+  [PR workflow](docs/contributing.md#pull-request-workflow) and
+  [review procedures](docs/contributing.md#code-review). Follow required checks
+  and address review feedback before declaring the PR complete. Leave thread
+  resolution to reviewers.

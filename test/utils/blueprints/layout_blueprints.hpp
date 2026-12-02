@@ -1,27 +1,100 @@
-//
-// Created by marcel on 24.05.21.
-//
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
 
-#ifndef FICTION_LAYOUT_BLUEPRINTS_HPP
-#define FICTION_LAYOUT_BLUEPRINTS_HPP
+/**
+ * @file
+ * @brief Hand-built layouts the test suite reuses as fixtures.
+ * @author Marcel Walter (marcelwa)
+ * @author Simon Hofmann (simon1hofmann)
+ * @author Jan Drewniok (Drewniok)
+ * @author Benjamin Hien (hibenj)
+ */
 
-#include <catch2/catch_test_macros.hpp>
+#pragma once
 
+#include "fiction/layouts/cartesian_layout.hpp"
+
+#include <fiction/layouts/arrangement.hpp>
 #include <fiction/layouts/clocking_scheme.hpp>
-#include <fiction/technology/cell_technologies.hpp>
-#include <fiction/traits.hpp>
+#include <fiction/technology/inml/layout.hpp>
+#include <fiction/technology/qca/layout.hpp>
+#include <fiction/technology/sidb/lattice.hpp>
+#include <fiction/technology/sidb/layout.hpp>
 
 #include <kitty/constructors.hpp>
 #include <kitty/dynamic_truth_table.hpp>
-#include <mockturtle/traits.hpp>
+
+#include <concepts>
 
 namespace blueprints
 {
 
+/**
+ * Creates an empty gate-level layout. Cartesian layouts ignore the arrangement, shifted Cartesian and hexagonal layouts
+ * use it.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param a Arrangement of the shifted rows or columns.
+ * @param ex Axis sizes of the layout.
+ * @return The empty layout.
+ */
 template <typename GateLyt>
-GateLyt straight_wire_gate_layout() noexcept
+GateLyt make_layout([[maybe_unused]] const fiction::layouts::arrangement a, const typename GateLyt::extent& ex)
 {
-    GateLyt layout{{2, 2}, fiction::twoddwave_clocking<GateLyt>()};
+    if constexpr (std::derived_from<GateLyt, fiction::layouts::cartesian_layout>)
+    {
+        return GateLyt{ex};
+    }
+    else
+    {
+        return GateLyt{a, ex};
+    }
+}
+
+/**
+ * Creates an empty gate-level layout clocked by the given scheme. Cartesian layouts ignore the arrangement, shifted
+ * Cartesian and hexagonal layouts use it.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param a Arrangement of the shifted rows or columns.
+ * @param ex Axis sizes of the layout.
+ * @param scheme Clocking scheme to apply to the layout.
+ * @return The empty layout.
+ */
+template <typename GateLyt>
+GateLyt make_layout([[maybe_unused]] const fiction::layouts::arrangement a, const typename GateLyt::extent& ex,
+                    const fiction::layouts::clocking::scheme& scheme)
+{
+    if constexpr (std::derived_from<GateLyt, fiction::layouts::cartesian_layout>)
+    {
+        return GateLyt{ex, scheme};
+    }
+    else
+    {
+        return GateLyt{a, ex, scheme};
+    }
+}
+
+/**
+ * Creates a gate-level layout of 3 x 3 tiles with a straight wire, clocked by the 2DDWave scheme, with 1 primary input
+ * and 1 primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
+template <typename GateLyt>
+GateLyt straight_wire_gate_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
+{
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, {3, 3}, fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {0, 1});
     const auto w1 = layout.create_buf(x1, {1, 1});
@@ -30,10 +103,19 @@ GateLyt straight_wire_gate_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 5 x 5 tiles with three parallel wire paths, clocked by the USE scheme, with 3 primary
+ * inputs and 3 primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt three_wire_paths_gate_layout() noexcept
+GateLyt three_wire_paths_gate_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{4, 4}, fiction::use_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, {5, 5}, fiction::layouts::clocking::use());
 
     const auto x1 = layout.create_pi("x1", {0, 0});
     const auto x2 = layout.create_pi("x2", {0, 2});
@@ -50,12 +132,21 @@ GateLyt three_wire_paths_gate_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with an XOR and a majority gate, clocked by the open scheme, with 3 primary inputs and 2
+ * primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt xor_maj_gate_layout() noexcept
+GateLyt
+xor_maj_gate_layout(const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    REQUIRE(mockturtle::has_create_node_v<GateLyt>);
 
-    GateLyt layout{typename GateLyt::aspect_ratio{3, 2, 0}, fiction::open_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{4, 3, 1},
+                                                   fiction::layouts::clocking::open());
 
     layout.assign_clock_number({2, 0}, static_cast<typename GateLyt::clock_number_t>(0));
     layout.assign_clock_number({1, 1}, static_cast<typename GateLyt::clock_number_t>(0));
@@ -75,8 +166,8 @@ GateLyt xor_maj_gate_layout() noexcept
     kitty::create_from_hex_string(tt_maj, "e8");
     kitty::create_from_hex_string(tt_xor, "6");
 
-    const auto n_maj = layout.create_node({a, b, c}, tt_maj, {2, 1});
-    const auto n_xor = layout.create_node({a, b}, tt_xor, {1, 0});
+    const auto n_maj = layout.create_gate({a, b, c}, tt_maj, {2, 1});
+    const auto n_xor = layout.create_gate({a, b}, tt_xor, {1, 0});
 
     layout.create_po(n_maj, "f1", {2, 2});
     layout.create_po(n_xor, "f2", {0, 0});
@@ -84,10 +175,20 @@ GateLyt xor_maj_gate_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with an AND and an OR gate, clocked by the open scheme, with 2 primary inputs and 2
+ * primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt and_or_gate_layout() noexcept
+GateLyt
+and_or_gate_layout(const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{typename GateLyt::aspect_ratio{3, 1, 0}, fiction::open_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{4, 2, 1},
+                                                   fiction::layouts::clocking::open());
 
     layout.assign_clock_number({2, 0}, static_cast<typename GateLyt::clock_number_t>(0));
     layout.assign_clock_number({1, 0}, static_cast<typename GateLyt::clock_number_t>(1));
@@ -107,10 +208,20 @@ GateLyt and_or_gate_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with an AND gate and an inverter, clocked by the open scheme, with 2 primary inputs and 2
+ * primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt and_not_gate_layout() noexcept
+GateLyt
+and_not_gate_layout(const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{typename GateLyt::aspect_ratio{3, 1, 0}, fiction::open_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{4, 2, 1},
+                                                   fiction::layouts::clocking::open());
 
     layout.assign_clock_number({2, 0}, static_cast<typename GateLyt::clock_number_t>(0));
     layout.assign_clock_number({1, 0}, static_cast<typename GateLyt::clock_number_t>(1));
@@ -130,10 +241,20 @@ GateLyt and_not_gate_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with an OR gate and an inverter, clocked by the 2DDWave scheme, with 2 primary inputs and
+ * 1 primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt or_not_gate_layout() noexcept
+GateLyt
+or_not_gate_layout(const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{typename GateLyt::aspect_ratio{2, 2, 0}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 3, 1},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {1, 0});
     const auto x2 = layout.create_pi("x2", {0, 1});
@@ -144,10 +265,54 @@ GateLyt or_not_gate_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with AND, OR, and inverter gates, clocked by the 2DDWave scheme, with 3 primary inputs
+ * and 1 primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt use_and_gate_layout() noexcept
+GateLyt
+and_or_inv_gate_layout(const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{typename GateLyt::aspect_ratio{3, 3, 0}, fiction::use_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{5, 3, 1},
+                                                   fiction::layouts::clocking::twoddwave());
+
+    const auto x1 = layout.create_pi("x1", {0, 2});
+    const auto x2 = layout.create_pi("x2", {1, 0});
+    const auto x3 = layout.create_pi("x3", {2, 0});
+
+    const auto n1 = layout.create_not(x1, {1, 2});
+
+    const auto b1 = layout.create_buf(x2, {1, 1});
+    const auto b2 = layout.create_buf(b1, {2, 1});
+
+    const auto n2 = layout.create_not(x3, {3, 0});
+
+    const auto o1 = layout.create_or(n1, b2, {2, 2});
+    const auto a1 = layout.create_and(n2, b2, {3, 1});
+    const auto a2 = layout.create_and(o1, a1, {3, 2});
+
+    layout.create_po(a2, "f1", {4, 2});
+
+    return layout;
+}
+
+/**
+ * Creates a gate-level layout with an AND gate, clocked by the USE scheme, with 2 primary inputs and 1 primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
+template <typename GateLyt>
+GateLyt
+use_and_gate_layout(const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
+{
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{4, 4, 1},
+                                                   fiction::layouts::clocking::use());
 
     const auto x1 = layout.create_pi("x1", {0, 1});
     const auto x2 = layout.create_pi("x2", {3, 3});
@@ -170,10 +335,20 @@ GateLyt use_and_gate_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with a majority gate, clocked by the RES scheme, with 3 primary inputs and 1 primary
+ * output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt res_maj_gate_layout() noexcept
+GateLyt
+res_maj_gate_layout(const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{typename GateLyt::aspect_ratio{2, 2, 0}, fiction::res_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 3, 1},
+                                                   fiction::layouts::clocking::res());
     layout.assign_clock_number({0, 0}, static_cast<typename GateLyt::clock_number_t>(0));
 
     const auto x1 = layout.create_pi("x1", {0, 1});
@@ -187,31 +362,49 @@ GateLyt res_maj_gate_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with a single-input tautology, clocked by the 2DDWave scheme, with 1 primary input and 1
+ * primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt single_input_tautology_gate_layout() noexcept
+GateLyt single_input_tautology_gate_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    REQUIRE(mockturtle::has_create_node_v<GateLyt>);
 
-    GateLyt layout{typename GateLyt::aspect_ratio{2, 0, 0}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 1, 1},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {0, 0});
 
     kitty::dynamic_truth_table tt_t(1u);
     kitty::create_from_hex_string(tt_t, "3");
 
-    const auto n = layout.create_node({x1}, tt_t, {1, 0});
+    const auto n = layout.create_gate({x1}, tt_t, {1, 0});
 
     layout.create_po(n, "f1", {2, 0});
 
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with a two-input tautology, clocked by the 2DDWave scheme, with 2 primary inputs and 1
+ * primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt tautology_gate_layout() noexcept
+GateLyt
+tautology_gate_layout(const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    REQUIRE(mockturtle::has_create_node_v<GateLyt>);
 
-    GateLyt layout{typename GateLyt::aspect_ratio{2, 2, 1}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 3, 2},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {1, 0});
     const auto x2 = layout.create_pi("x2", {0, 1});
@@ -219,19 +412,28 @@ GateLyt tautology_gate_layout() noexcept
     kitty::dynamic_truth_table tt_t(2u);
     kitty::create_from_hex_string(tt_t, "F");
 
-    const auto n_xor = layout.create_node({x1, x2}, tt_t, {1, 1});
+    const auto n_xor = layout.create_gate({x1, x2}, tt_t, {1, 1});
 
     layout.create_po(n_xor, "f1", {2, 1});
 
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with a three-input tautology, clocked by the RES scheme, with 3 primary inputs and 1
+ * primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt res_tautology_gate_layout() noexcept
+GateLyt res_tautology_gate_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    REQUIRE(mockturtle::has_create_node_v<GateLyt>);
 
-    GateLyt layout{typename GateLyt::aspect_ratio{2, 2, 0}, fiction::res_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 3, 1},
+                                                   fiction::layouts::clocking::res());
 
     const auto x1 = layout.create_pi("x1", {0, 1});
     const auto x2 = layout.create_pi("x2", {1, 0});
@@ -240,19 +442,28 @@ GateLyt res_tautology_gate_layout() noexcept
     kitty::dynamic_truth_table tt_t(3u);
     kitty::create_from_hex_string(tt_t, "FF");
 
-    const auto n = layout.create_node({x1, x2, x3}, tt_t, {1, 1});
+    const auto n = layout.create_gate({x1, x2, x3}, tt_t, {1, 1});
 
     layout.create_po(n, "f1", {1, 2});
 
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with a four-input tautology, clocked by the open scheme, with 4 primary inputs and 1
+ * primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt open_tautology_gate_layout() noexcept
+GateLyt open_tautology_gate_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    REQUIRE(mockturtle::has_create_node_v<GateLyt>);
 
-    GateLyt layout{typename GateLyt::aspect_ratio{2, 2, 0}, fiction::open_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 3, 1},
+                                                   fiction::layouts::clocking::open());
 
     layout.assign_clock_number({0, 0}, static_cast<typename GateLyt::clock_number_t>(0));
     layout.assign_clock_number({1, 0}, static_cast<typename GateLyt::clock_number_t>(0));
@@ -269,17 +480,27 @@ GateLyt open_tautology_gate_layout() noexcept
     kitty::dynamic_truth_table tt_t(4u);
     kitty::create_from_hex_string(tt_t, "FFFF");
 
-    const auto n = layout.create_node({x1, x2, x3, x4}, tt_t, {1, 1});
+    const auto n = layout.create_gate({x1, x2, x3, x4}, tt_t, {1, 1});
 
     layout.create_po(n, "f1", {2, 1});
 
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with two signals that cross, clocked by the 2DDWave scheme, with 4 primary inputs and 2
+ * primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt crossing_layout() noexcept
+GateLyt
+crossing_layout(const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{typename GateLyt::aspect_ratio{3, 2, 1}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{4, 3, 2},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {1, 0});
     const auto x2 = layout.create_pi("x2", {0, 1});
@@ -301,10 +522,18 @@ GateLyt crossing_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout fixture.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt fanout_layout() noexcept
+GateLyt
+fanout_layout(const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW) noexcept
 {
-    GateLyt layout{typename GateLyt::aspect_ratio{2, 2, 1}};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 3, 2});
 
     layout.assign_clock_number({0, 0}, static_cast<typename GateLyt::clock_number_t>(3));
     layout.assign_clock_number({0, 1}, static_cast<typename GateLyt::clock_number_t>(0));
@@ -329,10 +558,18 @@ GateLyt fanout_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout fixture.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt unbalanced_and_layout() noexcept
+GateLyt unbalanced_and_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW) noexcept
 {
-    GateLyt layout{typename GateLyt::aspect_ratio{3, 2, 0}};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{4, 3, 1});
 
     layout.assign_clock_number({1, 0}, static_cast<typename GateLyt::clock_number_t>(0));
     layout.assign_clock_number({2, 0}, static_cast<typename GateLyt::clock_number_t>(1));
@@ -357,10 +594,20 @@ GateLyt unbalanced_and_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with AND, OR, XOR, and majority gates, clocked by the open scheme, with 3 primary inputs
+ * and 1 primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt non_structural_all_function_gate_layout() noexcept
+GateLyt non_structural_all_function_gate_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{typename GateLyt::aspect_ratio{3, 5, 0}, fiction::open_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{4, 6, 1},
+                                                   fiction::layouts::clocking::open());
 
     layout.assign_clock_number({0, 0}, static_cast<typename GateLyt::clock_number_t>(0));
     layout.assign_clock_number({1, 0}, static_cast<typename GateLyt::clock_number_t>(0));
@@ -404,10 +651,19 @@ GateLyt non_structural_all_function_gate_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with a synchronization element, clocked by the 2DDWave scheme, with 2 primary inputs and
+ * 1 primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt se_gate_layout() noexcept
+GateLyt se_gate_layout(const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{typename GateLyt::aspect_ratio{2, 1, 0}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 2, 1},
+                                                   fiction::layouts::clocking::twoddwave());
 
     layout.assign_synchronization_element({1, 0}, 1);
 
@@ -423,11 +679,21 @@ GateLyt se_gate_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with AND, OR, and inverter gates on a shifted Cartesian grid, clocked by the three-phase
+ * columnar scheme, with 3 primary inputs and 1 primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt shifted_cart_and_or_inv_gate_layout() noexcept
+GateLyt shifted_cart_and_or_inv_gate_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{typename GateLyt::aspect_ratio{4, 2, 0},
-                   fiction::columnar_clocking<GateLyt>(fiction::num_clks::THREE)};
+    auto layout = blueprints::make_layout<GateLyt>(
+        layout_arrangement, typename GateLyt::extent{5, 3, 1},
+        fiction::layouts::clocking::columnar(fiction::layouts::clocking::num_clks::THREE));
 
     const auto x1 = layout.create_pi("x1", {0, 0});
     const auto x2 = layout.create_pi("x2", {0, 1});
@@ -446,10 +712,20 @@ GateLyt shifted_cart_and_or_inv_gate_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with an AND and an XOR gate, clocked by the row scheme, with 3 primary inputs and 1
+ * primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt row_clocked_and_xor_gate_layout() noexcept
+GateLyt row_clocked_and_xor_gate_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{typename GateLyt::aspect_ratio{2, 3, 0}, fiction::row_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 4, 1},
+                                                   fiction::layouts::clocking::row());
 
     const auto x1 = layout.create_pi("x1", {0, 0});
     const auto x2 = layout.create_pi("x2", {1, 0});
@@ -466,10 +742,20 @@ GateLyt row_clocked_and_xor_gate_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout with a wire path that no clock-number assignment can realize, clocked by the open scheme,
+ * with 1 primary input and 1 primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt unclockable_gate_layout() noexcept
+GateLyt unclockable_gate_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{typename GateLyt::aspect_ratio{2, 2, 0}, fiction::open_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 3, 1},
+                                                   fiction::layouts::clocking::open());
 
     const auto x0  = layout.create_pi("x0", {0, 0});
     const auto fo  = layout.create_buf(x0, {0, 1});
@@ -481,10 +767,20 @@ GateLyt unclockable_gate_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 3 x 4 x 2 tiles with a post-layout optimization test case, clocked by the 2DDWave
+ * scheme, with 2 primary inputs and 2 primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt optimization_layout() noexcept
+GateLyt
+optimization_layout(const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{2, 3, 1}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 4, 2},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {0, 0});
     const auto x2 = layout.create_pi("x2", {2, 0});
@@ -502,10 +798,20 @@ GateLyt optimization_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 3 x 4 x 2 tiles with a post-layout optimization corner case for primary outputs,
+ * clocked by the 2DDWave scheme, with 2 primary inputs and 2 primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt optimization_layout_corner_case_outputs_1() noexcept
+GateLyt optimization_layout_corner_case_outputs_1(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{2, 3, 1}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 4, 2},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {0, 0});
     const auto x2 = layout.create_pi("x2", {0, 1});
@@ -521,10 +827,20 @@ GateLyt optimization_layout_corner_case_outputs_1() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 4 x 3 x 2 tiles with a post-layout optimization corner case for primary outputs,
+ * clocked by the 2DDWave scheme, with 2 primary inputs and 2 primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt optimization_layout_corner_case_outputs_2() noexcept
+GateLyt optimization_layout_corner_case_outputs_2(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{3, 2, 1}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{4, 3, 2},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {0, 0});
     const auto x2 = layout.create_pi("x2", {1, 0});
@@ -540,10 +856,20 @@ GateLyt optimization_layout_corner_case_outputs_2() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 5 x 2 tiles with a post-layout optimization corner case for primary outputs, clocked
+ * by the 2DDWave scheme, with 2 primary inputs and 2 primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt optimization_layout_corner_case_outputs_3() noexcept
+GateLyt optimization_layout_corner_case_outputs_3(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{4, 1, 0}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{5, 2, 1},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {0, 0});
     const auto x2 = layout.create_pi("x2", {0, 1});
@@ -559,10 +885,20 @@ GateLyt optimization_layout_corner_case_outputs_3() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 3 x 3 tiles with a post-layout optimization corner case for primary outputs, clocked
+ * by the 2DDWave scheme, with 2 primary inputs and 2 primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt optimization_layout_corner_case_outputs_4() noexcept
+GateLyt optimization_layout_corner_case_outputs_4(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{2, 2, 0}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 3, 1},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {0, 0});
     const auto x2 = layout.create_pi("x2", {0, 1});
@@ -576,10 +912,20 @@ GateLyt optimization_layout_corner_case_outputs_4() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 3 x 5 x 2 tiles with a post-layout optimization corner case for primary outputs,
+ * clocked by the 2DDWave scheme, with 2 primary inputs and 2 primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt optimization_layout_corner_case_outputs_5() noexcept
+GateLyt optimization_layout_corner_case_outputs_5(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{2, 4, 1}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 5, 2},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {0, 2});
     const auto x2 = layout.create_pi("x2", {1, 0});
@@ -595,10 +941,20 @@ GateLyt optimization_layout_corner_case_outputs_5() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 4 x 3 tiles with a post-layout optimization corner case for primary inputs, clocked by
+ * the 2DDWave scheme, with 2 primary inputs and 1 primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt optimization_layout_corner_case_inputs() noexcept
+GateLyt optimization_layout_corner_case_inputs(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{3, 2, 0}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{4, 3, 1},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {2, 1});
     const auto x2 = layout.create_pi("x2", {1, 2});
@@ -609,10 +965,20 @@ GateLyt optimization_layout_corner_case_inputs() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 5 x 5 tiles with a planar layout that post-layout optimization can compact, clocked by
+ * the 2DDWave scheme, with 2 primary inputs and 1 primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt planar_unoptimized_layout() noexcept
+GateLyt planar_unoptimized_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{4, 4, 0}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{5, 5, 1},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {2, 0});
     const auto x2 = layout.create_pi("x2", {0, 2});
@@ -629,10 +995,20 @@ GateLyt planar_unoptimized_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 3 x 3 x 2 tiles with a planar post-layout optimization test case, clocked by the
+ * 2DDWave scheme, with 4 primary inputs and 2 primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt planar_optimization_layout() noexcept
+GateLyt planar_optimization_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{2, 2, 1}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 3, 2},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {0, 0});
     const auto x2 = layout.create_pi("x2", {0, 1});
@@ -650,10 +1026,20 @@ GateLyt planar_optimization_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 3 x 2 tiles with a primary input placed away from the layout border, clocked by the
+ * 2DDWave scheme, with 1 primary input and 1 primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt pi_not_in_border_optimization_layout() noexcept
+GateLyt pi_not_in_border_optimization_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{2, 1, 0}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 2, 1},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {1, 1});
     layout.create_po(x1, "f1", {2, 1});
@@ -661,10 +1047,20 @@ GateLyt pi_not_in_border_optimization_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 2 x 3 tiles with a primary output placed away from the layout border, clocked by the
+ * 2DDWave scheme, with 1 primary input and 1 primary output.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt po_not_in_border_optimization_layout() noexcept
+GateLyt po_not_in_border_optimization_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{1, 2, 0}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{2, 3, 1},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {0, 0});
     layout.create_po(x1, "f1", {0, 1});
@@ -672,10 +1068,20 @@ GateLyt po_not_in_border_optimization_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 3 x 4 tiles with primary outputs that post-layout optimization has to move to the
+ * border, clocked by the 2DDWave scheme, with 3 primary inputs and 4 primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt po_have_to_be_moved_to_border_optimization_layout() noexcept
+GateLyt po_have_to_be_moved_to_border_optimization_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{2, 3, 0}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{3, 4, 1},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {0, 0});
     const auto x2 = layout.create_pi("x2", {0, 1});
@@ -693,10 +1099,20 @@ GateLyt po_have_to_be_moved_to_border_optimization_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 7 x 3 x 2 tiles with greater-or-equal, greater-than, less-or-equal, and less-than
+ * gates, clocked by the 2DDWave scheme, with 6 primary inputs and 2 primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt ge_gt_le_lt_layout() noexcept
+GateLyt
+ge_gt_le_lt_layout(const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{6, 2, 1}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{7, 3, 2},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {0, 1});
     const auto x2 = layout.create_pi("x2", {0, 0});
@@ -719,10 +1135,20 @@ GateLyt ge_gt_le_lt_layout() noexcept
     return layout;
 }
 
+/**
+ * Creates a gate-level layout of 5 x 4 x 2 tiles with a corner case for extending primary outputs to the border,
+ * clocked by the 2DDWave scheme, with 4 primary inputs and 4 primary outputs.
+ *
+ * @tparam GateLyt Gate-level layout type.
+ * @param layout_arrangement Arrangement of the shifted rows or columns. Cartesian layouts ignore it.
+ * @return The layout.
+ */
 template <typename GateLyt>
-GateLyt po_extension_corner_case_layout() noexcept
+GateLyt po_extension_corner_case_layout(
+    const fiction::layouts::arrangement layout_arrangement = fiction::layouts::arrangement::EVEN_ROW)
 {
-    GateLyt layout{{4, 3, 1}, fiction::twoddwave_clocking<GateLyt>()};
+    auto layout = blueprints::make_layout<GateLyt>(layout_arrangement, typename GateLyt::extent{5, 4, 2},
+                                                   fiction::layouts::clocking::twoddwave());
 
     const auto x1 = layout.create_pi("x1", {0, 1});
     const auto w1 = layout.create_buf(x1, {1, 1});
@@ -749,20 +1175,19 @@ GateLyt po_extension_corner_case_layout() noexcept
     return layout;
 }
 
-template <typename CellLyt>
-CellLyt single_layer_qca_and_gate() noexcept
+inline fiction::qca::layout single_layer_qca_and_gate()
 {
-    CellLyt layout{{4, 4}, "AND"};
+    fiction::qca::layout layout{{5, 5}, "AND"};
 
-    layout.assign_cell_type({0, 2}, fiction::qca_technology::cell_type::INPUT);
-    layout.assign_cell_type({2, 4}, fiction::qca_technology::cell_type::INPUT);
-    layout.assign_cell_type({2, 0}, fiction::qca_technology::cell_type::CONST_0);
-    layout.assign_cell_type({2, 1}, fiction::qca_technology::cell_type::NORMAL);
-    layout.assign_cell_type({2, 2}, fiction::qca_technology::cell_type::NORMAL);
-    layout.assign_cell_type({2, 3}, fiction::qca_technology::cell_type::NORMAL);
-    layout.assign_cell_type({1, 2}, fiction::qca_technology::cell_type::NORMAL);
-    layout.assign_cell_type({3, 2}, fiction::qca_technology::cell_type::NORMAL);
-    layout.assign_cell_type({4, 2}, fiction::qca_technology::cell_type::OUTPUT);
+    layout.assign_cell_type({0, 2}, fiction::qca::cell_type::INPUT);
+    layout.assign_cell_type({2, 4}, fiction::qca::cell_type::INPUT);
+    layout.assign_cell_type({2, 0}, fiction::qca::cell_type::CONST_0);
+    layout.assign_cell_type({2, 1}, fiction::qca::cell_type::NORMAL);
+    layout.assign_cell_type({2, 2}, fiction::qca::cell_type::NORMAL);
+    layout.assign_cell_type({2, 3}, fiction::qca::cell_type::NORMAL);
+    layout.assign_cell_type({1, 2}, fiction::qca::cell_type::NORMAL);
+    layout.assign_cell_type({3, 2}, fiction::qca::cell_type::NORMAL);
+    layout.assign_cell_type({4, 2}, fiction::qca::cell_type::OUTPUT);
 
     layout.assign_cell_name({0, 2}, "a");
     layout.assign_cell_name({2, 4}, "b");
@@ -771,34 +1196,33 @@ CellLyt single_layer_qca_and_gate() noexcept
     return layout;
 }
 
-template <typename CellLyt>
-CellLyt two_layer_qca_wire_crossing() noexcept
+inline fiction::qca::layout two_layer_qca_wire_crossing()
 {
-    CellLyt layout{{4, 4, 1}, "Crossover"};
+    fiction::qca::layout layout{{5, 5, 2}, "Crossover"};
 
-    layout.assign_cell_type({0, 2}, fiction::qca_technology::cell_type::INPUT);
-    layout.assign_cell_type({2, 0}, fiction::qca_technology::cell_type::INPUT);
+    layout.assign_cell_type({0, 2}, fiction::qca::cell_type::INPUT);
+    layout.assign_cell_type({2, 0}, fiction::qca::cell_type::INPUT);
 
-    layout.assign_cell_type({2, 1}, fiction::qca_technology::cell_type::NORMAL);
-    layout.assign_cell_type({2, 2}, fiction::qca_technology::cell_type::NORMAL);
-    layout.assign_cell_type({2, 3}, fiction::qca_technology::cell_type::NORMAL);
+    layout.assign_cell_type({2, 1}, fiction::qca::cell_type::NORMAL);
+    layout.assign_cell_type({2, 2}, fiction::qca::cell_type::NORMAL);
+    layout.assign_cell_type({2, 3}, fiction::qca::cell_type::NORMAL);
 
-    layout.assign_cell_type({0, 2, 1}, fiction::qca_technology::cell_type::NORMAL);
-    layout.assign_cell_type({1, 2, 1}, fiction::qca_technology::cell_type::NORMAL);
-    layout.assign_cell_type({2, 2, 1}, fiction::qca_technology::cell_type::NORMAL);
-    layout.assign_cell_type({3, 2, 1}, fiction::qca_technology::cell_type::NORMAL);
-    layout.assign_cell_type({4, 2, 1}, fiction::qca_technology::cell_type::NORMAL);
+    layout.assign_cell_type({0, 2, 1}, fiction::qca::cell_type::NORMAL);
+    layout.assign_cell_type({1, 2, 1}, fiction::qca::cell_type::NORMAL);
+    layout.assign_cell_type({2, 2, 1}, fiction::qca::cell_type::NORMAL);
+    layout.assign_cell_type({3, 2, 1}, fiction::qca::cell_type::NORMAL);
+    layout.assign_cell_type({4, 2, 1}, fiction::qca::cell_type::NORMAL);
 
-    layout.assign_cell_mode({0, 2}, fiction::qca_technology::cell_mode::VERTICAL);
-    layout.assign_cell_mode({0, 2, 1}, fiction::qca_technology::cell_mode::CROSSOVER);
-    layout.assign_cell_mode({1, 2, 1}, fiction::qca_technology::cell_mode::CROSSOVER);
-    layout.assign_cell_mode({2, 2, 1}, fiction::qca_technology::cell_mode::CROSSOVER);
-    layout.assign_cell_mode({3, 2, 1}, fiction::qca_technology::cell_mode::CROSSOVER);
-    layout.assign_cell_mode({4, 2, 1}, fiction::qca_technology::cell_mode::CROSSOVER);
-    layout.assign_cell_mode({4, 2}, fiction::qca_technology::cell_mode::VERTICAL);
+    layout.assign_cell_mode({0, 2}, fiction::qca::cell_mode::VERTICAL);
+    layout.assign_cell_mode({0, 2, 1}, fiction::qca::cell_mode::CROSSOVER);
+    layout.assign_cell_mode({1, 2, 1}, fiction::qca::cell_mode::CROSSOVER);
+    layout.assign_cell_mode({2, 2, 1}, fiction::qca::cell_mode::CROSSOVER);
+    layout.assign_cell_mode({3, 2, 1}, fiction::qca::cell_mode::CROSSOVER);
+    layout.assign_cell_mode({4, 2, 1}, fiction::qca::cell_mode::CROSSOVER);
+    layout.assign_cell_mode({4, 2}, fiction::qca::cell_mode::VERTICAL);
 
-    layout.assign_cell_type({4, 2}, fiction::qca_technology::cell_type::OUTPUT);
-    layout.assign_cell_type({2, 4}, fiction::qca_technology::cell_type::OUTPUT);
+    layout.assign_cell_type({4, 2}, fiction::qca::cell_type::OUTPUT);
+    layout.assign_cell_type({2, 4}, fiction::qca::cell_type::OUTPUT);
 
     layout.assign_cell_name({0, 2}, "a");
     layout.assign_cell_name({2, 0}, "b");
@@ -808,24 +1232,23 @@ CellLyt two_layer_qca_wire_crossing() noexcept
     return layout;
 }
 
-template <typename CellLyt>
-CellLyt single_layer_inml_maj_gate() noexcept
+inline fiction::inml::layout single_layer_inml_maj_gate()
 {
-    CellLyt layout{{4, 4}, "MAJ"};
+    fiction::inml::layout layout{{5, 5}, "MAJ"};
 
-    layout.assign_cell_type({0, 0}, fiction::inml_technology::cell_type::INPUT);
-    layout.assign_cell_type({0, 2}, fiction::inml_technology::cell_type::INPUT);
-    layout.assign_cell_type({0, 4}, fiction::inml_technology::cell_type::INPUT);
-    layout.assign_cell_type({1, 0}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({1, 2}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({1, 4}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({2, 0}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({2, 1}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({2, 2}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({2, 3}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({2, 4}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({3, 2}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({4, 2}, fiction::inml_technology::cell_type::OUTPUT);
+    layout.assign_cell_type({0, 0}, fiction::inml::magnet_type::INPUT);
+    layout.assign_cell_type({0, 2}, fiction::inml::magnet_type::INPUT);
+    layout.assign_cell_type({0, 4}, fiction::inml::magnet_type::INPUT);
+    layout.assign_cell_type({1, 0}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({1, 2}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({1, 4}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({2, 0}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({2, 1}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({2, 2}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({2, 3}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({2, 4}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({3, 2}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({4, 2}, fiction::inml::magnet_type::OUTPUT);
 
     layout.assign_cell_name({0, 0}, "a");
     layout.assign_cell_name({0, 2}, "b");
@@ -835,33 +1258,32 @@ CellLyt single_layer_inml_maj_gate() noexcept
     return layout;
 }
 
-template <typename CellLyt>
-CellLyt single_layer_inml_coupler_with_inverter() noexcept
+inline fiction::inml::layout single_layer_inml_coupler_with_inverter()
 {
-    CellLyt layout{{11, 4}, "Coupler with inverter"};
+    fiction::inml::layout layout{{12, 5}, "Coupler with inverter"};
 
-    layout.assign_cell_type({0, 2}, fiction::inml_technology::cell_type::INPUT);
-    layout.assign_cell_type({1, 2}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({2, 2}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({3, 1}, fiction::inml_technology::cell_type::FANOUT_COUPLER_MAGNET);
-    layout.assign_cell_type({3, 2}, fiction::inml_technology::cell_type::FANOUT_COUPLER_MAGNET);
-    layout.assign_cell_type({3, 3}, fiction::inml_technology::cell_type::FANOUT_COUPLER_MAGNET);
-    layout.assign_cell_type({4, 1}, fiction::inml_technology::cell_type::FANOUT_COUPLER_MAGNET);
-    layout.assign_cell_type({4, 3}, fiction::inml_technology::cell_type::FANOUT_COUPLER_MAGNET);
-    layout.assign_cell_type({5, 1}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({6, 1}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({5, 3}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({6, 3}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({7, 1}, fiction::inml_technology::cell_type::INVERTER_MAGNET);
-    layout.assign_cell_type({8, 1}, fiction::inml_technology::cell_type::INVERTER_MAGNET);
-    layout.assign_cell_type({9, 1}, fiction::inml_technology::cell_type::INVERTER_MAGNET);
-    layout.assign_cell_type({10, 1}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({7, 3}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({8, 3}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({9, 3}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({10, 3}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({11, 1}, fiction::inml_technology::cell_type::OUTPUT);
-    layout.assign_cell_type({11, 3}, fiction::inml_technology::cell_type::OUTPUT);
+    layout.assign_cell_type({0, 2}, fiction::inml::magnet_type::INPUT);
+    layout.assign_cell_type({1, 2}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({2, 2}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({3, 1}, fiction::inml::magnet_type::FANOUT_COUPLER_MAGNET);
+    layout.assign_cell_type({3, 2}, fiction::inml::magnet_type::FANOUT_COUPLER_MAGNET);
+    layout.assign_cell_type({3, 3}, fiction::inml::magnet_type::FANOUT_COUPLER_MAGNET);
+    layout.assign_cell_type({4, 1}, fiction::inml::magnet_type::FANOUT_COUPLER_MAGNET);
+    layout.assign_cell_type({4, 3}, fiction::inml::magnet_type::FANOUT_COUPLER_MAGNET);
+    layout.assign_cell_type({5, 1}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({6, 1}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({5, 3}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({6, 3}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({7, 1}, fiction::inml::magnet_type::INVERTER_MAGNET);
+    layout.assign_cell_type({8, 1}, fiction::inml::magnet_type::INVERTER_MAGNET);
+    layout.assign_cell_type({9, 1}, fiction::inml::magnet_type::INVERTER_MAGNET);
+    layout.assign_cell_type({10, 1}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({7, 3}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({8, 3}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({9, 3}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({10, 3}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({11, 1}, fiction::inml::magnet_type::OUTPUT);
+    layout.assign_cell_type({11, 3}, fiction::inml::magnet_type::OUTPUT);
 
     layout.assign_cell_name({0, 2}, "a");
     layout.assign_cell_name({11, 1}, "not a");
@@ -870,22 +1292,21 @@ CellLyt single_layer_inml_coupler_with_inverter() noexcept
     return layout;
 }
 
-template <typename CellLyt>
-CellLyt single_layer_inml_crosswire() noexcept
+inline fiction::inml::layout single_layer_inml_crosswire()
 {
-    CellLyt layout{{5, 2}, "Crosswire"};
+    fiction::inml::layout layout{{6, 3}, "Crosswire"};
 
-    layout.assign_cell_type({0, 0}, fiction::inml_technology::cell_type::INPUT);
-    layout.assign_cell_type({0, 2}, fiction::inml_technology::cell_type::INPUT);
-    layout.assign_cell_type({1, 0}, fiction::inml_technology::cell_type::CROSSWIRE_MAGNET);
-    layout.assign_cell_type({1, 2}, fiction::inml_technology::cell_type::CROSSWIRE_MAGNET);
-    layout.assign_cell_type({2, 1}, fiction::inml_technology::cell_type::CROSSWIRE_MAGNET);
-    layout.assign_cell_type({3, 0}, fiction::inml_technology::cell_type::CROSSWIRE_MAGNET);
-    layout.assign_cell_type({3, 2}, fiction::inml_technology::cell_type::CROSSWIRE_MAGNET);
-    layout.assign_cell_type({4, 0}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({4, 2}, fiction::inml_technology::cell_type::NORMAL);
-    layout.assign_cell_type({5, 0}, fiction::inml_technology::cell_type::OUTPUT);
-    layout.assign_cell_type({5, 2}, fiction::inml_technology::cell_type::OUTPUT);
+    layout.assign_cell_type({0, 0}, fiction::inml::magnet_type::INPUT);
+    layout.assign_cell_type({0, 2}, fiction::inml::magnet_type::INPUT);
+    layout.assign_cell_type({1, 0}, fiction::inml::magnet_type::CROSSWIRE_MAGNET);
+    layout.assign_cell_type({1, 2}, fiction::inml::magnet_type::CROSSWIRE_MAGNET);
+    layout.assign_cell_type({2, 1}, fiction::inml::magnet_type::CROSSWIRE_MAGNET);
+    layout.assign_cell_type({3, 0}, fiction::inml::magnet_type::CROSSWIRE_MAGNET);
+    layout.assign_cell_type({3, 2}, fiction::inml::magnet_type::CROSSWIRE_MAGNET);
+    layout.assign_cell_type({4, 0}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({4, 2}, fiction::inml::magnet_type::NORMAL);
+    layout.assign_cell_type({5, 0}, fiction::inml::magnet_type::OUTPUT);
+    layout.assign_cell_type({5, 2}, fiction::inml::magnet_type::OUTPUT);
 
     layout.assign_cell_name({0, 0}, "a");
     layout.assign_cell_name({0, 2}, "b");
@@ -898,137 +1319,118 @@ CellLyt single_layer_inml_crosswire() noexcept
  * This layout represents a BDL wire comprising of 3 BDL pairs and an output perturber SiDB.
  *
  */
-template <typename Lyt>
-[[nodiscard]] Lyt bdl_wire() noexcept
+[[nodiscard]] inline fiction::sidb::layout bdl_wire() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
+    fiction::sidb::layout lyt{};
+    lyt.set_layout_name("BDL wire");
 
-    Lyt lyt{{24, 0}, "BDL wire"};
+    lyt.assign_sidb({0, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({3, 0, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({3, 0, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({6, 0, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({8, 0, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({6, 0, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({8, 0, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({12, 0, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({14, 0, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({12, 0, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 0, 0}, Lyt::cell_type::NORMAL);
-
-    lyt.assign_cell_type({18, 0, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({20, 0, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({18, 0, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({20, 0, 0}, fiction::sidb::dot_tag::OUTPUT);
 
     // output perturber
-    lyt.assign_cell_type({24, 0, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({24, 0, 0}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 /**
  * This layout represents the AND Gate, as proposed in the paper
  * titled \"SiQAD: A Design and Simulation Tool for Atomic Silicon Quantum Dot Circuits\" by Samuel Sze Hang Ng, Jacob
  * Retallick, Hsi Nien Chiu, Robert Lupoiu, Lucian Livadaru, Taleana Huff, Mohammad Rashidi, Wyatt Vine, Thomas Dienel,
  * Robert A. Wolkow, and Konrad Walus in IEEE TRANSACTIONS ON NANOTECHNOLOGY, Volume 19, 2020.
  */
-template <typename Lyt>
-Lyt siqad_and_gate() noexcept
+[[nodiscard]] inline fiction::sidb::layout siqad_and_gate() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
+    fiction::sidb::layout lyt{};
 
-    Lyt lyt{};
+    lyt.assign_sidb({0, 0, 1}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({2, 1, 1}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({0, 0, 1}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({2, 1, 1}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({20, 0, 1}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({18, 1, 1}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({20, 0, 1}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({18, 1, 1}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({4, 2, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({6, 3, 1}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({4, 2, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({6, 3, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({14, 3, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({16, 2, 1}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({14, 3, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({16, 2, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({10, 6, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({10, 7, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({10, 6, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({10, 7, 0}, Lyt::cell_type::OUTPUT);
-
-    lyt.assign_cell_type({10, 9, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({10, 9, 1}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 /**
  * This layout represents the OR Gate, as proposed in the paper
  * titled \"SiQAD: A Design and Simulation Tool for Atomic Silicon Quantum Dot Circuits\" by Samuel Sze Hang Ng, Jacob
  * Retallick, Hsi Nien Chiu, Robert Lupoiu, Lucian Livadaru, Taleana Huff, Mohammad Rashidi, Wyatt Vine, Thomas Dienel,
  * Robert A. Wolkow, and Konrad Walus in IEEE TRANSACTIONS ON NANOTECHNOLOGY, Volume 19, 2020.
  */
-template <typename Lyt>
-Lyt siqad_or_gate() noexcept
+[[nodiscard]] inline fiction::sidb::layout siqad_or_gate() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
+    fiction::sidb::layout lyt{};
 
-    Lyt lyt{};
+    lyt.assign_sidb({0, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({2, 1, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({2, 1, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({16, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({14, 1, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({16, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({14, 1, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({4, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({12, 2, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({4, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({12, 2, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({6, 3, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({10, 3, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({6, 3, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({10, 3, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({8, 5, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({8, 6, 1}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({8, 5, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({8, 6, 1}, Lyt::cell_type::OUTPUT);
-
-    lyt.assign_cell_type({8, 8, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({8, 8, 1}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 /**
  * This layout represents the NAND Gate, as proposed in the paper titled \"SiQAD: A Design and Simulation Tool for
  * Atomic Silicon Quantum Dot Circuits\" by Samuel Sze Hang Ng, Jacob Retallick, Hsi Nien Chiu, Robert Lupoiu, Lucian
  * Livadaru, Taleana Huff, Mohammad Rashidi, Wyatt Vine, Thomas Dienel, Robert A. Wolkow, and Konrad Walus in IEEE
  * TRANSACTIONS ON NANOTECHNOLOGY, Volume 19, 2020.
  */
-template <typename Lyt>
-Lyt siqad_nand_gate() noexcept
+[[nodiscard]] inline fiction::sidb::layout siqad_nand_gate() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
+    fiction::sidb::layout lyt{};
 
-    Lyt lyt{};
+    lyt.assign_sidb({0, 0, 1}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({2, 1, 1}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({0, 0, 1}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({2, 1, 1}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({20, 0, 1}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({18, 1, 1}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({20, 0, 1}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({18, 1, 1}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({4, 2, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({6, 3, 1}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({4, 2, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({6, 3, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({16, 2, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({14, 3, 1}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({16, 2, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 3, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({10, 4, 1}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({10, 5, 1}, fiction::sidb::dot_tag::LOGIC);
 
-    lyt.assign_cell_type({10, 4, 1}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({10, 5, 1}, Lyt::cell_type::LOGIC);
+    lyt.assign_sidb({10, 8, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({10, 9, 1}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({10, 8, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({10, 9, 1}, Lyt::cell_type::OUTPUT);
-
-    lyt.assign_cell_type({10, 12, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({10, 12, 0}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 /**
  * This layout represents the AND Gate, as proposed in the paper
  * titled \"Hexagons are the Bestagons: Design Automation for Silicon Dangling Bond Logic\" by
@@ -1036,142 +1438,123 @@ Lyt siqad_nand_gate() noexcept
  *
  * (https://github.com/cda-tum/mnt-bestagon-library/blob/main/bestagon-gates/2i1o_and/21_hex_inputsdbp_and_v19.sqd)
  */
-template <typename Lyt>
-Lyt bestagon_and_gate() noexcept
+[[nodiscard]] inline fiction::sidb::layout bestagon_and_gate() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
+    fiction::sidb::layout lyt{};
 
-    Lyt lyt{};
+    lyt.assign_sidb({36, 1, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({2, 1, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({36, 1, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({2, 1, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({38, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({0, 0, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({38, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({23, 9, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({18, 11, 1}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({18, 9, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({19, 8, 0}, fiction::sidb::dot_tag::LOGIC);
 
-    lyt.assign_cell_type({23, 9, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({18, 11, 1}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({18, 9, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({19, 8, 0}, Lyt::cell_type::LOGIC);
+    lyt.assign_sidb({20, 14, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({19, 13, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 16, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 15, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({32, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({30, 3, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 5, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({12, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({14, 5, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({6, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({8, 3, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({20, 14, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({19, 13, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 16, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 15, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({32, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({30, 3, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 5, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({12, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 5, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({6, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({8, 3, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({32, 18, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({30, 17, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({32, 18, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({30, 17, 0}, Lyt::cell_type::OUTPUT);
-
-    lyt.assign_cell_type({36, 19, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({36, 19, 0}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 /**
  * This layout represents the AND Gate implemented on the H-Si(111)-1x1 surface, as proposed in the paper
  * titled \"Unlocking Flexible Silicon Dangling Bond Logic Designs on Alternative Silicon Orientations\" by
  * Samuel Sze Hang Ng, Jan Drewniok, Marcel Walter, Jacob Retallick, Robert Wille, and Konrad Walus.
  *
  * (https://github.com/samuelngsh/si-111-paper-supplementary/blob/main/bestagon-111-gates/gates/AND_mu_032_0.sqd)
- *
- *  @tparam Lyt SiDB cell-level layout type based on SiQAD-coordinates.
  */
-template <typename Lyt>
-Lyt and_gate_111() noexcept
+[[nodiscard]] inline fiction::sidb::layout and_gate_111() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::is_sidb_lattice_111_v<Lyt>, "Lyt should have 111 as lattice orientation");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
+    fiction::sidb::layout lyt{fiction::sidb::lattice::si_111_1x1()};
 
-    Lyt lyt{};
+    lyt.assign_sidb({0, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({1, 1, 1}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({1, 1, 1}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({25, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({23, 1, 1}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({25, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({23, 1, 1}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({4, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({21, 4, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({4, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({21, 4, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({5, 5, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({19, 5, 1}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({5, 5, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({19, 5, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({17, 8, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({8, 8, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({17, 8, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({8, 8, 0}, Lyt::cell_type::NORMAL);
-
-    lyt.assign_cell_type({9, 9, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({15, 9, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({9, 9, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({15, 9, 1}, fiction::sidb::dot_tag::NORMAL);
 
     // canvas SiDBs
-    lyt.assign_cell_type({13, 17, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({16, 18, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({10, 18, 0}, Lyt::cell_type::LOGIC);
+    lyt.assign_sidb({13, 17, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({16, 18, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({10, 18, 0}, fiction::sidb::dot_tag::LOGIC);
 
-    lyt.assign_cell_type({15, 21, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({17, 23, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({15, 21, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({17, 23, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({19, 25, 1}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({21, 27, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({19, 25, 1}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({21, 27, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({23, 29, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({23, 29, 1}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 
-template <typename Lyt>
-Lyt and_gate_111_mirrored_on_the_x_axis() noexcept
+[[nodiscard]] inline fiction::sidb::layout and_gate_111_mirrored_on_the_x_axis() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::is_sidb_lattice_111_v<Lyt>, "Lyt should have 111 as lattice orientation");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
+    fiction::sidb::layout lyt{fiction::sidb::lattice::si_111_1x1()};
 
-    Lyt lyt{};
+    lyt.assign_sidb({0, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({1, -2, 1}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({1, -2, 1}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({25, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({23, -2, 1}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({25, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({23, -2, 1}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({4, -4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({21, -4, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({4, -4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({21, -4, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({5, -6, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({19, -6, 1}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({5, -6, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({19, -6, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({17, -8, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({8, -8, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({17, -8, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({8, -8, 0}, Lyt::cell_type::NORMAL);
-
-    lyt.assign_cell_type({9, -10, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({15, -10, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({9, -10, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({15, -10, 1}, fiction::sidb::dot_tag::NORMAL);
 
     // canvas SiDBs
-    lyt.assign_cell_type({13, -17, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({16, -18, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({10, -18, 0}, Lyt::cell_type::LOGIC);
+    lyt.assign_sidb({13, -17, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({16, -18, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({10, -18, 0}, fiction::sidb::dot_tag::LOGIC);
 
-    lyt.assign_cell_type({15, -22, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({17, -23, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({15, -22, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({17, -23, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({19, -26, 1}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({21, -27, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({19, -26, 1}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({21, -27, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({23, -30, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({23, -30, 1}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 /**
  * This layout represents a crossing gate, as proposed in the paper titled \"Hexagons are the Bestagons: Design
  * Automation for Silicon Dangling Bond Logic\" authored by Marcel Walter, Samuel Sze Hang Ng, Konrad Walus, and Robert
@@ -1179,111 +1562,101 @@ Lyt and_gate_111_mirrored_on_the_x_axis() noexcept
  *
  * (https://github.com/cda-tum/mnt-bestagon-library)
  */
-template <typename Lyt>
-[[nodiscard]] Lyt bestagon_crossing() noexcept
+[[nodiscard]] inline fiction::sidb::layout bestagon_crossing() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
+    fiction::sidb::layout lyt{};
 
-    Lyt lyt{};
+    lyt.assign_sidb({0, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({38, 0, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({38, 0, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({36, 1, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({2, 1, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({36, 1, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({2, 1, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({6, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({32, 2, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({6, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({32, 2, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({8, 3, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({30, 3, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({8, 3, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({30, 3, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({14, 5, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 5, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({14, 5, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 5, 0}, Lyt::cell_type::NORMAL);
-
-    lyt.assign_cell_type({12, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 4, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({12, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 4, 0}, fiction::sidb::dot_tag::NORMAL);
 
     // canvas SiDBs
-    lyt.assign_cell_type({20, 8, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({14, 9, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({18, 9, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({14, 11, 1}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({20, 12, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({24, 13, 1}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({16, 13, 1}, Lyt::cell_type::LOGIC);
+    lyt.assign_sidb({20, 8, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({14, 9, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({18, 9, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({14, 11, 1}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({20, 12, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({24, 13, 1}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({16, 13, 1}, fiction::sidb::dot_tag::LOGIC);
 
-    lyt.assign_cell_type({14, 15, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 15, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({14, 15, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 15, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({12, 16, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 16, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({12, 16, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 16, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({8, 17, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({30, 17, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({8, 17, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({30, 17, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({6, 18, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({32, 18, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({6, 18, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({32, 18, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({2, 19, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({36, 19, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({2, 19, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({36, 19, 0}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 
-template <typename Lyt>
-Lyt crossing_bestagon_shape_input_down_output_up() noexcept
+[[nodiscard]] inline fiction::sidb::layout crossing_bestagon_shape_input_down_output_up() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
-
-    Lyt lyt{};
+    fiction::sidb::layout lyt{};
 
     // input wires
-    lyt.assign_cell_type({36, 1, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({2, 1, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({36, 1, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({2, 1, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({6, 2, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({32, 2, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({6, 2, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({32, 2, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({8, 3, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({30, 3, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({8, 3, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({30, 3, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({14, 5, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 5, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({14, 5, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 5, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({12, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 4, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({12, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 4, 0}, fiction::sidb::dot_tag::NORMAL);
 
     // canvas SiDBs
-    lyt.assign_cell_type({19, 7, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({16, 10, 1}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({17, 12, 0}, Lyt::cell_type::LOGIC);
+    lyt.assign_sidb({19, 7, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({16, 10, 1}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({17, 12, 0}, fiction::sidb::dot_tag::LOGIC);
 
     // output wires
-    lyt.assign_cell_type({14, 15, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 15, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({14, 15, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 15, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({12, 16, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 16, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({12, 16, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 16, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({8, 17, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({30, 17, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({8, 17, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({30, 17, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({6, 18, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({32, 18, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({6, 18, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({32, 18, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({2, 19, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({36, 19, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({2, 19, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({36, 19, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({0, 20, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({38, 20, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({0, 20, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({38, 20, 0}, fiction::sidb::dot_tag::INPUT);
 
     return lyt;
-};
+}
 
 /**
  * This layout represents an AND gate, as proposed in the paper titled \"Hexagons are the Bestagons: Design
@@ -1292,49 +1665,44 @@ Lyt crossing_bestagon_shape_input_down_output_up() noexcept
  *
  * (https://github.com/cda-tum/mnt-bestagon-library)
  */
-template <typename Lyt>
-[[nodiscard]] Lyt bestagon_and() noexcept
+[[nodiscard]] inline fiction::sidb::layout bestagon_and() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
+    fiction::sidb::layout lyt{};
 
-    Lyt lyt{};
+    lyt.assign_sidb({0, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({38, 0, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({38, 0, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({2, 1, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({36, 1, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({2, 1, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({36, 1, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({32, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({6, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({30, 3, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({8, 3, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({32, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({6, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({30, 3, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({8, 3, 0}, Lyt::cell_type::NORMAL);
-
-    lyt.assign_cell_type({26, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({12, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 5, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 5, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({26, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({12, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 5, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({14, 5, 0}, fiction::sidb::dot_tag::NORMAL);
 
     // canvas SiDBs
-    lyt.assign_cell_type({19, 8, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({23, 9, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({18, 9, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({18, 11, 1}, Lyt::cell_type::LOGIC);
+    lyt.assign_sidb({19, 8, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({23, 9, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({18, 9, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({18, 11, 1}, fiction::sidb::dot_tag::LOGIC);
 
-    lyt.assign_cell_type({19, 13, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({20, 14, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 15, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 16, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({19, 13, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({20, 14, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 15, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 16, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({30, 17, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({32, 18, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({30, 17, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({32, 18, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({36, 19, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({36, 19, 0}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 
 /**
  * This layout represents a FO2 gate, as proposed in the paper titled \"Hexagons are the Bestagons: Design
@@ -1343,46 +1711,41 @@ template <typename Lyt>
  *
  * (https://github.com/cda-tum/mnt-bestagon-library)
  */
-template <typename Lyt>
-Lyt bestagon_fo2() noexcept
+[[nodiscard]] inline fiction::sidb::layout bestagon_fo2() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
+    fiction::sidb::layout lyt{};
 
-    Lyt lyt{};
-
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({2, 1, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({12, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({6, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({8, 3, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({19, 7, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 5, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({18, 6, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({0, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({2, 1, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({12, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({6, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({8, 3, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({19, 7, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({14, 5, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({18, 6, 0}, fiction::sidb::dot_tag::NORMAL);
 
     // canvas SiDBs
-    lyt.assign_cell_type({21, 11, 1}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({17, 11, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({18, 13, 0}, Lyt::cell_type::LOGIC);
+    lyt.assign_sidb({21, 11, 1}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({17, 11, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({18, 13, 0}, fiction::sidb::dot_tag::LOGIC);
 
-    lyt.assign_cell_type({24, 15, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 16, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({24, 15, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 16, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({12, 16, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 15, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({12, 16, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({14, 15, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({8, 17, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({6, 18, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({8, 17, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({6, 18, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({30, 17, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({32, 18, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({30, 17, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({32, 18, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({36, 19, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({2, 19, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({36, 19, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({2, 19, 0}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 
 /**
  * This layout represents an 2-input-2-output Bestagon skeleton, as proposed in the paper titled \"Hexagons are the
@@ -1391,104 +1754,94 @@ Lyt bestagon_fo2() noexcept
  *
  * (https://github.com/cda-tum/mnt-bestagon-library)
  */
-template <typename Lyt>
-[[nodiscard]] Lyt two_input_two_output_bestagon_skeleton() noexcept
+[[nodiscard]] inline fiction::sidb::layout two_input_two_output_bestagon_skeleton() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
-
-    Lyt lyt{};
+    fiction::sidb::layout lyt{};
 
     // input wires
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({38, 0, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({0, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({38, 0, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({36, 1, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({2, 1, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({36, 1, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({2, 1, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({6, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({32, 2, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({6, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({32, 2, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({8, 3, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({30, 3, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({8, 3, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({30, 3, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({14, 5, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 5, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({14, 5, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 5, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({12, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 4, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({12, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 4, 0}, fiction::sidb::dot_tag::NORMAL);
 
     // output wires
-    lyt.assign_cell_type({14, 15, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 15, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({14, 15, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 15, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({12, 16, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 16, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({12, 16, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 16, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({8, 17, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({30, 17, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({8, 17, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({30, 17, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({6, 18, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({32, 18, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({6, 18, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({32, 18, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({2, 19, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({36, 19, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({2, 19, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({36, 19, 0}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 
 /**
  * This layout represents an 2-input-2-output Bestagon skeleton with output at the top and input at the bottom.
  *
  * (https://github.com/cda-tum/mnt-bestagon-library)
  */
-template <typename Lyt>
-[[nodiscard]] Lyt two_input_two_output_bestagon_skeleton_input_down_output_up() noexcept
+[[nodiscard]] inline fiction::sidb::layout two_input_two_output_bestagon_skeleton_input_down_output_up() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
-
-    Lyt lyt{};
+    fiction::sidb::layout lyt{};
 
     // input wires
-    lyt.assign_cell_type({36, 1, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({2, 1, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({36, 1, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({2, 1, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({6, 2, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({32, 2, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({6, 2, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({32, 2, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({8, 3, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({30, 3, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({8, 3, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({30, 3, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({14, 5, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 5, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({14, 5, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 5, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({12, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 4, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({12, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 4, 0}, fiction::sidb::dot_tag::NORMAL);
 
     // output wires
-    lyt.assign_cell_type({14, 15, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 15, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({14, 15, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 15, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({12, 16, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 16, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({12, 16, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 16, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({8, 17, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({30, 17, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({8, 17, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({30, 17, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({6, 18, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({32, 18, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({6, 18, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({32, 18, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({2, 19, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({36, 19, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({2, 19, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({36, 19, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({0, 20, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({38, 20, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({0, 20, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({38, 20, 0}, fiction::sidb::dot_tag::INPUT);
 
     return lyt;
-};
+}
 
 /**
  * This layout represents an 2-input-1-output Bestagon skeleton, as proposed in the paper titled \"Hexagons are the
@@ -1497,180 +1850,119 @@ template <typename Lyt>
  *
  * (https://github.com/cda-tum/mnt-bestagon-library)
  */
-template <typename Lyt>
-[[nodiscard]] Lyt two_input_one_output_bestagon_skeleton() noexcept
+[[nodiscard]] inline fiction::sidb::layout two_input_one_output_bestagon_skeleton() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
-
-    Lyt lyt{};
+    fiction::sidb::layout lyt{};
 
     // input wires
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({38, 0, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({0, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({38, 0, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({2, 1, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({36, 1, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({2, 1, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({36, 1, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({32, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({6, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({30, 3, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({8, 3, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({32, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({6, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({30, 3, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({8, 3, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({26, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({12, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 5, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 5, 0}, Lyt::cell_type::NORMAL);
-
-    // output wire
-    lyt.assign_cell_type({19, 13, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({20, 14, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 15, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 16, 0}, Lyt::cell_type::NORMAL);
-
-    lyt.assign_cell_type({30, 17, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({32, 18, 0}, Lyt::cell_type::OUTPUT);
-
-    lyt.assign_cell_type({36, 19, 0}, Lyt::cell_type::NORMAL);
-
-    return lyt;
-};
-
-template <typename Lyt>
-[[nodiscard]] Lyt bestagon_xor() noexcept
-{
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
-
-    Lyt lyt{};
-
-    // input wires
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({38, 0, 0}, Lyt::cell_type::INPUT);
-
-    lyt.assign_cell_type({2, 1, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({36, 1, 0}, Lyt::cell_type::INPUT);
-
-    lyt.assign_cell_type({32, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({6, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({30, 3, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({8, 3, 0}, Lyt::cell_type::NORMAL);
-
-    lyt.assign_cell_type({26, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({12, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 5, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 5, 0}, Lyt::cell_type::NORMAL);
-
-    // canvas
-    lyt.assign_cell_type({15, 7, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({19, 8, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({17, 9, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({20, 11, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({26, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({12, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 5, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({14, 5, 0}, fiction::sidb::dot_tag::NORMAL);
 
     // output wire
-    lyt.assign_cell_type({19, 13, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({20, 14, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 15, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 16, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({19, 13, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({20, 14, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 15, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 16, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({30, 17, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({32, 18, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({30, 17, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({32, 18, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({36, 19, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({36, 19, 0}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 
 /**
  * This layout represents an AND gate with the typical Bestagon skeleton. However, it shows kinks in the I/O pins for
  * certain input pattern.
  */
-template <typename Lyt>
-[[nodiscard]] Lyt and_gate_with_kink_states() noexcept
+[[nodiscard]] inline fiction::sidb::layout and_gate_with_kink_states() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
-
-    Lyt lyt{};
+    fiction::sidb::layout lyt{};
 
     // input wires
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({38, 0, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({0, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({38, 0, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({2, 1, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({36, 1, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({2, 1, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({36, 1, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({32, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({6, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({30, 3, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({8, 3, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({32, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({6, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({30, 3, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({8, 3, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({26, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({12, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 5, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 5, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({26, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({12, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 5, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({14, 5, 0}, fiction::sidb::dot_tag::NORMAL);
 
     // canvas SiDBs
-    lyt.assign_cell_type({19, 7, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({17, 11, 0}, Lyt::cell_type::LOGIC);
-    lyt.assign_cell_type({21, 10, 0}, Lyt::cell_type::LOGIC);
+    lyt.assign_sidb({19, 7, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({17, 11, 0}, fiction::sidb::dot_tag::LOGIC);
+    lyt.assign_sidb({21, 10, 0}, fiction::sidb::dot_tag::LOGIC);
 
     // output wire
-    lyt.assign_cell_type({19, 13, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({20, 14, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 15, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 16, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({19, 13, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({20, 14, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 15, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 16, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({30, 17, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({32, 18, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({30, 17, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({32, 18, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({36, 19, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({36, 19, 0}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 
 /**
  * This layout represents an SiDB skeleton with a Bestagon shape.
  * The layout features input on the left side and output on the right-top.
  */
-template <typename Lyt>
-Lyt two_input_left_one_output_right_top_skeleton() noexcept
+[[nodiscard]] inline fiction::sidb::layout two_input_left_one_output_right_top_skeleton() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
-
-    Lyt lyt{};
+    fiction::sidb::layout lyt{};
 
     // first input wire
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({2, 1, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({6, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({8, 3, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({12, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 5, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({0, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({2, 1, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({6, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({8, 3, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({12, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({14, 5, 0}, fiction::sidb::dot_tag::NORMAL);
 
     // second input wire
-    lyt.assign_cell_type({0, 15, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({2, 14, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({6, 13, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({8, 12, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({12, 11, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 10, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({0, 15, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({2, 14, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({6, 13, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({8, 12, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({12, 11, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({14, 10, 0}, fiction::sidb::dot_tag::NORMAL);
 
     // output wire
-    lyt.assign_cell_type({26, 5, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({28, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({32, 3, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({34, 2, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({26, 5, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({28, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({32, 3, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({34, 2, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({38, 1, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({38, 1, 0}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 
 /**
  * This layout represents the double wire, as proposed in the paper titled \"Hexagons are the
@@ -1679,65 +1971,60 @@ Lyt two_input_left_one_output_right_top_skeleton() noexcept
  *
  * (https://dl.acm.org/doi/10.1145/3489517.3530525)
  */
-template <typename Lyt>
-Lyt bestagon_double_wire() noexcept
+[[nodiscard]] inline fiction::sidb::layout bestagon_double_wire() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
-
-    Lyt lyt{};
+    fiction::sidb::layout lyt{};
 
     // input wires
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({38, 0, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({0, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({38, 0, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({36, 1, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({2, 1, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({36, 1, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({2, 1, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({6, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({32, 2, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({6, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({32, 2, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({8, 3, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({30, 3, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({8, 3, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({30, 3, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({14, 5, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 5, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({14, 5, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 5, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({12, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 4, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({12, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 4, 0}, fiction::sidb::dot_tag::NORMAL);
 
     // canvas SiDBs
     // left SiDBs
-    lyt.assign_cell_type({14, 7, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({10, 9, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({11, 11, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({14, 12, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({14, 7, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({10, 9, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({11, 11, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({14, 12, 1}, fiction::sidb::dot_tag::NORMAL);
 
     // right SiDBs
-    lyt.assign_cell_type({24, 7, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({28, 9, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({27, 11, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 12, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({24, 7, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({28, 9, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({27, 11, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 12, 1}, fiction::sidb::dot_tag::NORMAL);
 
     // output wires
-    lyt.assign_cell_type({14, 15, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 15, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({14, 15, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 15, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({12, 16, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 16, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({12, 16, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 16, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({8, 17, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({30, 17, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({8, 17, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({30, 17, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({6, 18, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({32, 18, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({6, 18, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({32, 18, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({2, 19, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({36, 19, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({2, 19, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({36, 19, 0}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 
 /**
  * This layout represents the half adder gate, as proposed in the paper titled \"Hexagons are the
@@ -1746,105 +2033,93 @@ Lyt bestagon_double_wire() noexcept
  *
  * (https://dl.acm.org/doi/10.1145/3489517.3530525)
  */
-template <typename Lyt>
-[[nodiscard]] Lyt bestagon_ha() noexcept
+[[nodiscard]] inline fiction::sidb::layout bestagon_ha() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
-
-    Lyt lyt{};
+    fiction::sidb::layout lyt{};
 
     // input wires
-    lyt.assign_cell_type({0, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({38, 0, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({0, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({38, 0, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({36, 1, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({2, 1, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({36, 1, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({2, 1, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({6, 2, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({32, 2, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({6, 2, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({32, 2, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({8, 3, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({30, 3, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({8, 3, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({30, 3, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({14, 5, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 5, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({14, 5, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 5, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({12, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 4, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({12, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 4, 0}, fiction::sidb::dot_tag::NORMAL);
 
     // canvas SiDBs
-    lyt.assign_cell_type({17, 8, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({16, 9, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({17, 12, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({20, 13, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({17, 8, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({16, 9, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({17, 12, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({20, 13, 1}, fiction::sidb::dot_tag::NORMAL);
 
     // output wires
-    lyt.assign_cell_type({14, 15, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({24, 15, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({14, 15, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({24, 15, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({12, 16, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({26, 16, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({12, 16, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({26, 16, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({8, 17, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({30, 17, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({8, 17, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({30, 17, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({6, 18, 0}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({32, 18, 0}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({6, 18, 0}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({32, 18, 0}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({2, 19, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({36, 19, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({2, 19, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({36, 19, 0}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 
 /**
  * This layout represents a 2-input-1-output skeleton, where one input and output wire have a port direction to the
  * west.
  */
-template <typename Lyt>
-Lyt two_input_one_output_skeleton_west_west() noexcept
+[[nodiscard]] inline fiction::sidb::layout two_input_one_output_skeleton_west_west() noexcept
 {
-    static_assert(fiction::is_cell_level_layout_v<Lyt>, "Lyt is not a cell-level layout");
-    static_assert(fiction::has_sidb_technology_v<Lyt>, "Lyt is not an SiDB layout");
-    static_assert(fiction::has_siqad_coord_v<Lyt>, "Lyt is not based on SiQAD coordinates");
-
-    Lyt lyt{};
+    fiction::sidb::layout lyt{};
 
     // input wires
-    lyt.assign_cell_type({4, 9, 1}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({1, 9, 1}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({4, 9, 1}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({1, 9, 1}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({14, 0, 0}, Lyt::cell_type::INPUT);
-    lyt.assign_cell_type({16, 1, 0}, Lyt::cell_type::INPUT);
+    lyt.assign_sidb({14, 0, 0}, fiction::sidb::dot_tag::INPUT);
+    lyt.assign_sidb({16, 1, 0}, fiction::sidb::dot_tag::INPUT);
 
-    lyt.assign_cell_type({26, 4, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({28, 5, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({26, 4, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({28, 5, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({19, 9, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({16, 9, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({19, 9, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({16, 9, 1}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({11, 9, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({8, 9, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({11, 9, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({8, 9, 1}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({36, 9, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({39, 9, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({36, 9, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({39, 9, 1}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({44, 9, 1}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({47, 9, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({44, 9, 1}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({47, 9, 1}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({22, 3, 0}, Lyt::cell_type::NORMAL);
-    lyt.assign_cell_type({20, 2, 0}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({22, 3, 0}, fiction::sidb::dot_tag::NORMAL);
+    lyt.assign_sidb({20, 2, 0}, fiction::sidb::dot_tag::NORMAL);
 
-    lyt.assign_cell_type({52, 9, 1}, Lyt::cell_type::OUTPUT);
-    lyt.assign_cell_type({55, 9, 1}, Lyt::cell_type::OUTPUT);
+    lyt.assign_sidb({52, 9, 1}, fiction::sidb::dot_tag::OUTPUT);
+    lyt.assign_sidb({55, 9, 1}, fiction::sidb::dot_tag::OUTPUT);
 
-    lyt.assign_cell_type({60, 9, 1}, Lyt::cell_type::NORMAL);
+    lyt.assign_sidb({60, 9, 1}, fiction::sidb::dot_tag::NORMAL);
 
     return lyt;
-};
+}
 
 }  // namespace blueprints
-
-#endif  // FICTION_LAYOUT_BLUEPRINTS_HPP

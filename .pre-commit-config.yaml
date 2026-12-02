@@ -12,8 +12,40 @@ ci:
   autoupdate_commit_msg: "⬆️ Bump pre-commit hooks"
   autofix_commit_msg: "🎨 Incorporated pre-commit fixes"
   autoupdate_schedule: quarterly
+  skip: [ty]
 
-exclude: "^vendors/|^benchmarks/|bindings/mnt/pyfiction/include/pyfiction/pybind11_mkdoc_docstrings.hpp"
+# The fourth copy of this list. The others are `path_filters:` in `.coderabbit.yaml`, the
+# `ignore:` input of cpp-linter-action in `.github/workflows/cpp-linter.yml`, and `exclude`
+# in `.license-tools-config.json`, which is JSON and cannot say so itself. Keep them in sync
+exclude: "^vendors/|^benchmarks/|bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp"
+
+# `prek` runs hooks that share a `priority` concurrently and ascends from there; an unset
+# `priority` falls back to file order, which is fully serial. The tiers below are therefore
+# a correctness constraint, not a preference:
+#
+#   0     read-only checks and validators, plus `uv-lock`, which writes only `uv.lock`
+#   1-5   the hooks that rewrite every text file, one tier each. `end-of-file-fixer`,
+#         `mixed-line-ending`, `trailing-whitespace`, `fix-ligatures`, and `fix-smartquotes`
+#         all take `types: [text]`, so any two of them sharing a tier would read-modify-write
+#         the same file at the same time and lose one of the two edits
+#   6     the language and configuration formatters. These share a tier because their file
+#         types are disjoint
+#   7-9   the hooks that must observe the formatters' result, including cmakefmt reading
+#         its YAML configuration after Prettier
+#
+# Do not collapse tiers 1-5 to win back the wall clock; those hooks are cheap, and the
+# concurrency that matters is already in tiers 0 and 6. `require_serial` is not a substitute:
+# it only prevents concurrent batches of the same hook.
+#
+# `license-tools` rewrites a file whole, header and body alike, so it cannot share a tier with
+# another hook that writes Python, and tiers 1 to 6 and tier 8 all do. It sits at 7 rather
+# than 9 so that `ruff-check` at 8 lints the header in the same pass. Its `types_or` is what
+# makes it disjoint from `nb-clean`, which also sits at 7 and takes `types: [text]`, so both
+# would otherwise receive the same notebooks.
+#
+# Every formatter uses LF. `mixed-line-ending` enforces that policy before the language
+# formatters run. `license-tools` ignores whitespace-only differences because it otherwise
+# rewrites a license-only file with the host newline and changes LF back to CRLF on Windows.
 
 repos:
   # Standard hooks
@@ -21,100 +53,184 @@ repos:
     rev: v6.0.0
     hooks:
       - id: check-added-large-files
+        # the generated stubs are text and grow with the bindings
+        exclude: ^python/mnt/pyfiction/.*\.pyi$
+        priority: 0
       - id: check-case-conflict
+        priority: 0
       - id: check-vcs-permalinks
+        priority: 0
       - id: check-merge-conflict
+        priority: 0
       - id: check-symlinks
+        priority: 0
       - id: check-json
+        priority: 0
       - id: check-toml
+        priority: 0
       - id: check-yaml
+        priority: 0
       - id: debug-statements
+        priority: 0
       - id: end-of-file-fixer
+        priority: 1
       - id: mixed-line-ending
+        args: ["--fix=lf"]
+        priority: 2
       - id: trailing-whitespace
+        priority: 3
 
   # Handle unwanted unicode characters
   - repo: https://github.com/sirosen/texthooks
-    rev: 0.7.1
+    rev: 1.0.0
     hooks:
       - id: fix-ligatures
+        priority: 4
       - id: fix-smartquotes
+        priority: 5
 
-  # Check for common RST mistakes
-  - repo: https://github.com/pre-commit/pygrep-hooks
-    rev: v1.10.0
+  # Format and lint documentation with MyST support.
+  - repo: https://github.com/rvben/rumdl-pre-commit
+    rev: v0.3.7
     hooks:
-      - id: rst-backticks
-      - id: rst-directive-colons
-      - id: rst-inline-touching-normal
+      - id: rumdl
+        files: ^docs/.*\.md$
+        exclude: (^|/)AGENTS\.md$
+        priority: 8
+      - id: rumdl-fmt
+        files: ^docs/.*\.md$
+        exclude: (^|/)AGENTS\.md$
+        priority: 6
 
-  # CMake format and lint the CMakeLists.txt files
-  - repo: https://github.com/cheshirekow/cmake-format-precommit
-    rev: v0.6.13
+  # Format the publication bibliography.
+  - repo: https://github.com/FlamingTempura/bibtex-tidy
+    rev: v1.15.1
     hooks:
-      - id: cmake-format
-        additional_dependencies: [pyyaml]
+      - id: bibtex-tidy
+        args:
+          [
+            "--align=20",
+            "--curly",
+            "--months",
+            "--blank-lines",
+            "--sort",
+            "--sort-fields",
+            "--no-escape",
+            "--trailing-commas",
+            "--remove-empty-fields",
+          ]
+        priority: 6
+
+  # Format CMake sources and templates.
+  - repo: https://github.com/cmakefmt/cmakefmt
+    rev: v2.4.0
+    hooks:
+      - id: cmakefmt-fix
         types: [file]
         files: (\.cmake|CMakeLists.txt)(.in)?$
+        priority: 7
 
   # clang-format the C++ part of the code base
   - repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: v22.1.8
+    rev: v23.1.5
     hooks:
       - id: clang-format
         types_or: [c++, c]
         args: ["-style=file"]
+        priority: 6
+
+  # Format pyproject.toml
+  - repo: https://github.com/tox-dev/pyproject-fmt
+    rev: v2.31.2
+    hooks:
+      - id: pyproject-fmt
+        priority: 6
 
   # Ensure uv lock file is up-to-date
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.11.29
+    rev: 0.13.10
     hooks:
       - id: uv-lock
+        priority: 0
 
   # Python linting using ruff
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.22
+    rev: v0.17.6
     hooks:
       - id: ruff-format
+        priority: 6
       - id: ruff-check
         require_serial: true
+        # ruff lints `pyproject.toml`, where the rule selectors live, and skips every other TOML
+        # file. `uv.lock` is the exception: it carries no extension, so `identify` labels it TOML
+        # while ruff falls back to parsing it as Python
+        types_or: [python, pyi, jupyter, toml]
+        exclude: ^uv\.lock$
+        priority: 8
 
-  # Check static types with mypy
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.3.0
+  # Add and update the copyright headers. `types_or` repeats what `include` in
+  # `.license-tools-config.json` already says, on purpose: the config scopes a bare `lictool`
+  # run, this line scopes the hook. The config carries the second copyright holder as free
+  # text in `author.name` after a newline, so the `- present` in it is literal and is never
+  # parsed back as a year. That survives a round trip only because `force_author: true`
+  # discards the author the tool mis-parses out of the line; turning that off emits a
+  # garbage name.
+  #
+  # On a C++ file the tool emits a `/* ... */` block, and it finds an existing one only with
+  # an anchored `re.match` at offset 0. Nothing may therefore precede that block -- a `//`
+  # comment above it sends the parse down the `//`-style pattern, which eats the `/*` and
+  # leaves a dangling `*/` behind. The Doxygen `@file` block every C++ file carries sits
+  # below the copyright block for exactly that reason
+  - repo: https://github.com/emzeat/mz-lictools
+    rev: v2.10.0
     hooks:
-      - id: mypy
-        files: ^(bindings/mnt/pyfiction|noxfile.py)
-        args: []
-        additional_dependencies:
-          - nox
-          - pytest
+      - id: license-tools
+        types_or: [python, pyi, c++]
+        priority: 7
+
+  # Check Python types with ty. `--no-install-project` installs the runtime dependencies the
+  # shell imports without compiling the extension, and the `docs` group resolves the imports of
+  # `docs/conf.py` and its Sphinx extension
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v0.0.112
+    hooks:
+      - id: ty
+        args: [--no-install-project, --group, docs]
+        priority: 9
 
   # Format configuration files with prettier
   - repo: https://github.com/rbubley/mirrors-prettier
-    rev: v3.9.5
+    rev: v3.10.1
     hooks:
       - id: prettier
         types_or: [yaml, markdown, html, css, scss, javascript, json]
+        exclude: ^docs/.*\.md$
+        priority: 6
 
   # Check JSON schemata
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: 0.37.4
+    rev: 0.39.0
     hooks:
+      - id: check-codecov
+        priority: 0
       - id: check-github-workflows
+        priority: 0
       - id: check-readthedocs
+        priority: 0
       - id: check-renovate
         additional_dependencies: ["json5"]
+        priority: 0
 
   # Check the pyproject.toml file
   - repo: https://github.com/henryiii/validate-pyproject-schema-store
-    rev: 2026.07.17
+    rev: 2026.11.26
     hooks:
       - id: validate-pyproject
+        priority: 0
 
   # Clean jupyter notebooks
   - repo: https://github.com/srstevenson/nb-clean
-    rev: 4.0.1
+    rev: v6.0.0
     hooks:
       - id: nb-clean
         args:
@@ -122,3 +238,4 @@ repos:
           - --preserve-cell-metadata
           - raw_mimetype
           - --
+        priority: 7

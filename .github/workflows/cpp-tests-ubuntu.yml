@@ -1,0 +1,112 @@
+name: 🐧 • C++ Tests
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: The runner to execute on
+        required: true
+        type: string
+      compiler:
+        description: The C++ compiler package and binary name, e.g. `g++-13`
+        required: true
+        type: string
+
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.head_ref || github.run_id }}-cpp-tests-${{
+    inputs.runs-on }}-${{ inputs.compiler }}
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  Z3_VERSION: 5.1.0
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
+  CTEST_PARALLEL_LEVEL: 4
+
+jobs:
+  build_and_test:
+    name: 🐧 ${{ inputs.runs-on }} ${{ inputs.compiler }}
+    runs-on: ${{ inputs.runs-on }}
+    permissions:
+      contents: read # required to check out the repository
+
+    steps:
+      - name: Install libraries and the respective compiler
+        env:
+          COMPILER: ${{ inputs.compiler }}
+          DEBIAN_FRONTEND: noninteractive
+        # `inputs.compiler` is the binary name CMake needs. Ubuntu ships the Clang binaries in
+        # `clang-NN`; `clang++-NN` is no package at all and only resolved because apt falls back
+        # to reading an unmatched name as a regex. `g++-NN` is a real package and needs no
+        # translation.
+        #
+        # a hung apt mirror used to sit here until GitHub's six-hour ceiling killed the job;
+        # bound the wait instead, and retry the transient failures that bounding surfaces
+        run: |
+          timeout 10m sudo -E apt-get update -o Acquire::Retries=3
+          timeout 10m sudo -E apt-get install -yq -o Acquire::Retries=3 "${COMPILER/clang++-/clang-}"
+
+      - name: Clone Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup ccache
+        uses: hendrikmuhs/ccache-action@5ebbd400eff9e74630f759d94ddd7b6c26299639 # v1.2
+        with:
+          key: "${{ inputs.runs-on }}-${{ inputs.compiler }}"
+          variant: ccache
+          # Only `main` writes; pull requests restore its cache. Caches are
+          # branch-scoped and the repository shares a 10 GB budget.
+          save: ${{ github.ref == 'refs/heads/main' }}
+          max-size: 500M
+
+      - name: Setup mold
+        uses: rui314/setup-mold@7e4f20ad28a2e8ca6fd0892ccf72e2abb706b9c3 # v1
+
+      # `platform` and `architecture` are left at their `host` default so that the
+      # Ubuntu ARM64 runners pick up the `arm64-glibc` archive
+      - name: Setup Z3 Solver
+        id: z3
+        uses: cda-tum/setup-z3@0401375ea1e34d77ef35bbeb634f6203f3bcde60 # v1.7.3
+        with:
+          version: ${{ env.Z3_VERSION }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Build and test pipeline for Debug mode
+
+      - name: Configure CMake (Debug)
+        env:
+          COMPILER: ${{ inputs.compiler }}
+        run: >
+          cmake -S . --preset ci-debug
+          -DCMAKE_CXX_COMPILER="$COMPILER"
+
+      - name: Build (Debug)
+        run: cmake --build --preset ci-debug
+
+      - name: Test (Debug)
+        run: ctest --preset ci-debug --output-on-failure --repeat until-pass:3
+
+      # Build and test pipeline for Release mode
+
+      - name: Configure CMake (Release)
+        env:
+          COMPILER: ${{ inputs.compiler }}
+        run: >
+          cmake -S . --preset ci-release
+          -DCMAKE_CXX_COMPILER="$COMPILER"
+          -DFICTION_ENABLE_JEMALLOC=ON
+
+      - name: Build (Release)
+        run: cmake --build --preset ci-release
+
+      - name: Test (Release)
+        run: ctest --preset ci-release --output-on-failure --repeat until-pass:3

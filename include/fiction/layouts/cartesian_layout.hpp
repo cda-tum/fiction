@@ -1,29 +1,41 @@
-//
-// Created by marcel on 31.03.21.
-//
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
 
-#ifndef FICTION_CARTESIAN_LAYOUT_HPP
-#define FICTION_CARTESIAN_LAYOUT_HPP
+/**
+ * @file
+ * @brief Cartesian grid layout addressed by offset coordinates.
+ * @author Marcel Walter (marcelwa)
+ * @author Willem Lambooy (wlambooy)
+ * @author Simon Hofmann (simon1hofmann)
+ */
 
-#include "fiction/layouts/coordinates.hpp"
-#include "fiction/utils/range.hpp"
+#pragma once
+
+#include "fiction/layouts/layout_base.hpp"
 
 #include <mockturtle/networks/detail/foreach.hpp>
 
-#include <algorithm>
-#include <cassert>
+#include <concepts>
 #include <cstdint>
 #include <functional>
-#include <memory>
-#include <type_traits>
+#include <optional>
+#include <ranges>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
-namespace fiction
+namespace fiction::layouts
 {
 
 /**
- * A layout type that utilizes offset coordinates to represent a Cartesian grid. Its faces are organized in the
+ * A layout type that utilizes signed offset coordinates to represent a Cartesian grid. Its faces are organized in the
  * following way:
  *
  * \verbatim
@@ -42,59 +54,41 @@ namespace fiction
    +-------+-------+-------+-------+
    \endverbatim
  *
- * @tparam OffsetCoordinateType The coordinate implementation to be used.
  */
-template <typename OffsetCoordinateType = offset::ucoord_t>
-class cartesian_layout
+class cartesian_layout : public layout_base
 {
   public:
 #pragma region Types and constructors
 
-    using coordinate   = OffsetCoordinateType;
-    using aspect_ratio = OffsetCoordinateType;
+    /** Axis sizes. */
+    using layout_base::extent;
+    /** Signed coordinate values. */
+    using layout_base::coordinate;
 
-    struct cartesian_layout_storage
-    {
-        explicit cartesian_layout_storage(const aspect_ratio& ar) noexcept : dimension{ar} {};
-
-        aspect_ratio dimension;
-    };
-
+    /** Minimum number of incoming neighbors. */
     static constexpr auto min_fanin_size = 0u;  // NOLINT(readability-identifier-naming): mockturtle requirement
+    /** Maximum number of incoming neighbors. */
     static constexpr auto max_fanin_size = 3u;  // NOLINT(readability-identifier-naming): mockturtle requirement
 
+    /** Geometry base type. */
     using base_type = cartesian_layout;
 
-    using storage = std::shared_ptr<cartesian_layout_storage>;
-
     /**
-     * Standard constructor. The given aspect ratio points to the highest possible coordinate in the layout. That means
-     * in the ASCII layout above `ar = (3,2)`. Consequently, with `ar = (0,0)`, the layout has exactly one coordinate.
-     *
-     * @param ar Highest possible position in the layout.
+     * Creates geometry with half-open, zero-origin bounds. The default extent is empty.
+     * @param size Axis sizes.
+     * @throws std::invalid_argument If a size exceeds the coordinate domain.
+     * @throws std::out_of_range If the layer count exceeds two.
      */
-    explicit cartesian_layout(const aspect_ratio& ar = {}) :
-            strg{std::make_shared<cartesian_layout_storage>(initialize_dimension(ar))}
-    {}
-    /**
-     * Copy constructor from another layout's storage.
-     *
-     * @param s Storage of another cartesian_layout.
-     */
-    explicit cartesian_layout(std::shared_ptr<cartesian_layout_storage> s) : strg{std::move(s)} {}
-    /**
-     * Clones the layout returning a deep copy.
-     *
-     * @return Deep copy of the layout.
-     */
+    explicit cartesian_layout(const extent& size = {}) : layout_extent{checked(size)} {}
+    /** @return Independent copy of the geometry. */
     [[nodiscard]] cartesian_layout clone() const noexcept
     {
-        return cartesian_layout(std::make_shared<cartesian_layout_storage>(*strg));
+        return *this;
     }
     /**
      * Creates and returns a coordinate in the layout from the given x-, y-, and z-values.
      *
-     * @note This function is equivalent to calling `OffsetCoordinateType(x, y, z)`.
+     * @note This function is equivalent to calling `coordinate(x, y, z)`.
      *
      * @tparam X x-type.
      * @tparam Y y-type.
@@ -102,278 +96,156 @@ class cartesian_layout
      * @param x x-value.
      * @param y y-value.
      * @param z z-value.
-     * @return A coordinate in the layout of type `OffsetCoordinateType`.
+     * @return A coordinate in the layout of type `coordinate`.
+     * @throws std::overflow_error If an axis is outside the signed 32-bit range.
      */
-    template <typename X, typename Y, typename Z = uint64_t>
-    constexpr OffsetCoordinateType coord(const X x, const Y y, const Z z = 0ul) const noexcept
+    template <std::integral X, std::integral Y, std::integral Z = uint64_t>
+    constexpr coordinate coord(const X x, const Y y, const Z z = 0ul) const
     {
-        return OffsetCoordinateType(x, y, z);
+        return coordinate(x, y, z);
     }
 
 #pragma endregion
 
 #pragma region Structural properties
-    /**
-     * Returns the layout's x-dimension, i.e., returns the biggest x-value that still belongs to the layout.
-     *
-     * @return x-dimension.
-     */
-    [[nodiscard]] auto x() const noexcept
+    /** @return Number of coordinates along x. */
+    [[nodiscard]] uint32_t width() const noexcept
     {
-        return strg->dimension.x;
+        return layout_extent.width;
+    }
+    /** @return Number of coordinates along y. */
+    [[nodiscard]] uint32_t height() const noexcept
+    {
+        return layout_extent.height;
+    }
+    /** @return Number of layers. */
+    [[nodiscard]] uint32_t layers() const noexcept
+    {
+        return layout_extent.layers;
+    }
+    /** @return Independent value of the layout extent. */
+    [[nodiscard]] extent get_extent() const noexcept
+    {
+        return layout_extent;
+    }
+    /** @return Width times height. */
+    [[nodiscard]] uint64_t area() const noexcept
+    {
+        return area_of(layout_extent);
     }
     /**
-     * Returns the layout's y-dimension, i.e., returns the biggest y-value that still belongs to the layout.
-     *
-     * @return y-dimension.
+     * Changes the geometry's axis sizes.
+     * @param size Axis sizes.
+     * @throws std::invalid_argument If a size exceeds the coordinate domain.
+     * @throws std::out_of_range If the layer count exceeds two. The dimensions remain unchanged.
      */
-    [[nodiscard]] auto y() const noexcept
+    void resize(const extent& size)
     {
-        return strg->dimension.y;
+        layout_extent = checked(size);
     }
-    /**
-     * Returns the layout's z-dimension, i.e., returns the biggest z-value that still belongs to the layout.
-     *
-     * @return z-dimension.
-     */
-    [[nodiscard]] auto z() const noexcept
+    /** @return Last coordinate in iteration order, or no value for empty geometry. */
+    [[nodiscard]] std::optional<coordinate> last_coordinate() const noexcept
     {
-        return strg->dimension.z;
+        if (width() == 0 || height() == 0 || layers() == 0)
+        {
+            return std::nullopt;
+        }
+        return coordinate{width() - 1, height() - 1, layers() - 1};
     }
-    /**
-     * Returns the layout's number of faces depending on the coordinate type.
-     *
-     * @return Area of layout.
-     */
-    [[nodiscard]] auto area() const noexcept
-    {
-        return fiction::area(strg->dimension);
-    }
-    /**
-     * Updates the layout's dimensions, effectively resizing it.
-     *
-     * @param ar New aspect ratio.
-     */
-    void resize(const aspect_ratio& ar) noexcept
-    {
-        strg->dimension = initialize_dimension(ar);
-    }
-
 #pragma endregion
 
 #pragma region Cardinal operations
+    // Coordinate predicates belong to the layout interface used by generic algorithms.
+    // NOLINTBEGIN(readability-convert-member-functions-to-static): generic algorithms use the layout member interface
     /**
-     * Returns the coordinate that is directly adjacent in northern direction of a given coordinate `c`, i.e., the face
-     * whose y-dimension is lower by 1. If `c`'s y-dimension is already at minimum, `c` is returned instead.
-     *
-     * @param c Coordinate whose northern counterpart is desired.
-     * @return Coordinate adjacent and north of `c`.
+     * Returns the north neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] constexpr OffsetCoordinateType north(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> north(const coordinate& c) const noexcept
     {
-        if (c.y == 0ull)
-        {
-            return c;
-        }
-
-        auto nc = c;
-        --nc.y;
-
-        return nc;
+        return bounded_neighbor(c, 0, -1, 0);
     }
     /**
-     * Returns the coordinate that is located in north-eastern direction of a given coordinate `c`, i.e., the face
-     * whose x-dimension is higher by 1 and whose y-dimension is lower by 1. If `c`'s x-dimension is already at maximum
-     * or `c`'s y-dimension is already at minimum, `c` is returned instead.
-     *
-     * @param c Coordinate whose north-eastern counterpart is desired.
-     * @return Coordinate directly north-eastern of `c`.
+     * Returns the north-east neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] constexpr OffsetCoordinateType north_east(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> north_east(const coordinate& c) const noexcept
     {
-        if (c.x == x() || c.y == 0ull)
-        {
-            return c;
-        }
-
-        auto nec = c;
-        ++nec.x;
-        --nec.y;
-
-        return nec;
+        return bounded_neighbor(c, 1, -1, 0);
     }
     /**
-     * Returns the coordinate that is directly adjacent in eastern direction of a given coordinate `c`, i.e., the face
-     * whose x-dimension is higher by 1. If `c`'s x-dimension is already at maximum, `c` is returned instead.
-     *
-     * @param c Coordinate whose eastern counterpart is desired.
-     * @return Coordinate adjacent and east of `c`.
+     * Returns the east neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType east(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> east(const coordinate& c) const noexcept
     {
-        auto ec = c;
-
-        if (c.x > x())
-        {
-            ec.d = 1;
-        }
-        else if (c.x < x())
-        {
-            ++ec.x;
-        }
-
-        return ec;
+        return bounded_neighbor(c, 1, 0, 0);
     }
     /**
-     * Returns the coordinate that is located in south-eastern direction of a given coordinate `c`, i.e., the face
-     * whose x-dimension and y-dimension are higher by 1. If `c`'s x-dimension or y-dimension are already at maximum,
-     * `c` is returned instead.
-     *
-     * @param c Coordinate whose south-eastern counterpart is desired.
-     * @return Coordinate directly south-eastern of `c`.
+     * Returns the south-east neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType south_east(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> south_east(const coordinate& c) const noexcept
     {
-        auto sec = c;
-
-        if (c.x > x() || c.y > y())
-        {
-            sec.d = 1;
-        }
-        else if (c.x < x() && c.y < y())
-        {
-            ++sec.x;
-            ++sec.y;
-        }
-
-        return sec;
+        return bounded_neighbor(c, 1, 1, 0);
     }
     /**
-     * Returns the coordinate that is directly adjacent in southern direction of a given coordinate `c`, i.e., the face
-     * whose y-dimension is higher by 1. If `c`'s y-dimension is already at maximum, `c` is returned instead.
-     *
-     * @param c Coordinate whose southern counterpart is desired.
-     * @return Coordinate adjacent and south of `c`.
+     * Returns the south neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType south(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> south(const coordinate& c) const noexcept
     {
-        auto sc = c;
-
-        if (c.y > y())
-        {
-            sc.d = 1;
-        }
-        else if (c.y < y())
-        {
-            ++sc.y;
-        }
-
-        return sc;
+        return bounded_neighbor(c, 0, 1, 0);
     }
     /**
-     * Returns the coordinate that is located in south-western direction of a given coordinate `c`, i.e., the face
-     * whose x-dimension is lower by 1 and whose y-dimension is higher by 1. If `c`'s x-dimension is already at minimum
-     * or `c`'s y-dimension is already at maximum, `c` is returned instead.
-     *
-     * @param c Coordinate whose south-western counterpart is desired.
-     * @return Coordinate directly south-western of `c`.
+     * Returns the south-west neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType south_west(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> south_west(const coordinate& c) const noexcept
     {
-        auto swc = c;
-
-        if (c.y > y())
-        {
-            swc.d = 1;
-        }
-        else if (c.x > 0ull && c.y < y())
-        {
-            --swc.x;
-            ++swc.y;
-        }
-
-        return swc;
+        return bounded_neighbor(c, -1, 1, 0);
     }
     /**
-     * Returns the coordinate that is directly adjacent in western direction of a given coordinate `c`, i.e., the face
-     * whose x-dimension is lower by 1. If `c`'s x-dimension is already at minimum, `c` is returned instead.
-     *
-     * @param c Coordinate whose western counterpart is desired.
-     * @return Coordinate adjacent and west of `c`.
+     * Returns the west neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] constexpr OffsetCoordinateType west(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> west(const coordinate& c) const noexcept
     {
-        if (c.x == 0ull)
-        {
-            return c;
-        }
-
-        auto wc = c;
-        --wc.x;
-
-        return wc;
+        return bounded_neighbor(c, -1, 0, 0);
     }
     /**
-     * Returns the coordinate that is located in north-western direction of a given coordinate `c`, i.e., the face
-     * whose x-dimension and y-dimension are lower by 1. If `c`'s x-dimension or y-dimension are already at minimum, `c`
-     * is returned instead.
-     *
-     * @param c Coordinate whose north-western counterpart is desired.
-     * @return Coordinate directly north-western of `c`.
+     * Returns the north-west neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] constexpr OffsetCoordinateType north_west(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> north_west(const coordinate& c) const noexcept
     {
-        if (c.x == 0ull || c.y == 0ull)
-        {
-            return c;
-        }
-
-        auto nwc = c;
-        --nwc.x;
-        --nwc.y;
-
-        return nwc;
+        return bounded_neighbor(c, -1, -1, 0);
     }
     /**
-     * Returns the coordinate that is directly above a given coordinate `c`, i.e., the face whose z-dimension is higher
-     * by 1. If `c`'s z-dimension is already at maximum, `c` is returned instead.
-     *
-     * @param c Coordinate whose above counterpart is desired.
-     * @return Coordinate directly above `c`.
+     * Returns the above neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType above(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> above(const coordinate& c) const noexcept
     {
-        auto ac = c;
-
-        if (c.z > z())
-        {
-            ac.d = 1;
-        }
-        else if (c.z < z())
-        {
-            ++ac.z;
-        }
-
-        return ac;
+        return bounded_neighbor(c, 0, 0, 1);
     }
     /**
-     * Returns the coordinate that is directly below a given coordinate `c`, i.e., the face whose z-dimension is lower
-     * by 1. If `c`'s z-dimension is already at minimum, `c` is returned instead.
-     *
-     * @param c Coordinate whose below counterpart is desired.
-     * @return Coordinate directly below `c`.
+     * Returns the below neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] constexpr OffsetCoordinateType below(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> below(const coordinate& c) const noexcept
     {
-        if (c.z == 0ull)
-        {
-            return c;
-        }
-
-        auto bc = c;
-        --bc.z;
-
-        return bc;
+        return bounded_neighbor(c, 0, 0, -1);
     }
     /**
      * Returns `true` iff coordinate `c2` is directly north of coordinate `c1`.
@@ -382,10 +254,10 @@ class cartesian_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is directly north of `c1`.
      */
-    [[nodiscard]] constexpr bool is_north_of(const OffsetCoordinateType& c1,
-                                             const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_north_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        return c1 != c2 && north(c1) == c2;
+        return static_cast<int64_t>(c2.x) - c1.x == 0 && static_cast<int64_t>(c2.y) - c1.y == -1 &&
+               static_cast<int64_t>(c2.z) - c1.z == 0;
     }
     /**
      * Returns `true` iff coordinate `c2` is directly east of coordinate `c1`.
@@ -394,9 +266,10 @@ class cartesian_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is directly east of `c1`.
      */
-    [[nodiscard]] bool is_east_of(const OffsetCoordinateType& c1, const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_east_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        return c1 != c2 && east(c1) == c2;
+        return static_cast<int64_t>(c2.x) - c1.x == 1 && static_cast<int64_t>(c2.y) - c1.y == 0 &&
+               static_cast<int64_t>(c2.z) - c1.z == 0;
     }
     /**
      * Returns `true` iff coordinate `c2` is directly south of coordinate `c1`.
@@ -405,9 +278,10 @@ class cartesian_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is directly south of `c1`.
      */
-    [[nodiscard]] bool is_south_of(const OffsetCoordinateType& c1, const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_south_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        return c1 != c2 && south(c1) == c2;
+        return static_cast<int64_t>(c2.x) - c1.x == 0 && static_cast<int64_t>(c2.y) - c1.y == 1 &&
+               static_cast<int64_t>(c2.z) - c1.z == 0;
     }
     /**
      * Returns `true` iff coordinate `c2` is directly west of coordinate `c1`.
@@ -416,10 +290,10 @@ class cartesian_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is directly west of `c1`.
      */
-    [[nodiscard]] constexpr bool is_west_of(const OffsetCoordinateType& c1,
-                                            const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_west_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        return c1 != c2 && west(c1) == c2;
+        return static_cast<int64_t>(c2.x) - c1.x == -1 && static_cast<int64_t>(c2.y) - c1.y == 0 &&
+               static_cast<int64_t>(c2.z) - c1.z == 0;
     }
     /**
      * Returns `true` iff coordinate `c2` is either directly north, east, south, or west of coordinate `c1`.
@@ -428,7 +302,7 @@ class cartesian_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is either directly north, east, south, or west of `c1`.
      */
-    [[nodiscard]] bool is_adjacent_of(const OffsetCoordinateType& c1, const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] bool is_adjacent_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
         return is_north_of(c1, c2) || is_east_of(c1, c2) || is_south_of(c1, c2) || is_west_of(c1, c2);
     }
@@ -440,10 +314,10 @@ class cartesian_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is either directly north, east, south, or west of `c1` or `c1`'s elevations.
      */
-    [[nodiscard]] bool is_adjacent_elevation_of(const OffsetCoordinateType& c1,
-                                                const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] bool is_adjacent_elevation_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        return is_adjacent_of(c1, c2) || is_adjacent_of(above(c1), c2) || is_adjacent_of(below(c1), c2);
+        const auto dz = static_cast<int64_t>(c2.z) - c1.z;
+        return dz >= -1 && dz <= 1 && is_adjacent_of(c1, coordinate{c2.x, c2.y, c1.z});
     }
     /**
      * Returns `true` iff coordinate `c2` is directly above coordinate `c1`.
@@ -452,9 +326,10 @@ class cartesian_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is directly above `c1`.
      */
-    [[nodiscard]] bool is_above(const OffsetCoordinateType& c1, const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_above(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        return c1 != c2 && above(c1) == c2;
+        return static_cast<int64_t>(c2.x) - c1.x == 0 && static_cast<int64_t>(c2.y) - c1.y == 0 &&
+               static_cast<int64_t>(c2.z) - c1.z == 1;
     }
     /**
      * Returns `true` iff coordinate `c2` is directly below coordinate `c1`.
@@ -463,9 +338,10 @@ class cartesian_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is directly below `c1`.
      */
-    [[nodiscard]] constexpr bool is_below(const OffsetCoordinateType& c1, const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_below(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        return c1 != c2 && below(c1) == c2;
+        return static_cast<int64_t>(c2.x) - c1.x == 0 && static_cast<int64_t>(c2.y) - c1.y == 0 &&
+               static_cast<int64_t>(c2.z) - c1.z == -1;
     }
     /**
      * Returns `true` iff coordinate `c2` is somewhere north of coordinate `c1`.
@@ -474,8 +350,7 @@ class cartesian_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is somewhere north of `c1`.
      */
-    [[nodiscard]] constexpr bool is_northwards_of(const OffsetCoordinateType& c1,
-                                                  const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_northwards_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
         return (c1.z == c2.z) && (c1.y > c2.y) && (c1.x == c2.x);
     }
@@ -486,8 +361,7 @@ class cartesian_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is somewhere east of `c1`.
      */
-    [[nodiscard]] constexpr bool is_eastwards_of(const OffsetCoordinateType& c1,
-                                                 const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_eastwards_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
         return (c1.z == c2.z) && (c1.y == c2.y) && (c1.x < c2.x);
     }
@@ -498,8 +372,7 @@ class cartesian_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is somewhere south of `c1`.
      */
-    [[nodiscard]] constexpr bool is_southwards_of(const OffsetCoordinateType& c1,
-                                                  const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_southwards_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
         return (c1.z == c2.z) && (c1.y < c2.y) && (c1.x == c2.x);
     }
@@ -510,8 +383,7 @@ class cartesian_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is somewhere west of `c1`.
      */
-    [[nodiscard]] constexpr bool is_westwards_of(const OffsetCoordinateType& c1,
-                                                 const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_westwards_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
         return (c1.z == c2.z) && (c1.y == c2.y) && (c1.x > c2.x);
     }
@@ -521,19 +393,19 @@ class cartesian_layout
      * @param c Coordinate to check for border location.
      * @return `true` iff `c` is located at the layout's northern border.
      */
-    [[nodiscard]] constexpr bool is_at_northern_border(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool is_at_northern_border(const coordinate& c) const noexcept
     {
-        return c.y == 0ull;
+        return contains_coordinate(c) && c.y == 0;
     }
     /**
      * Returns whether the given coordinate is located at the layout's eastern border where x is maximal.
      *
      * @param c Coordinate to check for border location.
-     * @return `true` iff `c` is located at the layout's northern border.
+     * @return `true` iff `c` is located at the layout's eastern border.
      */
-    [[nodiscard]] bool is_at_eastern_border(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool is_at_eastern_border(const coordinate& c) const noexcept
     {
-        return c.x == x();
+        return contains_coordinate(c) && static_cast<uint32_t>(c.x) + 1 == width();
     }
     /**
      * Returns whether the given coordinate is located at the layout's southern border where y is maximal.
@@ -541,9 +413,9 @@ class cartesian_layout
      * @param c Coordinate to check for border location.
      * @return `true` iff `c` is located at the layout's southern border.
      */
-    [[nodiscard]] bool is_at_southern_border(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool is_at_southern_border(const coordinate& c) const noexcept
     {
-        return c.y == y();
+        return contains_coordinate(c) && static_cast<uint32_t>(c.y) + 1 == height();
     }
     /**
      * Returns whether the given coordinate is located at the layout's western border where x is minimal.
@@ -551,9 +423,9 @@ class cartesian_layout
      * @param c Coordinate to check for border location.
      * @return `true` iff `c` is located at the layout's western border.
      */
-    [[nodiscard]] constexpr bool is_at_western_border(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool is_at_western_border(const coordinate& c) const noexcept
     {
-        return c.x == 0ull;
+        return contains_coordinate(c) && c.x == 0;
     }
     /**
      * Returns whether the given coordinate is located at any of the layout's borders where x or y are either minimal or
@@ -562,54 +434,66 @@ class cartesian_layout
      * @param c Coordinate to check for border location.
      * @return `true` iff `c` is located at any of the layout's borders.
      */
-    [[nodiscard]] bool is_at_any_border(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool is_at_any_border(const coordinate& c) const noexcept
     {
         return is_at_northern_border(c) || is_at_eastern_border(c) || is_at_southern_border(c) ||
                is_at_western_border(c);
     }
     /**
-     * Returns the coordinate with the same x and z values as a given coordinate but that is located at the layout's
-     * northern border.
-     *
-     * @param c Coordinate whose border counterpart is desired.
-     * @return The northern border equivalent of `c`.
+     * Projects a coordinate to the northern border.
+     * @param c Coordinate to project.
+     * @return Projection, or no value if the projection lies outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType northern_border_of(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> northern_border_of(const coordinate& c) const noexcept
     {
-        return {c.x, 0ull, c.z};
+        if (!last_coordinate())
+        {
+            return std::nullopt;
+        }
+        const coordinate projected{c.x, 0, c.z};
+        return contains_coordinate(projected) ? std::optional{projected} : std::nullopt;
     }
     /**
-     * Returns the coordinate with the same y and z values as a given coordinate but that is located at the layout's
-     * eastern border.
-     *
-     * @param c Coordinate whose border counterpart is desired.
-     * @return The eastern border equivalent of `c`.
+     * Projects a coordinate to the eastern border.
+     * @param c Coordinate to project.
+     * @return Projection, or no value if the projection lies outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType eastern_border_of(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> eastern_border_of(const coordinate& c) const noexcept
     {
-        return {x(), c.y, c.z};
+        if (!last_coordinate())
+        {
+            return std::nullopt;
+        }
+        const coordinate projected{static_cast<int32_t>(width() - 1), c.y, c.z};
+        return contains_coordinate(projected) ? std::optional{projected} : std::nullopt;
     }
     /**
-     * Returns the coordinate with the same x and z values as a given coordinate but that is located at the layout's
-     * southern border.
-     *
-     * @param c Coordinate whose border counterpart is desired.
-     * @return The southern border equivalent of `c`.
+     * Projects a coordinate to the southern border.
+     * @param c Coordinate to project.
+     * @return Projection, or no value if the projection lies outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType southern_border_of(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> southern_border_of(const coordinate& c) const noexcept
     {
-        return {c.x, y(), c.z};
+        if (!last_coordinate())
+        {
+            return std::nullopt;
+        }
+        const coordinate projected{c.x, static_cast<int32_t>(height() - 1), c.z};
+        return contains_coordinate(projected) ? std::optional{projected} : std::nullopt;
     }
     /**
-     * Returns the coordinate with the same y and z values as a given coordinate but that is located at the layout's
-     * western border.
-     *
-     * @param c Coordinate whose border counterpart is desired.
-     * @return The western border equivalent of `c`.
+     * Projects a coordinate to the western border.
+     * @param c Coordinate to project.
+     * @return Projection, or no value if the projection lies outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType western_border_of(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> western_border_of(const coordinate& c) const noexcept
     {
-        return {0ull, c.y, c.z};
+        if (!last_coordinate())
+        {
+            return std::nullopt;
+        }
+        const coordinate projected{0, c.y, c.z};
+        return contains_coordinate(projected) ? std::optional{projected} : std::nullopt;
     }
     /**
      * Returns whether the given coordinate is located in the ground layer where z is minimal.
@@ -617,29 +501,41 @@ class cartesian_layout
      * @param c Coordinate to check for elevation.
      * @return `true` iff `c` is in ground layer.
      */
-    [[nodiscard]] constexpr bool is_ground_layer(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] constexpr bool is_ground_layer(const coordinate& c) const noexcept
     {
         return c.z == decltype(c.z){0};
     }
     /**
-     * Returns whether the given coordinate is located in a crossing layer where z is not minimal.
+     * Returns whether the given coordinate is located in the crossing layer at z = 1.
      *
      * @param c Coordinate to check for elevation.
-     * @return `true` iff `c` is in a crossing layer.
+     * @return `true` iff `c.z` is 1.
      */
-    [[nodiscard]] constexpr bool is_crossing_layer(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] constexpr bool is_crossing_layer(const coordinate& c) const noexcept
     {
-        return c.z > decltype(c.z){0};
+        return c.z == 1;
     }
+    // NOLINTEND(readability-convert-member-functions-to-static)
     /**
      * Returns whether the given coordinate is located within the layout bounds.
      *
      * @param c Coordinate to check for boundary.
      * @return `true` iff `c` is located within the layout bounds.
      */
-    [[nodiscard]] constexpr bool is_within_bounds(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool contains_coordinate(const coordinate& c) const noexcept
     {
-        return c.x <= x() && c.y <= y() && c.z <= z();
+        return c.x >= 0 && static_cast<uint32_t>(c.x) < width() && c.y >= 0 && static_cast<uint32_t>(c.y) < height() &&
+               c.z >= 0 && static_cast<uint32_t>(c.z) < layers();
+    }
+    /**
+     * @brief Tests whether the geometry contains a coordinate.
+     *
+     * @param c Coordinate.
+     * @return Whether the geometry contains the coordinate.
+     */
+    [[nodiscard]] bool is_within_bounds(const coordinate& c) const noexcept
+    {
+        return contains_coordinate(c);
     }
 
 #pragma endregion
@@ -657,11 +553,12 @@ class cartesian_layout
      * @return An iterator range from `start` to `stop`. If they are not provided, the first/last coordinate is used as
      * a default.
      */
-    [[nodiscard]] auto coordinates(const OffsetCoordinateType& start = {}, const OffsetCoordinateType& stop = {}) const
+    [[nodiscard]] auto coordinates(const std::optional<coordinate> start = std::nullopt,
+                                   const std::optional<coordinate> stop  = std::nullopt) const
     {
-        return range_t{
-            std::make_pair(coord_iterator{strg->dimension, start.is_dead() ? OffsetCoordinateType{0, 0} : start},
-                           coord_iterator{strg->dimension, stop.is_dead() ? strg->dimension.get_dead() : stop})};
+        const coordinate_iterator first{layout_extent, start.value_or(coordinate{})};
+        const coordinate_iterator last{layout_extent, stop};
+        return std::ranges::subrange{first < last ? first : last, last};
     }
     /**
      * Applies a function to all coordinates accessible in the layout between `start` and `stop`. The iteration order is
@@ -673,32 +570,33 @@ class cartesian_layout
      * @param stop Last coordinate (exclusive) to include in the range of all coordinates.
      */
     template <typename Fn>
-    void foreach_coordinate(Fn&& fn, const OffsetCoordinateType& start = {},
-                            const OffsetCoordinateType& stop = {}) const
+    void foreach_coordinate(Fn&& fn, const std::optional<coordinate> start = std::nullopt,
+                            const std::optional<coordinate> stop = std::nullopt) const
     {
-        mockturtle::detail::foreach_element(
-            coord_iterator{strg->dimension, start.is_dead() ? OffsetCoordinateType{0, 0} : start},
-            coord_iterator{strg->dimension, stop.is_dead() ? strg->dimension.get_dead() : stop}, fn);
+        const auto range = coordinates(start, stop);
+        mockturtle::detail::foreach_element(range.begin(), range.end(), std::forward<Fn>(fn));
     }
     /**
      * Returns a range of all coordinates accessible in the layout's ground layer between `start` and `stop`. The
-     * iteration order is the same as for the coordinates function but without the z dimension.
+     * iteration order is the same as for the coordinates function but without the z axis.
      *
      * @param start First coordinate to include in the range of all ground coordinates.
      * @param stop Last coordinate (exclusive) to include in the range of all ground coordinates.
      * @return An iterator range from `start` to `stop`. If they are not provided, the first/last coordinate in the
      * ground layer is used as a default.
+     * @throws std::invalid_argument If a range bound lies outside layer zero.
      */
-    [[nodiscard]] auto ground_coordinates(const OffsetCoordinateType& start = {},
-                                          const OffsetCoordinateType& stop  = {}) const
+    [[nodiscard]] auto ground_coordinates(const std::optional<coordinate> start = std::nullopt,
+                                          const std::optional<coordinate> stop  = std::nullopt) const
     {
-        assert(start.z == 0 && stop.z == 0);
-
-        const auto ground_layer = aspect_ratio{x(), y(), 0};
-
-        return range_t{
-            std::make_pair(coord_iterator{ground_layer, start.is_dead() ? OffsetCoordinateType{0, 0} : start},
-                           coord_iterator{ground_layer, stop.is_dead() ? ground_layer.get_dead() : stop})};
+        if ((start && start->z != 0) || (stop && stop->z != 0))
+        {
+            throw std::invalid_argument("A ground coordinate range requires layer zero");
+        }
+        const extent              ground_layer{width(), height(), layers() == 0 ? 0u : 1u};
+        const coordinate_iterator first{ground_layer, start.value_or(coordinate{})};
+        const coordinate_iterator last{ground_layer, stop};
+        return std::ranges::subrange{first < last ? first : last, last};
     }
     /**
      * Applies a function to all coordinates accessible in the layout's ground layer between `start` and `stop`. The
@@ -708,18 +606,14 @@ class cartesian_layout
      * @param fn Functor to apply to each coordinate in the range.
      * @param start First coordinate to include in the range of all ground coordinates.
      * @param stop Last coordinate (exclusive) to include in the range of all ground coordinates.
+     * @throws std::invalid_argument If a range bound lies outside layer zero.
      */
     template <typename Fn>
-    void foreach_ground_coordinate(Fn&& fn, const OffsetCoordinateType& start = {},
-                                   const OffsetCoordinateType& stop = {}) const
+    void foreach_ground_coordinate(Fn&& fn, const std::optional<coordinate> start = std::nullopt,
+                                   const std::optional<coordinate> stop = std::nullopt) const
     {
-        assert(start.z == 0 && stop.z == 0);
-
-        const auto ground_layer = aspect_ratio{x(), y(), 0};
-
-        mockturtle::detail::foreach_element(
-            coord_iterator{ground_layer, start.is_dead() ? OffsetCoordinateType{0, 0} : start},
-            coord_iterator{ground_layer, stop.is_dead() ? ground_layer.get_dead() : stop}, fn);
+        const auto range = ground_coordinates(start, stop);
+        mockturtle::detail::foreach_element(range.begin(), range.end(), std::forward<Fn>(fn));
     }
     /**
      * Returns a container that contains all coordinates that are adjacent to a given one. Thereby, only cardinal
@@ -732,12 +626,12 @@ class cartesian_layout
      * @param c Coordinate whose adjacent ones are desired.
      * @return A container that contains all of `c`'s adjacent coordinates.
      */
-    auto adjacent_coordinates(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] auto adjacent_coordinates(const coordinate& c) const
     {
-        std::vector<OffsetCoordinateType> cnt{};
+        std::vector<coordinate> cnt{};
         cnt.reserve(max_fanin_size + 1);  // reserve memory
 
-        foreach_adjacent_coordinate(c, [&cnt](const auto& ac) noexcept { cnt.push_back(ac); });
+        foreach_adjacent_coordinate(c, [&cnt](const auto& ac) { cnt.push_back(ac); });
 
         return cnt;
     }
@@ -749,23 +643,24 @@ class cartesian_layout
      *
      * @tparam Fn Functor type.
      * @param c Coordinate whose adjacent ones are desired.
-     * @param fn Functor to apply to each of `c`'s adjacent coordinates.
+     * @param fn Functor invoked as an lvalue for each of `c`'s adjacent coordinates.
      */
     template <typename Fn>
-    void foreach_adjacent_coordinate(const OffsetCoordinateType& c, Fn&& fn) const
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): repeated calls require an lvalue callback.
+    void foreach_adjacent_coordinate(const coordinate& c, Fn&& fn) const
     {
-        const auto apply_if_not_c = [&c, &fn](const auto& cardinal) noexcept
+        const auto apply_if_present = [&fn](const auto& cardinal)
         {
-            if (cardinal != c)
+            if (cardinal)
             {
-                std::invoke(std::forward<Fn>(fn), cardinal);
+                std::invoke(fn, *cardinal);
             }
         };
 
-        apply_if_not_c(north(c));
-        apply_if_not_c(east(c));
-        apply_if_not_c(south(c));
-        apply_if_not_c(west(c));
+        apply_if_present(north(c));
+        apply_if_present(east(c));
+        apply_if_present(south(c));
+        apply_if_present(west(c));
     }
     /**
      * Returns a container that contains all coordinates pairs of opposing adjacent coordinates with respect to a given
@@ -778,12 +673,12 @@ class cartesian_layout
      * @param c Coordinate whose opposite ones are desired.
      * @return A container that contains pairs of `c`'s opposing coordinates.
      */
-    auto adjacent_opposite_coordinates(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] auto adjacent_opposite_coordinates(const coordinate& c) const
     {
-        std::vector<std::pair<OffsetCoordinateType, OffsetCoordinateType>> cnt{};
+        std::vector<std::pair<coordinate, coordinate>> cnt{};
         cnt.reserve((max_fanin_size + 1) / 2);  // reserve memory
 
-        foreach_adjacent_opposite_coordinates(c, [&cnt](const auto& cp) noexcept { cnt.push_back(cp); });
+        foreach_adjacent_opposite_coordinates(c, [&cnt](const auto& cp) { cnt.push_back(cp); });
 
         return cnt;
     }
@@ -793,43 +688,54 @@ class cartesian_layout
      *
      * @tparam Fn Functor type.
      * @param c Coordinate whose opposite adjacent ones are desired.
-     * @param fn Functor to apply to each of `c`'s opposite adjacent coordinate pairs.
+     * @param fn Functor invoked as an lvalue for each of `c`'s opposite adjacent coordinate pairs.
      */
     template <typename Fn>
-    void foreach_adjacent_opposite_coordinates(const OffsetCoordinateType& c, Fn&& fn) const
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): repeated calls require an lvalue callback.
+    void foreach_adjacent_opposite_coordinates(const coordinate& c, Fn&& fn) const
     {
-        const auto apply_if_not_c = [&c, &fn](auto cardinal1, auto cardinal2) noexcept
+        const auto apply_if_present = [&fn](auto cardinal1, auto cardinal2)
         {
-            if (cardinal1 != c && cardinal2 != c)
+            if (cardinal1 && cardinal2)
             {
-                std::invoke(std::forward<Fn>(fn), std::make_pair(std::move(cardinal1), std::move(cardinal2)));
+                std::invoke(fn, std::make_pair(*cardinal1, *cardinal2));
             }
         };
 
-        apply_if_not_c(north(c), south(c));
-        apply_if_not_c(east(c), west(c));
+        apply_if_present(north(c), south(c));
+        apply_if_present(east(c), west(c));
     }
 
 #pragma endregion
 
   private:
-    storage strg;
     /**
-     * @brief Initializes layout dimensions with complete dimer rows for SiQAD coordinates.
-     * @param coord Requested layout dimensions.
-     * @return Dimensions with z set to 1 for SiQAD coordinates, or the requested dimensions otherwise.
+     * Computes a Cartesian step with wide arithmetic and checks both positions against the geometry.
+     * @param c Base coordinate.
+     * @param dx x step.
+     * @param dy y step.
+     * @param dz z step.
+     * @return Neighbor, or no value outside the geometry.
      */
-    static constexpr OffsetCoordinateType initialize_dimension(const OffsetCoordinateType& coord)
+    [[nodiscard]] std::optional<coordinate> bounded_neighbor(const coordinate& c, const int32_t dx, const int32_t dy,
+                                                             const int32_t dz) const noexcept
     {
-        if constexpr (std::is_same_v<OffsetCoordinateType, siqad::coord_t>)
+        if (!contains_coordinate(c))
         {
-            return OffsetCoordinateType{coord.x, coord.y, 1};
+            return std::nullopt;
         }
-
-        return coord;
+        const auto nx = static_cast<int64_t>(c.x) + dx;
+        const auto ny = static_cast<int64_t>(c.y) + dy;
+        const auto nz = static_cast<int64_t>(c.z) + dz;
+        if (nx < 0 || std::cmp_greater_equal(nx, width()) || ny < 0 || std::cmp_greater_equal(ny, height()) || nz < 0 ||
+            std::cmp_greater_equal(nz, layers()))
+        {
+            return std::nullopt;
+        }
+        return coordinate{nx, ny, nz};
     }
+    /** Independent axis sizes. */
+    extent layout_extent{};
 };
 
-}  // namespace fiction
-
-#endif  // FICTION_CARTESIAN_LAYOUT_HPP
+}  // namespace fiction::layouts

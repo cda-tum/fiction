@@ -1,0 +1,112 @@
+name: 🛞 • Wheels
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: The runner to execute on
+        required: true
+        type: string
+
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.head_ref || github.run_id }}-wheels-${{ inputs.runs-on }}
+  cancel-in-progress: true
+
+permissions: {}
+
+env:
+  # Match the Linux wheel-build pin in pyproject.toml and preserve the macOS deployment target.
+  Z3_VERSION: 4.14.1
+
+jobs:
+  build_wheels:
+    name: 🛞 ${{ inputs.runs-on }}
+    runs-on: ${{ inputs.runs-on }}
+    permissions:
+      contents: read # required to check out the repository
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+
+      - if: runner.os == 'Windows'
+        name: Set up MSVC development environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+
+      - if: runner.os == 'Windows'
+        name: Configure Ninja
+        shell: bash
+        run: echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
+
+      # on Linux, the action does not work because it can't install to the manylinux container
+      - if: runner.os != 'Linux'
+        name: Install Z3
+        uses: cda-tum/setup-z3@0401375ea1e34d77ef35bbeb634f6203f3bcde60 # v1.7.3
+        with:
+          version: ${{ env.Z3_VERSION }}
+
+      - if: runner.os == 'Linux'
+        name: Setup mold
+        uses: rui314/setup-mold@7e4f20ad28a2e8ca6fd0892ccf72e2abb706b9c3 # v1
+
+      - name: Select the weekly manylinux wheel cache
+        if: runner.os == 'Linux' && runner.arch == 'ARM64' && github.event_name != 'release'
+        id: wheel-cache
+        # Test dependencies resolve from PyPI, so refresh the immutable cache weekly.
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Install the latest version of uv
+        id: uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "latest"
+          enable-cache: ${{ steps.wheel-cache.outputs.week != '' }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+          prune-cache: true
+          cache-dependency-glob: ""
+          cache-suffix: manylinux-wheel-tests-${{ steps.wheel-cache.outputs.week }}
+
+      - name: Share the runner's uv and cache with manylinux wheel tests
+        if: steps.wheel-cache.outputs.week != ''
+        run: |
+          uv_dir=$(dirname "$(command -v uv)")
+          echo "CIBW_TEST_ENVIRONMENT_LINUX=UV_CACHE_DIR=/host$UV_CACHE_DIR PATH=/host$uv_dir:\$PATH" >> "$GITHUB_ENV"
+
+      - name: Build wheels
+        uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
+
+      - name: Check the stable ABI wheel tags
+        shell: bash
+        run: |
+          shopt -s nullglob
+          if [[ "$RUNNER_OS" == Windows && "$RUNNER_ARCH" == ARM64 ]]; then
+            ordinary=(wheelhouse/*-cp311-abi3-win_arm64.whl)
+            free_threaded=(wheelhouse/*-cp315-abi3t-win_arm64.whl)
+          else
+            ordinary=(wheelhouse/*-cp311-abi3-*.whl)
+            free_threaded=(wheelhouse/*-cp315-abi3t-*.whl)
+          fi
+          wheels=(wheelhouse/*.whl)
+          if [[ ${#ordinary[@]} != 1 || ${#free_threaded[@]} != 1 || ${#wheels[@]} != 2 ]]; then
+            echo "Expected one cp311-abi3 wheel and one cp315-abi3t wheel."
+            printf '%s\n' "${wheels[@]}"
+            exit 1
+          fi
+
+      - name: Upload wheel as an artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cibw-wheels-${{ inputs.runs-on }}
+          path: ./wheelhouse/*.whl
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Give the runner ownership of the cache before setup-uv prunes it
+        if: steps.wheel-cache.outputs.week != '' && github.ref == 'refs/heads/main' && steps.uv.outputs.cache-hit != 'true'
+        run: sudo chown -hR "$(id -u):$(id -g)" -- "$UV_CACHE_DIR"

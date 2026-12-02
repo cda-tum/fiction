@@ -1,23 +1,39 @@
-//
-// Created by Jan Drewniok on 20.10.23.
-//
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
+
+/**
+ * @file
+ * @brief On-the-fly SiDB circuit design on a defective surface.
+ * @author Jan Drewniok (Drewniok)
+ * @author Marcel Walter (marcelwa)
+ */
 
 #if (FICTION_Z3_SOLVER)
 
 #include "fiction_experiments.hpp"
 
-#include <fiction/algorithms/network_transformation/technology_mapping.hpp>
-#include <fiction/algorithms/physical_design/design_sidb_gates.hpp>
-#include <fiction/algorithms/physical_design/on_the_fly_sidb_circuit_design.hpp>
-#include <fiction/algorithms/simulation/sidb/sidb_simulation_engine.hpp>
-#include <fiction/io/read_sidb_surface_defects.hpp>
-#include <fiction/io/write_sqd_layout.hpp>
-#include <fiction/layouts/bounding_box.hpp>
-#include <fiction/technology/sidb_defect_surface.hpp>
-#include <fiction/technology/sidb_defects.hpp>
-#include <fiction/types.hpp>
+#include <fiction/layouts/arrangement.hpp>
+#include <fiction/layouts/gate_layout.hpp>
+#include <fiction/networks/extract_layout_network.hpp>
+#include <fiction/synthesis/technology_mapping.hpp>
+#include <fiction/technology/sidb/generators/design_gates.hpp>
+#include <fiction/technology/sidb/generators/on_the_fly_circuit_design.hpp>
+#include <fiction/technology/sidb/io/read_surface_defects.hpp>
+#include <fiction/technology/sidb/io/write_sqd_layout.hpp>
+#include <fiction/technology/sidb/lattice.hpp>
+#include <fiction/technology/sidb/layout.hpp>
+#include <fiction/technology/sidb/model/defect.hpp>
+#include <fiction/technology/sidb/simulation/engine.hpp>
 
 #include <fmt/format.h>
+#include <lorina/common.hpp>
 #include <lorina/verilog.hpp>
 #include <mockturtle/algorithms/cut_rewriting.hpp>
 #include <mockturtle/algorithms/equivalence_checking.hpp>
@@ -29,10 +45,24 @@
 #include <mockturtle/utils/stopwatch.hpp>
 #include <mockturtle/views/depth_view.hpp>
 
-#include <cassert>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <exception>
+#include <stdexcept>
 #include <string>
+
+#include <experiments.hpp>
+
+using namespace fiction;
+using namespace fiction::sidb;
+using namespace fiction::layouts;
+using namespace fiction::networks;
+using namespace fiction::sidb::generators;
+using namespace fiction::sidb::io;
+using namespace fiction::sidb::model;
+using namespace fiction::sidb::simulation;
+using namespace fiction::synthesis;
 
 // This script conducts defect-aware placement and routing with defect-aware on-the-fly SiDB gate design. Thereby, SiDB
 // circuits can be designed in the presence of atomic defects.
@@ -41,60 +71,52 @@
 // J. Drewniok, M. Walter, S. S. H. Ng, K. Walus, and R. Wille in IEEE NANO 2024
 // (https://ieeexplore.ieee.org/abstract/document/10628962).
 
-int main()  // NOLINT
+/** @brief Run the published circuit-design experiment. @return EXIT_SUCCESS on success, EXIT_FAILURE on error. */
+int main()
+try
 {
-    using gate_lyt = fiction::hex_even_row_gate_clk_lyt;
-    using cell_lyt = fiction::sidb_cell_clk_lyt_cube;
-
-    fiction::design_sidb_gates_params<fiction::sidb_defect_surface<cell_lyt>> design_gate_params{};
-    design_gate_params.operational_params.simulation_parameters = fiction::sidb_simulation_parameters{2, -0.32};
     // needs to be changed if a different skeleton is used.
-    design_gate_params.canvas = {{24, 17}, {34, 28}};
-
-    design_gate_params.number_of_canvas_sidbs        = 3;
-    design_gate_params.operational_params.sim_engine = fiction::sidb_simulation_engine::QUICKEXACT;
-    design_gate_params.termination_cond              = fiction::design_sidb_gates_params<
-        fiction::sidb_defect_surface<cell_lyt>>::termination_condition::OBTAINED_N_SOLUTIONS;
+    const design_gates_params design_gate_params{
+        .operational_params     = {.sim_params = simulation_parameters{2, -0.32}, .sim_engine = engine::QUICKEXACT},
+        .canvas                 = {site_at_row(24, 17), site_at_row(34, 28)},
+        .number_of_canvas_sidbs = 3,
+        .termination_cond       = design_gates_params::termination_condition::AFTER_FIRST_SOLUTION};
 
     // save atomic defects which their respective physical parameters as experimentally determined by T. R. Huff, T.
     // Dienel, M. Rashidi, R. Achal, L. Livadaru, J. Croshaw, and R. A. Wolkow, "Electrostatic landscape of a
     // Hydrogen-terminated Silicon Surface Probed by a Moveable Quantum Dot."
-    const auto stray_db   = fiction::sidb_defect{fiction::sidb_defect_type::DB, -1, 4.1, 1.8};
-    const auto si_vacancy = fiction::sidb_defect{fiction::sidb_defect_type::SI_VACANCY, -1, 10.6, 5.9};
+    const auto stray_db   = defect{defect_type::DB, -1, 4.1, 1.8};
+    const auto si_vacancy = defect{defect_type::SI_VACANCY, -1, 10.6, 5.9};
 
     static const std::string layouts_folder =
         fmt::format("{}/physical_design_with_on_the_fly_gate_design/layouts", EXPERIMENTS_PATH);
 
     // read-in the initial defects. Physical parameters of the defects are not stored yet.
-    auto surface_lattice_initial = fiction::read_sidb_surface_defects<cell_lyt>(
+    auto surface_lattice_initial = read_surface_defects(
         "../../experiments/physical_design_with_on_the_fly_gate_design/0.5_percent_with_charged_surface.txt");
 
     // create an empty surface.
-    fiction::sidb_defect_surface<cell_lyt> surface_lattice{};
+    layout surface_lattice{};
 
     // add physical parameters of the defects to the surface_lattice.
-    surface_lattice_initial.foreach_sidb_defect(
+    surface_lattice_initial.foreach_defect(
         [&surface_lattice, &stray_db, &si_vacancy](const auto& cd)
         {
-            if (cd.second.type == fiction::sidb_defect_type::DB)
+            if (cd.second.type == defect_type::DB)
             {
-                surface_lattice.assign_sidb_defect(cd.first, stray_db);
+                surface_lattice.assign_defect(cd.first, stray_db);
             }
-            else if (cd.second.type == fiction::sidb_defect_type::SI_VACANCY)
+            else if (cd.second.type == defect_type::SI_VACANCY)
             {
-                surface_lattice.assign_sidb_defect(cd.first, si_vacancy);
+                surface_lattice.assign_defect(cd.first, si_vacancy);
             }
             else
             {
-                surface_lattice.assign_sidb_defect(cd.first, cd.second);
+                surface_lattice.assign_defect(cd.first, cd.second);
             }
         });
 
-    // determine bounding-box of the surface to set the aspect ratio of the surface lattice.
-    const auto bb_defect_surface = fiction::bounding_box_2d{surface_lattice};
-    surface_lattice.resize(bb_defect_surface.get_max());
-
-    const auto lattice_tiling = gate_lyt{{11, 30}};
+    const auto lattice_tiling = hexagonal_gate_layout{arrangement::EVEN_ROW, {12, 31}};
 
     experiments::experiment<std::string, double, uint64_t, bool, uint64_t> sidb_circuits_with_defects{
         "sidb_circuits_with_defects", "benchmark", "runtime", "number of aspect ratios", "equivalent", "#SiDBs"};
@@ -110,14 +132,17 @@ int main()  // NOLINT
         fmt::print("[attempts] processing {}\n", benchmark);
         mockturtle::xag_network xag{};
 
-        [[maybe_unused]] const auto read_verilog_result =
+        const auto read_verilog_result =
             lorina::read_verilog(fiction_experiments::benchmark_path(benchmark), mockturtle::verilog_reader(xag));
-        assert(read_verilog_result == lorina::return_code::success);
+        if (read_verilog_result != lorina::return_code::success)
+        {
+            throw std::runtime_error{"Failed to read Verilog benchmark."};
+        }
 
         // compute depth
         const mockturtle::depth_view depth_xag{xag};
 
-        const fiction::technology_mapping_params tech_map_params = fiction::all_standard_2_input_functions();
+        const technology_mapping_params tech_map_params = all_standard_2_input_functions();
 
         // parameters for cut rewriting
         mockturtle::cut_rewriting_params cut_params{};
@@ -133,41 +158,54 @@ int main()  // NOLINT
         const auto cut_xag = mockturtle::cut_rewriting(xag, resynthesis_function, cut_params);
 
         // perform technology mapping
-        const auto mapped_network = fiction::technology_mapping(cut_xag, tech_map_params);
+        const auto mapped_network = technology_mapping(cut_xag, tech_map_params);
 
-        fiction::on_the_fly_sidb_circuit_design_on_defective_surface_params<fiction::sidb_defect_surface<cell_lyt>>
-            params{};
+        // Bound the layout to 12 x 31 tiles and the runtime to 1h.
+        const on_the_fly_circuit_design_on_defective_surface_params params{
+            .sidb_on_the_fly_gate_library_parameters = {.design_gate_params = design_gate_params},
+            .exact_design_parameters                 = {.scheme        = "ROW4",
+                                                        .upper_bound_x = 11,
+                                                        .upper_bound_y = 30,
+                                                        .crossings     = true,
+                                                        .border_io     = false,
+                                                        .desynchronize = true,
+                                                        .timeout       = 3'600'000}};
 
-        params.exact_design_parameters.scheme        = "ROW4";
-        params.exact_design_parameters.crossings     = true;
-        params.exact_design_parameters.border_io     = false;
-        params.exact_design_parameters.desynchronize = true;
-        params.exact_design_parameters.upper_bound_x = 11;         // 12 x 31 tiles
-        params.exact_design_parameters.upper_bound_y = 30;         // 12 x 31 tiles
-        params.exact_design_parameters.timeout       = 3'600'000;  // 1h in ms
-
-        params.sidb_on_the_fly_gate_library_parameters.design_gate_params = design_gate_params;
-
-        fiction::on_the_fly_circuit_design_on_defective_surface_stats<gate_lyt> st{};
+        on_the_fly_circuit_design_on_defective_surface_stats st{};
 
         try
         {
-            const auto result =
-                fiction::on_the_fly_sidb_circuit_design_on_defective_surface<decltype(mapped_network),
-                                                                             decltype(surface_lattice), gate_lyt>(
-                    mapped_network, lattice_tiling, surface_lattice, params, &st);
+            const auto result = on_the_fly_circuit_design_on_defective_surface(mapped_network, lattice_tiling,
+                                                                               surface_lattice, params, &st);
 
             write_sqd_layout(result, fmt::format("{}/{}.sqd", layouts_folder, benchmark));
 
             // check equivalence
-            const auto& gate_layout = st.gate_layout.value();  // NOLINT(bugprone-unchecked-optional-access)
-            const auto  miter       = mockturtle::miter<mockturtle::klut_network>(mapped_network, gate_layout);
-            const auto  eq = mockturtle::equivalence_checking(*miter);  // NOLINT(bugprone-unchecked-optional-access)
-            assert(eq.has_value());
-            const auto eq_result = *eq;  // NOLINT(bugprone-unchecked-optional-access)
+            if (!st.gate_layout.has_value())
+            {
+                fmt::print("[e] Circuit design produced no gate-level layout\n");
+                continue;
+            }
+
+            const auto miter =
+                mockturtle::miter<mockturtle::klut_network>(mapped_network, extract_layout_network(*st.gate_layout));
+
+            if (!miter.has_value())
+            {
+                fmt::print("[e] Miter construction failed\n");
+                continue;
+            }
+
+            const auto eq = mockturtle::equivalence_checking(*miter);
+
+            if (!eq.has_value())
+            {
+                fmt::print("[e] Equivalence checking failed\n");
+                continue;
+            }
 
             sidb_circuits_with_defects(benchmark, mockturtle::to_seconds(st.time_total),
-                                       st.exact_stats.num_aspect_ratios, eq_result, result.num_cells());
+                                       st.exact_stats.num_aspect_ratios, *eq, result.num_dots());
 
             sidb_circuits_with_defects.save();
             sidb_circuits_with_defects.table();
@@ -181,13 +219,21 @@ int main()  // NOLINT
 
     return EXIT_SUCCESS;
 }
+catch (const std::exception& exception)
+{
+    static_cast<void>(std::fputs("[e] Experiment failed: ", stderr));
+    static_cast<void>(std::fputs(exception.what(), stderr));
+    static_cast<void>(std::fputc('\n', stderr));
+    return EXIT_FAILURE;
+}
 
 #else  // FICTION_Z3_SOLVER
 
 #include <cstdlib>
 #include <iostream>
 
-int main()  // NOLINT
+/** @brief Report the unavailable Z3 solver. */
+int main()
 {
     std::cerr << "[e] Z3 solver is not available, please install Z3 and recompile the code" << std::endl;
 

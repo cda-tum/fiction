@@ -1,0 +1,122 @@
+# Operational Checks
+
+`is_operational` returns the operational status and simulator invocation count. Use
+`assess_operationality` to inspect the evidence for individual input patterns. By default,
+the check stops at the first failing input and discards simulation results. Request
+`ALL_INPUT_COMBINATIONS_ASSESSED` for one verdict per input in binary order, or
+`KEEP_SIMULATION_RESULTS` to retain the selected engine's charge distributions for each
+simulated input. Inputs decided by a filter have no simulation result and do not count as
+simulator invocations. Both entry points use the same physical parameters and timeout.
+
+::::{tab-set}
+:sync-group: language
+
+:::{tab-item} C++
+:sync: cpp
+
+**Header:** `fiction/technology/sidb/simulation/logic/is_operational.hpp`
+
+```{doxygenenum} fiction::sidb::simulation::logic::operational_status
+
+```
+
+```{doxygenstruct} fiction::sidb::simulation::logic::is_operational_params
+:members:
+```
+
+```{doxygenstruct} fiction::sidb::simulation::logic::operational_assessment
+:members:
+```
+
+```{doxygenfunction} fiction::sidb::simulation::logic::assess_operationality(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const is_operational_params& params = {})
+
+```
+
+```{doxygenfunction} fiction::sidb::simulation::logic::assess_operationality(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const is_operational_params& params, const std::vector<bdl_wire>& input_bdl_wire, const std::vector<bdl_wire>& output_bdl_wire, const std::optional<layout>& canvas_lyt = std::nullopt)
+
+```
+
+```{doxygenfunction} fiction::sidb::simulation::logic::assess_operationality(const std::vector<layout>& input_pattern_layouts, const std::vector<kitty::dynamic_truth_table>& spec, const is_operational_params& params, const std::vector<bdl_wire>& input_bdl_wire, const std::vector<bdl_wire>& output_bdl_wire, const std::optional<layout>& canvas_lyt = std::nullopt)
+
+```
+
+```{doxygenfunction} fiction::sidb::simulation::logic::is_operational(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const is_operational_params& params = {})
+
+```
+
+```{doxygenfunction} fiction::sidb::simulation::logic::is_operational(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const is_operational_params& params, const std::vector<bdl_wire>& input_bdl_wire, const std::vector<bdl_wire>& output_bdl_wire, const std::optional<layout>& canvas_lyt = std::nullopt)
+
+```
+
+```{doxygenfunction} fiction::sidb::simulation::logic::is_operational(const std::vector<layout>& input_pattern_layouts, const std::vector<kitty::dynamic_truth_table>& spec, const is_operational_params& params, const std::vector<bdl_wire>& input_bdl_wire, const std::vector<bdl_wire>& output_bdl_wire, const std::optional<layout>& canvas_lyt = std::nullopt)
+
+```
+
+```{doxygenfunction} fiction::sidb::simulation::logic::operational_input_patterns(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const is_operational_params& params = {})
+
+```
+
+```{doxygenfunction} fiction::sidb::simulation::logic::operational_input_patterns(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const is_operational_params& params, const std::vector<bdl_wire>& input_bdl_wire, const std::vector<bdl_wire>& output_bdl_wire, const std::optional<layout>& canvas_lyt = std::nullopt)
+
+```
+
+```{doxygenfunction} fiction::sidb::simulation::logic::is_kink_induced_non_operational(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const is_operational_params& params = {})
+
+```
+
+```{doxygenfunction} fiction::sidb::simulation::logic::is_kink_induced_non_operational(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const is_operational_params& params, const std::vector<bdl_wire>& input_bdl_wire, const std::vector<bdl_wire>& output_bdl_wire, const std::optional<layout>& canvas_lyt = std::nullopt)
+
+```
+
+```{doxygenfunction} fiction::sidb::simulation::logic::kink_induced_non_operational_input_patterns(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const is_operational_params& params = {})
+
+```
+
+```{doxygenfunction} fiction::sidb::simulation::logic::kink_induced_non_operational_input_patterns(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const is_operational_params& params, const std::vector<bdl_wire>& input_bdl_wire, const std::vector<bdl_wire>& output_bdl_wire, const std::optional<layout>& canvas_lyt = std::nullopt)
+
+```
+
+:::
+
+:::{tab-item} Python
+:sync: python
+
+```{eval-rst}
+.. autoclass:: mnt.pyfiction.sidb.simulation.logic.operational_status
+   :members:
+
+.. autoclass:: mnt.pyfiction.sidb.simulation.logic.operational_condition
+   :members:
+
+.. autoclass:: mnt.pyfiction.sidb.simulation.logic.operational_analysis_strategy
+   :members:
+
+.. autofunction:: mnt.pyfiction.sidb.simulation.logic.is_operational
+
+.. autofunction:: mnt.pyfiction.sidb.simulation.logic.assess_operationality
+
+.. autoclass:: mnt.pyfiction.sidb.simulation.logic.operational_assessment
+   :members:
+
+.. autoclass:: mnt.pyfiction.sidb.simulation.logic.operational_assessment_for_input
+   :members:
+
+.. autoclass:: mnt.pyfiction.sidb.simulation.logic.operational_condition_positive_charges
+   :members:
+
+.. autoclass:: mnt.pyfiction.sidb.simulation.logic.is_operational_params_termination_condition
+   :members:
+
+.. autoclass:: mnt.pyfiction.sidb.simulation.logic.simulation_results_mode
+   :members:
+
+.. autofunction:: mnt.pyfiction.sidb.simulation.logic.operational_input_patterns
+
+.. autofunction:: mnt.pyfiction.sidb.simulation.logic.is_kink_induced_non_operational
+
+.. autofunction:: mnt.pyfiction.sidb.simulation.logic.kink_induced_non_operational_input_patterns
+```
+
+:::
+
+::::
