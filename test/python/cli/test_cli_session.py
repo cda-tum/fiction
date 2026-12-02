@@ -451,7 +451,7 @@ def test_exact_command_displays_current_dimensions(
     mux21_shell: Shell, workers: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The command displays current solver dimensions for serial and parallel searches."""
-    if REGISTRY["exact"].unavailable:
+    if REGISTRY["exact"].unavailable not in {None, ""}:
         pytest.skip("exact requires Z3")
     output = io.StringIO()
     monkeypatch.setenv("TERM", "xterm-256color")

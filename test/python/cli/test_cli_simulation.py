@@ -63,7 +63,7 @@ def test_ground_state_engines(or_gate: Shell, engine: str) -> None:
     or_gate.ok(f"{engine} -e 5.6 -l 5 -m -0.28")
     entry = or_gate.session.cell_layouts.current()
     assert entry.result is not None
-    assert entry.engine
+    assert entry.engine not in (None, "")
     simulation = or_gate.session.log[-1]["result"]["cell_layout"]["simulation"]
     assert simulation["stable_states"] >= 1
     assert simulation["ground_state_energy_ev"] is not None

@@ -15,7 +15,7 @@ so the three never disagree.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Generic, TypeAlias, TypeVar
+from typing import TYPE_CHECKING, Generic, TypeAlias, TypeVar, cast
 
 from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.topologies import DISPLAY_NAMES, topology_name
@@ -428,6 +428,7 @@ def one_line(description: dict[str, object]) -> str:
     head = f"{name} ({kind})" if name else str(kind or "")
     size = description.get("size")
     if isinstance(size, dict):
+        size = cast("dict[str, object]", size)
         dims = [str(size[axis]) for axis in ("x", "y", "z") if axis in size and (axis != "z" or size[axis] != 1)]
         parts.append(" x ".join(dims))
     if "inputs" in description:
@@ -435,6 +436,7 @@ def one_line(description: dict[str, object]) -> str:
     parts.extend(f"{key}: {description[key]}" for key in ("gates", "dots", "cells", "vars") if key in description)
     simulation = description.get("simulation")
     if isinstance(simulation, dict):
+        simulation = cast("dict[str, object]", simulation)
         parts.append(f"simulated with {simulation['engine']}: {simulation['stable_states']} stable states")
     body = ", ".join(parts)
     return f"{head} - {body}" if head and body else head or body

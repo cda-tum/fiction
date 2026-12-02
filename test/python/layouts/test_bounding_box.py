@@ -25,8 +25,9 @@ from mnt.pyfiction.physical_design import orthogonal
 from mnt.pyfiction.qca import qca_cell_type, qca_layout
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from pathlib import Path
+
+    from .conftest import GateFactory
 
 
 @pytest.mark.parametrize(
@@ -99,7 +100,7 @@ def test_bounding_box_around_cell_level_layout(make_layout):
     assert max_coord is None
 
 
-def test_occupied_bounds_include_objects_outside_frame(gate_factory: Callable) -> None:
+def test_occupied_bounds_include_objects_outside_frame(gate_factory: GateFactory) -> None:
     layout = gate_factory((10**9, 10**9))
     a = layout.create_pi("a", (-5, 12))
     assert layout.bounding_box() == (layout.coord(-5, 12), layout.coord(-5, 12))

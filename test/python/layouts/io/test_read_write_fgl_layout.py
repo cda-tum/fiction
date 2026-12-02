@@ -30,10 +30,11 @@ from mnt.pyfiction.physical_design import hexagonalization, orthogonal
 from mnt.pyfiction.verification import eq_type, equivalence_checking
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from pathlib import Path
 
     from mnt.pyfiction.networks import technology_network
+
+    from ..conftest import GateFactory
 
 
 def test_read_write(mux21: technology_network, tmp_path: Path) -> None:
@@ -159,7 +160,7 @@ def test_fgl_preserves_unicode_names(tmp_path: Path) -> None:
     assert equivalence_checking(restored, layout) == eq_type.STRONG
 
 
-def test_fgl_preserves_manual_obstructions(tmp_path: Path, gate_factory: Callable) -> None:
+def test_fgl_preserves_manual_obstructions(tmp_path: Path, gate_factory: GateFactory) -> None:
     """Preserve signed manual constraints independently of occupied objects."""
     layout = gate_factory((3, 2, 1), "2DDWave", "manual")
     source = layout.create_pi("a", (0, 0))

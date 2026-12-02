@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, TypeVar, cast
 
 from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.registry import Category, command, store_flags
@@ -65,7 +65,7 @@ def equiv(session: Session, args: argparse.Namespace) -> Result:
             if session.gate_layouts.attached("source_network") is not session.networks.current():
                 msg = "the input mapping belongs to a different source network; select the network used by plane"
                 raise CommandError(msg)
-            input_mapping = attached
+            input_mapping = cast("list[int]", attached)
     elif args.network:
         specification, implementation = (
             session.as_technology_network(n) for n in _last_two(session.networks.items, "network")
