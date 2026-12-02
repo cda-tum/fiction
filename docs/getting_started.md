@@ -1,80 +1,95 @@
 # Getting started
 
-The _fiction_ framework provides a stand-alone CLI tool as well as a C++20 header-only library and a Python module which
-can be used in external projects. Additionally, we provide an experimentation playground that can be used to quickly
-prototype new ideas or script evaluations.
-
-We are continuously testing on Ubuntu, macOS, and Windows with multiple compilers and various Python versions.
-See the badges in the README file for more information.
-
-CI builds every commit in Debug and Release with the following combinations. Any C++20 compiler should work; these are
-the ones we verify.
-
-| Platform                     | Compilers                                    |
-| ---------------------------- | -------------------------------------------- |
-| Ubuntu 24.04 (x86-64)        | GCC 13, GCC 14, Clang 18                     |
-| Ubuntu 24.04 (ARM64)         | Clang 20                                    |
-| Ubuntu 26.04 (x86-64)        | GCC 15, Clang 20, Clang 22                   |
-| Ubuntu 26.04 (ARM64)         | Clang 22                                    |
-| macOS 15 (ARM64)             | Apple Clang                                  |
-| Windows Server 2025 (x86-64) | MSVC `v143`, `ClangCL`                       |
-
 ## Quick Start
 
-To help you getting started with _fiction_, pick the interface that best fits your use case:
+_fiction_ is primarily developed as a C++20 library with Python bindings.
+In an active virtual environment, install the released bindings from [PyPI](https://pypi.org/project/mnt.pyfiction/)
+with [uv](https://docs.astral.sh/uv/):
 
-| Goal                                   | Recommended Path          | Section                                  |
-| -------------------------------------- | ------------------------- | ---------------------------------------- |
-| Try the tool immediately               | 🐍 `uv tool install`      | {ref}`CLI <cli-pip>`                     |
-| Run the CLI without installing Python  | 🐳 Docker CLI image       | {ref}`CLI (Docker) <cli-docker>`         |
-| Develop the C++ library                | 💻 Native build           | {ref}`Building from source <cli-source>` |
-| Integrate into a C++ project           | 📚 Header-only library    | {ref}`C++ Library <header-only>`         |
-| Script / notebooks / rapid prototyping | 🐍 Python bindings (PyPI) | {ref}`Python Bindings <python-bindings>` |
+```console
+$ uv pip install mnt.pyfiction
+```
 
-For a full CLI command list or API reference, see the respective documentation sections.
+Verify the installation:
+
+```console
+$ python -c "from mnt import pyfiction; print(pyfiction.__version__)"
+```
+
+This prints the _fiction_ library version.
+To try the released CLI, run the {ref}`Docker image <cli-docker>`. The [published package guide](https://pypi.org/project/mnt.pyfiction/#description)
+describes the release. The examples below use the {ref}`development shell <cli-pip>` and
+{ref}`Python API <python-bindings>`. For C++ projects, {ref}`link the header-only library <header-only>`
+or {ref}`build the tests from source <cli-source>`.
 
 <span id="cli"></span>
-
-(cli-pip)=
-
-## CLI
-
-The `fiction` command-line interface is part of the `mnt.pyfiction` Python package:
-
-```console
-$ uv tool install mnt.pyfiction
-$ fiction
-```
-
-Type `help` at the prompt for the list of commands, or run a flow without entering the shell:
-
-```console
-$ fiction -c "read c17.v; ortho; cell; write_qca c17.qca"
-```
-
-See {ref}`cli` for the full user guide.
 
 (cli-docker)=
 
 ## CLI (Docker)
 
-This is the fastest zero-install path. We release pre-built images of the latest CLI
-on [Docker Hub](https://hub.docker.com/r/mawalter/fiction). Make sure you
-have [Docker installed](https://docs.docker.com/get-docker/) on your local system.
-
-Pull the latest image:
+Select a release tag on [Docker Hub](https://hub.docker.com/r/mawalter/fiction/tags). For example:
 
 ```console
-$ docker pull mawalter/fiction:latest
+$ docker run --rm -it mawalter/fiction:v0.8.0
 ```
 
-Run the interactive CLI session:
+Type `help` at the prompt to list the commands in that release.
+
+(cli-pip)=
+
+## Development CLI
+
+From a clone with [uv](https://docs.astral.sh/uv/), the {ref}`C++ build tools <cli-source>`, and Z3 development
+headers and library, start the shell with:
 
 ```console
-$ docker run --rm -it mawalter/fiction
+$ uv run fiction
 ```
 
-Internally, the repository lives at `/app/fiction`.
+(preview-wheels)=
+
+### Preview wheels
+
+To run the development shell without compiling C++, download the `cibw-wheels-<runner>` artifact for your
+operating system and processor from a [main CI run](https://github.com/cda-tum/fiction/actions/workflows/ci.yml?query=branch%3Amain)
+with a successful **Packaging** wheel job for that runner. Sign in to GitHub, find **Artifacts** at the bottom of the run summary,
+and download and extract the archive. CI builds for Linux and Windows on x86-64 and ARM64, and for macOS on ARM64.
+Choose `cp311-abi3` for ordinary CPython 3.11–3.15, or `cp315-abi3t` for free-threaded CPython 3.15.
+On Windows ARM64, select `windows-11-arm` and use native ARM64 Python. If the artifact has expired or your
+platform has no wheel, build from a checkout or use the {ref}`development Docker image <development-docker>`.
+
+In an active virtual environment, replace the path below with the extracted wheel's filename.
+
+```console
+$ uv pip install path/to/mnt_pyfiction-<version>-<tags>.whl
+$ fiction
+```
+
+### Export a first layout
+
+From either installation, enter this command at the shell prompt in a writable directory to generate a 2-to-1 multiplexer:
+
+```text
+generate mux -b 1; ortho; cell; write_qca mux.qca
+```
+
+`ortho` places and routes the logic network. `cell` maps its gates to QCA cells, and `write_qca` writes
+`mux.qca` in the current directory for use with QCADesigner. See {ref}`cli` for commands and scripting.
+
+(development-docker)=
+
+### Build the development image
+
+For the Python shell described on this page, build the image from the root of a clone of the development branch:
+
+```console
+$ docker build -t fiction-dev .
+$ docker run --rm -it fiction-dev
+```
+
+The shell starts in `/app/fiction`. To keep a layout after a `--rm` session, mount a writable host directory
+and write the layout there.
 
 (cli-source)=
 
@@ -91,10 +106,10 @@ $ git clone https://github.com/cda-tum/fiction.git
 $ cd fiction
 ```
 
-CMake fetches the third-party libraries during configuration. Only `CMake` and a C++20 compiler are required for
-the C++ part. If you want to work with the Python bindings, you need a Python 3.10+ installation.
+CMake 3.26 or later and a C++20 compiler are required for the C++ build. CMake fetches third-party libraries during
+configuration. The Python bindings require CPython 3.11 or newer. CI tests CPython 3.11–3.15 and free-threaded CPython 3.15.
 
-On Ubuntu, the build dependencies can be installed via:
+On Ubuntu 24.04 or later, install the build dependencies with:
 
 ```text
 sudo apt-get install build-essential cmake ninja-build python3 python3-dev
@@ -107,9 +122,9 @@ sudo apt-get install build-essential cmake ninja-build python3 python3-dev
 Configure and build with CMake:
 
 ```console
-$ cmake -S . --preset tests-slim
-$ cmake --build --preset tests-slim --parallel
-$ ctest --preset tests-slim --output-on-failure
+$ cmake -S . --preset debug
+$ cmake --build --preset debug --parallel
+$ ctest --preset debug
 ```
 
 Several options can be toggled during the build. For a more interactive interface, please refer to `ccmake` for a
@@ -119,31 +134,35 @@ full list of supported customizations.
 
 ### CMake Presets
 
-The repository ships a [CMakePresets.json](https://github.com/cda-tum/fiction/blob/main/CMakePresets.json) with a
-curated set of configurations for common tasks, so that you do not have to remember all relevant `-D` flags
-yourself. List them with:
+The [CMake presets](https://github.com/cda-tum/fiction/blob/main/CMakePresets.json) use Ninja.
+On Windows with MSVC, run the commands from a Visual Studio developer shell for your target architecture.
+Each preset configures a separate `build-<preset>` directory.
 
 ```console
 $ cmake --list-presets
 ```
 
-Noteworthy presets include `dev` and `tests-slim` (Debug builds with only the tests enabled),
-`dev-full` and `tests-full` (tests and experiments with Z3 and ALGLIB enabled), `dev-asan`
-(`dev` with sanitizers), `pyfiction`
-(mirrors the `pyproject.toml` configuration for iterating on the Python bindings directly with CMake), and
-`release` (an optimized, IPO-enabled build). The `ci-*` and `coverage` presets provide the shared baseline
-configuration used by the corresponding GitHub Actions workflows; each job layers a few compiler- and
-platform-specific `-D` overrides on top, so reproducing a specific failing job locally may require adding those
-too, e.g.:
+| Task | Preset | What it configures |
+| --- | --- | --- |
+| Iterate on C++ tests | `debug` | Debug tests with precompiled headers and reduced debug information |
+| Test optimized C++ code | `release` | Release tests with IPO when supported |
+| Check memory errors and undefined behavior | `sanitizers` | Debug tests with ASan and UBSan on Linux and macOS. Z3 and ALGLIB are off by default. |
+| Collect C++ coverage | `coverage` | Instrumented Debug tests with Z3 and ALGLIB. CI uses GCC and `lcov`. |
+| Build research experiments | `experiments` | Release experiment executables with Z3 and ALGLIB |
+| Iterate on Python bindings | `pyfiction` | Release extension modules with Z3, ALGLIB, and [nanobind](https://nanobind.readthedocs.io/) |
+| Prepare Clang-Tidy | `lint` | A compilation database for tests, benchmarks, experiments, and bindings. Requires Z3 and nanobind. |
 
-```console
-$ cmake -S . --preset ci-debug
-$ cmake --build --preset ci-debug
-$ ctest --preset ci-debug
-```
+Presets that enable Z3 expect it to be installed. CMake fetches ALGLIB for the presets that enable it.
+Use the same preset name for configure and build, and for `ctest` when the preset enables a C++ test workflow.
+CTest reports an error if no tests match the selection.
+The `sanitizers` preset requires a compiler and runtime that support ASan and UBSan. With `ctest --preset sanitizers`,
+UBSan reports cause a test failure by default, and CTest stops after the first failure.
 
-Any preset can still be combined with additional `-D` overrides on the command line. The `fiction` shell is not
-part of the CMake build; it comes with the Python package, see {ref}`CLI <cli-pip>`.
+Use `debug` in place of `dev` or `tests-slim`, and `sanitizers` in place of `dev-asan` on Linux or macOS.
+If you used `dev-full` or `tests-full`, configure `debug` with `-DFICTION_Z3=ON -DFICTION_ALGLIB=ON` for
+solver-enabled tests. Use `experiments` to build experiment executables.
+
+See {ref}`cli-pip` to run the `fiction` shell from a checkout or preview wheel.
 
 (header-only)=
 
@@ -181,7 +200,6 @@ Then include what you need:
 #include <fiction/technology/qca/layout.hpp>
 #include <fiction/technology/qca/qca_one_library.hpp>
 #include <fiction/technology/qca/io/write_qca_layout.hpp>
-#include <fiction/...>
 ```
 
 Symbols live in namespaces that mirror the directory tree, so a header under
@@ -194,16 +212,8 @@ level: its subdirectories map straight to `fiction::fcn`, `fiction::qca`,
 
 ## Python Bindings
 
-Ideal for notebooks, exploratory scripts, and integration with Python tooling.
-
-Install the library from PyPI in a virtual environment with [uv](https://docs.astral.sh/uv/):
-
-```console
-$ uv venv
-$ uv pip install mnt.pyfiction
-```
-
-Activate the virtual environment before running Python, then import from the submodule that mirrors its C++ namespace:
+The {ref}`development installation <cli-pip>` provides both the shell and the Python bindings.
+Import the layout type from its submodule:
 
 ```python
 from mnt.pyfiction.layouts import cartesian_layout
@@ -319,16 +329,21 @@ of `uv pip install`), make sure the Python interpreter CMake picks up has `nanob
 `-DPython_EXECUTABLE=<path_to_repo>/.venv/bin/python3` (or the equivalent `.venv\Scripts\python.exe` on
 Windows) if CMake would otherwise pick up a different interpreter.
 
-Use `-DCMAKE_BUILD_TYPE=Release` with this preset on MSVC to match the packaged `nanobind-backend` ABI.
+The preset uses `Release` to match the packaged `nanobind-backend` ABI on MSVC.
 :::
 
 :::{note}
 nanobind is used in _split mode_: the extension contains no nanobind library code and resolves it at import time
 from the separate `nanobind-backend` package, which is therefore a runtime dependency of `mnt.pyfiction`.
-That is what lets a single `abi3` wheel per platform serve every supported interpreter. Free-threaded
-interpreters are not supported until Python 3.15 gives them a stable ABI
-([PEP 803](https://peps.python.org/pep-0803/)); building on an earlier one stops the CMake configure with a
-message naming that version.
+Ordinary CPython uses one `cp311-abi3` wheel per platform. Free-threaded CPython 3.15 uses a separate
+`cp315-abi3t` wheel ([PEP 803](https://peps.python.org/pep-0803/)). CMake rejects free-threaded interpreters
+older than 3.15. To verify that all of the native modules load with the GIL disabled, run this command
+with the free-threaded interpreter.
+
+```console
+python -c "import sys; from mnt.pyfiction import *; assert not sys._is_gil_enabled()"
+```
+
 :::
 
 \---
@@ -337,7 +352,7 @@ message naming that version.
 
 ### GIL handling
 
-`pyfiction` releases Python's global interpreter lock (GIL) during substantial native computation, collection
+On ordinary CPython, `pyfiction` releases the global interpreter lock (GIL) during substantial native computation, collection
 traversal, and file I/O. Other Python threads can run while these calls execute. Small accessors and mutations
 retain the GIL because a release would add overhead. Python object construction, imports, and printing also
 require the GIL; wrappers release it only around their native work.
@@ -352,9 +367,10 @@ all such access or pass independent objects. A callback may read its supplied ar
 native objects still in use by the algorithm.
 
 Retaining the GIL in a small accessor or mutation does not protect that object from calls that release the GIL.
+On free-threaded CPython, synchronize shared native objects across all threads.
 
-On GIL-enabled Python builds, BDL iterator cursor updates retain the GIL so concurrent `next()` calls consume
-distinct patterns. Do not peek with `it + n`, `it - n`, or `it[n]` while another thread advances `it`.
+Concurrent `next()` calls on a BDL iterator consume distinct patterns in both interpreter modes.
+Use a lock when mixing `next()` with other operations on the same iterator, including snapshots and cursor jumps.
 
 Binding contributors should use `nanobind::call_guard<nanobind::gil_scoped_release>()` for entirely native call
 bodies. Mixed wrappers need an inner release scope after Python validation and before Python result construction.
@@ -407,11 +423,11 @@ int main()
 }
 ```
 
-Each file can be built individually via CMake:
+Install Z3 before configuring the `experiments` preset. Build individual experiments by target name:
 
 ```console
-$ cmake -S . --preset tests-slim -DFICTION_EXPERIMENTS=ON
-$ cmake --build --preset tests-slim --target libfiction_demo
+$ cmake -S . --preset experiments
+$ cmake --build --preset experiments --target libfiction_demo
 ```
 
 ### Building tests
@@ -426,9 +442,18 @@ the performance of our code during development. Any `*.cpp` file that is placed 
 linked against _fiction_ and compiled as a stand-alone binary using the following commands:
 
 ```console
-$ cmake -S . --preset tests-slim -DFICTION_BENCHMARK=ON
-$ cmake --build --preset tests-slim --parallel
-$ ctest --preset tests-slim --output-on-failure
+$ cmake -S . --preset release -DFICTION_BENCHMARK=ON
+$ cmake --build --preset release --parallel
+$ ctest --preset release
+```
+
+To time ClusterComplete on a Bestagon crossing and diagonal wires, run the tagged Catch2 cases.
+Add `-DFICTION_ENABLE_JEMALLOC=ON` at configure time to compare allocators.
+
+```console
+$ cmake -S . --preset release -DFICTION_BENCHMARK=ON -DFICTION_ALGLIB=ON
+$ cmake --build --preset release --target bench_simulation --parallel
+$ ./build-release/test/benchmark/bench_simulation "[benchmark][clustercomplete]"
 ```
 
 ### Noteworthy CMake options
@@ -438,10 +463,10 @@ attempts, or performance of the resulting binaries:
 
 - `-DFICTION_ENABLE_IPO=ON`: Enable IPO/LTO to improve performance of resulting binaries on some systems.
 - `-DFICTION_ENABLE_PCH=ON`: Enable precompiled headers (PCH) for the test suite to speed up compilation.
-  The `dev` and `tests-slim` presets turn this on. On Windows, add `sloppiness = pch_defines,time_macros` to your
+  The `debug` preset turns this on. On Windows, add `sloppiness = pch_defines,time_macros` to your
   ccache configuration, or ccache will stop caching the compilations that use the PCH.
 - `-DFICTION_LIGHTWEIGHT_DEBUG_BUILDS=ON`: Cut debug information down to `-g1` and disable inlining. This is by far
-  the largest single lever on Debug build cost; the CI Debug preset and the `dev`/`tests-slim` presets enable it.
+  the largest single lever on Debug build cost. The `debug` preset enables it.
 - `-DFICTION_ENABLE_SANITIZER_ADDRESS=ON`: Enable the address sanitizer to detect memory issues.
 - `-DFICTION_ENABLE_SANITIZER_LEAK=ON`: Enable the leak sanitizer to detect memory leaks.
 - `-DFICTION_ENABLE_SANITIZER_UNDEFINED=ON`: Enable the undefined behavior sanitizer to detect undefined behavior.
@@ -458,9 +483,9 @@ every object file. [ClangBuildAnalyzer](https://github.com/aras-p/ClangBuildAnal
 of the most expensive headers, template instantiations, and functions:
 
 ```console
-$ cmake -S . --preset tests-slim -DCMAKE_CXX_COMPILER=clang++ -DFICTION_ENABLE_TIME_TRACE=ON
-$ cmake --build --preset tests-slim
-$ ClangBuildAnalyzer --all build-tests-slim trace.bin
+$ cmake -S . --preset debug -DCMAKE_CXX_COMPILER=clang++ -DFICTION_ENABLE_TIME_TRACE=ON
+$ cmake --build --preset debug
+$ ClangBuildAnalyzer --all build-debug trace.bin
 $ ClangBuildAnalyzer --analyze trace.bin
 ```
 
@@ -477,4 +502,5 @@ Windows users need to install jemalloc manually. It can be done by following [th
 
 ### Uninstall
 
-Since all tools were built locally, simply delete the git folder cloned initially to uninstall this project.
+If you installed a wheel with uv, run `uv pip uninstall mnt.pyfiction` in the same environment.
+For a local CMake test build, the build outputs are in `build-<preset>` inside the checkout.

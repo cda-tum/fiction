@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import json
-import subprocess  # ruff: ignore[suspicious-subprocess-import] -- platform viewers use argument lists
+import subprocess
 import sys
 import tempfile
 import threading
@@ -36,9 +36,9 @@ from rich.progress import (
 from rich.table import Column
 from rich.text import Text
 
-from .errors import CommandError
-from .parsing import tokenize
-from .statistics import json_value
+from mnt.fiction.cli.errors import CommandError
+from mnt.fiction.cli.parsing import tokenize
+from mnt.fiction.cli.statistics import json_value
 
 
 @contextmanager

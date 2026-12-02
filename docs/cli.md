@@ -8,30 +8,37 @@ Every command also accepts `-h` for its full list of options.
 
 ## Installation
 
-The shell ships with the Python package:
+This guide covers the development shell. From a local checkout, `uv run fiction` builds and starts it.
+Alternatively, install a {ref}`preview wheel for your platform <preview-wheels>` and start `fiction`.
+Type `help` at the prompt to list the commands:
 
-```console
-$ uv tool install mnt.pyfiction
-$ fiction
+```text
+help
 ```
 
-`fiction repl` starts the same shell explicitly. `fiction opdom INPUT.sqd --gate xor`
-previews the operational domain in the terminal. `fiction --help` lists these routes; each route accepts
-`--help` for its own options. Put the route before its options.
+From the terminal, `fiction repl` starts the shell explicitly. Bare `fiction` and `fiction repl` both accept
+`-c`, `-f`, `-i`, logging, and quiet options. Piped input executes shell commands without an interactive prompt.
 
-Bare `fiction` retains the shell's `-c`, `-f`, `-i`, logging, and quiet options. Piped input executes shell
-commands without an interactive prompt. `fiction repl` accepts the same options and input sources.
-`python -m mnt.fiction.cli` provides the same routes when the package is installed in that Python environment.
-The `mnt.pyfiction` distribution contains both the bindings and the `mnt.fiction.cli` module;
-the executable is named `fiction`.
+`fiction opdom INPUT.sqd --gate xor` previews an operational domain directly. Use `fiction --help` to list
+the available commands and `fiction opdom --help` for its options. `python -m mnt.fiction.cli` provides
+the same entry points in the Python environment where the development package is installed.
 
-From a local checkout, `uv run fiction` builds and installs the project as needed, then starts the shell.
-After installation, `uv run --no-sync fiction` reuses the environment. To build and run an isolated copy,
-use `uvx --from . fiction`. To run a wheel you already built, use
+After installation, `uv run --no-sync fiction` reuses the environment. Run _fiction_ in an isolated tool environment with
+[uv](https://docs.astral.sh/uv/guides/tools/):
+
+```console
+$ uvx --from . fiction
+```
+
+To run a wheel you already built, use
 `uvx --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction`.
-Source builds require the {ref}`build dependencies <python-bindings>`.
+Source builds require the {ref}`C++ build tools <cli-source>` and the Z3 development headers and library.
+Set `Z3_ROOT` to the Z3 installation directory if CMake cannot find them. The
+[Dockerfile](https://github.com/cda-tum/fiction/blob/main/Dockerfile) shows how to use the headers and
+library supplied by the `z3-solver` Python wheel.
 The `--from` option selects the package that provides the `fiction` executable, as described in
-[uv's tool documentation](https://docs.astral.sh/uv/guides/tools/#commands-with-different-package-names). The {ref}`Docker image <cli-docker>` starts it as well.
+[uv's tool documentation](https://docs.astral.sh/uv/guides/tools/#commands-with-different-package-names).
+The {ref}`Docker image built from the development branch <development-docker>` starts the same shell.
 
 ## The shell
 
@@ -501,12 +508,16 @@ for filepath in benchmarks/TOY/*.v; do
 done
 ```
 
+(opdom-plots)=
+
 ### Dedicated command and plots
 
 The terminal preview and CSV export work with the base installation. For graphical plots, run
-`uv tool install 'mnt-pyfiction[plot]'`.
-For scripts or notebooks, use `uv pip install 'mnt-pyfiction[plot]'` in an active virtual environment;
-`python -m mnt.fiction.opdom` runs the command in that environment:
+`uv tool install '.[plot]'` from the root of a development checkout. To install into an active Python
+environment for scripts or notebooks, use `uv pip install '.[plot]'` from the same directory.
+For a {ref}`preview wheel <preview-wheels>`, use `uv pip install 'path/to/mnt_pyfiction-<version>-<tags>.whl[plot]'`.
+The examples below use the `fiction` executable. In a Python environment, `python -m mnt.fiction.opdom`
+also runs the dedicated command.
 
 ```console
 fiction opdom gate.sqd --gate xor

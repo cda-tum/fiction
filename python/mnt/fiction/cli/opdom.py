@@ -23,6 +23,13 @@ from mnt.fiction.cli.opdom_plotting import plot_arguments, target_metric_text, w
 from mnt.fiction.cli.opdom_preview import print_domain_preview
 from mnt.fiction.cli.output import CommandOutput, open_viewer
 from mnt.fiction.cli.parsing import finite_float, integer, positive_float, positive_int
+from mnt.fiction.cli.simulation import (
+    DEFAULT_SWEEP_STEPS,
+    ENGINES,
+    engine_argument,
+    physical_arguments,
+    physical_options,
+)
 from mnt.fiction.cli.statistics import stats_to_dict
 from mnt.fiction.cli.truth_tables import table_from_string
 from mnt.pyfiction import synthesis
@@ -49,8 +56,6 @@ from mnt.pyfiction.sidb.simulation.logic import (
     parameter_point,
     sweep_parameter,
 )
-
-from .simulation import DEFAULT_SWEEP_STEPS, ENGINES, engine_argument, physical_arguments, physical_options
 
 if TYPE_CHECKING:
     from mnt.fiction.cli.parsing import Parser
@@ -279,7 +284,7 @@ def run_domain(
         for path in args.plot:
             try:
                 open_viewer(path)
-            except (CommandError, OSError) as error:  # ruff: ignore[try-except-in-loop] -- attempt each viewer after a failure
+            except (CommandError, OSError) as error:
                 output.error(f"cannot open plot '{path}': {error}")
     return {
         **stats_to_dict(stats),

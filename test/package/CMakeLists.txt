@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.23)
+cmake_minimum_required(VERSION 3.26)
 project(fiction_package_consumer LANGUAGES CXX)
 
 if(EXPECT_MISSING_DEPENDENCY)
@@ -34,3 +34,9 @@ target_link_libraries(sqd_writer_consumer PRIVATE fiction::libfiction)
 enable_testing()
 add_test(NAME installed_equivalence COMMAND package_consumer)
 add_test(NAME installed_sqd_writer COMMAND sqd_writer_consumer)
+
+if(TARGET fiction::alglib)
+  add_executable(clustercomplete_consumer clustercomplete_consumer.cpp)
+  target_link_libraries(clustercomplete_consumer PRIVATE fiction::libfiction)
+  add_test(NAME installed_clustercomplete COMMAND clustercomplete_consumer)
+endif()

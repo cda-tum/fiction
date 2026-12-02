@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import gc
-import subprocess  # ruff: ignore[suspicious-subprocess-import] -- bounded native guard regressions
+import subprocess
 import sys
 import weakref
 from importlib import import_module
@@ -35,8 +35,7 @@ from mnt.pyfiction.synthesis import (
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-
-    from typing_extensions import assert_type
+    from typing import assert_type
 
     from mnt.pyfiction.networks import technology_network
 

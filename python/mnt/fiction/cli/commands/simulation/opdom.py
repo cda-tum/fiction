@@ -12,11 +12,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from mnt.fiction.cli.commands.simulation._common import _active_sidb_layout
 from mnt.fiction.cli.opdom import domain_arguments, run_domain
 from mnt.fiction.cli.opdom_plotting import validate_outputs
 from mnt.fiction.cli.registry import Category, command
-
-from ._common import _active_sidb_layout
 
 if TYPE_CHECKING:
     import argparse

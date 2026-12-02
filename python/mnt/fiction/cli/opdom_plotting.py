@@ -14,12 +14,11 @@ from pathlib import Path
 from statistics import geometric_mean
 from typing import TYPE_CHECKING
 
+from mnt.fiction.cli.errors import CommandError
+from mnt.fiction.cli.output import atomic_output
+from mnt.fiction.cli.parsing import positive_float, positive_int
+from mnt.fiction.cli.simulation import DEFAULT_SWEEP_STEPS
 from mnt.pyfiction.sidb.simulation.logic import parameter_point, sweep_parameter
-
-from .errors import CommandError
-from .output import atomic_output
-from .parsing import positive_float, positive_int
-from .simulation import DEFAULT_SWEEP_STEPS
 
 if TYPE_CHECKING:
     import argparse
@@ -29,9 +28,8 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
     from plotly.graph_objects import Figure as PlotlyFigure
 
+    from mnt.fiction.cli.parsing import Parser
     from mnt.pyfiction.sidb.simulation.logic import nearest_non_operational_sample, operational_domain
-
-    from .parsing import Parser
 
 LABELS = {
     sweep_parameter.EPSILON_R: (r"$\epsilon_r$", "epsilon_r", ""),

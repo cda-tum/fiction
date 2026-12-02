@@ -18,7 +18,7 @@ import json
 import math
 import os
 import shutil
-import subprocess  # ruff: ignore[suspicious-subprocess-import] -- installed CLI tests use argument lists
+import subprocess
 import sys
 import sysconfig
 import zlib

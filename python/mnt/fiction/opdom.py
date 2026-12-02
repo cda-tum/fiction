@@ -14,14 +14,13 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from mnt.fiction.cli.errors import HelpRequested
+from mnt.fiction.cli.opdom import domain_arguments, run_domain
+from mnt.fiction.cli.opdom_plotting import validate_outputs
+from mnt.fiction.cli.output import CommandOutput
+from mnt.fiction.cli.parsing import Parser, existing_file
+from mnt.fiction.cli.statistics import json_value
 from mnt.pyfiction.sidb.io import read_sqd_layout
-
-from .cli.errors import HelpRequested
-from .cli.opdom import domain_arguments, run_domain
-from .cli.opdom_plotting import validate_outputs
-from .cli.output import CommandOutput
-from .cli.parsing import Parser, existing_file
-from .cli.statistics import json_value
 
 if TYPE_CHECKING:
     import argparse

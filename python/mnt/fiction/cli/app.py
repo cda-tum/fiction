@@ -52,6 +52,6 @@ Put the route before its options.""",
         return 0
     if args and args[0] == "repl":
         args = args[1:]
-    from .repl import main as repl_main  # ruff: ignore[import-outside-top-level] -- load the shell only on its route
+    from mnt.fiction.cli.repl import main as repl_main  # ruff: ignore[import-outside-top-level] -- load the shell only on its route
 
     return repl_main(args)

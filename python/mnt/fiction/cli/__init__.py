@@ -16,11 +16,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .app import main
-from .errors import CommandError
+from mnt.fiction.cli.app import main
+from mnt.fiction.cli.errors import CommandError
 
 if TYPE_CHECKING:
-    from .session import Session
+    from mnt.fiction.cli.session import Session
 
 __all__ = ["CommandError", "Session", "main"]
 
@@ -35,7 +35,7 @@ def __getattr__(name: str) -> type[Session]:
         AttributeError: The requested export does not exist.
     """
     if name == "Session":
-        from .session import Session  # ruff: ignore[import-outside-top-level] -- compatibility export
+        from mnt.fiction.cli.session import Session  # ruff: ignore[import-outside-top-level] -- compatibility export
 
         return Session
     raise AttributeError(name)

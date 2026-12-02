@@ -13,9 +13,11 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, Any
 
+from mnt.fiction.cli.commands.simulation._common import _active_sidb_layout
 from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.parsing import positive_float, probability
 from mnt.fiction.cli.registry import Category, command
+from mnt.fiction.cli.simulation import ENGINES, engine_argument, physical_arguments, physical_options
 from mnt.pyfiction.sidb.simulation.analysis import (
     critical_temperature_gate_based,
     critical_temperature_non_gate_based,
@@ -28,9 +30,6 @@ if TYPE_CHECKING:
     from mnt.fiction.cli.parsing import Parser
     from mnt.fiction.cli.registry import Result
     from mnt.fiction.cli.session import Session
-from mnt.fiction.cli.simulation import ENGINES, engine_argument, physical_arguments, physical_options
-
-from ._common import _active_sidb_layout
 
 
 def _temp_arguments(parser: Parser) -> None:

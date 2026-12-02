@@ -16,7 +16,7 @@ import textwrap
 from functools import partial
 from typing import TYPE_CHECKING, NoReturn
 
-from .errors import CommandError, HelpRequested
+from mnt.fiction.cli.errors import CommandError, HelpRequested
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -143,7 +143,7 @@ class Parser(argparse.ArgumentParser):
         raise HelpRequested(self.format_help())
 
 
-def tokenize(line: str, *, incomplete: bool = False) -> list[list[str]]:  # ruff: ignore[complex-structure]
+def tokenize(line: str, *, incomplete: bool = False) -> list[list[str]]:
     """Split commands, preserving quoted separators and literal Windows backslashes.
 
     Args:

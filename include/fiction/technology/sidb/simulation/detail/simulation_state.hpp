@@ -23,7 +23,7 @@
 #include "fiction/utils/math/math_utils.hpp"
 
 #include <algorithm>
-#include <bitset>
+#include <bit>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -1099,31 +1099,23 @@ class simulation_state
     {
         gray_code_history = {-1, int8_t{0}};
 
-        const std::bitset<64> r_new(new_gray_code);
-        const std::bitset<64> r_old(old_gray_code);
-        const std::bitset<64> diff = r_new ^ r_old;
-
+        /** @brief Bits that differ between the two charge indices. */
+        const auto diff = new_gray_code ^ old_gray_code;
         if (diff == 0)
         {
             return;
         }
 
-        std::size_t index_changed = 0;
-
-        while (index_changed < diff.size() && !diff.test(index_changed))
-        {
-            ++index_changed;
-        }
-
-        const auto sign_old = static_cast<int8_t>(-1 * static_cast<int8_t>(r_old[index_changed]));
-        const auto sign_new = static_cast<int8_t>(-1 * static_cast<int8_t>(r_new[index_changed]));
+        const auto index_changed = static_cast<std::size_t>(std::countr_zero(diff));
+        const auto was_negative  = ((old_gray_code >> index_changed) & uint64_t{1}) != 0;
 
         // the dependent SiDB is skipped: indices at or past it shift by one
         const auto sidb =
             dependent_sidb.has_value() && index_changed >= *dependent_sidb ? index_changed + 1 : index_changed;
 
-        gray_code_history = {static_cast<int64_t>(sidb), sign_old};
-        charge_distribution_state.assign_charge_state_by_index(sidb, model::sign_to_charge_state(sign_new));
+        gray_code_history = {static_cast<int64_t>(sidb), was_negative ? int8_t{-1} : int8_t{0}};
+        charge_distribution_state.assign_charge_state_by_index(sidb, was_negative ? model::charge_state::NEUTRAL :
+                                                                                    model::charge_state::NEGATIVE);
     }
     /**
      * @brief Decodes the charge index into charge states, skipping the dependent SiDB.

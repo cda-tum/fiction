@@ -1,6 +1,6 @@
 # iNML I/O
 
-Export iNML nanomagnet layouts for ToPoliNano.
+Export an iNML layout as a QCC component or as a {doc}`QLL layout <../../fcn/io/qll>` for ToPoliNano and MagCAD.
 
 ```{toctree}
 :maxdepth: 1

@@ -15,19 +15,17 @@ from typing import TYPE_CHECKING
 
 from rich.text import Text
 
+from mnt.fiction.cli.opdom_graphics import bitmap_sequence, cell_pixels, graphics_protocol
+from mnt.fiction.cli.opdom_plotting import LABELS
 from mnt.pyfiction.sidb.simulation.logic import operational_status, parameter_point
-
-from .opdom_graphics import bitmap_sequence, cell_pixels, graphics_protocol
-from .opdom_plotting import LABELS
 
 if TYPE_CHECKING:
     import argparse
 
     from rich.console import Console
 
+    from mnt.fiction.cli.output import CommandOutput
     from mnt.pyfiction.sidb.simulation.logic import operational_domain, operational_domain_stats
-
-    from .output import CommandOutput
 
 
 SWEEP_TOLERANCE = 1e-6

@@ -37,6 +37,7 @@
 #include "utils/progress_recorder.hpp"
 
 #include <fiction/layouts/arrangement.hpp>
+#include <fiction/layouts/layout_base.hpp>
 #include <fiction/networks/extract_layout_network.hpp>
 #include <fiction/networks/network_utils.hpp>
 #include <fiction/networks/technology_network.hpp>
@@ -57,12 +58,16 @@
 #include <mockturtle/networks/mig.hpp>
 #include <mockturtle/networks/xag.hpp>
 #include <mockturtle/views/names_view.hpp>
+#include <z3_api.h>
 
+#include <chrono>
 #include <concepts>
 #include <cstdint>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
+#include <string>
+#include <thread>
 #include <vector>
 
 using namespace fiction;
@@ -246,6 +251,162 @@ TEST_CASE("Straight inverter validation", "[exact]")
     CHECK_FALSE(has_straight_inverters(lyt));
 }
 
+TEST_CASE("Exact routes a path around a USE clock cycle", "[exact]")
+{
+    named_technology_network ntk{};
+    const auto               input = ntk.create_pi("a");
+    ntk.create_po(ntk.create_not(ntk.create_not(input)), "f");
+
+    // All four tiles of this USE extent form a directed clock cycle.
+    check_without_gate_library<cartesian_gate_layout>(
+        ntk, exact_physical_design_params{.scheme = "USE", .upper_bound_x = 2, .upper_bound_y = 2, .fixed_size = true});
+}
+
+TEST_CASE("Exact rejects a route that revisits a ground tile at a crossing", "[exact]")
+{
+    named_technology_network ntk{};
+    ntk.create_po(ntk.create_not(ntk.create_pi()));
+
+    const exact_physical_design_params ps{.scheme        = "USE",
+                                          .upper_bound_x = 4,
+                                          .upper_bound_y = 4,
+                                          .fixed_size    = true,
+                                          .crossings     = true,
+                                          .border_io     = true};
+    const cartesian_layout             surface{{4, 4, 1}};
+    surface_black_list<port_direction> black_list{};
+    surface.foreach_coordinate(
+        [&](const auto& t)
+        {
+            if (t != cartesian_layout::coordinate{2, 2})
+            {
+                black_list[t].insert({create_not_tt(), {}});
+            }
+            if (surface.is_at_any_border(t) && t != cartesian_layout::coordinate{1, 0} &&
+                t != cartesian_layout::coordinate{0, 1})
+            {
+                black_list[t].insert({create_id_tt(), {}});
+            }
+        });
+
+    // Both border pins reach the interior inverter through (1, 1).
+    CHECK_FALSE(exact_with_blacklist<cartesian_layout>(ntk, black_list, ps).has_value());
+
+    // A pin next to the inverter lets the route visit (1, 1) only once.
+    black_list.at({2, 3}).erase(create_id_tt());
+    check_eq(ntk, generate_layout_with_black_list<cartesian_gate_layout>(ntk, black_list, ps));
+}
+
+TEST_CASE("Exact placement excludes complete gate and wire port patterns", "[exact]")
+{
+    const bool               wire = GENERATE(false, true);
+    named_technology_network ntk{};
+    const auto               pi = ntk.create_pi();
+    ntk.create_po(wire ? pi : ntk.create_not(pi));
+    const exact_physical_design_params ps{.scheme        = "COLUMNAR",
+                                          .upper_bound_x = 3,
+                                          .upper_bound_y = 1,
+                                          .fixed_size    = true,
+                                          .border_io     = true};
+
+    const port_direction west{port_direction::WEST}, east{port_direction::EAST}, south{port_direction::SOUTH};
+    surface_black_list<port_direction> blacklist{};
+    auto&                              patterns     = blacklist[{1, 0}][wire ? create_id_tt() : create_not_tt()];
+    const auto                         check_layout = [&](const bool allowed)
+    {
+        const auto layout = exact_with_blacklist<cartesian_layout>(ntk, blacklist, ps);
+        CAPTURE(wire);
+        REQUIRE(layout.has_value() == allowed);
+        if (layout)
+        {
+            check_eq(ntk, *layout);
+            check_drvs(*layout);
+        }
+    };
+
+    SECTION("Exclude every orientation")
+    {
+        check_layout(false);
+    }
+    SECTION("Exclude west to east")
+    {
+        patterns.push_back({{west}, {east}});
+        check_layout(false);
+    }
+    SECTION("Allow west to east when west to south is excluded")
+    {
+        patterns.push_back({{west}, {south}});
+        check_layout(true);
+    }
+    SECTION("Allow west to east when only a terminal is excluded")
+    {
+        patterns.push_back({{}, {east}});
+        check_layout(true);
+    }
+    SECTION("Allow west to east when an unconnected tile is excluded")
+    {
+        patterns.emplace_back();
+        check_layout(true);
+    }
+}
+
+TEST_CASE("OPEN clocking distinguishes a straight-wire blacklist from a crossing blacklist", "[exact]")
+{
+    named_technology_network ntk{};
+    ntk.create_po(ntk.create_pi());
+    ntk.create_po(ntk.create_pi());
+    const exact_physical_design_params ps{.scheme        = "OPEN",
+                                          .upper_bound_x = 3,
+                                          .upper_bound_y = 3,
+                                          .fixed_size    = true,
+                                          .crossings     = true};
+
+    const port_direction west{port_direction::WEST}, east{port_direction::EAST}, north{port_direction::NORTH},
+        south{port_direction::SOUTH};
+    const auto                         wire = create_id_tt();
+    surface_black_list<port_direction> blacklist{};
+    for (const auto& corner : {layout_base::coordinate{0, 0}, {2, 0}, {0, 2}, {2, 2}})
+    {
+        blacklist[corner][wire] = {};
+    }
+    // Both signals must cross the center. Only the east and south endpoints can be outputs.
+    blacklist[{0, 1}][wire] = {{{east}, {}}};
+    blacklist[{1, 0}][wire] = {{{south}, {}}};
+    blacklist[{1, 1}][wire] = {{{west}, {east}}};
+    const auto lyt          = generate_layout_with_black_list<cartesian_gate_layout>(ntk, blacklist, ps);
+    CHECK(lyt.num_crossings() == 1);
+    check_eq(ntk, lyt);
+
+    blacklist[{1, 1}][wire] = {{{west, north}, {east, south}}};
+    CHECK_FALSE(exact_with_blacklist<cartesian_layout>(ntk, blacklist, ps).has_value());
+}
+
+TEST_CASE("An isolated primary input matches an empty port pattern", "[exact]")
+{
+    named_technology_network ntk{};
+    ntk.create_pi();
+    const exact_physical_design_params ps{.scheme = "OPEN", .upper_bound_area = 1};
+    surface_black_list<port_direction> blacklist{};
+    blacklist[{0, 0}][create_id_tt()].push_back({{}, {port_direction{port_direction::EAST}}});
+    REQUIRE(exact_with_blacklist<cartesian_layout>(ntk, blacklist, ps).has_value());
+    blacklist[{0, 0}][create_id_tt()] = {{}};
+    CHECK_FALSE(exact_with_blacklist<cartesian_layout>(ntk, blacklist, ps).has_value());
+}
+
+TEST_CASE("A blacklisted output tile can carry a wire when the layout grows", "[exact]")
+{
+    named_technology_network ntk{};
+    ntk.create_po(ntk.create_pi());
+    surface_black_list<port_direction> blacklist{};
+    blacklist[{1, 0}][create_id_tt()].push_back({{port_direction{port_direction::WEST}}, {}});
+
+    const auto lyt = generate_layout_with_black_list<cartesian_gate_layout>(
+        ntk, blacklist,
+        exact_physical_design_params{.scheme = "COLUMNAR", .upper_bound_x = 3, .upper_bound_y = 1, .border_io = true});
+    check_eq(ntk, lyt);
+    CHECK(lyt.width() == 3);
+}
+
 TEST_CASE("Exact Cartesian physical design", "[exact]")
 {
     SECTION("Open clocking")
@@ -402,6 +563,29 @@ TEST_CASE("Exact Cartesian physical design", "[exact]")
         check_with_gate_library<qca_one_library, cartesian_gate_layout>(
             blueprints::one_to_five_path_difference_network<mockturtle::aig_network>(),
             exact_physical_design_params{.scheme = "RES", .crossings = true, .minimize_crossings = true});
+    }
+}
+
+TEST_CASE("OPEN clocking preserves feasible layout orientations", "[exact]")
+{
+    named_technology_network ntk{};
+    ntk.create_po(ntk.create_not(ntk.create_pi()));
+    exact_physical_design_params ps{.scheme = "OPEN", .upper_bound_area = 3};
+
+    SECTION("The blacklist excludes the vertical inverter")
+    {
+        surface_black_list<port_direction> black_list{};
+        black_list[{0, 1}].insert({create_not_tt(), {}});
+        const auto lyt = generate_layout_with_black_list<cartesian_gate_layout>(ntk, black_list, ps);
+        check_eq(ntk, lyt);
+        CHECK(lyt.width() == 3);
+    }
+    SECTION("A single hexagonal column cannot host a straight inverter with shifted rows")
+    {
+        ps.straight_inverters = true;
+        const auto lyt        = generate_layout<hexagonal_gate_layout>(ntk, ps, arrangement::ODD_ROW);
+        check_eq(ntk, lyt);
+        CHECK(lyt.width() == 3);
     }
 }
 
@@ -652,16 +836,188 @@ TEST_CASE("Exact physical design with upper bounds", "[exact]")
     }
 }
 
+TEST_CASE("Exact physical design within a single column", "[exact]")
+{
+    named_technology_network ntk{};
+    ntk.create_po(ntk.create_not(ntk.create_pi("a")), "f");
+
+    auto params        = exact_physical_design_params{.upper_bound_x = 1, .upper_bound_y = 3};
+    params.num_threads = GENERATE(1u, 2u);
+    CAPTURE(params.num_threads);
+
+    SECTION("the inverter fits in three tiles")
+    {
+        const auto layout = generate_layout<cartesian_gate_layout>(ntk, params);
+        CHECK(layout.width() == 1);
+        CHECK(layout.height() == 3);
+        check_eq(ntk, layout);
+    }
+
+    SECTION("the network exceeds the available area")
+    {
+        params.upper_bound_y = 2;
+        exact_physical_design_stats stats{};
+        CHECK_FALSE(exact<cartesian_layout>(ntk, params, &stats).has_value());
+        CHECK(stats.num_aspect_ratios == 0);
+    }
+}
+
+TEST_CASE("Exact physical design rejects more inputs than its area limit", "[exact]")
+{
+    named_technology_network ntk{};
+    for (auto i = 0u; i < 65'536u; ++i)
+    {
+        ntk.create_pi();
+    }
+
+    const exact_physical_design_params ps{.upper_bound_area = 1,
+                                          .fixed_size       = GENERATE(false, true),
+                                          .num_threads      = GENERATE(1u, 2u),
+                                          .border_io        = true};
+    exact_physical_design_stats        stats{};
+    // Isolated inputs need no fanout substitution.
+    fiction::physical_design::detail::exact_impl<cartesian_gate_layout> search{ntk, ps, stats, clocking::columnar()};
+    CHECK_FALSE(search.run().has_value());
+    CHECK(stats.num_aspect_ratios == 0);
+}
+
+TEST_CASE("Exact respects the minimum tile count with dedicated I/O", "[exact]")
+{
+    named_technology_network ntk{};
+    ntk.create_po(ntk.create_pi());
+
+    exact_physical_design_params ps{.fixed_size = GENERATE(false, true), .num_threads = GENERATE(1u, 2u)};
+    exact_physical_design_stats  stats{};
+
+    SECTION("Area below the minimum")
+    {
+        ps.upper_bound_area = 1;
+        CHECK_FALSE(exact<cartesian_layout>(ntk, ps, &stats).has_value());
+        CHECK(stats.num_aspect_ratios == 0);
+    }
+
+    SECTION("Area equal to the minimum")
+    {
+        ps.upper_bound_area = 2;
+        const auto layout   = exact<cartesian_layout>(ntk, ps, &stats);
+        REQUIRE(layout.has_value());
+        CHECK(layout->num_pis() == 1);  // NOLINT(bugprone-unchecked-optional-access): REQUIRE checks the value.
+        CHECK(layout->num_pos() == 1);  // NOLINT(bugprone-unchecked-optional-access): REQUIRE checks the value.
+        CHECK(stats.x_size * stats.y_size == 2);
+    }
+}
+
+TEST_CASE("Exact examines the requested rectangle when I/O tiles are omitted", "[exact]")
+{
+    named_technology_network ntk{};
+    ntk.create_po(ntk.create_not(ntk.create_pi()));
+    surface_black_list<port_direction> blacklist{};
+    blacklist[{0, 0}].insert({create_not_tt(), {}});
+
+    const exact_physical_design_params ps{.upper_bound_area = 1, .fixed_size = true, .io_pins = false};
+    exact_physical_design_stats        stats{};
+    CHECK_FALSE(exact_with_blacklist<cartesian_layout>(ntk, blacklist, ps, &stats).has_value());
+    CHECK(stats.num_aspect_ratios == 1);
+}
+
+TEST_CASE("Cartesian 2DDWave depth limits depend on rectangle shape", "[exact]")
+{
+    named_technology_network ntk{};
+    auto                     signal = ntk.create_pi();
+    for (auto i = 0; i < 4; ++i)
+    {
+        signal = ntk.create_not(signal);
+    }
+    ntk.create_po(signal);
+
+    exact_physical_design_params ps{.upper_bound_x = 3, .upper_bound_y = 2, .fixed_size = true};
+    ps.num_threads = GENERATE(1u, 2u);
+    CHECK_FALSE(exact<cartesian_layout>(ntk, ps).has_value());
+
+    ps.upper_bound_x = 6;
+    ps.upper_bound_y = 1;
+    check_eq(ntk, generate_layout<cartesian_gate_layout>(ntk, ps));
+}
+
 TEST_CASE("Exact physical design timeout", "[exact]")
 {
-    auto timeout_config    = exact_physical_design_params{.scheme = "USE", .crossings = true};
-    timeout_config.timeout = 1u;  // allow one millisecond to find a solution
+    const auto workers = GENERATE(1u, 2u);
+    CAPTURE(workers);
 
-    const auto half_adder = blueprints::half_adder_network<mockturtle::aig_network>();
-    const auto layout = exact<cartesian_layout>(convert_network<named_technology_network>(half_adder), timeout_config);
+    SECTION("zero budget on a feasible first aspect ratio")
+    {
+        named_technology_network ntk{};
+        ntk.create_po(ntk.create_not(ntk.create_pi("a")), "f");
+        const exact_physical_design_params params{.upper_bound_x = 1,
+                                                  .upper_bound_y = 3,
+                                                  .num_threads   = workers,
+                                                  .timeout       = 0};
+        CHECK_FALSE(exact<cartesian_layout>(ntk, params).has_value());
+    }
 
-    // The one-millisecond budget is insufficient for placing and routing the half adder.
-    CHECK(!layout.has_value());
+    SECTION("deadline expires after a worker claims a feasible rectangle")
+    {
+        named_technology_network ntk{};
+        ntk.create_po(ntk.create_not(ntk.create_pi("a")), "f");
+        static constexpr unsigned          budget_ms = 100;
+        const exact_physical_design_params params{
+            .upper_bound_x      = 1,
+            .upper_bound_y      = 3,
+            .num_threads        = workers,
+            .timeout            = budget_ms,
+            .on_worker_progress = [](auto, auto, auto, auto, auto, const bool active)
+            {
+                if (active)
+                {
+                    std::this_thread::sleep_for(std::chrono::milliseconds{budget_ms});
+                }
+            }};
+        CHECK_FALSE(exact<cartesian_layout>(ntk, params).has_value());
+    }
+
+    SECTION("one millisecond to place and route a half adder")
+    {
+        const auto ntk =
+            convert_network<named_technology_network>(blueprints::half_adder_network<mockturtle::aig_network>());
+        const exact_physical_design_params params{.scheme      = "USE",
+                                                  .num_threads = workers,
+                                                  .crossings   = true,
+                                                  .timeout     = 1};
+        CHECK_FALSE(exact<cartesian_layout>(ntk, params).has_value());
+    }
+}
+
+TEST_CASE("Resource-limited exact wire minimization", "[exact]")
+{
+    named_technology_network ntk{};
+    ntk.create_po(ntk.create_not(ntk.create_pi("a")), "f");
+    const exact_physical_design_params params{.upper_bound_x  = 1,
+                                              .upper_bound_y  = 4,
+                                              .fixed_size     = true,
+                                              .minimize_wires = true};
+
+    const auto optimum = generate_layout<cartesian_gate_layout>(ntk, params);
+    CHECK(optimum.num_wires() == 0u);
+
+    Z3_string previous{};
+    REQUIRE(Z3_global_param_get("rlimit", &previous));
+    const std::string saved_limit{previous};
+    // Z3 4.14.1 and 5.1.0 exhaust feasibility at one step and wire optimization at 4096.
+    // A solver that finishes within either limit must still return an equivalent zero-wire layout.
+    for (const auto* const limit : {"1", "4096"})
+    {
+        CAPTURE(limit);
+        std::optional<cartesian_gate_layout> limited{};
+        Z3_global_param_set("rlimit", limit);
+        CHECK_NOTHROW(limited = exact<cartesian_layout>(ntk, params));
+        Z3_global_param_set("rlimit", saved_limit.c_str());
+
+        if (limited.has_value())
+        {
+            CHECK(limited->num_wires() == 0u);
+            check_eq(ntk, *limited);
+        }
+    }
 }
 
 TEST_CASE("Name conservation after exact physical design", "[exact]")

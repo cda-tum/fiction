@@ -21,7 +21,7 @@ keywords = [
     "simulation",
 ]
 license = { file = "LICENSE.txt" }
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
@@ -35,11 +35,11 @@ classifiers = [
     "Operating System :: POSIX :: Linux",
     "Programming Language :: C++",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
     "Topic :: Scientific/Engineering :: Physics",
     "Typing :: Typed",
@@ -56,10 +56,9 @@ dependencies = [
     # the `fiction` command-line interface
     "prompt-toolkit>=3.0.43",
     "rich>=13.7.0",
-    # 4.10.2 is the first release publishing a wheel for every platform the project supports. The
-    # earlier bound was only ever exercised on x86-64 Linux, where 4.8.5 happens to have one; on
-    # macOS and Linux aarch64 it forced a source build of a 2019 Z3 that modern toolchains reject
-    "z3-solver>=4.10.2",
+    # 4.10.2 avoids source builds on macOS and Linux aarch64. Windows ARM64 wheels start at 4.15.8.
+    "z3-solver>=4.10.2; sys_platform!='win32' or platform_machine!='ARM64'",
+    "z3-solver>=4.15.8.0; sys_platform=='win32' and platform_machine=='ARM64'",
 ]
 
 [[project.authors]]
@@ -166,13 +165,17 @@ exclude = [ "/.github", "/benchmarks", "/docs", "/experiments", "/test", "**/cma
 install-dir = "mnt/pyfiction"
 # Explicitly set the package directory
 packages = [ "python/mnt" ]
-# One Stable ABI wheel per platform serves every supported CPython. The 3.10 floor is what
-# nanobind's split mode buys: a linked stable-ABI build cannot go below 3.12
-py-api = "cp310"
+# One Stable ABI wheel per platform serves ordinary CPython 3.11 and newer.
+py-api = "cp311"
 
 [tool.scikit-build.install]
 # Only install the Python package component
 components = [ "fiction_Python" ]
+
+[[tool.scikit-build.overrides]]
+if.python-version = ">=3.15"
+if.abi-flags = "t"
+wheel.py-api = "cp315t"
 
 [[tool.scikit-build.overrides]]
 if.env.READTHEDOCS = "True"
@@ -200,19 +203,13 @@ cache-keys = [
 docs = { requires-python = ">=3.12" }
 
 [tool.cibuildwheel]
-# cp310 builds the one abi3 wheel that serves every supported CPython; the later interpreters find
-# it already built, skip the build step, and go straight to `test-command`. That is the only place
-# the shipped wheel meets an interpreter newer than the headers it compiled against -- `🐍 Test`
-# builds from source, so on 3.14 it compiles against 3.14 headers and cannot catch the same thing
-build = "cp3*"
+# CPython 3.11 builds the ordinary ABI3 wheel. Newer ordinary interpreters reuse it for testing.
+# Free-threaded CPython 3.15 builds and tests a separate ABI3T wheel.
+build = "cp31[1-5]-* cp315t-*"
 # nanobind-backend publishes no musllinux wheels.
-# The free-threaded identifiers are not gated behind `enable` from 3.14 on, so they are skipped
-# here: split mode needs the `abi3t` stable ABI of Python 3.15 (PEP 803) and stops the CMake
-# configure below it
-# Python 3.15 is excluded until it joins the supported-version test matrix.
-skip = [ "*-musllinux*", "cp3*t-*", "cp315-*" ]
+skip = "*-musllinux*"
 archs = "auto64"
-build-frontend = "build[uv]"
+build-frontend = "uv"
 test-command = """\
     python -c \"from mnt.pyfiction import physical_design as p; from mnt.pyfiction.sidb.simulation import engines as \
     e; assert hasattr(p, 'exact') and hasattr(e, 'clustercomplete')\" && pytest\
@@ -245,8 +242,11 @@ repair-wheel-command = [
 environment = { MACOSX_DEPLOYMENT_TARGET = "13.0" }
 
 [tool.cibuildwheel.windows]
-before-build = 'uv pip install "delvewheel>=1.11.2"'
+# 1.12.1 added support for repairing abi3t wheels.
+before-build = 'uv pip install "delvewheel>=1.12.1"'
 repair-wheel-command = "delvewheel repair -w {dest_dir} {wheel} --namespace-pkg mnt --ignore-existing"
+# Test the bundled Z3 DLL without registering the runner's installation directory.
+test-environment = { Z3_ROOT = "${VIRTUAL_ENV}/no-external-z3" }
 
 [[tool.cibuildwheel.overrides]]
 select = "*-macosx_arm64"
@@ -263,6 +263,7 @@ unsafe-fixes = true
 show-fixes = true
 
 [tool.ruff.format]
+preview = true
 docstring-code-format = true
 
 [tool.ruff.lint.per-file-ignores]
@@ -278,21 +279,17 @@ docstring-code-format = true
 # rule's rewrite turns a passing assertion into a failing one
 "test/python/**" = [
     "ANN",
-    "assert",                     # a test suite asserts
     "D",
     "float-equality-comparison",
     "implicit-namespace-package", # an `__init__.py` would let the suite shadow the installed package
     "literal-membership",
-    "magic-value-comparison",     # a test suite compares against the numbers it expects
+    "relative-imports",           # type-only imports from sibling conftest.py files
     "T20",
 ]
 # Documentation tests run trusted Sphinx commands and inspect rendered output.
 "test/docs/**" = [
-    "assert",
     "implicit-namespace-package",
-    "magic-value-comparison",
     "subprocess-without-shell-equals-true",
-    "suspicious-subprocess-import",
 ]
 # `docs/conf.py` is run by path, not imported as a module, so an `__init__.py` would be wrong
 "docs/**" = [ "A", "implicit-namespace-package", "T20" ]
@@ -302,7 +299,6 @@ docstring-code-format = true
 "test/package/run.py" = [
     "implicit-namespace-package",
     "subprocess-without-shell-equals-true",
-    "suspicious-subprocess-import",
 ]
 # `nox -s stubs` generates the stubs: their docstrings come from the Doxygen comments in
 # `include/fiction/`, and their names and signatures from the C++ API
@@ -337,6 +333,9 @@ docstring-code-format = true
     "module-import-not-at-top-of-file", # Allow imports to appear anywhere in Jupyter notebooks
 ]
 
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
 [tool.ruff.lint.isort]
 known-first-party = [ "mnt.fiction", "mnt.pyfiction" ]
 # `future-annotations = true` above lets ruff assume PEP 563 semantics when it rewrites an
@@ -349,9 +348,12 @@ convention = "google"
 [tool.ruff.lint]
 select = [ "ALL" ]
 ignore = [
+    "assert",
+    "C90",                                       # cyclomatic complexity
     # `TD002`/`TD003`/`TD004` stay on and demand that a TODO name an author, link an issue, and
     # end in a colon. `FIX002` fires on every TODO regardless of form, so the two cannot both hold
     "line-contains-todo",
+    "magic-value-comparison",
     # the `license-tools` prek hook writes the per-file copyright headers and rewrites any
     # that departs from the canonical text. Ruff only reports what that hook already fixes,
     # and it matches against a preview default regex that can diverge from the emitted header
@@ -359,6 +361,7 @@ ignore = [
     "missing-trailing-comma",                    # conflicts with the formatter
     "PLR09",                                     # too many <...>
     "single-line-implicit-string-concatenation", # conflicts with the formatter
+    "suspicious-subprocess-import",              # subprocess calls are checked separately
 ]
 future-annotations = true
 
@@ -382,7 +385,7 @@ git-only = [
 column_width = 120
 indent = 4
 keep_full_version = true
-max_supported_python = "3.14"
+max_supported_python = "3.15"
 table_format = "long"
 sub_table_spacing = "\n"
 
@@ -444,8 +447,8 @@ source = [ "mnt.fiction", "mnt.pyfiction" ]
 omit = [ "*/test/*" ]
 parallel = true
 relative_files = true
-# Workers that only execute native bindings may collect no Python source lines.
-disable_warnings = [ "no-data-collected" ]
+# Native-only workers collect no Python lines. CI requests sysmon, which falls back on Python 3.11.
+disable_warnings = [ "no-data-collected", "no-sysmon" ]
 patch = [ "subprocess" ]
 
 [tool.coverage.report]

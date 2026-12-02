@@ -10,9 +10,8 @@
 
 from __future__ import annotations
 
+from mnt.fiction.cli.errors import CommandError
 from mnt.pyfiction.synthesis import dynamic_truth_table
-
-from .errors import CommandError
 
 
 def table_from_string(text: str) -> dynamic_truth_table:

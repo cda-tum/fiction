@@ -1119,20 +1119,20 @@ void register_operational_domain(nb::module_& m)
                 {
                     if (error.matches(PyExc_ModuleNotFoundError) && error.value().attr("name").equal(nb::str("numpy")))
                     {
-                        throw nb::import_error("operational_domain.to_numpy() requires NumPy; install it with "
-                                               "uv pip install 'mnt-pyfiction[plot]'");
+                        throw nb::import_error("operational_domain.to_numpy() requires NumPy. Install it with "
+                                               "uv pip install numpy");
                     }
                     throw;
                 }
 
                 using fiction::sidb::simulation::logic::operational_status;
 
-                const auto points     = self.size();
+                const auto capacity   = self.size();
                 const auto dimensions = self.get_number_of_dimensions();
 
                 auto buffers = std::make_unique<detail::numpy_buffers>();
-                buffers->coordinates.reserve(points * dimensions);
-                buffers->operational.reserve(points);
+                buffers->coordinates.reserve(capacity * dimensions);
+                buffers->operational.reserve(capacity);
 
                 self.for_each(
                     [&buffers, dimensions](const auto& key, const auto& value)
@@ -1157,14 +1157,15 @@ void register_operational_domain(nb::module_& m)
 
                 std::ignore = buffers.release();
 
+                const auto points = data->operational.size();
                 return std::make_tuple(
                     nb::ndarray<nb::numpy, double, nb::ndim<2>>{data->coordinates.data(), {points, dimensions}, owner},
                     nb::ndarray<nb::numpy, bool, nb::ndim<1>>{data->operational.data(), {points}, owner});
             },
             "Returns the domain as NumPy arrays: a float64 array of shape (points, dimensions) holding the sampled "
             "parameter values in dimension order, and a boolean array of length points that is True where the "
-            "point is operational. Point order is unspecified. Requires NumPy; install it with "
-            "uv pip install 'mnt-pyfiction[plot]'.\n\n"
+            "point is operational. Point order is unspecified. Requires NumPy. Install it with "
+            "uv pip install numpy.\n\n"
             "Raises:\n"
             "    ImportError: NumPy is not installed or cannot be imported.\n"
             "    ValueError: A point does not match the domain dimension count.")

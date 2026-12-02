@@ -12,14 +12,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from mnt.fiction.cli.parsing import finite_float, integer, positive_float
 from mnt.pyfiction.sidb.simulation import sidb_simulation_engine
-
-from .parsing import finite_float, integer, positive_float
 
 if TYPE_CHECKING:
     import argparse
 
-    from .parsing import Parser
+    from mnt.fiction.cli.parsing import Parser
 
 ENGINES = {name.lower(): member for name, member in sidb_simulation_engine.__members__.items()}
 """The ``--engine`` names and the engines they select; ``clustercomplete`` exists only with ALGLIB."""

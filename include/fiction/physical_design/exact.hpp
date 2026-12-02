@@ -21,6 +21,7 @@
 #if (FICTION_Z3_SOLVER)
 
 #include "fiction/layouts/arrangement.hpp"
+#include "fiction/layouts/cartesian_layout.hpp"
 #include "fiction/layouts/clocking_scheme.hpp"
 #include "fiction/layouts/gate_layout.hpp"
 #include "fiction/layouts/hexagonal_layout.hpp"
@@ -36,6 +37,7 @@
 #include "fiction/synthesis/truth_tables.hpp"
 #include "fiction/technology/fcn/cell_ports.hpp"
 #include "fiction/types.hpp"
+#include "fiction/utils/execution_timeout.hpp"
 #include "fiction/utils/progress.hpp"
 
 #include <fmt/format.h>
@@ -73,83 +75,80 @@ namespace fiction::physical_design
 {
 
 /**
- * Target technologies.
+ * @brief Target technologies.
  */
 enum class technology_constraints : uint8_t
 {
     /**
-     * No technology-specific constraints.
+     * @brief No technology-specific constraints.
      */
     NONE = 0,
     /**
-     * ToPoLiNano technology-specific constraints.
+     * @brief ToPoLiNano technology-specific constraints.
      */
     TOPOLINANO
 };
 /**
- * Parameters for the exact physical design algorithm.
+ * @brief Parameters for the exact physical design algorithm.
  */
 struct exact_physical_design_params
 {
     /**
-     * Clocking scheme to be used.
+     * @brief Clocking scheme to be used.
      */
     std::string scheme = "2DDWave";
     /**
-     * Arrangement of the shifted rows or columns of the created layout. Shifted Cartesian and hexagonal layouts require
-     * it, Cartesian layouts ignore it.
+     * @brief Arrangement of the shifted rows or columns of the created layout. Shifted Cartesian and hexagonal layouts
+     * require it, Cartesian layouts ignore it.
      */
     std::optional<layouts::arrangement> layout_arrangement = std::nullopt;
     /**
-     * Number of total tiles to use as an upper bound.
-     *
-     * @note If `upper_bound_area` and (either) `upper_bound_x` or `upper_bound_y` are set, the imposed search space
-     * restrictions are cumulative. E.g., if `upper_bound_area == 20` and `upper_bound_x == 4`, all aspect ratios with
-     * a width of more than 4 *and* a total area of more than 20 will be skipped.
+     * @brief Maximum number of tiles. Every candidate must also satisfy both axis bounds.
      */
     uint16_t upper_bound_area = std::numeric_limits<uint16_t>::max();
     /**
-     * Number of tiles to use as an upper bound in x direction.
+     * @brief Maximum width of a candidate layout in tiles.
      */
     uint16_t upper_bound_x = std::numeric_limits<uint16_t>::max();
     /**
-     * Number of tiles to use as an upper bound in y direction.
+     * @brief Maximum height of a candidate layout in tiles.
      */
     uint16_t upper_bound_y = std::numeric_limits<uint16_t>::max();
     /**
-     * Exclusively investigate aspect ratios that conform with the restrictions imposed by the upper bound options.
-     * E.g., if `fixed_size == true` *and* `upper_bound_area == 20`, only aspect ratios with exactly 20 tiles will be
-     * examined. Restricted imposed by the `upper_bound_x` and `upper_bound_y` flags additionally apply.
+     * @brief Search only aspect ratios with area `min(upper_bound_area, upper_bound_x * upper_bound_y)`.
+     * Both axis bounds still apply.
      */
     bool fixed_size = false;
     /**
-     * Number of threads to use for exploring the possible aspect ratios.
+     * @brief Number of threads to use for exploring the possible aspect ratios.
      *
      * @note This is an unstable beta feature.
      */
     std::size_t num_threads = 1ul;
     /**
-     * Flag to indicate that crossings may be used.
+     * @brief Flag to indicate that crossings may be used.
      */
     bool crossings = false;
     /**
-     * Flag to indicate that I/Os should be realized by designated wire segments (preferred).
+     * @brief Place primary inputs and outputs on dedicated tiles.
+     * @note Layout extraction requires dedicated I/O tiles. With this flag cleared, variable-size enumeration
+     * still counts gates and primary inputs in its starting area.
      */
-    bool io_pins = true;  // TODO right now, this has to be true
+    bool io_pins = true;
     /**
-     * Flag to indicate that I/Os should be placed at the layout's border.
+     * @brief Flag to indicate that I/Os should be placed at the layout's border.
      */
     bool border_io = false;
     /**
-     * Flag to indicate that artificial clock latch delays should be used to balance paths (runtime expensive!).
+     * @brief Flag to indicate that artificial clock latch delays should be used to balance paths (runtime expensive!).
      */
     bool synchronization_elements = false;
     /**
-     * Flag to indicate that straight inverters should be used over bend ones.
+     * @brief Flag to indicate that straight inverters should be used over bend ones.
      */
     bool straight_inverters = false;
     /**
-     * Flag to indicate that a discrepancy in fan-in path lengths is allowed (reduces runtime!).
+     * @brief Flag to indicate that a discrepancy in fan-in path lengths is allowed (reduces runtime!).
      */
     bool desynchronize = false;
     /**
@@ -157,26 +156,28 @@ struct exact_physical_design_params
      */
     bool minimize_wires = false;
     /**
-     * Flag to indicate that the number of used crossing tiles should be minimized.
+     * @brief Flag to indicate that the number of used crossing tiles should be minimized.
      */
     bool minimize_crossings = false;
     /**
-     * @brief Timeout budget for the solving process, in milliseconds.
+     * @brief Millisecond budget shared by aspect-ratio search, feasibility checks, and optimization.
+     * Zero expires immediately. An inconclusive feasibility check or requested optimization can leave the search
+     * without a layout. Constraint generation and model extraction can run past the deadline.
      */
     unsigned timeout = 4294967u;
     /**
-     * Technology-specific constraints that are only to be added for a certain target technology.
+     * @brief Technology-specific constraints that are only to be added for a certain target technology.
      */
     technology_constraints technology_specifics = technology_constraints::NONE;
     /**
-     * Callback that receives the number of examined aspect ratios.
+     * @brief Callback that receives the number of examined aspect ratios.
      */
     utils::progress_callback on_progress{};
     /** @brief Reports logical worker activity with a fixed worker count for each invocation. */
     utils::worker_progress_callback on_worker_progress{};
 };
 /**
- * Statistics.
+ * @brief Statistics.
  */
 struct exact_physical_design_stats
 {
@@ -244,18 +245,21 @@ class exact_impl
 
         ntk = std::make_shared<topology_ntk_t>(mockturtle::fanout_view{src});
 
-        lower_bound = static_cast<decltype(lower_bound)>(ntk->num_gates() + ntk->num_pis());
-
-        // NOLINTNEXTLINE(*-prefer-member-initializer)
-        ari = aspect_ratio_iterator<typename Lyt::extent>{
-            ps.fixed_size ? std::min(static_cast<uint64_t>(ps.upper_bound_area),
-                                     static_cast<uint64_t>(ps.upper_bound_x) * ps.upper_bound_y) :
-                            static_cast<uint64_t>(lower_bound)};
+        ps.upper_bound_area = static_cast<uint16_t>(
+            std::min<uint32_t>(ps.upper_bound_area, uint32_t{ps.upper_bound_x} * ps.upper_bound_y));
     }
 
     /** @brief Returns a gate-level layout satisfying the exact design constraints, if found. */
     std::optional<Lyt> run()
     {
+        const auto min_area = uint64_t{ntk->num_gates()} + ntk->num_pis();
+        // The gate-plus-PI bound includes I/O tiles that a fixed-size search may omit.
+        if ((!ps.fixed_size || ps.io_pins) && min_area > ps.upper_bound_area)
+        {
+            return std::nullopt;
+        }
+        ari = aspect_ratio_iterator<typename Lyt::extent>{ps.fixed_size ? ps.upper_bound_area : min_area};
+
         if (ps.num_threads > 1)
         {
             return run_asynchronously();
@@ -266,7 +270,7 @@ class exact_impl
 
   private:
     /**
-     * Creates an empty layout of the target type that uses the utilized clocking scheme.
+     * @brief Creates an empty layout of the target type that uses the utilized clocking scheme.
      *
      * @return Empty layout.
      */
@@ -275,50 +279,50 @@ class exact_impl
         return layouts::make_gate_level_layout<Lyt>(ps.layout_arrangement, {}, scheme);
     }
     /**
-     * Network type for internal handling. Converting the input network to this type ensures the availability of all
-     * necessary member functions.
+     * @brief Network type for internal handling. Converting the input network to this type ensures the availability of
+     * all necessary member functions.
      */
     using topology_ntk_t = mockturtle::topo_view<mockturtle::fanout_view<fiction::networks::named_technology_network>>;
     /**
-     * Specification network.
+     * @brief Specification network.
      */
     std::shared_ptr<topology_ntk_t> ntk;
     /**
-     * Parameters.
+     * @brief Parameters.
      */
     exact_physical_design_params ps;
+    /** @brief Shared deadline for the search and all Z3 checks. */
+    const std::chrono::steady_clock::time_point search_deadline{utils::make_deadline(ps.timeout)};
     /**
-     * Statistics.
+     * @brief Statistics.
      */
     exact_physical_design_stats& pst;
     /**
-     * Reports the examined aspect ratios. Their number is not bounded in advance, so the total stays unknown.
+     * @brief Reports the examined aspect ratios. Their number is not bounded in advance, so the total stays unknown.
      */
     utils::progress_reporter progress;
     /** @brief Serializes the active candidate extents of each solver worker. */
     utils::worker_progress_reporter worker_progress;
     /**
-     * The utilized clocking scheme.
+     * @brief The utilized clocking scheme.
      */
     layouts::clocking::scheme scheme;
     /**
-     * Maps tiles to blacklisted gate types via their truth tables and port information.
+     * @brief Maps tiles to blacklisted gate types via their truth tables and port information.
      */
     const surface_black_list<fcn::port_direction> black_list;
     /**
-     * Lower bound for the number of layout tiles.
-     */
-    uint16_t lower_bound{0u};
-    /**
-     * Iterator for the factorization of possible aspect ratios.
+     * @brief Iterator for the factorization of possible aspect ratios.
      */
     aspect_ratio_iterator<typename Lyt::extent> ari{0};
     /**
-     * Extent of the found result. Only needed for the asynchronous case.
+     * @brief Extent of the found result. Only needed for the asynchronous case.
      */
     std::optional<typename Lyt::extent> result_extent;
+    /** @brief Smallest area a worker could not decide, guarded by `result_extent_mutex`. */
+    uint64_t unresolved_area{std::numeric_limits<uint64_t>::max()};
     /**
-     * Restricts access to the aspect-ratio iterator, result, and worker context records.
+     * @brief Restricts access to the aspect-ratio iterator, result, and worker context records.
      */
     std::mutex ari_mutex{}, result_extent_mutex{};
 
@@ -327,7 +331,7 @@ class exact_impl
     using optimize_ptr = std::shared_ptr<z3::optimize>;
 
     /**
-     * Sub-class to exact to handle construction of SMT instances as well as house-keeping like storing solver
+     * @brief Sub-class to exact to handle construction of SMT instances as well as house-keeping like storing solver
      * states across incremental calls etc. Multiple handlers can be created in order to explore possible aspect ratios
      * in parallel.
      */
@@ -335,7 +339,7 @@ class exact_impl
     {
       public:
         /**
-         * Standard constructor.
+         * @brief Standard constructor.
          *
          * @param ctxp The context that is used in all solvers.
          * @param lyt The empty gate-level layout that is going to contain the created layout.
@@ -355,10 +359,10 @@ class exact_impl
                 inv_levels{networks::inverse_levels(ntk)}
         {}
         /**
-         * Evaluates a given aspect ratio regarding the stored configurations whether it can be skipped, i.e., does not
-         * need to be explored by the SMT solver. The better this function is at predicting unsatisfying inputs, the
-         * more UNSAT instances can be skipped without losing the optimality guarantee. This function should never be
-         * overly restrictive!
+         * @brief Evaluates a given aspect ratio regarding the stored configurations whether it can be skipped, i.e.,
+         * does not need to be explored by the SMT solver. The better this function is at predicting unsatisfying
+         * inputs, the more UNSAT instances can be skipped without losing the optimality guarantee. This function should
+         * never be overly restrictive!
          *
          * @param ex Layout extent to evaluate.
          * @return `true` if `ex` can safely be skipped because it is UNSAT anyway.
@@ -372,19 +376,27 @@ class exact_impl
             {
                 return true;
             }
-            // OPEN clocking optimization
-            if (!layout.is_regularly_clocked())
+            if constexpr (std::same_as<typename Lyt::coordinate_layout, layouts::cartesian_layout>)
             {
-                // rotated aspect ratios don't need to be explored
-                if ((static_cast<int64_t>(ex.width) - 1) != (static_cast<int64_t>(ex.height) - 1) &&
-                    (static_cast<int64_t>(ex.width) - 1) == (static_cast<int64_t>(layout.height()) - 1) &&
-                    (static_cast<int64_t>(ex.height) - 1) == (static_cast<int64_t>(layout.width()) - 1))
+                // A Cartesian 2DDWave path visits at most width + height - 1 tiles. Count gates only:
+                // a longest network path may start at a constant, which occupies no tile.
+                if (params.io_pins && layout.is_clocking_scheme(layouts::clocking::TWODDWAVE_NAME) &&
+                    depth_ntk.depth() >= static_cast<uint64_t>(ex.width) + ex.height)
                 {
                     return true;
                 }
             }
+            // OPEN clocking optimization
+            if (!layout.is_regularly_clocked())
+            {
+                // Swapping axes preserves Cartesian adjacency, but can change gate orientations and blacklist
+                // positions.
+                return std::same_as<typename Lyt::coordinate_layout, layouts::cartesian_layout> && black_list.empty() &&
+                       params.technology_specifics == technology_constraints::NONE && ex.width != ex.height &&
+                       ex.width == layout.height() && ex.height == layout.width();
+            }
             // Columnar clocking optimization
-            else if (layout.is_clocking_scheme(layouts::clocking::COLUMNAR_NAME))
+            if (layout.is_clocking_scheme(layouts::clocking::COLUMNAR_NAME))
             {
                 // skip all aspect ratios that are too shallow for the network's depth
                 if ((static_cast<int64_t>(ex.width) - 1) < static_cast<int32_t>(depth_ntk.depth()))
@@ -417,8 +429,8 @@ class exact_impl
             return false;
         }
         /**
-         * Resizes the layout and creates a new solver checkpoint from where on the next incremental instance can be
-         * generated.
+         * @brief Resizes the layout and creates a new solver checkpoint from where on the next incremental instance can
+         * be generated.
          *
          * @param ex Current layout extent.
          */
@@ -430,50 +442,44 @@ class exact_impl
             solver = check_point->state->solver;
         }
         /**
-         * Sets the given timeout for the current solver.
+         * @brief Generates the SMT instance for the current solver check point and runs the solver check. In case the
+         * instance was satisfiable, all constraints are moved to an z3::optimize if optimization criteria were
+         * specified. This way, no unnecessary optimization constraints need to be generated over and over for UNSAT
+         * instances.
          *
-         * @param t Timeout in ms.
+         * @param deadline Shared search deadline.
+         * @return `true` for a complete layout, or `false` if the solver proves the candidate unsatisfiable.
+         * @throws z3::exception if either check is inconclusive or the deadline expires.
          */
-        void set_timeout(const unsigned t)
-        {
-            z3::params p{*ctx};
-            p.set("timeout", t);
-            solver->set(p);
-        }
-        /**
-         * Generates the SMT instance for the current solver check point and runs the solver check. In case the instance
-         * was satisfiable, all constraints are moved to an z3::optimize if optimization criteria were specified. This
-         * way, no unnecessary optimization constraints need to be generated over and over for UNSAT instances.
-         *
-         * If the instance was found SAT on both levels, a layout is extract from the model and stored. The function
-         * returns then true.
-         *
-         * @return `true` iff the instance generated for the current configuration is SAT.
-         */
-        [[nodiscard]] bool is_satisfiable()
+        [[nodiscard]] bool is_satisfiable(const std::chrono::steady_clock::time_point deadline)
         {
             generate_smt_instance();
 
-            if (const auto z3_result = solver->check(check_point->assumptions); z3_result == z3::sat)
+            solver->set(timeout_params(deadline));
+            const auto result = solver->check(check_point->assumptions);
+            if (result == z3::unsat)
             {
-                // optimize the generated result
-                if (auto opt = optimize(); opt != nullptr)
-                {
-                    opt->check();
-                    assign_layout(opt->get_model());
-                }
-                else
-                {
-                    assign_layout(solver->get_model());
-                }
-
-                return true;
+                return false;
+            }
+            if (result == z3::unknown)
+            {
+                throw z3::exception("inconclusive feasibility check");
             }
 
-            return false;
+            const auto opt = optimize();
+            if (opt)
+            {
+                opt->set(timeout_params(deadline));
+                if (opt->check() != z3::sat)
+                {
+                    throw z3::exception("inconclusive optimization");
+                }
+            }
+            assign_layout(opt ? opt->get_model() : solver->get_model());
+            return true;
         }
         /**
-         * Stores the current solver state in the solver tree with extent ex as key.
+         * @brief Stores the current solver state in the solver tree with extent ex as key.
          *
          * @param ex Key to storing the current solver state.
          */
@@ -483,7 +489,7 @@ class exact_impl
                 check_point->state;
         }
         /**
-         * Returns a statistics object from the current solver state.
+         * @brief Returns a statistics object from the current solver state.
          *
          * @return Statistics.
          */
@@ -504,8 +510,28 @@ class exact_impl
 
       private:
         /**
-         * During incremental SMT calls, several created assertions need to be reformulated. To still be able to reuse
-         * information like learned clauses and lemmas, the push/pop strategy is not employed. Instead, assumption
+         * @brief Computes a positive Z3 timeout from the shared search deadline.
+         *
+         * @param deadline Search deadline.
+         * @return Z3 parameters with the remaining milliseconds.
+         * @throws z3::exception if the deadline has passed.
+         */
+        [[nodiscard]] z3::params timeout_params(const std::chrono::steady_clock::time_point deadline) const
+        {
+            const auto remaining =
+                std::chrono::ceil<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now()).count();
+            if (remaining <= 0)
+            {
+                throw z3::exception("timeout");
+            }
+            z3::params p{*ctx};
+            // Z3 treats both zero and UINT_MAX as unlimited.
+            p.set("timeout", std::min(static_cast<unsigned>(remaining), std::numeric_limits<unsigned>::max() - 1));
+            return p;
+        }
+        /**
+         * @brief During incremental SMT calls, several created assertions need to be reformulated. To still be able to
+         * reuse information like learned clauses and lemmas, the push/pop strategy is not employed. Instead, assumption
          * literals are used that track, i.e., imply, certain assertions and can be negated in order to deactivate them.
          * Over incremental calls, the layout size grows either in eastern or southern direction. Assertions to
          * deactivate affect tiles sitting at the growing borders as they certainly get new neighbors. To not deactivate
@@ -515,116 +541,117 @@ class exact_impl
         struct assumption_literals
         {
             /**
-             * Watched literals for eastern and southern constraints which are used to reformulate them.
+             * @brief Watched literals for eastern and southern constraints which are used to reformulate them.
              */
             z3::expr e, s;
         };
         /**
-         * Incremental solver calls require some kind of continuous solver state that can be extended. This state
+         * @brief Incremental solver calls require some kind of continuous solver state that can be extended. This state
          * involves a pointer to the solver alongside its assumption literals.
          */
         struct solver_state
         {
             /**
-             * The actual stored solver.
+             * @brief The actual stored solver.
              */
             solver_ptr solver;
             /**
-             * Watched literals for eastern and southern constraints which are used to reformulate them.
+             * @brief Watched literals for eastern and southern constraints which are used to reformulate them.
              */
             assumption_literals lit;
         };
         /**
-         * Alias for a pointer to a solver state.
+         * @brief Alias for a pointer to a solver state.
          */
         using state_ptr = std::shared_ptr<solver_state>;
         /**
-         * To reuse solver states, more information is necessary in the SMT instance generation process. Namely, which
-         * tiles have been added in contrast to the last generation and which tiles got new neighbors, i.e., have been
-         * updated. Additionally, a container for assumptions, i.e., assertions that are only valid in this and only
-         * this run, is needed. All of that is packaged in a solver check point.
+         * @brief To reuse solver states, more information is necessary in the SMT instance generation process. Namely,
+         * which tiles have been added in contrast to the last generation and which tiles got new neighbors, i.e., have
+         * been updated. Additionally, a container for assumptions, i.e., assertions that are only valid in this and
+         * only this run, is needed. All of that is packaged in a solver check point.
          */
         struct solver_check_point  // NOLINT(cppcoreguidelines-pro-type-member-init): assumptions require a Z3 context.
         {
             /**
-             * Solver and watched literals.
+             * @brief Solver and watched literals.
              */
             state_ptr state;
             /**
-             * added_tiles contains only the newly added tiles in eastern or southern direction. updated_tiles instead
-             * contains the column (eastern) or row (southern) of tiles that used to be at the border but is not anymore
-             * now. In these tiles, certain assertions change so that their previous assertions need to be reformulated.
+             * @brief added_tiles contains only the newly added tiles in eastern or southern direction. updated_tiles
+             * instead contains the column (eastern) or row (southern) of tiles that used to be at the border but is not
+             * anymore now. In these tiles, certain assertions change so that their previous assertions need to be
+             * reformulated.
              */
             std::unordered_set<typename Lyt::tile> added_tiles, updated_tiles;
             /**
-             * Assumptions that are true for only one solver run. Always includes the assumption literal that did not
-             * change.
+             * @brief Assumptions that are true for only one solver run. Always includes the assumption literal that did
+             * not change.
              */
             z3::expr_vector assumptions;
         };
         /**
-         * Alias for a pointer to a solver check point.
+         * @brief Alias for a pointer to a solver check point.
          */
         using solver_check_point_ptr = std::shared_ptr<solver_check_point>;
         /**
-         * The context used for all solvers.
+         * @brief The context used for all solvers.
          */
         const ctx_ptr ctx;
         /**
-         * The sketch that later contains the layout generated from a model.
+         * @brief The sketch that later contains the layout generated from a model.
          */
         Lyt& layout;
         /**
-         * Logical specification for the layout.
+         * @brief Logical specification for the layout.
          */
         const topology_ntk_t& network;
         /**
-         * Configurations specifying layout restrictions. Used in instance generation among other places.
+         * @brief Configurations specifying layout restrictions. Used in instance generation among other places.
          */
         const exact_physical_design_params params;
         /**
-         * Maps tiles to blacklisted gate types via their truth tables and port information.
+         * @brief Maps tiles to blacklisted gate types via their truth tables and port information.
          */
         const surface_black_list<fcn::port_direction>& black_list;
         /**
-         * Maps nodes to tile positions when creating the layout from the SMT model.
+         * @brief Maps nodes to tile positions when creating the layout from the SMT model.
          * Layout fanout is bounded by max_fanin_size; add a separate bound if layouts permit more branches.
          */
         mockturtle::node_map<branching_signal_container<Lyt::max_fanin_size>,
                              fiction::networks::named_technology_network>
             node2pos;
         /**
-         * Mapping of levels to nodes used for symmetry breaking.
+         * @brief Mapping of levels to nodes used for symmetry breaking.
          */
         const mockturtle::depth_view<topology_ntk_t> depth_ntk;
         /**
-         * Mapping of inverse levels to nodes used for symmetry breaking.
+         * @brief Mapping of inverse levels to nodes used for symmetry breaking.
          */
         const std::vector<uint32_t> inv_levels;
         /**
-         * Assumption literal counter.
+         * @brief Assumption literal counter.
          */
         std::size_t lc = 0ul;
         /**
-         * Tree-like structure mapping already examined aspect ratios to respective solver states for later reuse.
-         * Due to the rather suboptimal exploration strategy of factorizing tile counts, multiple solver states need to
-         * be kept. It would always be easiest to simply add an entire row or column to the layout but that way, several
-         * tile counts are skipped. E.g. by exploring 4 x 5 after 4 x 4, one would go directly from 16 tiles to 20
-         * tiles. If the optimal layout can be found at 18 tiles, it would be missed. Therefore, the exploration
+         * @brief Tree-like structure mapping already examined aspect ratios to respective solver states for later
+         * reuse. Due to the rather suboptimal exploration strategy of factorizing tile counts, multiple solver states
+         * need to be kept. It would always be easiest to simply add an entire row or column to the layout but that way,
+         * several tile counts are skipped. E.g. by exploring 4 x 5 after 4 x 4, one would go directly from 16 tiles to
+         * 20 tiles. If the optimal layout can be found at 18 tiles, it would be missed. Therefore, the exploration
          * strategy using factorizations is kept and several solvers are employed that can be reused at a later point.
          * In the example, the 4 x 4 solver would be stored and revisited when 4 x 5 is to be explored.
          */
         std::unordered_map<fiction::layouts::layout_base::coordinate, state_ptr> solver_tree{};
         /**
-         * Current solver checkpoint extracted from the solver tree.
+         * @brief Current solver checkpoint extracted from the solver tree.
          */
         solver_check_point_ptr check_point;
         /**
-         * Shortcut to the solver stored in check_point.
+         * @brief Shortcut to the solver stored in check_point.
          */
         solver_ptr solver;
         /**
-         * Returns the lc-th eastern assumption literal from the stored context.
+         * @brief Returns the lc-th eastern assumption literal from the stored context.
          *
          * @return Eastern literal.
          */
@@ -633,7 +660,7 @@ class exact_impl
             return ctx->bool_const(fmt::format("lit_e_{}", lc).c_str());
         }
         /**
-         * Returns the lc-th southern assumption literal from the stored context.
+         * @brief Returns the lc-th southern assumption literal from the stored context.
          *
          * @return Southern literal.
          */
@@ -642,7 +669,7 @@ class exact_impl
             return ctx->bool_const(fmt::format("lit_s_{}", lc).c_str());
         }
         /**
-         * Accesses the solver tree and looks for a solver state that is associated with an extent smaller by one
+         * @brief Accesses the solver tree and looks for a solver state that is associated with an extent smaller by one
          * row or column than the given extent. The found one is returned together with the tiles that are new to this
          * solver.
          *
@@ -737,7 +764,7 @@ class exact_impl
             // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
         }
         /**
-         * Checks whether a given tile belongs to the added tiles of the current solver check point.
+         * @brief Checks whether a given tile belongs to the added tiles of the current solver check point.
          *
          * @param t Tile to check.
          * @return `true` iff t is contained in check_point->added_tiles.
@@ -747,7 +774,7 @@ class exact_impl
             return check_point->added_tiles.count(t) != 0;
         }
         /**
-         * Checks whether a given tile belongs to the updated tiles of the current solver check point.
+         * @brief Checks whether a given tile belongs to the updated tiles of the current solver check point.
          *
          * @param t Tile to check.
          * @return `true` iff t is contained in check_point->updated_tiles.
@@ -757,29 +784,27 @@ class exact_impl
             return check_point->updated_tiles.count(t) != 0;
         }
         /**
-         * Returns true, iff params.io_ports is set to false and n is either a constant or PI or PO node in network.
+         * @brief Skips constants and skips primary inputs and outputs when dedicated I/O tiles are disabled.
          *
          * @param n Node in network.
-         * @return `true` iff n is to be skipped in a loop due to it being a constant or an I/O and params.io_ports ==
-         * false.
+         * @return `true` if the node is skipped.
          */
         [[nodiscard]] bool skip_const_or_io_node(const mockturtle::node<topology_ntk_t>& n) const noexcept
         {
             return network.is_constant(n) || ((network.is_pi(n) || network.is_po(n)) && !params.io_pins);
         }
         /**
-         * Returns true, iff skip_const_or_io_node returns true for either source or target of the given edge..
+         * @brief Skips edges incident to a skipped node.
          *
          * @param e Edge in network.
-         * @return `true` iff e is to be skipped in a loop due to it having constant or I/O nodes while params.io_ports
-         * == false.
+         * @return `true` if either endpoint is skipped by `skip_const_or_io_node`.
          */
         [[nodiscard]] bool skip_const_or_io_edge(const mockturtle::edge<topology_ntk_t>& e) const noexcept
         {
             return skip_const_or_io_node(e.source) || skip_const_or_io_node(e.target);
         }
         /**
-         * Applies a given function to all added tiles in the current solver check point.
+         * @brief Applies a given function to all added tiles in the current solver check point.
          *
          * @tparam Fn Functor type.
          * @param fn Unary function to apply to all added tiles. Must receive a tile as parameter.
@@ -790,7 +815,7 @@ class exact_impl
             std::for_each(check_point->added_tiles.cbegin(), check_point->added_tiles.cend(), std::forward<Fn>(fn));
         }
         /**
-         * Applies a given function to all updated tiles in the current solver check point.
+         * @brief Applies a given function to all updated tiles in the current solver check point.
          *
          * @tparam Fn Functor type.
          * @param fn Unary function to apply to all updated tiles. Must receive a tile as parameter.
@@ -801,7 +826,7 @@ class exact_impl
             std::for_each(check_point->updated_tiles.cbegin(), check_point->updated_tiles.cend(), std::forward<Fn>(fn));
         }
         /**
-         * Applies a given function to all added and updated tiles in the current solver check point.
+         * @brief Applies a given function to all added and updated tiles in the current solver check point.
          *
          * @tparam Fn Functor type.
          * @param fn Unary function to apply to all added and updated tiles. Must receive a tile as parameter.
@@ -813,8 +838,8 @@ class exact_impl
             apply_to_updated_tiles(std::forward<Fn>(fn));
         }
         /**
-         * Determines the number of child nodes to some given node n in the stored logic network, not counting constants
-         * and not counting primary inputs if params.io_pins is not set.
+         * @brief Determines the number of child nodes to some given node n in the stored logic network, not counting
+         * constants and not counting primary inputs if params.io_pins is not set.
          *
          * @param n Node in the stored network.
          * @return Number of incoming nodes to n.
@@ -833,7 +858,7 @@ class exact_impl
             return degree;
         }
         /**
-         * Determines the number of parent nodes to some given node n in the stored logic network, not counting
+         * @brief Determines the number of parent nodes to some given node n in the stored logic network, not counting
          * constants and not counting primary outputs if params.io_pins is not set.
          *
          * @param n Node in the stored network.
@@ -853,7 +878,7 @@ class exact_impl
             return degree;
         }
         /**
-         * Shortcut to the assumption literals.
+         * @brief Shortcut to the assumption literals.
          *
          * @return Reference to check_point->state->lit.
          */
@@ -862,83 +887,81 @@ class exact_impl
             return check_point->state->lit;
         }
         /**
-         * Returns a tn variable from the stored context representing that tile t has node n assigned.
+         * @brief Returns the Boolean variable that assigns a network node to a tile.
          *
          * @param t Tile to be considered.
          * @param n Node to be considered.
-         * @return tn variable from ctx.
+         * @return Node placement variable.
          */
-        [[nodiscard]] z3::expr get_tn(const typename Lyt::tile& t, const mockturtle::node<topology_ntk_t>& n)
+        [[nodiscard]] z3::expr get_tile_node(const typename Lyt::tile& t, const mockturtle::node<topology_ntk_t>& n)
         {
             return ctx->bool_const(fmt::format("tn_({},{})_{}", t.x, t.y, n).c_str());
         }
         /**
-         * Returns a te variable from the stored context representing that tile t has edge e assigned.
+         * @brief Returns the Boolean variable that assigns a network edge to a tile.
          *
          * @param t Tile to be considered.
          * @param e Edge to be considered.
-         * @return te variable from ctx.
+         * @return Edge placement variable.
          */
-        [[nodiscard]] z3::expr get_te(const typename Lyt::tile& t, const mockturtle::edge<topology_ntk_t>& e)
+        [[nodiscard]] z3::expr get_tile_edge(const typename Lyt::tile& t, const mockturtle::edge<topology_ntk_t>& e)
         {
             return ctx->bool_const(fmt::format("te_({},{})_({},{})", t.x, t.y, e.source, e.target).c_str());
         }
         /**
-         * Returns a tc variable from the stored context representing that information flows from tile t1 to tile t2.
+         * @brief Returns the Boolean variable for a directed connection between adjacent tiles.
          *
          * @param t1 Tile 1 to be considered.
          * @param t2 Tile 2 to be considered that is adjacent to t1.
-         * @return tc variable from ctx.
+         * @return Directed connection variable.
          */
-        [[nodiscard]] z3::expr get_tc(const typename Lyt::tile& t1, const typename Lyt::tile& t2)
+        [[nodiscard]] z3::expr get_tile_connection(const typename Lyt::tile& t1, const typename Lyt::tile& t2)
         {
             return ctx->bool_const(fmt::format("tc_({},{})_({},{})", t1.x, t1.y, t2.x, t2.y).c_str());
         }
         /**
-         * Returns a tp variable from the stored context representing that a path from tile t1 to tile t2 exists.
-         *
-         * @param t1 Tile 1 to be considered.
-         * @param t2 Tile 2 to be considered.
-         * @return tp variable from ctx.
+         * @brief Returns the integer rank of a ground tile in the routing graph.
+         * @param t Ground tile.
+         * @return Topological rank of the tile.
          */
-        [[nodiscard]] z3::expr get_tp(const typename Lyt::tile& t1, const typename Lyt::tile& t2)
+        [[nodiscard]] z3::expr get_tile_rank(const typename Lyt::tile& t)
         {
-            return ctx->bool_const(fmt::format("tp_({},{})_({},{})", t1.x, t1.y, t2.x, t2.y).c_str());
+            return ctx->int_const(fmt::format("rank_({},{})", t.x, t.y).c_str());
         }
         /**
-         * Returns an ncl variable from the stored context representing node n's (pi) clock number.
+         * @brief Returns the Boolean variable that assigns a clock phase to a network node.
          *
          * @param n Node to be considered.
          * @param clk Clock phase of the node.
-         * @return ncl variable from ctx.
+         * @return Node clock phase variable.
          */
-        [[nodiscard]] z3::expr get_ncl(const mockturtle::node<topology_ntk_t>& n, const unsigned clk)
+        [[nodiscard]] z3::expr get_node_clock(const mockturtle::node<topology_ntk_t>& n, const unsigned clk)
         {
             return ctx->bool_const(fmt::format("ncl_{}_{}", n, clk).c_str());
         }
         /**
-         * Returns a tcl variable from the stored context representing tile t's clock number.
+         * @brief Returns the Boolean variable that assigns a clock phase to a tile.
          *
          * @param t Tile to be considered.
          * @param clk Clock phase of the tile.
-         * @return tcl variable from ctx.
+         * @return Tile clock phase variable.
          */
-        [[nodiscard]] z3::expr get_tcl(const typename Lyt::tile& t, const unsigned clk)
+        [[nodiscard]] z3::expr get_tile_clock(const typename Lyt::tile& t, const unsigned clk)
         {
             return ctx->bool_const(fmt::format("tcl_({},{})_{}", t.x, t.y, clk).c_str());
         }
         /**
-         * Returns a tse variable from the stored context representing tile t's synchronization element delay in cycles.
+         * @brief Returns the integer delay of a synchronization element in clock cycles.
          *
          * @param t Tile to be considered.
-         * @return tse variable from ctx.
+         * @return Synchronization element delay.
          */
-        [[nodiscard]] z3::expr get_tse(const typename Lyt::tile& t)
+        [[nodiscard]] z3::expr get_tile_delay(const typename Lyt::tile& t)
         {
             return ctx->int_const(fmt::format("tse_({},{})", t.x, t.y).c_str());
         }
         /**
-         * Helper function for generating an equality of an arbitrary number of expressions.
+         * @brief Helper function for generating an equality of an arbitrary number of expressions.
          *
          * @param v Vector of expressions to equalize.
          * @return Expression that represents the equality of all elements in v.
@@ -954,7 +977,8 @@ class exact_impl
             return z3::mk_and(eq);
         }
         /**
-         * Helper function for generating an implication lit -> constraint where lit is the given assumption literal.
+         * @brief Helper function for generating an implication lit -> constraint where lit is the given assumption
+         * literal.
          *
          * @param constraint Constraint to be implied.
          * @param lit Assumption literal.
@@ -965,7 +989,7 @@ class exact_impl
             return z3::implies(lit, constraint);
         }
         /**
-         * Helper function for generating an implication lit -> constraint where lit is the assumption literal
+         * @brief Helper function for generating an implication lit -> constraint where lit is the assumption literal
          * responsible for t, i.e., e if t is at eastern border, s if t is at southern border, and (e and s) if t is
          * the corner tile.
          *
@@ -993,8 +1017,8 @@ class exact_impl
             return constraint;
         }
         /**
-         * Helper function to create an expression that assigns a matching clocking to a tile given its outgoing tile.
-         * This function is only needed for irregular clocking schemes.
+         * @brief Helper function to create an expression that assigns a matching clocking to a tile given its outgoing
+         * tile. This function is only needed for irregular clocking schemes.
          *
          * @param t1 Tile.
          * @param t2 Tile outgoing to t1 given its dataflow.
@@ -1007,13 +1031,15 @@ class exact_impl
 
             for (auto i = 0u; i < layout.num_clocks(); ++i)
             {
-                clk_mod.push_back(z3::implies(get_tcl(t1, i), get_tcl(t2, (i + 1) % layout.num_clocks())));
+                clk_mod.push_back(
+                    z3::implies(get_tile_clock(t1, i), get_tile_clock(t2, (i + 1) % layout.num_clocks())));
             }
 
             return z3::mk_and(clk_mod);
         }
         /**
-         * Helper function to create an expression that maps from an ncl variable to a real value during a solver call.
+         * @brief Helper function to create an expression that maps from an ncl variable to a real value during a solver
+         * call.
          *
          * @param n Network node.
          * @return An expression of the form ite(ncl == 0, 0, ite(ncl == 1, 1, ...)) up to the number of clock phases in
@@ -1028,15 +1054,15 @@ class exact_impl
                     return ctx->real_val(i);
                 }
 
-                return z3::ite(get_ncl(n, i), ctx->real_val(i), ncl_ite_chain(i + 1));
+                return z3::ite(get_node_clock(n, i), ctx->real_val(i), ncl_ite_chain(i + 1));
             };
 
             return ncl_ite_chain(0u);
         }
         /**
-         * Constructs a series of expressions to evaluate how many tiles were occupied by a given edge. Therefore, all
-         * te variables are translated to expressions of the form ite(te, 1, 0) which allows for applying z3::sum to
-         * them. This is a work around because no such api function for pseudo boolean exists.
+         * @brief Constructs a series of expressions to evaluate how many tiles were occupied by a given edge.
+         * Therefore, all te variables are translated to expressions of the form ite(te, 1, 0) which allows for applying
+         * z3::sum to them. This is a work around because no such api function for pseudo boolean exists.
          *
          * @param e Edge to consider.
          * @param ve Vector of expressions to extend.
@@ -1054,17 +1080,17 @@ class exact_impl
                     // an artificial latch variable counts as an extra 1 clock cycle (n clock phases)
                     if (params.synchronization_elements && !params.desynchronize)
                     {
-                        ve.push_back(z3::ite(get_te(t, e), (get_tse(t) * num_phases) + one, zero));
+                        ve.push_back(z3::ite(get_tile_edge(t, e), (get_tile_delay(t) * num_phases) + one, zero));
                     }
                     else
                     {
-                        ve.push_back(z3::ite(get_te(t, e), one, zero));
+                        ve.push_back(z3::ite(get_tile_edge(t, e), one, zero));
                     }
                 });
         }
         /**
-         * Adds constraints to the solver to limit the number of elements that are going to be assigned to a tile to one
-         * (node or edge) if no crossings are allowed. Otherwise, one node per tile or two edges per tile can be
+         * @brief Adds constraints to the solver to limit the number of elements that are going to be assigned to a tile
+         * to one (node or edge) if no crossings are allowed. Otherwise, one node per tile or two edges per tile can be
          * placed.
          */
         void restrict_tile_elements()
@@ -1080,7 +1106,7 @@ class exact_impl
                             {
                                 if (!skip_const_or_io_node(n))
                                 {
-                                    tn.push_back(get_tn(t, n));
+                                    tn.push_back(get_tile_node(t, n));
                                 }
                             });
 
@@ -1097,7 +1123,7 @@ class exact_impl
                                                {
                                                    if (!skip_const_or_io_edge(e))
                                                    {
-                                                       te.push_back(get_te(t, e));
+                                                       te.push_back(get_tile_edge(t, e));
                                                    }
                                                });
 
@@ -1122,7 +1148,7 @@ class exact_impl
                             {
                                 if (!skip_const_or_io_node(n))
                                 {
-                                    tn.push_back(get_tn(t, n));
+                                    tn.push_back(get_tile_node(t, n));
                                 }
                             });
 
@@ -1131,7 +1157,7 @@ class exact_impl
                                                {
                                                    if (!skip_const_or_io_edge(e))
                                                    {
-                                                       tn.push_back(get_te(t, e));
+                                                       tn.push_back(get_tile_edge(t, e));
                                                    }
                                                });
 
@@ -1144,7 +1170,7 @@ class exact_impl
                 });
         }
         /**
-         * Adds constraints to the solver to enforce that each node is placed exactly once on exactly one tile.
+         * @brief Adds constraints to the solver to enforce that each node is placed exactly once on exactly one tile.
          */
         void restrict_vertices()
         {
@@ -1154,7 +1180,8 @@ class exact_impl
                     if (!skip_const_or_io_node(n))
                     {
                         z3::expr_vector tn{*ctx};
-                        layout.foreach_ground_tile([this, &n, &tn](const auto& t) { tn.push_back(get_tn(t, n)); });
+                        layout.foreach_ground_tile([this, &n, &tn](const auto& t)
+                                                   { tn.push_back(get_tile_node(t, n)); });
 
                         // use a tracking literal to disable constraints in case of UNSAT
                         solver->add(mk_as(z3::atleast(tn, 1u), lit().e && lit().s));
@@ -1163,8 +1190,8 @@ class exact_impl
                 });
         }
         /**
-         * Adds constraints to the solver to enforce that each clock zone variable has valid bounds of 0 <= cl <= C,
-         * where C is the maximum clock number. Uses a one-hot encoding.
+         * @brief Adds constraints to the solver to enforce that each clock zone variable has valid bounds of 0 <= cl <=
+         * C, where C is the maximum clock number. Uses a one-hot encoding.
          */
         void restrict_clocks()
         {
@@ -1178,14 +1205,14 @@ class exact_impl
                     z3::expr_vector tcl{*ctx};
                     for (auto i = 0u; i < layout.num_clocks(); ++i)
                     {
-                        tcl.push_back(get_tcl(t, i));
+                        tcl.push_back(get_tile_clock(t, i));
                     }
                     solver->add(z3::atleast(tcl, 1) && z3::atmost(tcl, 1));
                 });
         }
         /**
-         * Adds constraints to the solver to enforce that a tile which was assigned with some node n has a successor
-         * that is assigned to the adjacent node of n or an outgoing edge of n.
+         * @brief Adds constraints to the solver to enforce that a tile which was assigned with some node n has a
+         * successor that is assigned to the adjacent node of n or an outgoing edge of n.
          */
         void define_gate_fanout_tiles()
         {
@@ -1197,7 +1224,7 @@ class exact_impl
                         {
                             if (!skip_const_or_io_node(n))
                             {
-                                const auto tn = get_tn(t, n);
+                                const auto tn = get_tile_node(t, n);
 
                                 z3::expr_vector conj{*ctx};
                                 networks::foreach_outgoing_edge(
@@ -1214,8 +1241,9 @@ class exact_impl
                                                     t,
                                                     [this, &t, &disj, &tgt, &ae](const auto& at)
                                                     {
-                                                        disj.push_back((get_tn(at, tgt) || get_te(at, ae)) &&
-                                                                       get_tc(t, at));
+                                                        disj.push_back(
+                                                            (get_tile_node(at, tgt) || get_tile_edge(at, ae)) &&
+                                                            get_tile_connection(t, at));
                                                     });
                                             }
                                             else  // irregular clocking
@@ -1227,8 +1255,10 @@ class exact_impl
                                                         // clocks must differ by 1
                                                         const auto mod = mk_clk_mod(t, at);
 
-                                                        disj.push_back(((get_tn(at, tgt) || get_te(at, ae)) && mod) &&
-                                                                       get_tc(t, at));
+                                                        disj.push_back(
+                                                            ((get_tile_node(at, tgt) || get_tile_edge(at, ae)) &&
+                                                             mod) &&
+                                                            get_tile_connection(t, at));
                                                     });
                                             }
 
@@ -1248,8 +1278,8 @@ class exact_impl
                 });
         }
         /**
-         * Adds constraints to the solver to enforce that a tile which was assigned with some node n has a predecessor
-         * that is assigned to the inversely adjacent node of n or an incoming edge of n.
+         * @brief Adds constraints to the solver to enforce that a tile which was assigned with some node n has a
+         * predecessor that is assigned to the inversely adjacent node of n or an incoming edge of n.
          */
         void define_gate_fanin_tiles()
         {
@@ -1261,7 +1291,7 @@ class exact_impl
                         {
                             if (!skip_const_or_io_node(n))
                             {
-                                const auto tn = get_tn(t, n);
+                                const auto tn = get_tile_node(t, n);
 
                                 z3::expr_vector conj{*ctx};
 
@@ -1279,8 +1309,9 @@ class exact_impl
                                                     t,
                                                     [this, &t, &disj, &src, &iae](const auto& iat)
                                                     {
-                                                        disj.push_back((get_tn(iat, src) || get_te(iat, iae)) &&
-                                                                       get_tc(iat, t));
+                                                        disj.push_back(
+                                                            (get_tile_node(iat, src) || get_tile_edge(iat, iae)) &&
+                                                            get_tile_connection(iat, t));
                                                     });
                                             }
                                             else  // irregular clocking
@@ -1293,8 +1324,9 @@ class exact_impl
                                                         const auto mod = mk_clk_mod(iat, t);
 
                                                         disj.push_back(
-                                                            ((get_tn(iat, src) || get_te(iat, iae)) && mod) &&
-                                                            get_tc(iat, t));
+                                                            ((get_tile_node(iat, src) || get_tile_edge(iat, iae)) &&
+                                                             mod) &&
+                                                            get_tile_connection(iat, t));
                                                     });
                                             }
 
@@ -1314,8 +1346,8 @@ class exact_impl
                 });
         }
         /**
-         * Adds constraints to the solver to enforce that a tile that was assigned with some edge has a successor which
-         * is assigned to the adjacent node or another edge.
+         * @brief Adds constraints to the solver to enforce that a tile that was assigned with some edge has a successor
+         * which is assigned to the adjacent node or another edge.
          */
         void define_wire_fanout_tiles()
         {
@@ -1335,8 +1367,12 @@ class exact_impl
                                 if (layout.is_regularly_clocked())
                                 {
                                     layout.foreach_outgoing_clocked_zone(
-                                        t, [this, &t, &e, &te, &disj](const auto& at)
-                                        { disj.push_back((get_tn(at, te) || get_te(at, e)) && get_tc(t, at)); });
+                                        t,
+                                        [this, &t, &e, &te, &disj](const auto& at)
+                                        {
+                                            disj.push_back((get_tile_node(at, te) || get_tile_edge(at, e)) &&
+                                                           get_tile_connection(t, at));
+                                        });
                                 }
                                 else  // irregular clocking
                                 {
@@ -1347,21 +1383,22 @@ class exact_impl
                                             // clocks must differ by 1
                                             const auto mod = mk_clk_mod(t, at);
 
-                                            disj.push_back(((get_tn(at, te) || get_te(at, e)) && mod) && get_tc(t, at));
+                                            disj.push_back(((get_tile_node(at, te) || get_tile_edge(at, e)) && mod) &&
+                                                           get_tile_connection(t, at));
                                         });
                                 }
 
                                 if (!disj.empty())
                                 {
-                                    solver->add(mk_as_if_se(z3::implies(get_te(t, e), z3::mk_or(disj)), t));
+                                    solver->add(mk_as_if_se(z3::implies(get_tile_edge(t, e), z3::mk_or(disj)), t));
                                 }
                             }
                         });
                 });
         }
         /**
-         * Adds constraints to the solver to enforce that a tile that was assigned with some edge has a predecessor
-         * which is assigned to the inversely adjacent node or another edge.
+         * @brief Adds constraints to the solver to enforce that a tile that was assigned with some edge has a
+         * predecessor which is assigned to the inversely adjacent node or another edge.
          */
         void define_wire_fanin_tiles()
         {
@@ -1381,26 +1418,30 @@ class exact_impl
                                 if (layout.is_regularly_clocked())
                                 {
                                     layout.foreach_incoming_clocked_zone(
-                                        t, [this, &t, &e, &se, &disj](const auto& iat)
-                                        { disj.push_back((get_tn(iat, se) || get_te(iat, e)) && get_tc(iat, t)); });
+                                        t,
+                                        [this, &t, &e, &se, &disj](const auto& iat)
+                                        {
+                                            disj.push_back((get_tile_node(iat, se) || get_tile_edge(iat, e)) &&
+                                                           get_tile_connection(iat, t));
+                                        });
                                 }
                                 else  // irregular clocking
                                 {
-                                    layout.foreach_adjacent_tile(t,
-                                                                 [this, &t, &e, &se, &disj](const auto& iat)
-                                                                 {
-                                                                     // clocks must differ by 1
-                                                                     const auto mod = mk_clk_mod(iat, t);
+                                    layout.foreach_adjacent_tile(
+                                        t,
+                                        [this, &t, &e, &se, &disj](const auto& iat)
+                                        {
+                                            // clocks must differ by 1
+                                            const auto mod = mk_clk_mod(iat, t);
 
-                                                                     disj.push_back(
-                                                                         ((get_tn(iat, se) || get_te(iat, e)) && mod) &&
-                                                                         get_tc(iat, t));
-                                                                 });
+                                            disj.push_back(((get_tile_node(iat, se) || get_tile_edge(iat, e)) && mod) &&
+                                                           get_tile_connection(iat, t));
+                                        });
                                 }
 
                                 if (!disj.empty())
                                 {
-                                    solver->add(mk_as_if_se(z3::implies(get_te(t, e), z3::mk_or(disj)), t));
+                                    solver->add(mk_as_if_se(z3::implies(get_tile_edge(t, e), z3::mk_or(disj)), t));
                                 }
                             }
                         });
@@ -1408,87 +1449,35 @@ class exact_impl
         }
 
         /**
-         * Adds constraints to the solver to map established connections between single tiles to sub-paths. They are
-         * spanned transitively by the next set of constraints.
-         */
-        void establish_sub_paths()
-        {
-            layout.foreach_ground_tile(
-                [this](const auto& t)
-                {
-                    if (layout.is_regularly_clocked())
-                    {
-                        layout.foreach_outgoing_clocked_zone(t,
-                                                             [this, &t](const auto& at)
-                                                             {
-                                                                 // if neither t nor at are in added_tiles, the
-                                                                 // constraint exists already
-                                                                 if (is_added_tile(t) || is_added_tile(at))
-                                                                 {
-                                                                     solver->add(
-                                                                         z3::implies(get_tc(t, at), get_tp(t, at)));
-                                                                 }
-                                                             });
-                    }
-                    else  // irregular clocking
-                    {
-                        layout.foreach_adjacent_tile(t,
-                                                     [this, &t](const auto& at)
-                                                     {
-                                                         // if neither t nor at are in added_tiles, the constraint
-                                                         // exists already
-                                                         if (is_added_tile(t) || is_added_tile(at))
-                                                         {
-                                                             solver->add(z3::implies(get_tc(t, at), get_tp(t, at)));
-                                                         }
-                                                     });
-                    }
-                });
-        }
-        /**
-         * Adds constraints to the solver to expand the formerly created sub-paths transitively.
-         */
-        void establish_transitive_paths()
-        {
-            layout.foreach_ground_tile(
-                [this](const auto& t1)
-                {
-                    layout.foreach_ground_tile(
-                        [this, &t1](const auto& t2)
-                        {
-                            // skip instances where t1 == t2
-                            if (t1 != t2)
-                            {
-                                layout.foreach_ground_tile(
-                                    [this, &t1, &t2](const auto& t3)
-                                    {
-                                        // skip instances where t2 == t3
-                                        if (t2 != t3)
-                                        {
-                                            // if neither t1 nor t2 nor t3 are in added_tiles, the constraint exists
-                                            // already in the solver and does not need to be added
-                                            if (is_added_tile(t1) || is_added_tile(t2) || is_added_tile(t3))
-                                            {
-                                                solver->add(
-                                                    z3::implies(get_tp(t1, t2) && get_tp(t2, t3), get_tp(t1, t3)));
-                                            }
-                                        }
-                                    });
-                            }
-                        });
-                });
-        }
-        /**
-         * Adds constraints to the solver to prohibit cycles that loop back information. To this end, the formerly
-         * established paths are used. Without this constraint, useless wire loops appear.
+         * @brief Requires each routed connection to increase the topological rank of its ground tile.
          */
         void eliminate_cycles()
         {
-            apply_to_added_tiles([this](const auto& t) { solver->add(!(get_tp(t, t))); });
+            apply_to_added_and_updated_tiles(
+                [this](const auto& t)
+                {
+                    const auto rank             = get_tile_rank(t);
+                    const auto order_connection = [this, &t, &rank](const auto& at)
+                    {
+                        if (is_added_tile(t) || is_added_tile(at))
+                        {
+                            solver->add(z3::implies(get_tile_connection(t, at), rank < get_tile_rank(at)));
+                        }
+                    };
+
+                    if (layout.is_regularly_clocked())
+                    {
+                        layout.foreach_outgoing_clocked_zone(t, order_connection);
+                    }
+                    else
+                    {
+                        layout.foreach_adjacent_tile(t, order_connection);
+                    }
+                });
         }
         /**
-         * Adds constraints to the solver to ensure that the cl variable of primary input pi is set to the clock zone
-         * value of the tile pi is assigned to. Necessary to be taken into account for path lengths.
+         * @brief Adds constraints to the solver to ensure that the cl variable of primary input pi is set to the clock
+         * zone value of the tile pi is assigned to. Necessary to be taken into account for path lengths.
          */
         void assign_pi_clockings()
         {
@@ -1499,14 +1488,16 @@ class exact_impl
                     {
                         if (layout.is_regularly_clocked())
                         {
-                            solver->add(z3::implies(get_tn(t, n),
-                                                    get_ncl(n, static_cast<unsigned>(layout.get_clock_number(t)))));
+                            solver->add(
+                                z3::implies(get_tile_node(t, n),
+                                            get_node_clock(n, static_cast<unsigned>(layout.get_clock_number(t)))));
                         }
                         else  // irregular clocking
                         {
                             for (auto i = 0u; i < layout.num_clocks(); ++i)
                             {
-                                solver->add(z3::implies(get_tn(t, n), get_ncl(n, i) == get_tcl(t, i)));
+                                solver->add(
+                                    z3::implies(get_tile_node(t, n), get_node_clock(n, i) == get_tile_clock(t, i)));
                             }
                         }
                     });
@@ -1521,7 +1512,7 @@ class exact_impl
                         z3::expr_vector ncl{*ctx};
                         for (auto i = 0u; i < layout.num_clocks(); ++i)
                         {
-                            ncl.push_back(get_ncl(n, i));
+                            ncl.push_back(get_node_clock(n, i));
                         }
                         solver->add(z3::atleast(ncl, 1) && z3::atmost(ncl, 1));
                     });
@@ -1548,8 +1539,8 @@ class exact_impl
             }
         }
         /**
-         * Adds constraints to the solver to ensure that fan-in paths to the same tile need to have the same length
-         * in the layout modulo timing, i.e., plus the clock zone assigned to their PIs.
+         * @brief Adds constraints to the solver to ensure that fan-in paths to the same tile need to have the same
+         * length in the layout modulo timing, i.e., plus the clock zone assigned to their PIs.
          */
         void global_synchronization()
         {
@@ -1562,7 +1553,7 @@ class exact_impl
                         if (t.x >= static_cast<int32_t>(layout.num_clocks()) ||
                             t.y >= static_cast<int32_t>(layout.num_clocks()))
                         {
-                            solver->add(!(get_tn(t, pi)));
+                            solver->add(!(get_tile_node(t, pi)));
                         }
                     });
             };
@@ -1658,8 +1649,8 @@ class exact_impl
             }
         }
         /**
-         * Adds constraints to the solver to prevent edges or vertices to be assigned to tiles with an insufficient
-         * number of predecessors/successors. Symmetry breaking constraints.
+         * @brief Adds constraints to the solver to prevent edges or vertices to be assigned to tiles with an
+         * insufficient number of predecessors/successors. Symmetry breaking constraints.
          */
         void prevent_insufficiencies()
         {
@@ -1683,12 +1674,12 @@ class exact_impl
                                             if (layout.is_at_eastern_border(t) || layout.is_at_southern_border(t))
                                             {
                                                 // add restriction as assumption only
-                                                check_point->assumptions.push_back(!(get_tn(t, n)));
+                                                check_point->assumptions.push_back(!(get_tile_node(t, n)));
                                             }
                                             else  // t is an updated tile
                                             {
                                                 // add hard constraint
-                                                solver->add(!(get_tn(t, n)));
+                                                solver->add(!(get_tile_node(t, n)));
                                             }
                                         }
                                     }
@@ -1707,12 +1698,12 @@ class exact_impl
                                             if (layout.is_at_eastern_border(t) || layout.is_at_southern_border(t))
                                             {
                                                 // add restriction as assumption only
-                                                check_point->assumptions.push_back(!(get_te(t, e)));
+                                                check_point->assumptions.push_back(!(get_tile_edge(t, e)));
                                             }
                                             else if (is_updated_tile(t))  // nothing's about to change here
                                             {
                                                 // add hard constraint
-                                                solver->add(!(get_te(t, e)));
+                                                solver->add(!(get_tile_edge(t, e)));
                                             }
                                         }
                                     }
@@ -1734,12 +1725,12 @@ class exact_impl
                                             if (layout.is_at_eastern_border(t) || layout.is_at_southern_border(t))
                                             {
                                                 // add restriction as assumption only
-                                                check_point->assumptions.push_back(!(get_tn(t, n)));
+                                                check_point->assumptions.push_back(!(get_tile_node(t, n)));
                                             }
                                             else  // nothing's about to change here
                                             {
                                                 // add hard constraint
-                                                solver->add(!(get_tn(t, n)));
+                                                solver->add(!(get_tile_node(t, n)));
                                             }
                                         }
                                     }
@@ -1750,8 +1741,8 @@ class exact_impl
                 });
         }
         /**
-         * Adds constraints to the solver to define the number of connection variables to be set for each tile, i.e.
-         * empty tiles are not allowed to have connections at all, edges need to have one ingoing and one outgoing
+         * @brief Adds constraints to the solver to define the number of connection variables to be set for each tile,
+         * i.e. empty tiles are not allowed to have connections at all, edges need to have one ingoing and one outgoing
          * connection and so on. Symmetry breaking constraints.
          */
         void define_number_of_connections()
@@ -1769,7 +1760,7 @@ class exact_impl
                         layout.foreach_outgoing_clocked_zone(t,
                                                              [this, &t, &tcc, &acc](const auto& at)
                                                              {
-                                                                 const auto tc = get_tc(t, at);
+                                                                 const auto tc = get_tile_connection(t, at);
                                                                  acc.push_back(tc);
                                                                  tcc.push_back(tc);
                                                              });
@@ -1777,7 +1768,7 @@ class exact_impl
                         layout.foreach_incoming_clocked_zone(t,
                                                              [this, &t, &tcc, &iacc](const auto& iat)
                                                              {
-                                                                 const auto itc = get_tc(iat, t);
+                                                                 const auto itc = get_tile_connection(iat, t);
                                                                  iacc.push_back(itc);
                                                                  tcc.push_back(itc);
                                                              });
@@ -1787,11 +1778,11 @@ class exact_impl
                         layout.foreach_adjacent_tile(t,
                                                      [this, &t, &tcc, &acc, &iacc](const auto& at)
                                                      {
-                                                         const auto tc = get_tc(t, at);
+                                                         const auto tc = get_tile_connection(t, at);
                                                          acc.push_back(tc);
                                                          tcc.push_back(tc);
 
-                                                         const auto itc = get_tc(at, t);
+                                                         const auto itc = get_tile_connection(at, t);
                                                          iacc.push_back(itc);
                                                          tcc.push_back(itc);
                                                      });
@@ -1804,7 +1795,7 @@ class exact_impl
                         {
                             if (!skip_const_or_io_node(n))
                             {
-                                const auto tn   = get_tn(t, n);
+                                const auto tn   = get_tile_node(t, n);
                                 const auto aon  = network_out_degree(n);
                                 const auto iaon = network_in_degree(n);
 
@@ -1830,7 +1821,7 @@ class exact_impl
                                            {
                                                if (!skip_const_or_io_edge(e))
                                                {
-                                                   const auto te = get_te(t, e);
+                                                   const auto te = get_tile_edge(t, e);
                                                    ow.push_back(te);
                                                    wg.push_back(te);
                                                }
@@ -1903,7 +1894,7 @@ class exact_impl
                             {
                                 if (!skip_const_or_io_node(n))
                                 {
-                                    ow.push_back(get_tn(t, n));
+                                    ow.push_back(get_tile_node(t, n));
                                 }
                             });
                         networks::foreach_edge(network,
@@ -1911,21 +1902,21 @@ class exact_impl
                                                {
                                                    if (!skip_const_or_io_edge(e))
                                                    {
-                                                       ow.push_back(get_te(t, e));
+                                                       ow.push_back(get_tile_edge(t, e));
                                                    }
                                                });
 
                         // if tile t is empty, the clock number does not matter and can be fixed to 0
                         if (!ow.empty())
                         {
-                            solver->add(z3::implies(z3::atmost(ow, 0u), get_tcl(t, 0)));
+                            solver->add(z3::implies(z3::atmost(ow, 0u), get_tile_clock(t, 0)));
                         }
                     });
             }
         }
         /**
-         * Adds constraints to the solver to prohibit certain node placements based on the network hierarchy if the
-         * clocking scheme is feed-back-free. Symmetry breaking constraints.
+         * @brief Adds constraints to the solver to prohibit certain node placements based on the network hierarchy if
+         * the clocking scheme is feed-back-free. Symmetry breaking constraints.
          */
         void utilize_hierarchical_information()
         {
@@ -1954,7 +1945,7 @@ class exact_impl
                                     {
                                         if (const auto t = typename Lyt::tile{column, row}; is_added_tile(t))
                                         {
-                                            solver->add(!(get_tn(t, n)));
+                                            solver->add(!(get_tile_node(t, n)));
 
                                             // same for the outgoing edges
                                             networks::foreach_outgoing_edge(network, n,
@@ -1962,7 +1953,7 @@ class exact_impl
                                                                             {
                                                                                 if (!skip_const_or_io_edge(e))
                                                                                 {
-                                                                                    solver->add(!(get_te(t, e)));
+                                                                                    solver->add(!(get_tile_edge(t, e)));
                                                                                 }
                                                                             });
                                         }
@@ -1979,7 +1970,7 @@ class exact_impl
 
                                         // use assumptions here because the south-east corner moves away in the
                                         // following iterations
-                                        check_point->assumptions.push_back(!(get_tn(t, n)));
+                                        check_point->assumptions.push_back(!(get_tile_node(t, n)));
 
                                         // same for the incoming edges
                                         networks::foreach_incoming_edge(network, n,
@@ -1988,7 +1979,7 @@ class exact_impl
                                                                             if (!skip_const_or_io_edge(e))
                                                                             {
                                                                                 check_point->assumptions.push_back(
-                                                                                    !(get_te(t, e)));
+                                                                                    !(get_tile_edge(t, e)));
                                                                             }
                                                                         });
                                     }
@@ -2023,7 +2014,7 @@ class exact_impl
                                     {
                                         if (const auto t = typename Lyt::tile{column, row}; is_added_tile(t))
                                         {
-                                            solver->add(!(get_tn(t, n)));
+                                            solver->add(!(get_tile_node(t, n)));
 
                                             // same for the outgoing edges
                                             networks::foreach_outgoing_edge(network, n,
@@ -2031,7 +2022,7 @@ class exact_impl
                                                                             {
                                                                                 if (!skip_const_or_io_edge(e))
                                                                                 {
-                                                                                    solver->add(!(get_te(t, e)));
+                                                                                    solver->add(!(get_tile_edge(t, e)));
                                                                                 }
                                                                             });
                                         }
@@ -2049,7 +2040,7 @@ class exact_impl
 
                                         // use assumptions here because the south-east corner moves away in the
                                         // following iterations
-                                        check_point->assumptions.push_back(!(get_tn(t, n)));
+                                        check_point->assumptions.push_back(!(get_tile_node(t, n)));
 
                                         // same for the incoming edges
                                         networks::foreach_incoming_edge(network, n,
@@ -2058,7 +2049,7 @@ class exact_impl
                                                                             if (!skip_const_or_io_edge(e))
                                                                             {
                                                                                 check_point->assumptions.push_back(
-                                                                                    !(get_te(t, e)));
+                                                                                    !(get_tile_edge(t, e)));
                                                                             }
                                                                         });
                                     }
@@ -2087,11 +2078,11 @@ class exact_impl
                                     {
                                         if (t.x + t.y < static_cast<decltype(t.x + t.y)>(l))
                                         {
-                                            solver->add(!(get_tn(t, n)));
+                                            solver->add(!(get_tile_node(t, n)));
 
                                             // same for the outgoing edges
                                             networks::foreach_outgoing_edge(network, n, [this, &t](const auto& e)
-                                                                            { solver->add(!(get_te(t, e))); });
+                                                                            { solver->add(!(get_tile_edge(t, e))); });
                                         }
                                         // cannot be placed with too little distance to south-east corner
                                         if ((static_cast<int64_t>(layout.width()) - 1) - t.x +
@@ -2100,12 +2091,12 @@ class exact_impl
                                         {
                                             // use assumptions here because the south-east corner moves away in the
                                             // following iterations
-                                            check_point->assumptions.push_back(!(get_tn(t, n)));
+                                            check_point->assumptions.push_back(!(get_tile_node(t, n)));
 
                                             // same for the incoming edges
                                             networks::foreach_incoming_edge(
                                                 network, n, [this, &t](const auto& e)
-                                                { check_point->assumptions.push_back(!(get_te(t, e))); });
+                                                { check_point->assumptions.push_back(!(get_tile_edge(t, e))); });
                                         }
                                     });
                             }
@@ -2114,7 +2105,8 @@ class exact_impl
             }
         }
         /**
-         * Adds constraints to the solver to position the primary inputs and primary outputs at the layout's borders.
+         * @brief Adds constraints to the solver to position the primary inputs and primary outputs at the layout's
+         * borders.
          */
         void enforce_border_io()
         {
@@ -2125,7 +2117,7 @@ class exact_impl
                     {
                         if (!layout.is_at_any_border(t))
                         {
-                            solver->add(!(get_tn(t, n)));
+                            solver->add(!(get_tile_node(t, n)));
                         }
                     });
             };
@@ -2138,7 +2130,7 @@ class exact_impl
                     {
                         if (!layout.is_at_northern_border(t))
                         {
-                            solver->add(!(get_tn(t, n)));
+                            solver->add(!(get_tile_node(t, n)));
                         }
                     });
             };
@@ -2151,7 +2143,7 @@ class exact_impl
                     {
                         if (!layout.is_at_western_border(t))
                         {
-                            solver->add(!(get_tn(t, n)));
+                            solver->add(!(get_tile_node(t, n)));
                         }
                     });
             };
@@ -2163,7 +2155,7 @@ class exact_impl
                     {
                         if (!layout.is_at_eastern_border(t))
                         {
-                            solver->add(!(get_tn(t, n)));
+                            solver->add(!(get_tile_node(t, n)));
                         }
                     });
             };
@@ -2175,7 +2167,7 @@ class exact_impl
                     {
                         if (!layout.is_at_southern_border(t))
                         {
-                            solver->add(!(get_tn(t, n)));
+                            solver->add(!(get_tile_node(t, n)));
                         }
                     });
             };
@@ -2268,7 +2260,7 @@ class exact_impl
             }
         }
         /**
-         * Adds constraints to the solver to enforce that no bent inverters are used.
+         * @brief Adds constraints to the solver to enforce that no bent inverters are used.
          */
         void enforce_straight_inverters()
         {
@@ -2297,13 +2289,13 @@ class exact_impl
                                                  layout.is_outgoing_clocked(t, t2)) ||
                                                 !layout.is_regularly_clocked())
                                             {
-                                                ve.push_back(get_tc(t1, t) && get_tc(t, t2));
+                                                ve.push_back(get_tile_connection(t1, t) && get_tile_connection(t, t2));
                                             }
                                             if ((layout.is_incoming_clocked(t, t2) &&
                                                  layout.is_outgoing_clocked(t, t1)) ||
                                                 !layout.is_regularly_clocked())
                                             {
-                                                ve.push_back(get_tc(t2, t) && get_tc(t, t1));
+                                                ve.push_back(get_tile_connection(t2, t) && get_tile_connection(t, t1));
                                             }
                                         });
 
@@ -2311,13 +2303,13 @@ class exact_impl
                                     {
                                         // inverter can be placed here; enforce any of the direction combinations
                                         // found possible above
-                                        solver->add(mk_as_if_se(z3::implies(get_tn(t, inv), z3::mk_or(ve)), t));
+                                        solver->add(mk_as_if_se(z3::implies(get_tile_node(t, inv), z3::mk_or(ve)), t));
                                     }
                                     else
                                     {
                                         // inverter cannot be placed here, add constraint to avoid this case and
                                         // speed up solving
-                                        solver->add(mk_as_if_se(!(get_tn(t, inv)), t));
+                                        solver->add(mk_as_if_se(!(get_tile_node(t, inv)), t));
                                     }
                                 }
                             }
@@ -2325,8 +2317,8 @@ class exact_impl
                 });
         }
         /**
-         * Adds constraints to the solver to prevent negative valued synchronization elements and that gate tiles cannot
-         * be assigned synchronization elements.
+         * @brief Adds constraints to the solver to prevent negative valued synchronization elements and that gate tiles
+         * cannot be assigned synchronization elements.
          */
         void restrict_synchronization_elements()
         {
@@ -2337,7 +2329,7 @@ class exact_impl
                 [this, &zero](const auto& t)
                 {
                     // synchronization elements must be positive
-                    const auto l = get_tse(t);
+                    const auto l = get_tile_delay(t);
                     solver->add(l >= zero);
 
                     // tiles without wires cannot be synchronization elements
@@ -2348,7 +2340,7 @@ class exact_impl
                                            {
                                                if (!skip_const_or_io_edge(e))
                                                {
-                                                   te.push_back(get_te(t, e));
+                                                   te.push_back(get_tile_edge(t, e));
                                                }
                                            });
 
@@ -2356,7 +2348,7 @@ class exact_impl
                 });
         }
         /**
-         * Adds constraints to the solver to enforce technology-specific restrictions.
+         * @brief Adds constraints to the solver to enforce technology-specific restrictions.
          */
         void technology_specific_constraints()
         {
@@ -2385,8 +2377,8 @@ class exact_impl
                                                     {
                                                         if (is_added_tile(at))
                                                         {
-                                                            solver->add(
-                                                                z3::implies(get_tn(t, fon), !(get_tn(at, afon))));
+                                                            solver->add(z3::implies(get_tile_node(t, fon),
+                                                                                    !(get_tile_node(at, afon))));
                                                         }
                                                     });
                                             });
@@ -2403,7 +2395,8 @@ class exact_impl
                                         // if fo gets placed here, its predecessor must be on the north-western tile
                                         if (const auto nw = layout.north_west(t); nw)
                                         {
-                                            solver->add(z3::implies(get_tn(t, fon), get_tc(*nw, t)));
+                                            solver->add(
+                                                z3::implies(get_tile_node(t, fon), get_tile_connection(*nw, t)));
 
                                             // additionally, no crossing can precede a fan-out
                                             z3::expr_vector wv{*ctx};
@@ -2412,17 +2405,17 @@ class exact_impl
                                                                    {
                                                                        if (!skip_const_or_io_edge(e))
                                                                        {
-                                                                           wv.push_back(get_te(*nw, e));
+                                                                           wv.push_back(get_tile_edge(*nw, e));
                                                                        }
                                                                    });
 
-                                            solver->add(z3::implies(get_tn(t, fon), z3::atmost(wv, 1u)));
+                                            solver->add(z3::implies(get_tile_node(t, fon), z3::atmost(wv, 1u)));
                                         }
                                         // if tile t doesn't have a north-western adjacent tile, fon cannot be placed
                                         // here
                                         else
                                         {
-                                            solver->add(!(get_tn(t, fon)));
+                                            solver->add(!(get_tile_node(t, fon)));
                                         }
                                     });
                             }
@@ -2454,7 +2447,8 @@ class exact_impl
                                                     {
                                                         if (is_added_tile(at))
                                                         {
-                                                            solver->add(z3::implies(get_tn(t, n1), !(get_tn(at, n2))));
+                                                            solver->add(z3::implies(get_tile_node(t, n1),
+                                                                                    !(get_tile_node(at, n2))));
                                                         }
                                                     });
                                             });
@@ -2469,7 +2463,7 @@ class exact_impl
                                     if (auto ne = layout.north_east(t); !ne)
                                     {
                                         // no north-eastern tile, do not place v1 here
-                                        check_point->assumptions.push_back(!(get_tn(t, n1)));
+                                        check_point->assumptions.push_back(!(get_tile_node(t, n1)));
                                     }
                                     else
                                     {
@@ -2480,18 +2474,19 @@ class exact_impl
                                                                {
                                                                    if (!skip_const_or_io_edge(e))
                                                                    {
-                                                                       wv.push_back(get_te(*ne, e));
+                                                                       wv.push_back(get_tile_edge(*ne, e));
                                                                    }
                                                                });
 
-                                        solver->add(z3::implies(get_tn(t, n1), z3::atmost(wv, 1u)));
+                                        solver->add(z3::implies(get_tile_node(t, n1), z3::atmost(wv, 1u)));
                                     }
                                     if (auto se = layout.south_east(t); se)
                                     {
                                         // south-eastern tile exists, do not route a connection here
                                         if (is_added_tile(*se))
                                         {
-                                            solver->add(z3::implies(get_tn(t, n1), !(get_tc(t, *se))));
+                                            solver->add(
+                                                z3::implies(get_tile_node(t, n1), !(get_tile_connection(t, *se))));
                                         }
                                     }
                                 });
@@ -2501,86 +2496,86 @@ class exact_impl
             // more target technology constraints go here
         }
         /**
-         * Adds constraints to the solver to enforce blacklisting of certain gates.
+         * @brief Adds constraints to the solver to enforce blacklisting of certain gates.
          */
-        void black_list_gates()  // TODO take advantage of incremental solving
+        void black_list_gates()
         {
-            // not `noexcept`: building the `z3::expr_vector` and every `z3` call below can throw `z3::exception`
-            const auto gather_black_list_expr = [this](const auto& port, const auto& t)
-            {
-                z3::expr_vector iop{*ctx};
-
-                for (const auto& i : port.inp)
-                {
-                    const auto adjacent = layouts::port_direction_to_coordinate(layout, t, i);
-                    iop.push_back(adjacent ? !get_tc(*adjacent, t) : ctx->bool_val(true));
-                }
-                for (const auto& o : port.out)
-                {
-                    const auto adjacent = layouts::port_direction_to_coordinate(layout, t, o);
-                    iop.push_back(adjacent ? !get_tc(t, *adjacent) : ctx->bool_val(true));
-                }
-
-                return iop;
-            };
-
-            // the identity function as a truth table
             const auto identity = synthesis::create_id_tt();
 
-            // for each tile-functions pair
             for (const auto& [tile, exclusions] : black_list)
             {
-                for (const auto& [gate, port_list] : exclusions)
+                if (!is_added_tile(tile) && !is_updated_tile(tile))
                 {
+                    continue;
+                }
+
+                const auto matches_ports = [&](const auto& ports, const bool incoming)
+                {
+                    z3::expr_vector connections{*ctx};
+                    std::size_t     matched{};
+                    const auto      check_neighbor = [&](const auto& at)
+                    {
+                        const auto listed = std::ranges::any_of(
+                            ports, [&](const auto& port)
+                            { return layouts::port_direction_to_coordinate(layout, tile, port) == at; });
+                        matched += listed;
+                        const auto connection =
+                            incoming ? get_tile_connection(at, tile) : get_tile_connection(tile, at);
+                        connections.push_back(listed ? connection : !connection);
+                    };
+
+                    if (!layout.is_regularly_clocked())
+                    {
+                        layout.foreach_adjacent_tile(tile, check_neighbor);
+                    }
+                    else if (incoming)
+                    {
+                        layout.foreach_incoming_clocked_zone(tile, check_neighbor);
+                    }
+                    else
+                    {
+                        layout.foreach_outgoing_clocked_zone(tile, check_neighbor);
+                    }
+
+                    return matched == ports.size() ? z3::mk_and(connections) : ctx->bool_val(false);
+                };
+
+                for (const auto& [gate, patterns] : exclusions)
+                {
+                    z3::expr_vector forbidden{*ctx};
+                    for (const auto& pattern : patterns)
+                    {
+                        forbidden.push_back(matches_ports(pattern.inp, true) && matches_ports(pattern.out, false));
+                    }
+                    const auto allowed            = patterns.empty() ? ctx->bool_val(false) : !z3::mk_or(forbidden);
+                    const auto restrict_placement = [&](const z3::expr& placed)
+                    { solver->add(mk_as_if_se(z3::implies(placed, allowed), tile)); };
+
                     network.foreach_node(
-                        [this, &gather_black_list_expr, &t = tile, &tt = gate, &ports = port_list](const auto& n)
+                        [&](const auto& n)
                         {
-                            if (!skip_const_or_io_node(n))
+                            if (!skip_const_or_io_node(n) && kitty::equal(gate, network.node_function(n)))
                             {
-                                if (kitty::equal(tt, network.node_function(n)))
-                                {
-                                    if (ports.empty())
-                                    {
-                                        solver->add(!(get_tn(t, n)));
-                                    }
-                                    else
-                                    {
-                                        for (const auto& p : ports)
-                                        {
-                                            solver->add(
-                                                z3::implies(get_tn(t, n), z3::mk_and(gather_black_list_expr(p, t))));
-                                        }
-                                    }
-                                }
+                                restrict_placement(get_tile_node(tile, n));
                             }
                         });
 
-                    // truth table represents the identity; wires need to be additionally excluded
                     if (kitty::equal(gate, identity))
                     {
-                        networks::foreach_edge(
-                            network,
-                            [this, &gather_black_list_expr, &t = tile, &ports = port_list](const auto& e)
-                            {
-                                if (!skip_const_or_io_edge(e))
-                                {
-                                    if (ports.empty())
-                                    {
-                                        solver->add(!(get_te(t, e)));
-                                    }
-                                    for (const auto& p : ports)
-                                    {
-                                        solver->add(
-                                            z3::implies(get_te(t, e), z3::mk_and(gather_black_list_expr(p, t))));
-                                    }
-                                }
-                            });
+                        networks::foreach_edge(network,
+                                               [&](const auto& e)
+                                               {
+                                                   if (!skip_const_or_io_edge(e))
+                                                   {
+                                                       restrict_placement(get_tile_edge(tile, e));
+                                                   }
+                                               });
                     }
                 }
             }
         }
         /**
-         * Adds constraints to the given optimize to minimize the number of crossing tiles to use.
+         * @brief Minimizes total wire length in tiles.
          *
          * @param optimize Pointer to an z3::optimize to add constraints to.
          */
@@ -2595,8 +2590,8 @@ class exact_impl
                                            {
                                                if (!skip_const_or_io_edge(e))
                                                {
-                                                   wire_counter.push_back(
-                                                       z3::ite(get_te(t, e), ctx->real_val(1u), ctx->real_val(0u)));
+                                                   wire_counter.push_back(z3::ite(
+                                                       get_tile_edge(t, e), ctx->real_val(1u), ctx->real_val(0u)));
                                                }
                                            });
                 });
@@ -2604,7 +2599,7 @@ class exact_impl
             optimize->minimize(z3::sum(wire_counter));
         }
         /**
-         * Adds constraints to the given optimize to minimize the number of crossing tiles to use.
+         * @brief Adds constraints to the given optimize to minimize the number of crossing tiles to use.
          *
          * @param optimize Pointer to an z3::optimize to add constraints to.
          */
@@ -2620,7 +2615,7 @@ class exact_impl
                                            {
                                                if (!skip_const_or_io_edge(e))
                                                {
-                                                   wv.push_back(get_te(t, e));
+                                                   wv.push_back(get_tile_edge(t, e));
                                                }
                                            });
 
@@ -2630,8 +2625,8 @@ class exact_impl
             optimize->minimize(z3::sum(crossings_counter));
         }
         /**
-         * Adds constraints to the given optimize to enforce that the overall sum of synchronization element values
-         * should be minimized.
+         * @brief Adds constraints to the given optimize to enforce that the overall sum of synchronization element
+         * values should be minimized.
          *
          * @param optimize Pointer to an z3::optimize to add constraints to.
          */
@@ -2639,12 +2634,12 @@ class exact_impl
         {
 
             z3::expr_vector se_counter{*ctx};
-            layout.foreach_ground_tile([this, &se_counter](const auto& t) { se_counter.push_back(get_tse(t)); });
+            layout.foreach_ground_tile([this, &se_counter](const auto& t) { se_counter.push_back(get_tile_delay(t)); });
 
             optimize->minimize(z3::sum(se_counter));
         }
         /**
-         * Generates the SMT instance by calling the constraint generating functions.
+         * @brief Generates the SMT instance by calling the constraint generating functions.
          */
         void generate_smt_instance()
         {
@@ -2674,8 +2669,6 @@ class exact_impl
             // path/cycle constraints
             if (!layouts::clocking::is_linear(layout.get_clocking_scheme()))  // linear schemes; no cycles by definition
             {
-                establish_sub_paths();
-                establish_transitive_paths();
                 eliminate_cycles();
             }
 
@@ -2708,9 +2701,9 @@ class exact_impl
             utilize_hierarchical_information();
         }
         /**
-         * Creates and returns a z3::optimize if optimization criteria were set by the configuration. The optimize gets
-         * passed all constraints from the current solver and the respective optimization constraints are added to it,
-         * too.
+         * @brief Creates and returns a z3::optimize if optimization criteria were set by the configuration. The
+         * optimize gets passed all constraints from the current solver and the respective optimization constraints are
+         * added to it, too.
          */
         [[nodiscard]] optimize_ptr optimize()
         {
@@ -2757,7 +2750,8 @@ class exact_impl
             return optimizer;
         }
         /**
-         * Places a primary output pin represented by node n of the stored network onto tile t in the stored layout.
+         * @brief Places a primary output pin represented by node n of the stored network onto tile t in the stored
+         * layout.
          *
          * @param t Tile to place the PO pin.
          * @param n Node in the stored network representing a PO.
@@ -2769,8 +2763,8 @@ class exact_impl
             layout.create_po(node2pos[output_signal][n], "", t);
         }
         /**
-         * If an open clocking scheme was provided, this function extracts the clocking information from the given model
-         * and assigns the respective clock zones to the stored layout.
+         * @brief If an open clocking scheme was provided, this function extracts the clocking information from the
+         * given model and assigns the respective clock zones to the stored layout.
          *
          * @param model Satisfying model to the generated instance.
          */
@@ -2784,7 +2778,7 @@ class exact_impl
                     {
                         for (auto i = 0u; i < layout.num_clocks(); ++i)
                         {
-                            if (model.eval(get_tcl(t, i), true).bool_value() == Z3_L_TRUE)
+                            if (model.eval(get_tile_clock(t, i), true).bool_value() == Z3_L_TRUE)
                             {
                                 // the clock number applies to every layer of tile t
                                 layout.assign_clock_number(t, static_cast<typename Lyt::clock_number_t>(i));
@@ -2794,8 +2788,8 @@ class exact_impl
             }
         }
         /**
-         * Starting from t, all outgoing clocked tiles are recursively considered and checked against the given model.
-         * Consequently, e is routed through all tiles with a match in model.
+         * @brief Starting from t, all outgoing clocked tiles are recursively considered and checked against the given
+         * model. Consequently, e is routed through all tiles with a match in model.
          *
          * @param t Initial tile to start recursion from (not included in model evaluations).
          * @param e Edge to check for.
@@ -2809,8 +2803,8 @@ class exact_impl
                 {
                     // if e got assigned to at according to the model together with a
                     // set connection variable between t and at
-                    if (model.eval(get_te(at, e)).bool_value() == Z3_L_TRUE &&
-                        model.eval(get_tc(t, at)).bool_value() == Z3_L_TRUE)
+                    if (model.eval(get_tile_edge(at, e)).bool_value() == Z3_L_TRUE &&
+                        model.eval(get_tile_connection(t, at)).bool_value() == Z3_L_TRUE)
                     {
                         // assign wire segment to at and save its position as the
                         // signal lookup for e's source node
@@ -2830,7 +2824,7 @@ class exact_impl
                 });
         }
         /**
-         * Assigns vertices, edges and directions to the stored layout sketch with respect to the given model.
+         * @brief Assigns vertices, edges and directions to the stored layout sketch with respect to the given model.
          *
          * @param model A satisfying assignment to the created variables under all created constraints that can be
          *              used to extract a layout description.
@@ -2855,7 +2849,7 @@ class exact_impl
                             [this, &model, &pis, &n](const auto& t)
                             {
                                 // was node n placed on tile t according to the model?
-                                if (model.eval(get_tn(t, n)).bool_value() == Z3_L_TRUE)
+                                if (model.eval(get_tile_node(t, n)).bool_value() == Z3_L_TRUE)
                                 {
                                     typename Lyt::object_id lyt_signal;
 
@@ -2913,7 +2907,7 @@ class exact_impl
                             [this, &model, &pon](const auto& t)
                             {
                                 // was node n placed on tile t according to the model?
-                                if (model.eval(get_tn(t, pon)).bool_value() == Z3_L_TRUE)
+                                if (model.eval(get_tile_node(t, pon)).bool_value() == Z3_L_TRUE)
                                 {
                                     place_output(t, pon);
                                 }
@@ -2929,7 +2923,8 @@ class exact_impl
                     [this, &model](const auto& t)
                     {
                         layout.assign_synchronization_element(
-                            t, static_cast<typename Lyt::sync_elem_t>(model.eval(get_tse(t), true).get_numeral_int()));
+                            t, static_cast<typename Lyt::sync_elem_t>(
+                                   model.eval(get_tile_delay(t), true).get_numeral_int()));
                     });
             }
 
@@ -2944,25 +2939,6 @@ class exact_impl
         }
     };
 
-    /**
-     * Calculates the time left for solving by subtracting the time passed from the configured timeout and updates
-     * Z3's timeout accordingly.
-     *
-     * @param handler Handler whose timeout is to be updated.
-     * @param time Time passed since beginning of the solving process.
-     */
-    void update_timeout(smt_handler& handler, const mockturtle::stopwatch<>::duration& time) const
-    {
-        const auto time_elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(time).count();
-        const auto time_left = (ps.timeout - time_elapsed > 0 ? static_cast<unsigned>(ps.timeout - time_elapsed) : 0u);
-
-        if (time_left == 0u)
-        {
-            throw z3::exception("timeout");
-        }
-
-        handler.set_timeout(time_left);
-    }
     /**
      * @brief Shares worker solvers and extents under `result_extent_mutex`.
      *
@@ -2984,19 +2960,17 @@ class exact_impl
         typename Lyt::extent worker_extent;
     };
     /**
-     * Thread function for the asynchronous solving strategy. It registers its own context in the given list of
+     * @brief Thread function for the asynchronous solving strategy. It registers its own context in the given list of
      * thread_info objects and starts exploring the search space. It fetches the next aspect ratio to work on from the
      * global aspect ratio iterator which is protected by a mutex. When a result is found, other threads that are
      * currently working on larger layout aspect ratios are interrupted while smaller ones may finish running.
      *
      * @param t_num Thread's identifier.
      * @param ti_list Pointer to a list of shared thread info that the threads use for communication.
-     * @param started Start of the shared timeout budget.
      * @return A found layout or `std::nullopt` when interrupted or timed out.
      */
     [[nodiscard]] std::optional<Lyt> explore_asynchronously(const unsigned                                   t_num,
-                                                            const std::shared_ptr<std::vector<thread_info>>& ti_list,
-                                                            const std::chrono::steady_clock::time_point      started)
+                                                            const std::shared_ptr<std::vector<thread_info>>& ti_list)
     {
         const utils::worker_progress_scope worker_scope{worker_progress, t_num};
         const auto                         ctx = std::make_shared<z3::context>();
@@ -3021,21 +2995,19 @@ class exact_impl
             {
                 const std::scoped_lock guard{ari_mutex};
 
+                if (!(ari <= ps.upper_bound_area) || std::chrono::steady_clock::now() >= search_deadline)
+                {
+                    return std::nullopt;
+                }
+
+                ex = *ari;
                 ++ari;
-                ex = *ari;  // operations ++ and * are split to prevent a vector copy construction
 
                 // log the examination of a new aspect ratio
                 pst.num_aspect_ratios++;
             }
 
             progress.advance();
-
-            if (layouts::area_of(ex) > ps.upper_bound_area ||
-                ((static_cast<int64_t>(ex.width) - 1) >= ps.upper_bound_x &&
-                 (static_cast<int64_t>(ex.height) - 1) >= ps.upper_bound_y))
-            {
-                return std::nullopt;
-            }
 
             if (handler.skippable(ex))
             {
@@ -3045,6 +3017,11 @@ class exact_impl
             // mutually exclusive access to the result aspect ratio
             {
                 const std::scoped_lock guard{result_extent_mutex};
+
+                if (layouts::area_of(ex) > unresolved_area)
+                {
+                    return std::nullopt;
+                }
 
                 // a result is available already
                 if (result_extent)
@@ -3072,9 +3049,7 @@ class exact_impl
 
             try
             {
-                update_timeout(handler, std::chrono::steady_clock::now() - started);
-
-                if (handler.is_satisfiable())  // found a layout
+                if (handler.is_satisfiable(search_deadline))  // found a layout
                 {
                     // mutually exclusive access to the result_extent
                     {
@@ -3124,6 +3099,8 @@ class exact_impl
             }
             catch (const z3::exception&)  // timed out or interrupted
             {
+                const std::scoped_lock guard{result_extent_mutex};
+                unresolved_area = std::min(unresolved_area, layouts::area_of(ex));
                 return std::nullopt;
             }
         }
@@ -3132,7 +3109,7 @@ class exact_impl
         return std::nullopt;
     }
     /**
-     * Launches params.num_threads threads and evaluates their return statements.
+     * @brief Launches params.num_threads threads and evaluates their return statements.
      *
      * @return A placed and routed gate-level layout or std::nullopt in case a timeout or an upper bound was reached.
      */
@@ -3147,11 +3124,10 @@ class exact_impl
             std::vector<fut_layout> fut(ps.num_threads);
 
             const auto ti_list = std::make_shared<std::vector<thread_info>>(ps.num_threads);
-            const auto started = std::chrono::steady_clock::now() - pst.time_total;
 
             for (auto i = 0u; i < ps.num_threads; ++i)
             {
-                fut[i] = std::async(std::launch::async, &exact_impl::explore_asynchronously, this, i, ti_list, started);
+                fut[i] = std::async(std::launch::async, &exact_impl::explore_asynchronously, this, i, ti_list);
             }
 
             // wait for every task to finish running. This is the join that makes the unguarded `result_extent`
@@ -3182,7 +3158,7 @@ class exact_impl
             }
         }
 
-        if (result_extent.has_value())
+        if (result_extent.has_value() && layouts::area_of(*result_extent) <= unresolved_area)
         {
             // statistical information
             pst.x_size        = layout.width();
@@ -3197,21 +3173,19 @@ class exact_impl
         return std::nullopt;
     }
     /**
-     * Does the same as explore_asynchronously but without thread synchronization overhead.
+     * @brief Does the same as explore_asynchronously but without thread synchronization overhead.
      *
      * @return A placed and routed gate-level layout or std::nullopt in case a timeout or an upper bound was reached.
      */
     [[nodiscard]] std::optional<Lyt> run_synchronously()
     {
+        mockturtle::stopwatch              stop{pst.time_total};
         const utils::worker_progress_scope worker_scope{worker_progress, 0};
         Lyt                                layout = make_layout();
 
         smt_handler handler{std::make_shared<z3::context>(), layout, *ntk, ps, black_list};
 
-        const auto upper_bound = std::min(static_cast<uint64_t>(ps.upper_bound_area),
-                                          static_cast<uint64_t>(ps.upper_bound_x) * ps.upper_bound_y);
-
-        for (; ari <= upper_bound; ++ari)  // <= to prevent overflow
+        for (; ari <= ps.upper_bound_area && std::chrono::steady_clock::now() < search_deadline; ++ari)
         {
             auto ex = *ari;
 
@@ -3229,10 +3203,7 @@ class exact_impl
 
             try
             {
-                const auto sat =
-                    mockturtle::call_with_stopwatch(pst.time_total, [&handler] { return handler.is_satisfiable(); });
-
-                if (sat)
+                if (handler.is_satisfiable(search_deadline))
                 {
                     // statistical information
                     pst.x_size        = layout.width();
@@ -3245,8 +3216,6 @@ class exact_impl
                 }
 
                 handler.store_solver_state(ex);
-
-                update_timeout(handler, pst.time_total);
             }
             catch (const z3::exception&)
             {
@@ -3261,15 +3230,16 @@ class exact_impl
 }  // namespace detail
 
 /**
- * An exact placement & routing approach using SMT solving as originally proposed in \"An Exact Method for Design
+ * @brief An exact placement & routing approach using SMT solving as originally proposed in \"An Exact Method for Design
  * Exploration of Quantum-dot Cellular Automata\" by M. Walter, R. Wille, D. Große, F. Sill Torres, and R. Drechsler in
  * DATE 2018. A more extensive description can be found in \"Design Automation for Field-coupled Nanotechnologies\" by
  * M. Walter, R. Wille, F. Sill Torres, and R. Drechsler published by Springer Nature in 2022.
  *
- * Via incremental SMT calls, an optimal gate-level layout for a given logic network will be found under constraints.
- * Starting with \f$n\f$ tiles, where \f$n\f$ is the number of logic network nodes, each possible layout aspect
- * ratio will be examined by factorization and tested for routability with the SMT solver Z3. When no upper bound is
- * given, this approach will run until it finds a solution to the placement & routing problem instance.
+ * The search enumerates layout aspect ratios by factoring their areas and checks feasible dimensions with incremental
+ * Z3 calls. Variable-size searches start at the number of prepared gates and primary inputs. Fixed-size searches
+ * examine only the effective area limit. The area and axis bounds and the timeout limit the search. If the starting
+ * count exceeds the effective area limit, variable-size searches and fixed-size searches with dedicated I/O tiles
+ * return without examining an aspect ratio.
  *
  * Note that there a combinations of constraints for which no valid solution under the given parameters exist for the
  * given logic network. Such combinations cannot be detected automatically. It is, thus, recommended to always set a
@@ -3354,10 +3324,10 @@ std::optional<layouts::gate_layout<Geometry>> exact(const fiction::networks::nam
     return result;
 }
 /**
- * The same as `exact` but with a black list of tiles that are not allowed to be used to a specified set of Boolean
- * functions and their orientations. For example, a black list could be used to exclude the use of a tile only for an
- * AND gate of a certain rotation, but not for other gates. This is useful if a tile is known to be faulty or if it is
- * known to be used for a different purpose.
+ * @brief The same as `exact` but with a black list of tiles that are not allowed to be used to a specified set of
+ * Boolean functions and their orientations. For example, a black list could be used to exclude the use of a tile only
+ * for an AND gate of a certain rotation, but not for other gates. This is useful if a tile is known to be faulty or if
+ * it is known to be used for a different purpose.
  *
  * @tparam Geometry Coordinate geometry of the returned gate-level layout.
  * @param ntk Named technology network to place and route.

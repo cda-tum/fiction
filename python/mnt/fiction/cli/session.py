@@ -22,22 +22,20 @@ from typing import TYPE_CHECKING, Any
 from rich.cells import cell_len
 from rich.text import Text
 
+from mnt.fiction.cli.errors import CommandError, HelpRequested
+from mnt.fiction.cli.output import CommandOutput
+from mnt.fiction.cli.parsing import tokenize
+from mnt.fiction.cli.registry import REGISTRY
+from mnt.fiction.cli.statistics import json_value
+from mnt.fiction.cli.stores import CellEntry, GateLayout, Network, Store, describe, element_name, one_line
 from mnt.pyfiction.networks import technology_network
 from mnt.pyfiction.synthesis import convert_network
-
-from .errors import CommandError, HelpRequested
-from .output import CommandOutput
-from .parsing import tokenize
-from .registry import REGISTRY
-from .statistics import json_value
-from .stores import CellEntry, GateLayout, Network, Store, describe, element_name, one_line
 
 if TYPE_CHECKING:
     from rich.console import Console
 
+    from mnt.fiction.cli.registry import Result
     from mnt.pyfiction.synthesis import dynamic_truth_table
-
-    from .registry import Result
 
 
 class Session(CommandOutput):
@@ -72,7 +70,7 @@ class Session(CommandOutput):
         """
         super().__init__(console, log_path, errors)
         # Register shell commands only when a shell session is requested.
-        importlib.import_module(".commands", __package__)
+        importlib.import_module("mnt.fiction.cli.commands")
         self.truth_tables: Store[dynamic_truth_table] = Store("truth table")
         self.networks: Store[Network] = Store("network")
         self.gate_layouts: Store[GateLayout] = Store("gate-level layout")
@@ -126,7 +124,7 @@ class Session(CommandOutput):
             ``True`` when the command succeeded or only printed its help.
         """
         name, *arguments = argv
-        started = dt.datetime.now(tz=dt.timezone.utc)
+        started = dt.datetime.now(tz=dt.UTC)
         clock = time.perf_counter()
         entry: dict[str, object] = {
             "command": name,
