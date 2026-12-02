@@ -47,11 +47,16 @@ def test_help_of_a_command(shell: Shell) -> None:
     assert "unknown command" in shell.fails("help frobnicate")
 
 
-@pytest.mark.skipif(sys.version_info < (3, 15), reason="argparse accepts a help formatter on Python 3.15+")
 def test_help_uses_an_explicit_formatter() -> None:
-    """Honor the formatter while retaining the shell's extra help sections."""
+    """Match the interpreter's argparse formatter support."""
+    parser = REGISTRY["read"].parser
     formatter = argparse.HelpFormatter("custom-read")
-    output = REGISTRY["read"].parser.format_help(formatter=formatter)
+    if sys.version_info < (3, 15):
+        with pytest.raises(TypeError, match=r"requires Python 3\.15"):
+            parser.format_help(formatter=formatter)
+        return
+
+    output = parser.format_help(formatter=formatter)
     assert "usage: custom-read" in output
     assert "Restrictions:" in output
     assert "Example:" in output

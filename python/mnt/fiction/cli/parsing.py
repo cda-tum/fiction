@@ -17,9 +17,12 @@ import textwrap
 from functools import partial
 from typing import TYPE_CHECKING, NoReturn
 
-from typing_extensions import override
-
 from mnt.fiction.cli.errors import CommandError, HelpRequested
+
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
 
 if TYPE_CHECKING:
     from _typeshed import SupportsWrite
@@ -130,8 +133,17 @@ class Parser(argparse.ArgumentParser):
 
         Returns:
             Detailed plain-text command help.
+
+        Raises:
+            TypeError: If a formatter is supplied on Python older than 3.15.
         """
-        help_text = super().format_help(formatter) if sys.version_info >= (3, 15) else super().format_help()
+        if sys.version_info >= (3, 15):
+            help_text = super().format_help(formatter)
+        else:
+            if formatter is not None:
+                msg = "a custom help formatter requires Python 3.15 or newer"
+                raise TypeError(msg)
+            help_text = super().format_help()
         return (
             help_text
             + "\nRestrictions:\n"

@@ -754,7 +754,7 @@ dependencies = [
     { name = "nanobind-backend" },
     { name = "prompt-toolkit" },
     { name = "rich" },
-    { name = "typing-extensions" },
+    { name = "typing-extensions", marker = "python_full_version < '3.12'" },
     { name = "z3-solver" },
 ]
 
@@ -803,7 +803,7 @@ requires-dist = [
     { name = "nanobind-backend", specifier = ">=1.0" },
     { name = "prompt-toolkit", specifier = ">=3.0.43" },
     { name = "rich", specifier = ">=13.7.0" },
-    { name = "typing-extensions", specifier = ">=4.16.0" },
+    { name = "typing-extensions", marker = "python_full_version < '3.12'", specifier = ">=4.4.0" },
     { name = "z3-solver", marker = "platform_machine != 'ARM64' or sys_platform != 'win32'", specifier = ">=4.10.2" },
     { name = "z3-solver", marker = "platform_machine == 'ARM64' and sys_platform == 'win32'", specifier = ">=4.15.8.0" },
 ]

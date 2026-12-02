@@ -15,6 +15,7 @@ import datetime as dt
 import json
 import os
 import shutil
+import sys
 import tempfile
 import threading
 import time
@@ -37,7 +38,6 @@ from rich.progress import (
 )
 from rich.table import Column
 from rich.text import Text
-from typing_extensions import override
 
 from mnt.fiction.cli.errors import CommandError, HelpRequested
 from mnt.fiction.cli.parsing import tokenize
@@ -46,6 +46,11 @@ from mnt.fiction.cli.statistics import json_value
 from mnt.fiction.cli.stores import CellEntry, GateLayout, Network, Store, describe, element_name, one_line
 from mnt.pyfiction.networks import technology_network
 from mnt.pyfiction.synthesis import convert_network
+
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
 
 if TYPE_CHECKING:
     from mnt.fiction.cli.registry import Result

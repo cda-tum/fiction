@@ -191,6 +191,7 @@ repos:
   # Check Python types with ty. `--no-install-project` installs the runtime dependencies the
   # shell imports without compiling the extension, and the `docs` group resolves the imports of
   # `docs/conf.py` and its Sphinx extension
+  # If ty applies a fix, rerun the hooks so Ruff formats and checks the updated code.
   - repo: https://github.com/astral-sh/ty-pre-commit
     rev: v1.0.0
     hooks:
