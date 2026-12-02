@@ -548,10 +548,11 @@ Both commands expose `--threads`, `--timeout-ms`, `--condition tolerate_kinks|re
 BDL detection uses `--bdl-pair-min`, `--bdl-pair-max`, and `--bdl-wire-distance`, all in nm.
 Both commands default to a 2.0 nm wire distance. For the SiQAD OR gate, use `--bdl-wire-distance 1.5`
 to keep the two input wires separate. If the input count differs from the specification, the error shows
-the detected count and the active distance. It suggests an override when 1.5 or 2.0 nm gives the expected
-count. Check the wire grouping against your layout before using the suggested value.
+the expected and detected counts and the active BDL wire distance. Adjust the wire threshold if
+neighboring wires were grouped or split. Check the pair thresholds if dots were paired incorrectly.
 
-Advanced defaults follow the bindings. `--sketch` or `--strategy filter_only` enables Sketch, which
+The fixed `--mu-minus` default is −0.32 eV, as in the native simulator. When sweeping other parameters,
+use `--mu-minus -0.28` to hold μ⁻ at −0.28 eV. `--sketch` or `--strategy filter_only` enables Sketch, which
 requires kink rejection and `LOGIC` dots. QuickSim requires base 2 and cannot simulate charged defects. A finite timeout
 bounds the complete computation and is unsupported with ClusterComplete; expiration produces no partial domain.
 
@@ -562,6 +563,30 @@ plots and pixels for HTML. `--width` and `--height` set figure dimensions in inc
 per inch. `--dpi` sets static-image resolution. Defaults are 7×6 inches, 300 DPI, purple operational
 samples, yellow Sketch positives, and gray non-operational samples. Use hex colors or names accepted by
 both backends when exporting static plots and HTML together.
+
+#### Sampled fraction and target distance
+
+Use `--operational-fraction percent` or `--operational-fraction permille` to annotate plots with η,
+the number of operational points divided by the number of sampled points. Sketch counts potentially
+operational points. The denominator includes hidden non-operational points and all sampled z slices.
+Use `off` (the default) to omit the annotation. Legend visibility is independent.
+
+```bash
+fiction opdom siqad_or_gate.sqd --gate or --bdl-wire-distance 1.5 \
+    --target 5.6 5 --operational-fraction percent --plot or.svg
+```
+
+`--target X Y [Z]` takes one coordinate per active sweep axis, in axis order and within its bounds.
+The terminal and JSON log report whether the target was sampled and the distance to the nearest
+sampled non-operational point. The signed vector is the sampled point minus the target. For example,
+in an εᵣ, λTF sweep a displacement of `(+0.3, −0.4 nm)` gives a numeric Euclidean distance of 0.5.
+The distance uses unscaled coordinates, so changing units changes the metric. Plots mark the target
+with a plus and draw a line to the selected point. A sampled failing target has distance zero.
+When there are no sampled failures, the target marker appears on its own and the log records a null distance.
+
+An off-grid or unvisited target is labeled unsampled. A finite grid can miss a closer failure between
+samples, and sparse methods can also miss failures on unvisited grid points. Use a finer grid search
+when estimating how much variation the gate tolerates.
 
 ### Statistics log
 

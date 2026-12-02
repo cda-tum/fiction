@@ -42,24 +42,35 @@ DIMENSIONS_3D = 3
 """Number of axes for a three-dimensional plot."""
 
 
-def plot_arguments(parser: Parser) -> None:
+TARGET_COLOR = "#1D4ED8"
+"""Color shared by the target cross and its connector in both backends."""
+
+
+def plot_arguments(parser: Parser, files: argparse._ArgumentGroup) -> None:
     """Add options shared by both operational domain entry points.
 
     Args:
         parser: The command parser.
+        files: The group for output destinations.
     """
     plot = parser.add_argument_group("plotting (requires mnt-pyfiction[plot])")
-    plot.add_argument(
+    files.add_argument(
         "--plot",
         type=Path,
         action="append",
         default=[],
         metavar="FILE",
-        help="PNG, SVG, PDF, or HTML; repeat for several outputs",
+        help="save a PNG, SVG, PDF, or HTML plot; repeat for several files (default: no plots)",
     )
     plot.add_argument("--show", action="store_true", help="open saved plots in the platform viewer")
     plot.add_argument("--no-legend", action="store_true", help="hide plot legends")
     plot.add_argument("--no-non-operational", action="store_true", help="hide non-operational samples in plots")
+    plot.add_argument(
+        "--operational-fraction",
+        choices=("off", "percent", "permille"),
+        default="off",
+        help="show the operational fraction of sampled points (potentially operational for Sketch)",
+    )
     title = plot.add_mutually_exclusive_group()
     title.add_argument("--no-title", action="store_true", help="hide plot titles")
     title.add_argument("--title", help="custom plot title")
@@ -203,7 +214,9 @@ def _colors(args: argparse.Namespace) -> tuple[str, str]:
     return args.operational_color or ("#FBBF24" if args.sketch else "#801A99"), args.non_operational_color
 
 
-def _series(domain: operational_domain, args: argparse.Namespace) -> list[tuple[str, str, float, NDArray[np.float64]]]:
+def _plot_samples(
+    domain: operational_domain, args: argparse.Namespace
+) -> tuple[list[tuple[str, str, float, NDArray[np.float64]]], str]:
     """Group returned samples by status without interpolating missing points.
 
     Args:
@@ -211,21 +224,24 @@ def _series(domain: operational_domain, args: argparse.Namespace) -> list[tuple[
         args: Status visibility and marker options.
 
     Returns:
-        Label, color, diameter, and a (points, dimensions) coordinate array for each visible status.
+        Visible series (label, color, diameter, coordinates) and an optional annotation for the full sample set.
     """
     colors = _colors(args)
     coordinates, operational = domain.to_numpy()
-    result = [
-        (
-            "Potentially operational" if args.sketch else "Operational",
-            colors[0],
-            args.operational_size,
-            coordinates[operational],
-        )
-    ]
+    label = "Potentially operational" if args.sketch else "Operational"
+    positive_points = coordinates[operational]
+    result = [(label, colors[0], args.operational_size, positive_points)]
     if not args.no_non_operational:
         result.append(("Non-operational", colors[1], args.non_operational_size, coordinates[~operational]))
-    return result
+    annotation = ""
+    if args.operational_fraction != "off":
+        if len(operational):
+            scale, unit = (100, "%") if args.operational_fraction == "percent" else (1000, "‰")
+            share = scale * len(positive_points) / len(operational)
+            annotation = f"Sampled η = {share:.1f}{unit} ({label.lower()})"
+        else:
+            annotation = "η undefined (no samples)"
+    return result, annotation
 
 
 def _title(args: argparse.Namespace) -> str:
@@ -250,13 +266,47 @@ def matplotlib_figure(domain: operational_domain, args: argparse.Namespace) -> F
     Returns:
         A figure ready for PNG, SVG, or PDF export.
     """
+    from matplotlib import patheffects  # ruff: ignore[import-outside-top-level] -- optional backend
     from matplotlib.figure import Figure  # ruff: ignore[import-outside-top-level] -- optional backend
 
     dimensions = domain.get_number_of_dimensions()
     figure = Figure(figsize=(args.width, args.height), dpi=args.dpi, layout="constrained")
     axis = figure.add_subplot(projection="3d" if dimensions == DIMENSIONS_3D else None)
-    for label, color, size, points in _series(domain, args):
+    series, annotation = _plot_samples(domain, args)
+    for label, color, size, points in series:
         axis.scatter(*points.T, color=color, s=size**2, label=label)
+    if annotation:
+        axis.annotate(
+            annotation,
+            (0.02, 0.98),
+            xycoords="axes fraction",
+            va="top",
+            bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85},
+        )
+    if target := getattr(args, "target", None):
+        if failure := getattr(args, "nearest_failure", None):
+            axis.plot(
+                *zip(target, failure, strict=True),
+                color=TARGET_COLOR,
+                linestyle="--",
+                marker="o",
+                markersize=4,
+                markevery=[1],
+                path_effects=[patheffects.withStroke(linewidth=3, foreground="white")],
+                label="Nearest sampled failure",
+                zorder=5,
+            )
+        axis.plot(
+            *([value] for value in target),
+            color=TARGET_COLOR,
+            marker="+",
+            markersize=12,
+            markeredgewidth=2,
+            linestyle="none",
+            path_effects=[patheffects.withStroke(linewidth=4, foreground="white")],
+            label="Target",
+            zorder=6,
+        )
     for index, name in enumerate(("x", "y", "z")[:dimensions]):
         getattr(axis, f"set_{name}label")(LABELS[domain.get_dimension(index)][0])
         low, high, step = (getattr(args, f"{name}_{key}") for key in ("min", "max", "step"))
@@ -283,9 +333,11 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
     dimensions = domain.get_number_of_dimensions()
     labels = [LABELS[domain.get_dimension(index)][1] for index in range(dimensions)]
     figure = go.Figure()
-    for label, color, size, points in _series(domain, args):
-        coordinates = dict(zip(("x", "y", "z"), points.T, strict=False))
-        trace = go.Scatter3d if dimensions == DIMENSIONS_3D else go.Scatter
+    series, annotation = _plot_samples(domain, args)
+    axis_names = ("x", "y", "z")[:dimensions]
+    trace = go.Scatter3d if dimensions == DIMENSIONS_3D else go.Scatter
+    for label, color, size, points in series:
+        coordinates = dict(zip(axis_names, points.T, strict=True))
         hover = "<br>".join(f"{labels[index]}: %{{{name}}}" for index, name in enumerate(coordinates))
         figure.add_trace(
             trace(
@@ -296,6 +348,37 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
                 hovertemplate=hover + "<extra>" + label + "</extra>",
             )
         )
+    if annotation:
+        figure.add_annotation(
+            text=annotation,
+            x=0.02,
+            y=0.98,
+            xref="paper",
+            yref="paper",
+            xanchor="left",
+            yanchor="top",
+            showarrow=False,
+            bgcolor="rgba(255,255,255,0.85)",
+        )
+    if target := getattr(args, "target", None):
+        if failure := getattr(args, "nearest_failure", None):
+            figure.add_trace(
+                trace(
+                    **dict(zip(axis_names, zip(target, failure, strict=True), strict=True)),
+                    mode="lines+markers",
+                    name="Nearest sampled failure",
+                    line={"color": TARGET_COLOR, "dash": "dash"},
+                    marker={"color": TARGET_COLOR, "size": [0, 5]},
+                )
+            )
+        figure.add_trace(
+            trace(
+                **{name: [value] for name, value in zip(axis_names, target, strict=True)},
+                mode="markers",
+                name="Target",
+                marker={"symbol": "cross", "color": TARGET_COLOR, "size": 8, "line": {"color": "white", "width": 1}},
+            )
+        )
     axes = {
         f"{name}axis": {
             "title": labels[index],
@@ -304,7 +387,7 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
                 getattr(args, f"{name}_max") + getattr(args, f"{name}_step") / 2,
             ],
         }
-        for index, name in enumerate(("x", "y", "z")[:dimensions])
+        for index, name in enumerate(axis_names)
     }
     figure.update_layout(
         title=_title(args),

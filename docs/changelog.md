@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - Query a computed operational domain with `nearest_non_operational` in C++ or Python to
+    get the closest sampled failure, its signed offset from a target, and its Euclidean distance.
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
     equivalence-checking APIs support planarization with duplicated inputs.
   - Long-running algorithms expose progress callbacks, and SiDB design and simulation
@@ -23,8 +25,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     against its source network, including duplicated inputs.
   - `fiction opdom` and shell `opdom` show an aspect-correct domain bitmap in graphics terminals
     and a text preview elsewhere. Optional CSV, static plot, and HTML exports report progress
-    per file after computation. If the input count differs from the specification, the diagnostic
-    suggests a wire distance when it finds one that detects the expected count.
+    per file after computation. Input-count errors identify the active BDL wire distance and
+    the options for adjusting wire and pair detection.
+  - Both `opdom` commands group help by workflow. Use `--operational-fraction percent` or
+    `permille` to label plots and `--target X Y [Z]` to mark a target and measure its
+    distance to the nearest sampled non-operational point.
   - `fiction repl` starts the shell explicitly. Bare `fiction`, shell flags, and piped input
     retain their behavior. Leading `--help` or `-h` shows help for the available commands.
   - Both `opdom` entry points accept `--algorithm` for all reconstruction methods and `--samples`

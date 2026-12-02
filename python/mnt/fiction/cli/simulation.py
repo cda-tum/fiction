@@ -68,7 +68,7 @@ def physical_options(args: argparse.Namespace) -> dict[str, Any]:
     return options
 
 
-def engine_argument(parser: Parser) -> None:
+def engine_argument(parser: Parser | argparse._ArgumentGroup) -> None:
     """Add the command's arguments to the parser."""
     parser.add_argument(
         "--engine",

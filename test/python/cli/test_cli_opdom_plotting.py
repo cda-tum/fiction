@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import importlib
+from io import BytesIO
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
@@ -66,6 +67,7 @@ def test_static_sample_coordinates_and_axes(domain: operational_domain) -> None:
     axis = figure.axes[0]
     assert "lambda" in axis.get_xlabel().lower()
     assert "epsilon" in axis.get_ylabel().lower()
+    assert not axis.texts
     assert len(axis.collections) == 2
     legend = axis.get_legend()
     assert legend is not None
@@ -95,6 +97,7 @@ def test_interactive_samples_and_visibility(domain: operational_domain) -> None:
             "6",
         ),
     )
+    assert not figure.layout.annotations
     assert len(figure.data) == 1
     assert list(figure.data[0].x) == [5.0]
     assert list(figure.data[0].y) == [5.6]
@@ -120,6 +123,69 @@ def test_static_visibility_and_size(domain: operational_domain) -> None:
     assert not figure.axes[0].get_title()
     assert figure.get_size_inches().tolist() == [8, 4]
     assert figure.dpi == 150
+
+
+@pytest.mark.parametrize(("unit", "value"), [("percent", "50.0%"), ("permille", "500.0‰")])
+def test_sample_fraction_annotation(domain: operational_domain, unit: str, value: str) -> None:
+    """Both plots use all sampled points even when failures, title, and legend are hidden."""
+    plotting = importlib.import_module("mnt.fiction.cli.opdom_plotting")
+    args = options("--sketch", "--no-legend", "--no-title", "--no-non-operational", "--operational-fraction", unit)
+    static = plotting.matplotlib_figure(domain, args).axes[0]
+    interactive = plotting.plotly_figure(domain, args)
+    for annotation in (static.texts[0].get_text(), interactive.layout.annotations[0].text):
+        assert "η" in annotation
+        assert value in annotation
+        assert "potentially operational" in annotation
+        assert "sample" in annotation.lower()
+
+
+def test_empty_domain_fraction(domain: operational_domain) -> None:
+    """An empty sample set has an undefined fraction."""
+    plotting = importlib.import_module("mnt.fiction.cli.opdom_plotting")
+    empty = operational_domain([domain.get_dimension(i) for i in range(domain.get_number_of_dimensions())])
+    args = options("--operational-fraction", "percent")
+    text = plotting.plotly_figure(empty, args).layout.annotations[0].text
+    assert "no samples" in text.lower()
+    assert "%" not in text
+
+
+@pytest.mark.parametrize("has_failure", [True, False])
+def test_target_and_nearest_failure(domain: operational_domain, *, has_failure: bool) -> None:
+    """The plus locates the target and the connector identifies even a hidden failure."""
+    plotting = importlib.import_module("mnt.fiction.cli.opdom_plotting")
+    dimensions = domain.get_number_of_dimensions()
+    args = options("--no-legend", "--no-non-operational")
+    args.target = (5.0, 5.6, -0.32)[:dimensions]
+    args.nearest_failure = (5.1, 5.7, -0.3)[:dimensions] if has_failure else None
+    if not has_failure:
+        for point in list(domain):
+            domain[point] = operational_status.OPERATIONAL
+
+    static = plotting.matplotlib_figure(domain, args)
+    static.savefig(BytesIO(), format="svg")
+    axis = static.axes[0]
+    (target,) = (line for line in axis.lines if line.get_marker() == "+")
+    coordinates = getattr(target, "get_data_3d", target.get_data)()
+    assert np.asarray(coordinates).T.tolist() == [list(args.target)]
+    connectors = [line for line in axis.lines if line is not target]
+    assert len(connectors) == int(has_failure)
+    if has_failure:
+        line = connectors[0]
+        coordinates = getattr(line, "get_data_3d", line.get_data)()
+        assert np.asarray(coordinates).T.tolist() == [list(args.target), list(args.nearest_failure)]
+        assert line.get_marker() == "o"
+
+    figure = plotting.plotly_figure(domain, args)
+    (target_trace,) = (trace for trace in figure.data if trace.marker.symbol == "cross")
+    axes = ("x", "y", "z")[:dimensions]
+    assert [getattr(target_trace, name)[0] for name in axes] == list(args.target)
+    lines = [trace for trace in figure.data if "lines" in trace.mode]
+    assert len(lines) == int(has_failure)
+    if has_failure:
+        assert [list(getattr(lines[0], name)) for name in axes] == [
+            [start, end] for start, end in zip(args.target, args.nearest_failure, strict=True)
+        ]
+        assert "markers" in lines[0].mode
 
 
 def test_opdom_plot_files(xor_gate: Shell, tmp_path: Path) -> None:

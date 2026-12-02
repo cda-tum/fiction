@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import base64
 import builtins
+import csv
 import importlib
 import json
+import math
 import os
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] -- installed CLI tests use argument lists
@@ -22,6 +24,7 @@ import sysconfig
 import zlib
 from pathlib import Path
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 import pytest
 from rich.console import Console
@@ -90,24 +93,49 @@ def test_opdom_entry_point_csv(
     assert ("wrote" in output) is not quiet
 
 
-def test_siqad_or_input_distance_hint(resource: Callable[[str], str], capsys: pytest.CaptureFixture[str]) -> None:
-    """A merged pair of inputs produces a verified override that runs the requested gate."""
+def test_opdom_help_groups(shell: Shell, capsys: pytest.CaptureFixture[str]) -> None:
+    """Both entry points present computation settings before preview and file output."""
     main = importlib.import_module("mnt.fiction.opdom").main
+    assert main(["--help"]) == 0
+    dedicated = capsys.readouterr().out
+    for help_text, destinations in ((dedicated, ("--csv", "--log")), (shell.ok("opdom --help"), ("  file ",))):
+        reconstruction = help_text.split("\nreconstruction:\n", 1)[1].split("\n\n", 1)[0]
+        assert "-s, --sketch" in reconstruction
+        simulation, terminal = help_text.split("\nsimulation:\n", 1)[1].split("\nterminal output:\n", 1)
+        assert "--engine" in simulation
+        assert "--mu-minus" in simulation
+        assert "(default: -0.32)" in simulation
+        preview, files = terminal.split("\nfile output:\n", 1)
+        assert "--preview" in preview
+        file_options = files.split("\n\n", 1)[0]
+        for option in ("--operational-only", "--plot", *destinations):
+            assert option in file_options
+
+
+def test_siqad_or_input_distance_hint(resource: Callable[[str], str], capsys: pytest.CaptureFixture[str]) -> None:
+    """The diagnostic reports the active threshold and detects wires only once."""
+    main = importlib.import_module("mnt.fiction.opdom").main
+    command = importlib.import_module("mnt.fiction.cli.opdom")
     args = [resource("siqad_or_gate.sqd"), "--gate", "or", *SMALL_SWEEP]
-    assert main(args) == 1
+    with patch.object(command, "detect_bdl_wires", wraps=command.detect_bdl_wires) as detect:
+        assert main(args) == 1
+        detect.assert_called_once()
     error = " ".join(capsys.readouterr().err.split())
-    assert "expected 2, detected 1 at 2 nm" in error
-    assert "Try --bdl-wire-distance 1.5" in error
+    assert "expected 2, detected 1" in error
+    assert "--bdl-wire-distance 2 nm" in error
+    assert "--bdl-pair-min" in error
+    assert "--bdl-pair-max" in error
+    assert "1.5" not in error
     assert main([*args, "--bdl-wire-distance", "1.5"]) == 0
 
 
-def test_input_count_error_without_matching_distance(xor_gate: Shell) -> None:
-    """An incompatible specification gets tuning guidance without an unverified override."""
-    error = " ".join(xor_gate.fails("opdom --gate maj " + " ".join(SMALL_SWEEP)).split())
-    assert "expected 3, detected 2 at 2 nm" in error
-    assert "Check the specification and input tags" in error
-    assert "Lower --bdl-wire-distance" in error
-    assert "Try --bdl-wire-distance" not in error
+def test_input_count_error_with_custom_distance(xor_gate: Shell) -> None:
+    """An incompatible specification reports the configured wire distance."""
+    error = " ".join(xor_gate.fails("opdom --gate maj --bdl-wire-distance 2.1 " + " ".join(SMALL_SWEEP)).split())
+    assert "expected 3, detected 2" in error
+    assert "--bdl-wire-distance 2.1 nm" in error
+    assert "--bdl-pair-min" in error
+    assert "--bdl-pair-max" in error
 
 
 def test_output_count_error(xor_gate: Shell) -> None:
@@ -254,7 +282,8 @@ def test_export_progress_follows_domain(xor_gate: Shell, tmp_path: Path, monkeyp
     pytest.importorskip("matplotlib")
     monkeypatch.setenv("TERM", "xterm-256color")
     xor_gate.session.console = Console(file=xor_gate.buffer, width=120, force_terminal=True, color_system=None)
-    csv, png = tmp_path / "domain.csv", tmp_path / "domain.png"
+    monkeypatch.chdir(tmp_path)
+    csv, png = Path("domain.csv"), Path("domain.png")
     xor_gate.ok(f'opdom "{csv}" --plot "{png}" ' + " ".join(SMALL_SWEEP))
     output = xor_gate.stdout
     assert output.index("Computing domain") < output.index("sampled points operational")
@@ -732,3 +761,62 @@ def test_log_accepts_null_device(xor_gate: Shell, resource: Callable[[str], str]
         ])
         == 0
     )
+
+
+@pytest.mark.parametrize(
+    ("target", "status", "distance", "delta"),
+    [
+        (["5.6", "5"], "operational", 0.1, [0.1, 0.0]),
+        (["5.7", "5"], "non-operational", 0.0, [0.0, 0.0]),
+        (["5.65", "5"], "unsampled", 0.05, [0.05, 0.0]),
+    ],
+)
+def test_target_distance(xor_gate: Shell, target: list[str], status: str, distance: float, delta: list[float]) -> None:
+    """The CLI measures from the requested coordinates and reports whether the target was evaluated."""
+    xor_gate.ok(" ".join(["opdom", *SMALL_SWEEP, "--target", *target]))
+    metric = xor_gate.session.log[-1]["result"]["target"]
+    assert metric["status"] == status
+    assert metric["nearest_non_operational"] == pytest.approx([5.7, 5])
+    assert metric["distance"] == pytest.approx(distance)
+    assert metric["displacement"] == pytest.approx(delta)
+    assert "Nearest sampled non-operational point" in xor_gate.stdout
+    assert "Δepsilon_r" in xor_gate.stdout
+    assert "Δlambda_tf [nm]" in xor_gate.stdout
+
+
+def test_target_no_sampled_failure(xor_gate: Shell) -> None:
+    """A uniformly operational sampled domain has no measured distance to failure."""
+    xor_gate.ok("opdom --x-min 5.6 --x-max 5.6 --y-min 5 --y-max 5 --target 5.6 5")
+    metric = xor_gate.session.log[-1]["result"]["target"]
+    assert metric["status"] == "operational"
+    assert metric["distance"] is None
+    assert metric["nearest_non_operational"] is None
+    assert "No sampled non-operational point" in xor_gate.stdout
+
+
+@pytest.mark.parametrize("target", ["--target 5", "--target 5.6 5 0", "--target 5.8 5", "-z mu_minus --target 5.6 5"])
+def test_invalid_target_precedes_sweep(xor_gate: Shell, tmp_path: Path, target: str) -> None:
+    """Targets must fit the configured sweep and provide one coordinate for every active axis."""
+    csv = tmp_path / "target.csv"
+    assert "--target" in xor_gate.fails(f'opdom "{csv}" ' + " ".join(SMALL_SWEEP) + " " + target)
+    assert not csv.exists()
+
+
+def test_target_in_three_reordered_dimensions(xor_gate: Shell, tmp_path: Path) -> None:
+    """The reported endpoint and vector agree with the exported samples in displayed axis order."""
+    path = tmp_path / "three-dimensions.csv"
+    xor_gate.ok(
+        f'opdom "{path}" -x lambda_tf --x-min 5 --x-max 5.1 --x-step 0.1 '
+        "-y mu_minus --y-min -0.32 --y-max -0.30 --y-step 0.02 "
+        "-z epsilon_r --z-min 5.6 --z-max 5.7 --z-step 0.1 --target 5 -0.32 5.6"
+    )
+    target = (5.0, -0.32, 5.6)
+    with path.open(encoding="utf-8", newline="") as stream:
+        rows = csv.reader(stream)
+        next(rows)
+        failures = [tuple(map(float, row[:-1])) for row in rows if row[-1] == "0"]
+    nearest = min(failures, key=lambda point: (math.dist(point, target), point))
+    metric = xor_gate.session.log[-1]["result"]["target"]
+    assert metric["nearest_non_operational"] == pytest.approx(nearest)
+    assert metric["distance"] == pytest.approx(math.dist(nearest, target))
+    assert metric["displacement"] == pytest.approx([v - t for v, t in zip(nearest, target, strict=True)])

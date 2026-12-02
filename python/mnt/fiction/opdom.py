@@ -45,10 +45,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         unavailable=None,
     )
     parser.add_argument("input", type=Path, help="SQD gate layout")
-    parser.add_argument("--csv", dest="file", type=Path, metavar="FILE", help="write a CSV domain")
-    parser.add_argument("--log", type=Path, metavar="FILE", help="write JSON statistics")
-    parser.add_argument("--quiet", action="store_true", help="suppress progress and notices; retain results and errors")
-    domain_arguments(parser, require_spec=True)
+    domain_arguments(parser, standalone=True)
     session = CommandOutput()
     started = time.perf_counter()
     entry: dict[str, object] = {"command": "opdom", "args": {}, "status": "error"}

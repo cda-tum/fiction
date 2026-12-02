@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from mnt.fiction.cli.opdom import domain_arguments, run_domain
@@ -22,21 +21,14 @@ from ._common import _active_sidb_layout
 if TYPE_CHECKING:
     import argparse
 
-    from mnt.fiction.cli.parsing import Parser
     from mnt.fiction.cli.registry import Result
     from mnt.fiction.cli.session import Session
-
-
-def _opdom_arguments(parser: Parser) -> None:
-    """Add the command's arguments to the parser."""
-    parser.add_argument("file", nargs="?", type=Path, help="optionally save the domain as CSV")
-    domain_arguments(parser)
 
 
 @command(
     "opdom",
     Category.SIMULATION,
-    _opdom_arguments,
+    domain_arguments,
     inputs="Active SiDB layout; gate checks also use the active truth table.",
     example='read and.sqd; tt -e "(ab)"; opdom domain.csv',
 )

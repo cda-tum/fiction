@@ -13,12 +13,13 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from rich.progress import BarColumn, Progress, TextColumn, TimeElapsedColumn
 
 from mnt.fiction.cli.errors import CommandError
-from mnt.fiction.cli.opdom_plotting import plot_arguments, write_plot
+from mnt.fiction.cli.opdom_plotting import LABELS, plot_arguments, write_plot
 from mnt.fiction.cli.opdom_preview import print_domain_preview
 from mnt.fiction.cli.output import CommandOutput, open_viewer
 from mnt.fiction.cli.parsing import finite_float, integer, positive_float, positive_int
@@ -44,14 +45,14 @@ from mnt.pyfiction.sidb.simulation.logic import (
     operational_domain_random_sampling,
     operational_domain_stats,
     operational_domain_value_range,
+    operational_status,
+    parameter_point,
     sweep_parameter,
 )
 
 from .simulation import ENGINES, engine_argument, physical_arguments, physical_options
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from mnt.fiction.cli.parsing import Parser
     from mnt.pyfiction.sidb import sidb_layout
     from mnt.pyfiction.synthesis import dynamic_truth_table
@@ -98,14 +99,19 @@ MAX_EXPRESSION_INPUTS = 16
 """Maximum input count of an expression: variables run from ``a`` to ``p``."""
 
 
-def domain_arguments(parser: Parser, *, require_spec: bool = False) -> None:
+def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
     """Add shared operational domain computation options.
 
     Args:
         parser: The command parser.
-        require_spec: Require an explicit logic specification.
+        standalone: Require a specification and offer dedicated CSV, log, and quiet options.
     """
-    logic = parser.add_argument_group("logic specification").add_mutually_exclusive_group(required=require_spec)
+    parser.usage = (
+        "%(prog)s INPUT.sqd (--gate NAME | --table BITS | --expression EXPR) [OPTIONS]"
+        if standalone
+        else "%(prog)s [OUTPUT.csv] [OPTIONS]"
+    )
+    logic = parser.add_argument_group("logic specification").add_mutually_exclusive_group(required=standalone)
     logic.add_argument("--gate", choices=list(GATES), help="expected gate function")
     logic.add_argument(
         "--table", action="append", metavar="BITS", help="binary or 0x-prefixed hex table; repeat per output"
@@ -125,13 +131,12 @@ def domain_arguments(parser: Parser, *, require_spec: bool = False) -> None:
     algorithm.add_argument("-r", "--random-sampling", type=positive_int, metavar="N", help=argparse.SUPPRESS)
     algorithm.add_argument("-f", "--flood-fill", type=positive_int, metavar="N", help=argparse.SUPPRESS)
     algorithm.add_argument("-c", "--contour-tracing", type=positive_int, metavar="N", help=argparse.SUPPRESS)
-    parser.add_argument(
+    reconstruction.add_argument(
         "-s",
         "--sketch",
         action="store_true",
         help="judge points by filtering alone, without simulation; implies kink rejection",
     )
-    parser.add_argument("-o", "--operational-only", action="store_true", help="write only the operational points")
     for axis in ("x", "y", "z"):
         sweep = parser.add_argument_group(f"{axis} axis")
         default = DEFAULT_SWEEPS[axis]
@@ -145,22 +150,16 @@ def domain_arguments(parser: Parser, *, require_spec: bool = False) -> None:
         sweep.add_argument(f"--{axis}-min", type=finite_float, default=default[1], help="lower bound of the sweep")
         sweep.add_argument(f"--{axis}-max", type=finite_float, default=default[2], help="upper bound of the sweep")
         sweep.add_argument(f"--{axis}-step", type=finite_float, default=default[3], help="step between samples")
-    parser.add_argument(
-        "--preview",
-        choices=("auto", "text", "kitty", "sixel"),
-        default="auto",
-        help="terminal preview format (default: detect inline graphics, otherwise text)",
-    )
-    physical_arguments(parser, base=True)
-    engine_argument(parser)
-
-    advanced = parser.add_argument_group("operational analysis (advanced)")
-    advanced.add_argument("--threads", type=positive_int, help="worker threads; native default when omitted")
-    advanced.add_argument(
+    simulation = parser.add_argument_group("simulation")
+    engine_argument(simulation)
+    simulation.add_argument("--threads", type=positive_int, help="worker threads; native default when omitted")
+    simulation.add_argument(
         "--timeout-ms",
         type=partial(integer, maximum=2**64 - 1),
         help="complete computation budget in milliseconds; unlimited by default",
     )
+    physical_arguments(parser, base=True)
+    advanced = parser.add_argument_group("operational analysis (advanced)")
     advanced.add_argument(
         "--condition", choices=["tolerate_kinks", "reject_kinks"], help="kink handling; Sketch requires rejection"
     )
@@ -190,7 +189,33 @@ def domain_arguments(parser: Parser, *, require_spec: bool = False) -> None:
         default=DEFAULT_BDL_WIRE_DISTANCE,
         help="maximum distance between neighboring BDL pairs in a wire (nm, default %(default)s)",
     )
-    plot_arguments(parser)
+    target = parser.add_argument_group("target measurement")
+    target.add_argument(
+        "--target",
+        type=finite_float,
+        nargs="+",
+        metavar="VALUE",
+        help="X Y [Z] in sweep axis order for measuring distance to the nearest sampled non-operational point",
+    )
+    terminal = parser.add_argument_group("terminal output")
+    terminal.add_argument(
+        "--preview",
+        choices=("auto", "text", "kitty", "sixel"),
+        default="auto",
+        help="terminal preview format (default: detect inline graphics, otherwise text)",
+    )
+    if standalone:
+        terminal.add_argument(
+            "--quiet", action="store_true", help="suppress progress and notices; retain results and errors"
+        )
+    files = parser.add_argument_group("file output")
+    if standalone:
+        files.add_argument("--csv", dest="file", type=Path, metavar="FILE", help="write the domain as CSV")
+        files.add_argument("--log", type=Path, metavar="FILE", help="write JSON statistics")
+    else:
+        files.add_argument("file", nargs="?", type=Path, help="optionally save the domain as CSV")
+    files.add_argument("-o", "--operational-only", action="store_true", help="write only operational points to CSV")
+    plot_arguments(parser, files)
 
 
 def normalize_options(args: argparse.Namespace) -> argparse.Namespace:
@@ -246,6 +271,7 @@ def run_domain(
         spec = gate_specification(layout, args, params, fallback_spec)
         domain, stats = compute_domain(layout, spec, args, params)
     print_domain_preview(output, domain, stats, args)
+    measurement = _report_target(output, domain, args) if args.target is not None else None
     _export_domain(output, domain, args)
     if args.show:
         for path in args.plot:
@@ -255,6 +281,7 @@ def run_domain(
                 output.error(f"cannot open plot '{path}': {error}")
     return {
         **stats_to_dict(stats),
+        **({"target": measurement} if measurement is not None else {}),
         "engine": args.engine,
         "grid_search": args.algorithm == "grid_search",
         "sketch": args.sketch,
@@ -279,6 +306,43 @@ def run_domain(
                 },
             },
         },
+    }
+
+
+def _report_target(output: CommandOutput, domain: operational_domain, args: argparse.Namespace) -> dict[str, object]:
+    """Report the native nearest-sample measurement and share its endpoint with plot exporters.
+
+    Returns:
+        Target status, failure coordinates, signed displacement, and distance for the statistics log.
+    """
+    target = parameter_point(args.target)
+    status = "unsampled"
+    if target in domain:
+        status = "non-operational"
+        if domain[target] == operational_status.OPERATIONAL:
+            status = "potentially operational" if args.sketch else "operational"
+    nearest = domain.nearest_non_operational(target)
+    args.nearest_failure = tuple(nearest.point.get_parameters()) if nearest is not None else None
+    target_text = ", ".join(f"{value:g}" for value in args.target)
+    output.console.print(f"Target ({target_text}) · {status}", markup=False, highlight=False)
+    if nearest is None:
+        output.console.print("No sampled non-operational point. Distance unavailable.")
+    else:
+        endpoint = ", ".join(f"{value:g}" for value in args.nearest_failure)
+        delta = ", ".join(
+            f"Δ{LABELS[domain.get_dimension(i)][1]} = {value:+.6g}" for i, value in enumerate(nearest.displacement)
+        )
+        output.console.print(
+            f"Nearest sampled non-operational point ({endpoint}) · Euclidean distance {nearest.distance:.6g}\n{delta}",
+            markup=False,
+            highlight=False,
+        )
+    return {
+        "point": list(args.target),
+        "status": status,
+        "nearest_non_operational": args.nearest_failure,
+        "displacement": nearest.displacement if nearest is not None else None,
+        "distance": nearest.distance if nearest is not None else None,
     }
 
 
@@ -444,9 +508,10 @@ def gate_specification(
         CommandError: Ports or specifications do not match, or Sketch lacks a canvas.
     """
     pair_options = {key: params[key] for key in ("minimum_distance", "maximum_distance")}
-    input_wires = partial(detect_bdl_wires, layout, wire_selection=bdl_wire_selection.INPUT, **pair_options)
     distance = params["threshold_bdl_interdistance"]
-    inputs = input_wires(threshold_bdl_interdistance=distance)
+    inputs = detect_bdl_wires(
+        layout, wire_selection=bdl_wire_selection.INPUT, threshold_bdl_interdistance=distance, **pair_options
+    )
     outputs = detect_bdl_pairs(layout, sidb_dot_tag.OUTPUT, **pair_options)
     if not inputs or not outputs:
         msg = (
@@ -470,16 +535,11 @@ def gate_specification(
         raise CommandError(msg)
     expected = widths.pop()
     if expected != len(inputs):
-        msg = f"BDL input wire count mismatch (expected {expected}, detected {len(inputs)} at {distance:g} nm)."
-        for candidate in (1.5, DEFAULT_BDL_WIRE_DISTANCE):
-            if candidate != distance and len(input_wires(threshold_bdl_interdistance=candidate)) == expected:
-                msg += f" Try --bdl-wire-distance {candidate:g}, which gives the expected count on this layout."
-                break
-        else:
-            msg += (
-                " Check the specification and input tags. Lower --bdl-wire-distance if neighboring wires were "
-                "merged, or raise it if pairs on the same wire were separated."
-            )
+        msg = (
+            f"BDL input wire count mismatch (expected {expected}, detected {len(inputs)} with "
+            f"--bdl-wire-distance {distance:g} nm). Check the specification and input tags, or adjust the "
+            "wire distance and the pair detection thresholds (--bdl-pair-min and --bdl-pair-max)."
+        )
         raise CommandError(msg)
     return spec
 
@@ -550,12 +610,14 @@ def _sweep_dimensions(args: argparse.Namespace) -> list[operational_domain_value
     Raises:
         CommandError: An axis is repeated or has invalid bounds.
     """
+    axes = ("x", "y", "z") if args.z_sweep else ("x", "y")
+    if args.target is not None and len(args.target) != len(axes):
+        msg = f"--target requires {len(axes)} coordinates in sweep axis order ({', '.join(axes)})"
+        raise CommandError(msg)
     sweeps = []
     swept: set[str] = set()
-    for axis in ("x", "y", "z"):
+    for index, axis in enumerate(axes):
         name = getattr(args, f"{axis}_sweep")
-        if name is None:
-            continue
         if name in swept:
             msg = f"'{name}' is swept on more than one axis; every axis needs its own parameter"
             raise CommandError(msg)
@@ -566,6 +628,9 @@ def _sweep_dimensions(args: argparse.Namespace) -> list[operational_domain_value
             raise CommandError(msg)
         if step <= 0 or low > high:
             msg = f"the {axis} axis needs min <= max and a positive step"
+            raise CommandError(msg)
+        if args.target is not None and not low <= args.target[index] <= high:
+            msg = f"--target {axis} coordinate must be within the {name} sweep [{low:g}, {high:g}]"
             raise CommandError(msg)
         sweeps.append(operational_domain_value_range(SWEEPS[name], low, high, step))
     return sweeps
