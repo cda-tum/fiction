@@ -17,8 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - CLI:
 
-  - Install the Python `fiction` shell with `pip install mnt.pyfiction`. It supports completion,
-    scripts, JSON statistics, and progress displays.
+  - Run the Python `fiction` shell from a checkout or {ref}`preview wheel <preview-wheels>`.
+    It supports completion, scripts, JSON statistics, and progress displays.
   - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
     against its source network, including duplicated inputs.
 
@@ -101,6 +101,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - **Breaking:** Use technology-specific QCA, molQCA, and iNML layouts. All three support
     {doc}`QLL export <technology/fcn/io/qll>`. QCA and iNML assign clock
     zones by tile, and gate-library application returns the target technology's layout type.
+
+- Documentation:
+
+  - The {doc}`project overview <about>` and {doc}`getting started guide <getting_started>` introduce the design flow and
+    installation options. See {doc}`support` to report a problem and {doc}`contributing` to make a change.
 
 - I/O:
 
@@ -743,7 +748,7 @@ Cliché or not, "stranger than fiction" expresses exactly how I feel about the t
 
 - Fixed a bug in the z-dimension when determining the aspect ratio for cell-level layouts
 - Fixed an issue in the TTS calculation caused by the automatic base detection being activated
-- Fixed links in the README due to the migration of the `mqt-core` repository to a new namespace
+- Fixed links in the README after the linked repository moved
 - Exclude `ClusterComplete` from simulation engine selection when ALGBLIB is disabled
 - Fixed inconsistencies and various bugs in SiDB simulation/analysis
 - Fixed LT, LE, GT, and LE gate handling in the gate-level-layout and the corresponding read and write functions
