@@ -11,7 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Algorithms:
 
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
-    equivalence-checking APIs support planarization with duplicated inputs.
+    equivalence-checking APIs support planarization with duplicated inputs. See the
+    {ref}`PLANE guide <plane>` for C++ and Python examples using the input mapping.
   - Long-running algorithms expose progress callbacks, and SiDB design and simulation
     support shared timeouts.
 
