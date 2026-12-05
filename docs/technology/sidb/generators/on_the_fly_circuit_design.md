@@ -48,18 +48,19 @@ The call leaves its input unchanged and releases the GIL during circuit design.
 An unsupported gate type or orientation raises `ValueError`; an unsuccessful gate search
 raises `RuntimeError`. This interface does not accept defective surfaces or logic networks.
 
-Choose the gate-search algorithm with the `design_mode` keyword, as shown below.
+The example places a two-input AND gate on a single layer of a 3 × 3 even-row hexagonal layout.
+It selects QuickCell with the `design_mode` keyword.
 The `PRUNING_ONLY` mode skips operational simulation, so it does not verify the designed gates' functionality.
 
 ```python
-from mnt.pyfiction.layouts import hexagonal_gate_layout
+from mnt.pyfiction.layouts import arrangement, hexagonal_gate_layout
 from mnt.pyfiction.sidb.generators import (
     design_sidb_gates_mode,
     on_the_fly_sidb_circuit_design,
 )
-from mnt.pyfiction.sidb.io import write_sqd_layout
+from mnt.pyfiction.sidb.io import read_sqd_layout, write_sqd_layout
 
-layout = hexagonal_gate_layout((2, 2, 0), "ROW", "AND")
+layout = hexagonal_gate_layout(arrangement.EVEN_ROW, (3, 3, 1), "ROW", "AND")
 a = layout.create_pi("a", (0, 0, 0))
 b = layout.create_pi("b", (1, 0, 0))
 gate = layout.create_and(a, b, (1, 1, 0))
@@ -69,6 +70,7 @@ circuit = on_the_fly_sidb_circuit_design(
     layout, timeout=60_000, design_mode=design_sidb_gates_mode.QUICKCELL, number_of_canvas_sidbs=3
 )
 write_sqd_layout(circuit, "and.sqd")
+assert read_sqd_layout("and.sqd").num_dots() == circuit.num_dots() > 0
 ```
 
 ```{eval-rst}
