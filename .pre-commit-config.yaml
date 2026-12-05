@@ -224,7 +224,7 @@ repos:
 
   # Check the pyproject.toml file
   - repo: https://github.com/henryiii/validate-pyproject-schema-store
-    rev: 2026.11.27
+    rev: 2026.12.02
     hooks:
       - id: validate-pyproject
         priority: 0
