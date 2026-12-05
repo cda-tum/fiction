@@ -180,7 +180,7 @@ if.env.READTHEDOCS = "True"
 cmake.args = [
     "-DCMAKE_MODULE_LINKER_FLAGS=-fuse-ld=mold",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=mold",
-    "-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=mold"
+    "-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=mold",
 ]
 
 [tool.uv]
