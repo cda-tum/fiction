@@ -568,6 +568,22 @@ class operational_analysis_strategy(enum.Enum):
     This only provides any runtime benefits if kinks are rejected.
     """
 
+class operational_condition_positive_charges(enum.Enum):
+    """Policy for possible positive charges."""
+
+    DEFAULT = 0
+    """
+    Reject possible positive charges in base 2 and simulate them in base 3.
+    """
+
+    REJECT_POSITIVE_CHARGES = 1
+    """Reject possible positive charges."""
+
+    TOLERATE_POSITIVE_CHARGES = 2
+    """
+    Skip the positive-charge precheck. A base-2 verdict covers negative and neutral charges only. Use base 3 with a compatible engine to include positive charge states.
+    """
+
 @overload
 def is_operational(
     lyt: mnt.pyfiction.sidb.sidb_layout,
@@ -584,6 +600,7 @@ def is_operational(
     maximum_distance: float = 1.5,
     input_bdl_config: input_bdl_configuration = ...,
     op_condition: operational_condition = ...,
+    op_condition_positive_charges: operational_condition_positive_charges = ...,
     strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
 ) -> tuple[operational_status, int]:
     """
@@ -603,6 +620,7 @@ def is_operational(
         maximum_distance: Maximum SiDB separation for a BDL pair in nm.
         input_bdl_config: Input encoding: perturber absence or perturber distance.
         op_condition: Condition used to decide whether the layout is operational.
+        op_condition_positive_charges: Select whether possible positive charges are rejected.
         strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
     Raises:
@@ -627,6 +645,7 @@ def is_operational(
     maximum_distance: float = 1.5,
     input_bdl_config: input_bdl_configuration = ...,
     op_condition: operational_condition = ...,
+    op_condition_positive_charges: operational_condition_positive_charges = ...,
     strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
     canvas_lyt: mnt.pyfiction.sidb.sidb_layout | None = None,
 ) -> tuple[operational_status, int]:
@@ -646,6 +665,7 @@ def is_operational(
         maximum_distance: Maximum SiDB separation for a BDL pair in nm.
         input_bdl_config: Input encoding: perturber absence or perturber distance.
         op_condition: Condition used to decide whether the layout is operational.
+        op_condition_positive_charges: Select whether possible positive charges are rejected.
         canvas_lyt: Optional canvas layout for operational analysis.
         strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
@@ -672,6 +692,7 @@ def is_operational(
     maximum_distance: float = 1.5,
     input_bdl_config: input_bdl_configuration = ...,
     op_condition: operational_condition = ...,
+    op_condition_positive_charges: operational_condition_positive_charges = ...,
     strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
     canvas_lyt: mnt.pyfiction.sidb.sidb_layout | None = None,
 ) -> tuple[operational_status, int]:
@@ -691,6 +712,7 @@ def is_operational(
         maximum_distance: Maximum SiDB separation for a BDL pair in nm.
         input_bdl_config: Input encoding: perturber absence or perturber distance.
         op_condition: Condition used to decide whether the layout is operational.
+        op_condition_positive_charges: Select whether possible positive charges are rejected.
         canvas_lyt: Optional canvas layout for operational analysis.
         strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
@@ -716,6 +738,7 @@ def operational_input_patterns(
     maximum_distance: float = 1.5,
     input_bdl_config: input_bdl_configuration = ...,
     op_condition: operational_condition = ...,
+    op_condition_positive_charges: operational_condition_positive_charges = ...,
     strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
 ) -> set[int]:
     """
@@ -734,6 +757,7 @@ def operational_input_patterns(
         maximum_distance: Maximum SiDB separation for a BDL pair in nm.
         input_bdl_config: Input encoding: perturber absence or perturber distance.
         op_condition: Condition used to decide whether the layout is operational.
+        op_condition_positive_charges: Select whether possible positive charges are rejected.
         strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
     Raises:
@@ -758,6 +782,7 @@ def operational_input_patterns(
     maximum_distance: float = 1.5,
     input_bdl_config: input_bdl_configuration = ...,
     op_condition: operational_condition = ...,
+    op_condition_positive_charges: operational_condition_positive_charges = ...,
     strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
     canvas_lyt: mnt.pyfiction.sidb.sidb_layout | None = None,
 ) -> set[int]:
@@ -776,6 +801,7 @@ def operational_input_patterns(
         maximum_distance: Maximum SiDB separation for a BDL pair in nm.
         input_bdl_config: Input encoding: perturber absence or perturber distance.
         op_condition: Condition used to decide whether the layout is operational.
+        op_condition_positive_charges: Select whether possible positive charges are rejected.
         canvas_lyt: Optional canvas layout for operational analysis.
         strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
@@ -800,6 +826,7 @@ def kink_induced_non_operational_input_patterns(
     maximum_distance: float = 1.5,
     input_bdl_config: input_bdl_configuration = ...,
     op_condition: operational_condition = ...,
+    op_condition_positive_charges: operational_condition_positive_charges = ...,
     strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
 ) -> set[int]:
     """
@@ -818,6 +845,7 @@ def kink_induced_non_operational_input_patterns(
         maximum_distance: Maximum SiDB separation for a BDL pair in nm.
         input_bdl_config: Input encoding: perturber absence or perturber distance.
         op_condition: Condition used to decide whether the layout is operational.
+        op_condition_positive_charges: Select whether possible positive charges are rejected.
         strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
     Raises:
@@ -842,6 +870,7 @@ def kink_induced_non_operational_input_patterns(
     maximum_distance: float = 1.5,
     input_bdl_config: input_bdl_configuration = ...,
     op_condition: operational_condition = ...,
+    op_condition_positive_charges: operational_condition_positive_charges = ...,
     strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
     canvas_lyt: mnt.pyfiction.sidb.sidb_layout | None = None,
 ) -> set[int]:
@@ -860,6 +889,7 @@ def kink_induced_non_operational_input_patterns(
         maximum_distance: Maximum SiDB separation for a BDL pair in nm.
         input_bdl_config: Input encoding: perturber absence or perturber distance.
         op_condition: Condition used to decide whether the layout is operational.
+        op_condition_positive_charges: Select whether possible positive charges are rejected.
         canvas_lyt: Optional canvas layout for operational analysis.
         strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
@@ -884,6 +914,7 @@ def is_kink_induced_non_operational(
     maximum_distance: float = 1.5,
     input_bdl_config: input_bdl_configuration = ...,
     op_condition: operational_condition = ...,
+    op_condition_positive_charges: operational_condition_positive_charges = ...,
     strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
 ) -> bool:
     """
@@ -902,6 +933,7 @@ def is_kink_induced_non_operational(
         maximum_distance: Maximum SiDB separation for a BDL pair in nm.
         input_bdl_config: Input encoding: perturber absence or perturber distance.
         op_condition: Condition used to decide whether the layout is operational.
+        op_condition_positive_charges: Select whether possible positive charges are rejected.
         strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
     Raises:
@@ -926,6 +958,7 @@ def is_kink_induced_non_operational(
     maximum_distance: float = 1.5,
     input_bdl_config: input_bdl_configuration = ...,
     op_condition: operational_condition = ...,
+    op_condition_positive_charges: operational_condition_positive_charges = ...,
     strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
     canvas_lyt: mnt.pyfiction.sidb.sidb_layout | None = None,
 ) -> bool:
@@ -944,12 +977,142 @@ def is_kink_induced_non_operational(
         maximum_distance: Maximum SiDB separation for a BDL pair in nm.
         input_bdl_config: Input encoding: perturber absence or perturber distance.
         op_condition: Condition used to decide whether the layout is operational.
+        op_condition_positive_charges: Select whether possible positive charges are rejected.
         canvas_lyt: Optional canvas layout for operational analysis.
         strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
     Raises:
         ValueError: If spec is empty, truth-table variable counts differ, QuickSim encounters charged defects, or
             a QuickSim simulation requests base 3, or filtering encounters a canvas site absent from the layout.
+    """
+
+class is_operational_params_termination_condition(enum.Enum):
+    """When to stop evaluating input patterns."""
+
+    ON_FIRST_NON_OPERATIONAL = 0
+
+    ALL_INPUT_COMBINATIONS_ASSESSED = 1
+
+class simulation_results_mode(enum.Enum):
+    """Whether to keep results from physical simulations."""
+
+    KEEP_SIMULATION_RESULTS = 1
+
+    DISCARD_SIMULATION_RESULTS = 0
+
+class operational_assessment_for_input:
+    """Operational assessment for one input pattern."""
+
+    def __init__(self, op_status: operational_status) -> None: ...
+    @property
+    def status(self) -> operational_status:
+        """Operational status of this input."""
+
+    @property
+    def simulation_results(self) -> mnt.pyfiction.sidb.simulation.sidb_simulation_result | None:
+        """Retained simulation result, if available."""
+
+class operational_assessment:
+    """Operational assessment of a SiDB gate."""
+
+    def __init__(self, op_status: operational_status) -> None: ...
+    @property
+    def status(self) -> operational_status:
+        """Overall operational status."""
+
+    @property
+    def simulator_invocations(self) -> int:
+        """Number of simulator invocations."""
+
+    @property
+    def assessment_per_input(self) -> list[operational_assessment_for_input] | None:
+        """Requested per-input assessments, in binary input order."""
+
+@overload
+def assess_operationality(
+    lyt: mnt.pyfiction.sidb.sidb_layout,
+    spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table],
+    *,
+    timeout: int = ...,
+    base: int = 3,
+    mu_minus: float = -0.32,
+    epsilon_r: float = 5.6,
+    lambda_tf: float = 5.0,
+    sim_engine: mnt.pyfiction.sidb.simulation.sidb_simulation_engine = ...,
+    threshold_bdl_interdistance: float = 2.0,
+    minimum_distance: float = 0.75,
+    maximum_distance: float = 1.5,
+    input_bdl_config: input_bdl_configuration = ...,
+    op_condition: operational_condition = ...,
+    op_condition_positive_charges: operational_condition_positive_charges = ...,
+    strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
+    termination_cond: is_operational_params_termination_condition = ...,
+    simulation_results_retention: simulation_results_mode = ...,
+) -> operational_assessment: ...
+@overload
+def assess_operationality(
+    lyt: mnt.pyfiction.sidb.sidb_layout,
+    spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table],
+    input_bdl_wire: Sequence[bdl_wire],
+    output_bdl_wire: Sequence[bdl_wire],
+    *,
+    canvas_lyt: mnt.pyfiction.sidb.sidb_layout | None = None,
+    timeout: int = ...,
+    base: int = 3,
+    mu_minus: float = -0.32,
+    epsilon_r: float = 5.6,
+    lambda_tf: float = 5.0,
+    sim_engine: mnt.pyfiction.sidb.simulation.sidb_simulation_engine = ...,
+    threshold_bdl_interdistance: float = 2.0,
+    minimum_distance: float = 0.75,
+    maximum_distance: float = 1.5,
+    input_bdl_config: input_bdl_configuration = ...,
+    op_condition: operational_condition = ...,
+    op_condition_positive_charges: operational_condition_positive_charges = ...,
+    strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
+    termination_cond: is_operational_params_termination_condition = ...,
+    simulation_results_retention: simulation_results_mode = ...,
+) -> operational_assessment: ...
+@overload
+def assess_operationality(
+    input_pattern_layouts: Sequence[mnt.pyfiction.sidb.sidb_layout],
+    spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table],
+    input_bdl_wire: Sequence[bdl_wire],
+    output_bdl_wire: Sequence[bdl_wire],
+    *,
+    canvas_lyt: mnt.pyfiction.sidb.sidb_layout | None = None,
+    timeout: int = ...,
+    base: int = 3,
+    mu_minus: float = -0.32,
+    epsilon_r: float = 5.6,
+    lambda_tf: float = 5.0,
+    sim_engine: mnt.pyfiction.sidb.simulation.sidb_simulation_engine = ...,
+    threshold_bdl_interdistance: float = 2.0,
+    minimum_distance: float = 0.75,
+    maximum_distance: float = 1.5,
+    input_bdl_config: input_bdl_configuration = ...,
+    op_condition: operational_condition = ...,
+    op_condition_positive_charges: operational_condition_positive_charges = ...,
+    strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
+    termination_cond: is_operational_params_termination_condition = ...,
+    simulation_results_retention: simulation_results_mode = ...,
+) -> operational_assessment:
+    """
+    Assess the operational status of a gate with the physical and BDL options of is_operational.
+
+    The default assessment stops on the first failure and returns the status and invocation count.
+    ALL_INPUT_COMBINATIONS_ASSESSED records each input's status in binary input order.
+    KEEP_SIMULATION_RESULTS retains available simulation results for the evaluated inputs.
+    A filtered input can have a status without a simulation result.
+    TOLERATE_POSITIVE_CHARGES skips the charge precheck. Use base 3 with a compatible engine to simulate positive charges.
+
+    Raises:
+        ValueError: If spec is empty, the truth tables have different variable counts, or the number of supplied
+            input-pattern layouts differs from the number of input patterns. Invalid physical parameters, invalid BDL
+            distance bounds, and a canvas site missing from the layout during kink-rejecting filtering also raise
+            ValueError. QuickSim rejects charged defects and base-3 simulation. ClusterComplete rejects finite deadlines.
+        TimeoutError: If the millisecond budget expires. A timeout of zero expires immediately.
+            No partial assessment or per-input rows are returned.
     """
 
 class parameter_point:

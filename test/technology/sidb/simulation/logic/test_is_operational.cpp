@@ -26,6 +26,7 @@
 #include "utils/blueprints/layout_blueprints.hpp"
 
 #include <fiction/synthesis/truth_tables.hpp>
+#include <fiction/technology/sidb/lattice.hpp>
 #include <fiction/technology/sidb/layout.hpp>
 #include <fiction/technology/sidb/model/charge_state.hpp>
 #include <fiction/technology/sidb/model/defect.hpp>
@@ -37,9 +38,11 @@
 #include <fiction/technology/sidb/simulation/potential_landscape.hpp>
 #include <fiction/utils/execution_timeout.hpp>
 
+#include <kitty/bit_operations.hpp>
 #include <kitty/dynamic_truth_table.hpp>
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <set>
@@ -52,6 +55,26 @@ using namespace fiction::sidb::model;
 using namespace fiction::sidb::simulation;
 using namespace fiction::sidb::simulation::logic;
 using namespace fiction::synthesis;
+
+namespace
+{
+
+/**
+ * @brief Returns the per-input assessments expected by a test.
+ * @param assessment Result of the operational check.
+ * @return The rows in input-pattern order.
+ * @throws std::runtime_error if the check omitted the requested rows.
+ */
+const auto& input_rows(const operational_assessment& assessment)
+{
+    if (!assessment.assessment_per_input)
+    {
+        throw std::runtime_error{"expected per-input assessment results"};
+    }
+    return *assessment.assessment_per_input;
+}
+
+}  // namespace
 
 TEST_CASE("Operational checks honor a shared caller deadline", "[is-operational]")
 {
@@ -78,8 +101,82 @@ TEST_CASE("Operational checks accept millisecond budgets", "[is-operational][app
     const auto                  lyt = blueprints::siqad_or_gate();
     const is_operational_params params{.timeout = 0};
     CHECK_THROWS_AS(is_operational(lyt, {create_or_tt()}, params), utils::timeout_error);
+    CHECK_THROWS_AS(assess_operationality(lyt, {create_or_tt()}, params), utils::timeout_error);
     CHECK_THROWS_AS(operational_input_patterns(lyt, {create_or_tt()}, params), utils::timeout_error);
     CHECK(params.deadline == std::chrono::steady_clock::time_point::max());
+}
+
+TEST_CASE("Detailed operational assessments report the simulated input patterns in order", "[is-operational]")
+{
+    const auto                                    lyt = blueprints::siqad_or_gate();
+    const std::vector<kitty::dynamic_truth_table> spec{create_and_tt()};
+    is_operational_params                         params{
+        .sim_params                = simulation_parameters{2, -0.32},
+        .input_bdl_iterator_params = {
+            .bdl_wire_params  = {.threshold_bdl_interdistance = 1.5},
+            .input_bdl_config = bdl_input_iterator_params::input_bdl_configuration::PERTURBER_ABSENCE_ENCODED}};
+    const auto summary = assess_operationality(lyt, spec, params);
+    CHECK(summary.status == operational_status::NON_OPERATIONAL);
+    CHECK(summary.simulator_invocations == 2);
+    CHECK_FALSE(summary.assessment_per_input.has_value());
+
+    params.simulation_results_retention = is_operational_params::simulation_results_mode::KEEP_SIMULATION_RESULTS;
+    const auto  prefix                  = assess_operationality(lyt, spec, params);
+    const auto& prefix_rows             = input_rows(prefix);
+    REQUIRE(prefix_rows.size() == 2);
+    CHECK(prefix_rows.back().status == operational_status::NON_OPERATIONAL);
+    CHECK(prefix.extract_simulation_results_per_input().size() == 2);
+
+    params.termination_cond             = is_operational_params::termination_condition::ALL_INPUT_COMBINATIONS_ASSESSED;
+    params.simulation_results_retention = is_operational_params::simulation_results_mode::DISCARD_SIMULATION_RESULTS;
+    const auto input_wires =
+        detect_bdl_wires(lyt, params.input_bdl_iterator_params.bdl_wire_params, bdl_wire_selection::INPUT);
+    const auto output_wires =
+        detect_bdl_wires(lyt, params.input_bdl_iterator_params.bdl_wire_params, bdl_wire_selection::OUTPUT);
+    const auto layouts = generate_bdl_input_pattern_layouts(lyt, params.input_bdl_iterator_params, input_wires);
+    const auto all     = assess_operationality(layouts, spec, params, input_wires, output_wires);
+    CHECK(all.status == operational_status::NON_OPERATIONAL);
+    CHECK(all.simulator_invocations == 4);
+    const auto& all_rows = input_rows(all);
+    REQUIRE(all_rows.size() == 4);
+    for (std::size_t i = 0; i < 4; ++i)
+    {
+        CAPTURE(i);
+        const auto& row = all_rows.at(i);
+        CHECK(row.status ==
+              ((i == 0 || i == 3) ? operational_status::OPERATIONAL : operational_status::NON_OPERATIONAL));
+        CHECK_FALSE(row.simulation_results.has_value());
+    }
+    CHECK_THROWS_AS(all.extract_simulation_results_per_input(), std::bad_optional_access);
+}
+
+TEST_CASE("Positive-charge policy controls which inputs reach simulation", "[is-operational]")
+{
+    const auto lyt = blueprints::siqad_and_gate();
+    using policy   = is_operational_params::operational_condition_positive_charges;
+    is_operational_params params{
+        .sim_params                    = simulation_parameters{3, -0.28},
+        .op_condition_positive_charges = policy::REJECT_POSITIVE_CHARGES,
+        .termination_cond              = is_operational_params::termination_condition::ALL_INPUT_COMBINATIONS_ASSESSED,
+        .simulation_results_retention  = is_operational_params::simulation_results_mode::KEEP_SIMULATION_RESULTS};
+    params.sim_params.epsilon_r = 1.7;
+    params.sim_params.lambda_tf = 6.9;
+    const auto blocked          = assess_operationality(lyt, {create_and_tt()}, params);
+    CHECK(blocked.status == operational_status::NON_OPERATIONAL);
+    CHECK(blocked.simulator_invocations == 0);
+    const auto& blocked_rows = input_rows(blocked);
+    REQUIRE(blocked_rows.size() == 4);
+    for (const auto& row : blocked_rows)
+    {
+        CHECK(row.status == operational_status::NON_OPERATIONAL);
+        CHECK_FALSE(row.simulation_results.has_value());
+    }
+
+    params.op_condition_positive_charges = policy::TOLERATE_POSITIVE_CHARGES;
+    params.sim_params.base               = 2;
+    const auto simulated                 = assess_operationality(lyt, {create_and_tt()}, params);
+    CHECK(simulated.simulator_invocations == 4);
+    CHECK(simulated.extract_simulation_results_per_input().size() == 4);
 }
 
 TEST_CASE("Operational checks retain their validated parameters", "[is-operational]")
@@ -230,6 +327,31 @@ TEST_CASE("SiQAD NAND gate", "[is-operational]")
     {
         CHECK(is_operational(lat, std::vector<kitty::dynamic_truth_table>{create_nand_tt()}, op_params).first ==
               operational_status::OPERATIONAL);
+    }
+    SECTION("Ranked candidates are pruned before retaining costly simulations")
+    {
+        auto late_failure = create_nand_tt();
+        kitty::set_bit(late_failure, 3);
+        const std::vector<kitty::dynamic_truth_table> spec{late_failure};
+        op_params.simulation_results_retention =
+            is_operational_params::simulation_results_mode::KEEP_SIMULATION_RESULTS;
+        const auto  evidence = assess_operationality(lat, spec, op_params);
+        const auto& rows     = input_rows(evidence);
+        REQUIRE(rows.size() == 4);
+        CHECK(evidence.simulator_invocations == 3);
+        for (std::size_t i = 0; i < 3; ++i)
+        {
+            CHECK(rows.at(i).status == operational_status::OPERATIONAL);
+            CHECK(rows.at(i).simulation_results.has_value());
+        }
+        CHECK(rows.back().status == operational_status::NON_OPERATIONAL);
+        CHECK_FALSE(rows.back().simulation_results.has_value());
+
+        auto candidate =
+            sidb::simulation::logic::detail::make_impl(lat, spec, op_params, std::nullopt, std::nullopt, std::nullopt);
+        const auto assessment = candidate.run(/* operational_candidates_only = */ true).first;
+        CHECK(assessment.status == operational_status::NON_OPERATIONAL);
+        CHECK(assessment.simulator_invocations == 0);
     }
     SECTION("only pruning")
     {
@@ -574,6 +696,41 @@ TEST_CASE("BDL wire", "[is-operational]")
           operational_status::OPERATIONAL);
 }
 
+TEST_CASE("Base-3 pruning agrees with exhaustive simulation for a positive free canvas SiDB", "[is-operational]")
+{
+    auto lyt = blueprints::bdl_wire();
+    lyt.assign_sidb({100, 100, 0}, dot_tag::LOGIC);
+    const lattice_site negative_dot{150, 150, 0};
+    lyt.assign_sidb(negative_dot, dot_tag::LOGIC);
+    const lattice_site positive_dot{200, 200, 0};
+    lyt.assign_sidb(positive_dot, dot_tag::LOGIC);
+    lyt.assign_defect({200, 203, 0}, defect{defect_type::UNKNOWN, -1, 0.3, 5.0});
+
+    is_operational_params params{.sim_params   = simulation_parameters{3, -0.32},
+                                 .sim_engine   = engine::EXGS,
+                                 .op_condition = is_operational_params::operational_condition::REJECT_KINKS,
+                                 .simulation_results_retention =
+                                     is_operational_params::simulation_results_mode::KEEP_SIMULATION_RESULTS};
+    const auto            exact = assess_operationality(lyt, {create_id_tt()}, params);
+    REQUIRE(exact.status == operational_status::OPERATIONAL);
+    const auto simulations = exact.extract_simulation_results_per_input();
+    REQUIRE(simulations.size() == 2);
+    for (const auto& simulation : simulations)
+    {
+        REQUIRE_FALSE(simulation.charge_distributions.empty());
+        for (const auto& cd : simulation.charge_distributions)
+        {
+            CHECK(cd.get_charge_state(negative_dot) == charge_state::NEGATIVE);
+            CHECK(cd.get_charge_state(positive_dot) == charge_state::POSITIVE);
+        }
+    }
+
+    params.strategy_to_analyze_operational_status = is_operational_params::operational_analysis_strategy::FILTER_ONLY;
+    const auto [filtered, calls]                  = is_operational(lyt, {create_id_tt()}, params);
+    CHECK(filtered == exact.status);
+    CHECK(calls == 0);
+}
+
 // to save runtime in the CI, this test is only run in RELEASE mode
 #ifdef NDEBUG
 TEST_CASE("flipped CX bestagon gate", "[is-operational]")
@@ -872,6 +1029,22 @@ TEST_CASE("Both is_operational entry points apply the same canvas rule", "[is-op
                     operational_status::NON_OPERATIONAL;
 
             CHECK(status_with_wires == expected_status);
+            if (strategy == is_operational_params::operational_analysis_strategy::FILTER_ONLY &&
+                condition == is_operational_params::operational_condition::REJECT_KINKS)
+            {
+                auto detailed = params;
+                detailed.simulation_results_retention =
+                    is_operational_params::simulation_results_mode::KEEP_SIMULATION_RESULTS;
+                const auto assessment = assess_operationality(lyt, spec, detailed, input_wires, output_wires);
+                CHECK(assessment.simulator_invocations == 0);
+                const auto& rows = input_rows(assessment);
+                REQUIRE(rows.size() == 2);
+                for (const auto& row : rows)
+                {
+                    CHECK(row.status == operational_status::OPERATIONAL);
+                    CHECK_FALSE(row.simulation_results.has_value());
+                }
+            }
         }
     }
 }

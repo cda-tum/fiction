@@ -169,10 +169,128 @@ struct is_operational_params
      * Expiration throws `utils::timeout_error` without returning a partial result.
      */
     uint64_t timeout{std::numeric_limits<uint64_t>::max()};
+    /** @brief Policy for checking whether positive charges can occur before simulation. */
+    enum class operational_condition_positive_charges : uint8_t
+    {
+        /** @brief Reject potential positive charges in base 2 and simulate them in base 3. */
+        DEFAULT,
+        /** @brief Reject potential positive charges in either base. */
+        REJECT_POSITIVE_CHARGES,
+        /**
+         * @brief Skip the positive-charge precheck and simulate in the selected base. A base-2 verdict covers only
+         * negative and neutral charges. Use base 3 with a compatible engine to include positive charge states.
+         */
+        TOLERATE_POSITIVE_CHARGES
+    };
+    /** @brief Selects how many input patterns to assess. */
+    enum class termination_condition : uint8_t
+    {
+        /** @brief Stop when an input pattern establishes non-operationality. */
+        ON_FIRST_NON_OPERATIONAL,
+        /** @brief Evaluate and report the status of every input pattern. */
+        ALL_INPUT_COMBINATIONS_ASSESSED
+    };
+    /** @brief Selects whether per-input assessments retain the engine's results. */
+    enum class simulation_results_mode : uint8_t
+    {
+        /** @brief Release the simulation result after checking its ground states. */
+        DISCARD_SIMULATION_RESULTS,
+        /** @brief Retain the simulation result for each simulated input pattern. */
+        KEEP_SIMULATION_RESULTS
+    };
+    /** @brief Positive-charge policy for checks and filters. */
+    operational_condition_positive_charges op_condition_positive_charges{
+        operational_condition_positive_charges::DEFAULT};
+    /** @brief Stop at the first non-operational input by default. */
+    termination_condition termination_cond{termination_condition::ON_FIRST_NON_OPERATIONAL};
+    /** @brief Discard simulation results by default. */
+    simulation_results_mode simulation_results_retention{simulation_results_mode::DISCARD_SIMULATION_RESULTS};
+};
+
+/** @brief The overall verdict and optional evidence obtained during an operational assessment. */
+struct operational_assessment
+{
+    /** @brief Verdict and optional simulation result for one input pattern. */
+    // Moving the result's unordered_map can allocate on MSVC. The implicit move propagates that failure.
+    struct operational_assessment_for_input  // NOLINT(bugprone-exception-escape)
+    {
+        /** @brief Whether this input pattern implements its specified outputs. */
+        operational_status status{operational_status::OPERATIONAL};
+        /** @brief The engine result if retention was enabled and simulation ran, including empty results. */
+        std::optional<simulation::result> simulation_results{};
+    };
+    /** @brief Operational if every input pattern passes the selected checks. */
+    operational_status status{operational_status::OPERATIONAL};
+    /** @brief Input patterns in increasing binary order, populated for exhaustive assessment or result retention. */
+    std::optional<std::vector<operational_assessment_for_input>> assessment_per_input{};
+    /** @brief Number of physical simulations performed, excluding inputs decided by filters. */
+    std::size_t simulator_invocations{};
+
+    /**
+     * @brief Copies the retained simulation results in input-pattern order.
+     * @return One result per assessed input.
+     * @throws std::bad_optional_access if per-input assessments or any simulation results are absent.
+     */
+    [[nodiscard]] std::vector<simulation::result> extract_simulation_results_per_input() const&
+    {
+        return operational_assessment{*this}.extract_simulation_results_per_input();
+    }
+
+    /**
+     * @brief Moves the retained simulation results out of a consumed assessment in input-pattern order.
+     * @return One result per assessed input.
+     * @throws std::bad_optional_access if per-input assessments or any simulation results are absent.
+     */
+    [[nodiscard]] std::vector<simulation::result> extract_simulation_results_per_input() &&
+    {
+        // Check the whole assessment before moving any results out of it.
+        if (!assessment_per_input ||
+            std::ranges::any_of(*assessment_per_input, [](const auto& row) { return !row.simulation_results; }))
+        {
+            throw std::bad_optional_access{};
+        }
+        std::vector<simulation::result> simulations{};
+        simulations.reserve(assessment_per_input->size());
+        for (auto& row : *assessment_per_input)
+        {
+            if (row.simulation_results)
+            {
+                simulations.push_back(std::move(*row.simulation_results));
+            }
+        }
+        return simulations;
+    }
 };
 
 namespace detail
 {
+
+/**
+ * @brief Whether an operational check rejects a layout when positive charges are possible.
+ * @param params Selected charge policy and simulation base.
+ * @return True when the positive-charge precheck applies.
+ */
+[[nodiscard]] inline bool rejects_positive_charges(const is_operational_params& params) noexcept
+{
+    using policy = is_operational_params::operational_condition_positive_charges;
+    return params.op_condition_positive_charges == policy::REJECT_POSITIVE_CHARGES ||
+           (params.op_condition_positive_charges == policy::DEFAULT && params.sim_params.base == 2);
+}
+
+/**
+ * @brief Whether an operational check uses canvas pruning for the selected strategy and kink policy.
+ * @param params Operational parameters.
+ * @param has_canvas Whether there are canvas SiDBs to enumerate.
+ * @return True when the check can apply its pruning filters.
+ */
+[[nodiscard]] inline bool canvas_filtering_applicable(const is_operational_params& params,
+                                                      const bool                   has_canvas) noexcept
+{
+    return has_canvas &&
+           params.strategy_to_analyze_operational_status !=
+               is_operational_params::operational_analysis_strategy::SIMULATION_ONLY &&
+           params.op_condition == is_operational_params::operational_condition::REJECT_KINKS;
+}
 
 /**
  * Starts the time budget without extending an enclosing deadline and validates the simulation engine.
@@ -377,7 +495,8 @@ class is_operational_impl
     {}
     /**
      * Rejects an invalid I/O topology, then runs the pruning filters for one input pattern: positive charges,
-     * physical infeasibility of the expected I/O charge states, and I/O instability.
+     * physical infeasibility of the expected I/O charge states, and I/O instability. An empty canvas requires only
+     * the topology check.
      *
      * @param input_pattern The input pattern.
      * @return The reason the layout is invalid, or `std::nullopt` if the filters accept it.
@@ -389,17 +508,28 @@ class is_operational_impl
         {
             return layout_invalidity_reason::IO_INSTABILITY;
         }
+        if (canvas_lyt.is_empty())
+        {
+            return std::nullopt;
+        }
 
         const auto& lyt_with_input_pattern = layout_with_input_pattern(input_pattern);
 
         const potential_landscape land{lyt_with_input_pattern, parameters.sim_params};
 
-        if (parameters.sim_params.base == 2 && analysis::can_positive_charges_occur(land))
+        const bool reject_positive = rejects_positive_charges(parameters);
+        const bool positive_possible =
+            (parameters.sim_params.base == 3 || reject_positive) && analysis::can_positive_charges_occur(land);
+        if (reject_positive && positive_possible)
         {
             return layout_invalidity_reason::POTENTIAL_POSITIVE_CHARGES;
         }
 
         simulation::detail::simulation_state state{land, model::charge_state::NEGATIVE};
+        if (state.base() == 3 && !positive_possible)
+        {
+            state.assign_base_number(2);
+        }
 
         /** @brief Expected output bits for the current input pattern. */
         const auto output_index = synthesis::evaluate_output(truth_table, input_pattern);
@@ -420,88 +550,100 @@ class is_operational_impl
         return layout_invalidity_reason::PHYSICAL_INFEASIBILITY;
     }
     /**
-     * Runs the operational check.
+     * Assesses the inputs and optionally retains their simulator results. Summary checks can discard a layout
+     * during pruning before starting any simulation.
      *
-     * @return The status and, if non-operational, the reason.
+     * @param operational_candidates_only Gate design needs evidence only for accepted gates. Prune all inputs
+     * before simulation and stop on the first failure when this is true.
+     * @return The assessment and the reason for the first non-operational input.
      */
-    [[nodiscard]] std::pair<operational_status, non_operationality_reason> run()
+    [[nodiscard]] std::pair<operational_assessment, non_operationality_reason>
+    run(const bool operational_candidates_only = false)
     {
         utils::check_deadline(parameters.deadline);
         check_simulation_engine_support();
-        if (!has_valid_bdl_configuration())
-        {
-            return {operational_status::NON_OPERATIONAL, non_operationality_reason::LOGIC_MISMATCH};
-        }
+        operational_assessment assessment{};
+        const bool assess_all       = !operational_candidates_only &&
+                                      parameters.termination_cond ==
+                                          is_operational_params::termination_condition::ALL_INPUT_COMBINATIONS_ASSESSED;
+        const bool keep_simulations = parameters.simulation_results_retention ==
+                                      is_operational_params::simulation_results_mode::KEEP_SIMULATION_RESULTS;
+        const bool valid_topology   = has_valid_bdl_configuration();
+        const bool filter_only =
+            canvas_filtering_applicable && parameters.strategy_to_analyze_operational_status ==
+                                               is_operational_params::operational_analysis_strategy::FILTER_ONLY;
+        const auto num_inputs = truth_table.front().num_bits();
 
-        if (canvas_filtering_applicable)
+        const bool report_inputs = assess_all || keep_simulations;
+        const bool prune_first   = !report_inputs || operational_candidates_only;
+        if (prune_first)
         {
-            for (auto i = 0u; i < truth_table.front().num_bits(); ++i)
+            if (!valid_topology)
             {
-                if (is_layout_invalid(i))
+                return {operational_assessment{.status = operational_status::NON_OPERATIONAL},
+                        non_operationality_reason::LOGIC_MISMATCH};
+            }
+            if (canvas_filtering_applicable)
+            {
+                for (uint64_t i = 0; i < num_inputs; ++i)
                 {
-                    return {operational_status::NON_OPERATIONAL, non_operationality_reason::LOGIC_MISMATCH};
+                    if (is_layout_invalid(i))
+                    {
+                        return {operational_assessment{.status = operational_status::NON_OPERATIONAL},
+                                non_operationality_reason::LOGIC_MISMATCH};
+                    }
+                }
+                if (filter_only)
+                {
+                    return {std::move(assessment), non_operationality_reason::NONE};
                 }
             }
         }
 
-        // if the layout is not discarded during the three filtering steps, it is considered operational.
-        // This is only an approximation.
-        if (parameters.strategy_to_analyze_operational_status ==
-                is_operational_params::operational_analysis_strategy::FILTER_ONLY &&
-            canvas_filtering_applicable)
+        if (report_inputs)
         {
-            return {operational_status::OPERATIONAL, non_operationality_reason::NONE};
-        }
-
-        if (parameters.strategy_to_analyze_operational_status ==
-                is_operational_params::operational_analysis_strategy::SIMULATION_ONLY ||
-            parameters.strategy_to_analyze_operational_status ==
-                is_operational_params::operational_analysis_strategy::FILTER_THEN_SIMULATION ||
-            !canvas_filtering_applicable)
-        {
-            for (auto i = 0u; i < truth_table.front().num_bits(); ++i)
+            assessment.assessment_per_input.emplace();
+            if (assess_all)
             {
-                utils::check_deadline(parameters.deadline);
-                const auto& lyt_with_input_pattern = layout_with_input_pattern(i);
-
-                // if positively charged SiDBs can occur, the SiDB layout is considered non-operational
-                if (parameters.sim_params.base == 2 &&
-                    analysis::can_positive_charges_occur(lyt_with_input_pattern, parameters.sim_params))
-                {
-                    return {operational_status::NON_OPERATIONAL, non_operationality_reason::POTENTIAL_POSITIVE_CHARGES};
-                }
-
-                ++simulator_invocations;
-
-                const auto simulation_results = physical_simulation_of_layout(lyt_with_input_pattern);
-
-                // if no physically valid charge distributions were found, the layout is non-operational
-                if (simulation_results.charge_distributions.empty())
-                {
-                    return {operational_status::NON_OPERATIONAL, non_operationality_reason::LOGIC_MISMATCH};
-                }
-
-                for (const auto& gs : simulation_results.groundstates())
-                {
-                    utils::check_deadline(parameters.deadline);
-                    const auto [op_status, non_op_reason] = verify_logic_match_of_cd(gs, i);
-
-                    if (op_status == operational_status::NON_OPERATIONAL &&
-                        non_op_reason == non_operationality_reason::LOGIC_MISMATCH)
-                    {
-                        return {operational_status::NON_OPERATIONAL, non_operationality_reason::LOGIC_MISMATCH};
-                    }
-                    if (op_status == operational_status::NON_OPERATIONAL &&
-                        non_op_reason == non_operationality_reason::KINKS &&
-                        parameters.op_condition == is_operational_params::operational_condition::REJECT_KINKS)
-                    {
-                        return {operational_status::NON_OPERATIONAL, non_operationality_reason::KINKS};
-                    }
-                }
+                assessment.assessment_per_input->reserve(num_inputs);
             }
         }
 
-        return {operational_status::OPERATIONAL, non_operationality_reason::NONE};
+        auto first_failure = non_operationality_reason::NONE;
+        for (uint64_t i = 0; i < num_inputs; ++i)
+        {
+            utils::check_deadline(parameters.deadline);
+            operational_assessment::operational_assessment_for_input row{};
+            auto                                                     reason = non_operationality_reason::NONE;
+            if (!valid_topology || (!prune_first && canvas_filtering_applicable && is_layout_invalid(i)))
+            {
+                reason = non_operationality_reason::LOGIC_MISMATCH;
+            }
+            else if (!filter_only)
+            {
+                reason = simulate_input(i, assessment.simulator_invocations,
+                                        keep_simulations ? &row.simulation_results : nullptr);
+            }
+
+            if (reason != non_operationality_reason::NONE)
+            {
+                row.status        = operational_status::NON_OPERATIONAL;
+                assessment.status = operational_status::NON_OPERATIONAL;
+                if (first_failure == non_operationality_reason::NONE)
+                {
+                    first_failure = reason;
+                }
+            }
+            if (assessment.assessment_per_input)
+            {
+                assessment.assessment_per_input->push_back(std::move(row));
+            }
+            if (!assess_all && reason != non_operationality_reason::NONE)
+            {
+                break;
+            }
+        }
+        return {std::move(assessment), first_failure};
     }
     /**
      * Checks whether a charge distribution encodes the expected output for an input pattern, and, if kinks are
@@ -585,11 +727,9 @@ class is_operational_impl
         for (auto i = 0u; i < truth_table.front().num_bits(); ++i)
         {
             utils::check_deadline(parameters.deadline);
-            ++simulator_invocations;
-
             const auto& lyt_with_input_pattern = layout_with_input_pattern(i);
 
-            if (parameters.sim_params.base == 2 &&
+            if (rejects_positive_charges(parameters) &&
                 analysis::can_positive_charges_occur(lyt_with_input_pattern, parameters.sim_params))
             {
                 non_operational.emplace_back(i, non_operationality_reason::POTENTIAL_POSITIVE_CHARGES);
@@ -619,17 +759,9 @@ class is_operational_impl
         return non_operational;
     }
     /**
-     * Number of simulator invocations so far.
-     *
-     * @return The count.
-     */
-    [[nodiscard]] std::size_t get_number_of_simulator_invocations() const noexcept
-    {
-        return simulator_invocations;
-    }
-    /**
      * Enumerates the charge states of the canvas SiDBs, with the remaining SiDBs' charges fixed as set in `state`,
-     * and returns the lowest energy of a physically valid configuration.
+     * and returns the lowest energy of a physically valid configuration. For a canvas of C dots the dependent dot
+     * follows the others. This takes 2^(C-1) configurations in base 2 and 3^(C-1) when base 3 admits positive charges.
      *
      * @param state Simulation state over the layout with the current input pattern; the canvas charges are varied.
      * @return The minimum energy, or `std::nullopt` if no configuration is physically valid.
@@ -659,21 +791,16 @@ class is_operational_impl
 
         auto min_energy = std::numeric_limits<double>::infinity();
 
-        const auto num_free  = canvas.size() - 1;
-        const auto max_index = (uint64_t{1} << num_free) - 1;
-
-        for (uint64_t canvas_index = 0;; ++canvas_index)
+        const auto     free_dots   = canvas | std::views::drop(1);
+        constexpr auto keep_index  = simulation::detail::charge_index_mode::KEEP_CHARGE_INDEX;
+        const auto     last_charge = state.base() == 3 ? model::charge_state::POSITIVE : model::charge_state::NEUTRAL;
+        for (const auto i : free_dots)
+        {
+            state.assign_charge_state_by_index(i, model::charge_state::NEGATIVE, keep_index);
+        }
+        while (true)
         {
             utils::check_deadline(parameters.deadline);
-            for (std::size_t j = 0; j < num_free; ++j)
-            {
-                state.assign_charge_state_by_index(canvas[j + 1],
-                                                   ((canvas_index >> j) & uint64_t{1}) == 0 ?
-                                                       model::charge_state::NEGATIVE :
-                                                       model::charge_state::NEUTRAL,
-                                                   simulation::detail::charge_index_mode::KEEP_CHARGE_INDEX);
-            }
-
             state.update_after_charge_change(simulation::detail::dependent_dot_mode::VARIABLE,
                                              simulation::detail::energy_calculation::KEEP_OLD_ENERGY_VALUE);
 
@@ -687,10 +814,21 @@ class is_operational_impl
                 }
             }
 
-            if (canvas_index == max_index)
+            // Advance the canvas charges as base-2 or base-3 digits without packing them into an integer.
+            const auto next = std::ranges::find_if(free_dots, [&](const auto i)
+                                                   { return state.get_charge_state_by_index(i) != last_charge; });
+            if (next == free_dots.end())
             {
                 break;
             }
+            for (const auto i : std::ranges::subrange{free_dots.begin(), next})
+            {
+                state.assign_charge_state_by_index(i, model::charge_state::NEGATIVE, keep_index);
+            }
+            const auto charge = state.get_charge_state_by_index(*next) == model::charge_state::NEGATIVE ?
+                                    model::charge_state::NEUTRAL :
+                                    model::charge_state::POSITIVE;
+            state.assign_charge_state_by_index(*next, charge, keep_index);
         }
 
         if (std::isinf(min_energy))
@@ -795,7 +933,6 @@ class is_operational_impl
                                              const double   minimal_energy_of_physically_valid_layout)
     {
         const uint64_t max_output_pattern_index{uint64_t{1} << output_bdl_wires.size()};
-
         for (uint64_t kink_states_input = 0; kink_states_input < max_input_pattern_index; ++kink_states_input)
         {
             for (uint64_t output_wire_index = 0; output_wire_index < max_output_pattern_index; ++output_wire_index)
@@ -850,25 +987,51 @@ class is_operational_impl
      */
     std::vector<bdl_wire> output_bdl_wires;
     /**
-     * Number of simulator invocations.
-     */
-    std::size_t simulator_invocations{0};
-    /**
      * The canvas.
      */
     layout canvas_lyt{};
     /**
      * Whether the pruning filters apply: a canvas is given, the strategy asks for filtering, and kinks are rejected.
      */
-    const bool canvas_filtering_applicable{!canvas_lyt.is_empty() &&
-                                           parameters.strategy_to_analyze_operational_status !=
-                                               is_operational_params::operational_analysis_strategy::SIMULATION_ONLY &&
-                                           parameters.op_condition ==
-                                               is_operational_params::operational_condition::REJECT_KINKS};
+    const bool canvas_filtering_applicable{detail::canvas_filtering_applicable(parameters, !canvas_lyt.is_empty())};
     /**
      * Caller-supplied layouts, one per input pattern, or `nullptr`.
      */
     const std::vector<layout>* input_pattern_layouts{nullptr};
+    /**
+     * @brief Simulates one input pattern and checks all its ground states against the specification.
+     * @param input_pattern Binary input pattern.
+     * @param invocations Counter incremented when the engine runs.
+     * @param retained Destination for the complete engine result, or a null pointer to discard it.
+     * @return The first failing ground state's reason, a precheck failure, or NONE if the pattern passes.
+     */
+    [[nodiscard]] non_operationality_reason simulate_input(const uint64_t input_pattern, std::size_t& invocations,
+                                                           std::optional<result>* retained)
+    {
+        const auto& lyt = layout_with_input_pattern(input_pattern);
+        if (rejects_positive_charges(parameters) && analysis::can_positive_charges_occur(lyt, parameters.sim_params))
+        {
+            return non_operationality_reason::POTENTIAL_POSITIVE_CHARGES;
+        }
+        ++invocations;
+        auto simulation_results = physical_simulation_of_layout(lyt);
+        auto reason = simulation_results.charge_distributions.empty() ? non_operationality_reason::LOGIC_MISMATCH :
+                                                                        non_operationality_reason::NONE;
+        for (const auto& gs : simulation_results.groundstates())
+        {
+            utils::check_deadline(parameters.deadline);
+            reason = verify_logic_match_of_cd(gs, input_pattern).second;
+            if (reason != non_operationality_reason::NONE)
+            {
+                break;
+            }
+        }
+        if (retained != nullptr)
+        {
+            retained->emplace(std::move(simulation_results));
+        }
+        return reason;
+    }
     /**
      * @brief Rejects layouts the selected simulation engine cannot simulate.
      *
@@ -1223,6 +1386,92 @@ make_impl(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec
  * input BDL pairs, the ground states are simulated with the configured engine, and the charge states of the output
  * BDL pairs are compared with the expected truth-table entries. If the layout carries logic dots, they form the
  * canvas of the pruning filters that run before any simulation whenever the parameters ask for filtering and reject
+ * kinks. When per-input evidence is requested, assess each pattern in binary order and retain the prefix through
+ * the first failure, or every pattern in exhaustive mode. Filtered inputs have no simulation result. QuickSim
+ * rejects charged defects before topology and filtering checks and requires base 2 for simulation.
+ *
+ * @param lyt The layout to check.
+ * @param spec The Boolean function(s) it has to implement.
+ * @param params Parameters.
+ * @return The status, simulator invocation count, and any requested per-input assessments.
+ * @throws std::invalid_argument if `spec` is empty, truth-table variable counts differ, QuickSim encounters charged
+ * defects, or a QuickSim simulation requests base 3.
+ */
+[[nodiscard]] inline operational_assessment assess_operationality(const layout&                                  lyt,
+                                                                  const std::vector<kitty::dynamic_truth_table>& spec,
+                                                                  const is_operational_params& params = {})
+{
+    detail::check_arguments(lyt, spec);
+
+    auto p = detail::make_impl(lyt, spec, params, std::nullopt, std::nullopt, std::nullopt);
+
+    return p.run().first;
+}
+/**
+ * Like the overload above, with the BDL wires and, optionally, the canvas given by the caller.
+ *
+ * @param lyt The layout to check.
+ * @param spec The Boolean function(s) it has to implement.
+ * @param params Parameters.
+ * @param input_bdl_wire The input BDL wires of `lyt`.
+ * @param output_bdl_wire The output BDL wires of `lyt`.
+ * @param canvas_lyt The canvas; defaults to the logic dots of `lyt`.
+ * @return The status, simulator invocation count, and any requested per-input assessments.
+ * @throws std::invalid_argument if filtering with rejected kinks encounters a canvas site absent from the layout,
+ * `spec` is empty, truth-table variable counts differ, QuickSim encounters charged
+ * defects, or a QuickSim simulation requests base 3.
+ */
+[[nodiscard]] inline operational_assessment
+assess_operationality(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
+                      const is_operational_params& params, const std::vector<bdl_wire>& input_bdl_wire,
+                      const std::vector<bdl_wire>& output_bdl_wire,
+                      const std::optional<layout>& canvas_lyt = std::nullopt)
+{
+    detail::check_arguments(lyt, spec);
+
+    auto p = detail::make_impl(lyt, spec, params, input_bdl_wire, output_bdl_wire, canvas_lyt);
+
+    return p.run().first;
+}
+/**
+ * Like the overloads above, but with one layout per input pattern given by the caller instead of applying the
+ * patterns to the input BDL pairs.
+ *
+ * @param input_pattern_layouts One layout per input pattern, pattern `0` first.
+ * @param spec The Boolean function(s) to implement.
+ * @param params Parameters.
+ * @param input_bdl_wire The input BDL wires.
+ * @param output_bdl_wire The output BDL wires.
+ * @param canvas_lyt The canvas; defaults to the logic dots of the first layout.
+ * @return The status, simulator invocation count, and any requested per-input assessments.
+ * @throws std::invalid_argument if filtering with rejected kinks encounters a canvas site absent from the layout,
+ * `spec` is empty, truth-table variable counts differ, the layout count does not
+ * match the number of patterns, QuickSim encounters charged defects, or a QuickSim simulation requests base 3.
+ */
+[[nodiscard]] inline operational_assessment
+assess_operationality(const std::vector<layout>&                     input_pattern_layouts,
+                      const std::vector<kitty::dynamic_truth_table>& spec, const is_operational_params& params,
+                      const std::vector<bdl_wire>& input_bdl_wire, const std::vector<bdl_wire>& output_bdl_wire,
+                      const std::optional<layout>& canvas_lyt = std::nullopt)
+{
+    detail::check_specification(spec);
+    if (input_pattern_layouts.size() != spec.front().num_bits())
+    {
+        throw std::invalid_argument(
+            fmt::format("expected {} input pattern layouts for a {}-input specification, but got {}",
+                        spec.front().num_bits(), spec.front().num_vars(), input_pattern_layouts.size()));
+    }
+    const auto canvas = canvas_lyt.has_value() ? *canvas_lyt : detail::canvas_of(input_pattern_layouts.front());
+
+    detail::is_operational_impl p{input_pattern_layouts, spec, params, input_bdl_wire, output_bdl_wire, canvas};
+
+    return p.run().first;
+}
+/**
+ * Determines whether an SiDB layout implements the given Boolean function(s). Every input pattern is applied to the
+ * input BDL pairs, the ground states are simulated with the configured engine, and the charge states of the output
+ * BDL pairs are compared with the expected truth-table entries. If the layout carries logic dots, they form the
+ * canvas of the pruning filters that run before any simulation whenever the parameters ask for filtering and reject
  * kinks. Charged defects with QuickSim are rejected before topology and filtering checks; a QuickSim simulation
  * requires base 2.
  *
@@ -1237,13 +1486,8 @@ make_impl(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec
 is_operational(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
                const is_operational_params& params = {})
 {
-    detail::check_arguments(lyt, spec);
-
-    auto p = detail::make_impl(lyt, spec, params, std::nullopt, std::nullopt, std::nullopt);
-
-    const auto [status, _] = p.run();
-
-    return {status, p.get_number_of_simulator_invocations()};
+    const auto assessment = assess_operationality(lyt, spec, params);
+    return {assessment.status, assessment.simulator_invocations};
 }
 /**
  * Like the overload above, with the BDL wires and, optionally, the canvas given by the caller.
@@ -1264,13 +1508,8 @@ is_operational(const layout& lyt, const std::vector<kitty::dynamic_truth_table>&
                const is_operational_params& params, const std::vector<bdl_wire>& input_bdl_wire,
                const std::vector<bdl_wire>& output_bdl_wire, const std::optional<layout>& canvas_lyt = std::nullopt)
 {
-    detail::check_arguments(lyt, spec);
-
-    auto p = detail::make_impl(lyt, spec, params, input_bdl_wire, output_bdl_wire, canvas_lyt);
-
-    const auto [status, _] = p.run();
-
-    return {status, p.get_number_of_simulator_invocations()};
+    const auto assessment = assess_operationality(lyt, spec, params, input_bdl_wire, output_bdl_wire, canvas_lyt);
+    return {assessment.status, assessment.simulator_invocations};
 }
 /**
  * Like the overloads above, but with one layout per input pattern given by the caller instead of applying the
@@ -1292,20 +1531,9 @@ is_operational(const std::vector<layout>& input_pattern_layouts, const std::vect
                const is_operational_params& params, const std::vector<bdl_wire>& input_bdl_wire,
                const std::vector<bdl_wire>& output_bdl_wire, const std::optional<layout>& canvas_lyt = std::nullopt)
 {
-    detail::check_specification(spec);
-    if (input_pattern_layouts.size() != spec.front().num_bits())
-    {
-        throw std::invalid_argument(
-            fmt::format("expected {} input pattern layouts for a {}-input specification, but got {}",
-                        spec.front().num_bits(), spec.front().num_vars(), input_pattern_layouts.size()));
-    }
-    const auto canvas = canvas_lyt.has_value() ? *canvas_lyt : detail::canvas_of(input_pattern_layouts.front());
-
-    detail::is_operational_impl p{input_pattern_layouts, spec, params, input_bdl_wire, output_bdl_wire, canvas};
-
-    const auto [status, _] = p.run();
-
-    return {status, p.get_number_of_simulator_invocations()};
+    const auto assessment =
+        assess_operationality(input_pattern_layouts, spec, params, input_bdl_wire, output_bdl_wire, canvas_lyt);
+    return {assessment.status, assessment.simulator_invocations};
 }
 /**
  * Determines the input patterns for which the layout is operational.
@@ -1438,9 +1666,9 @@ kink_induced_non_operational_input_patterns(const layout& lyt, const std::vector
 
     detail::is_operational_impl p{lyt, spec, params_with_rejecting_kinks};
 
-    const auto [op_status, non_op_reason] = p.run();
+    const auto [assessment, non_op_reason] = p.run();
 
-    return op_status == operational_status::NON_OPERATIONAL &&
+    return assessment.status == operational_status::NON_OPERATIONAL &&
            non_op_reason == detail::non_operationality_reason::KINKS;
 }
 /**
@@ -1471,9 +1699,9 @@ kink_induced_non_operational_input_patterns(const layout& lyt, const std::vector
 
     const auto run = [&](auto& p)
     {
-        const auto [op_status, non_op_reason] = p.run();
+        const auto [assessment, non_op_reason] = p.run();
 
-        return op_status == operational_status::NON_OPERATIONAL &&
+        return assessment.status == operational_status::NON_OPERATIONAL &&
                non_op_reason == detail::non_operationality_reason::KINKS;
     };
 

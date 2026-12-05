@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -17,12 +17,17 @@ from mnt.pyfiction.sidb.generators import (
     design_sidb_gates,
     design_sidb_gates_mode,
     design_sidb_gates_stats,
+    gate_ordering_criterion,
+    gate_ordering_metric,
     termination_condition,
 )
 from mnt.pyfiction.sidb.model import sidb_defect, sidb_defect_type
-from mnt.pyfiction.sidb.simulation import sidb_simulation_engine
+from mnt.pyfiction.sidb.simulation import sidb_simulation_engine, sidb_simulation_result
 from mnt.pyfiction.sidb.simulation.logic import operational_condition
 from mnt.pyfiction.synthesis import create_and_tt, create_nor_tt, create_xnor_tt
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 @pytest.fixture
@@ -241,6 +246,109 @@ def test_gate_design_rejects_empty_specification() -> None:
     """An empty specification fails before the search starts."""
     with pytest.raises(ValueError, match="empty"):
         design_sidb_gates(sidb_layout(), [])
+
+
+def test_ranked_and_limited_gate_design(xnor_skeleton: sidb_layout) -> None:
+    """Rank the four XNOR candidates and stop a separate search after exactly two solutions."""
+    assert design_sidb_gates_mode["EXHAUSTIVE"] is design_sidb_gates_mode.AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER
+    spec = [create_xnor_tt()]
+    options: dict[str, Any] = {
+        "base": 2,
+        "mu_minus": -0.32,
+        "design_mode": design_sidb_gates_mode.EXHAUSTIVE,
+        "canvas": (lattice_site(10, 4), lattice_site(13, 4)),
+        "available_threads": 2,
+    }
+    stats = design_sidb_gates_stats()
+    criterion = gate_ordering_criterion(gate_ordering_metric.MINIMUM_GROUND_STATE_ISOLATION)
+    ranked = design_sidb_gates(
+        xnor_skeleton,
+        spec,
+        stats=stats,
+        termination_cond=termination_condition.ALL_COMBINATIONS_ENUMERATED,
+        post_design_process=[criterion],
+        **options,
+    )
+    assert len(set(ranked)) == stats.number_of_layouts == 4
+    assert stats.pruning_total <= stats.time_total
+    assert stats.sim_engine == sidb_simulation_engine.QUICKEXACT
+
+    limited = design_sidb_gates(
+        xnor_skeleton,
+        spec,
+        termination_cond=termination_condition.OBTAINED_N_SOLUTIONS,
+        maximum_number_of_solutions=2,
+        **options,
+    )
+    assert len(limited) == len(set(limited)) == 2
+    assert set(limited) <= set(ranked)
+
+    marker = lattice_site(100, 100)
+    retained: list[tuple[sidb_layout, sidb_simulation_result]] = []
+
+    def canvas_position(gate: sidb_layout, results: Sequence[sidb_simulation_result]) -> float:
+        """Score the added canvas site.
+
+        Returns:
+            The site's x-coordinate.
+        """
+        assert len(results) == 4
+        (site,) = set(gate.sidbs()) - set(xnor_skeleton.sidbs())
+        gate.assign_sidb(marker)
+        results[0].charge_distributions = []
+        results[0].algorithm_name = "retained"
+        retained.append((gate, results[0]))
+        return float(site.x)
+
+    custom = gate_ordering_criterion(gate_ordering_metric.CUSTOM, custom_score=canvas_position)
+    ordered = design_sidb_gates(
+        xnor_skeleton,
+        spec,
+        termination_cond=termination_condition.ALL_COMBINATIONS_ENUMERATED,
+        post_design_process=[custom, criterion],
+        **options,
+    )
+    assert [set(gate.sidbs()) - set(xnor_skeleton.sidbs()) for gate in ordered] == [
+        {lattice_site(x, 4)} for x in (13, 12, 11, 10)
+    ]
+    assert len(retained) == len(ordered)
+    assert all(marker in gate.sidbs() and result.algorithm_name == "retained" for gate, result in retained)
+
+
+@pytest.mark.parametrize("raise_error", [False, True])
+def test_custom_gate_score_propagates_errors(xnor_skeleton: sidb_layout, *, raise_error: bool) -> None:
+    """Worker failures propagate to the caller without publishing partial design statistics."""
+
+    def score(_gate: sidb_layout, _results: Sequence[sidb_simulation_result]) -> float:
+        """Return an invalid score or raise an exception in the worker.
+
+        Returns:
+            A NaN score.
+
+        Raises:
+            RuntimeError: When testing propagation of Python exceptions.
+        """
+        if raise_error:
+            msg = "score callback failed"
+            raise RuntimeError(msg)
+        return float("nan")
+
+    stats = design_sidb_gates_stats()
+    with pytest.raises(
+        RuntimeError if raise_error else ValueError, match="score callback failed" if raise_error else "NaN"
+    ):
+        design_sidb_gates(
+            xnor_skeleton,
+            [create_xnor_tt()],
+            base=2,
+            mu_minus=-0.32,
+            canvas=(lattice_site(10, 4), lattice_site(13, 4)),
+            available_threads=2,
+            termination_cond=termination_condition.ALL_COMBINATIONS_ENUMERATED,
+            post_design_process=[gate_ordering_criterion(gate_ordering_metric.CUSTOM, custom_score=score)],
+            stats=stats,
+        )
+    assert stats.number_of_layouts == 0
 
 
 @pytest.mark.parametrize("first_solution", [False, True])
