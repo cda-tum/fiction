@@ -24,8 +24,10 @@ from mnt.pyfiction.qca import qca_cell_mode, qca_cell_type, qca_layout
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from ..conftest import GateFactory
 
-def test_empty_gate_layout_representation(gate_factory: Callable) -> None:
+
+def test_empty_gate_layout_representation(gate_factory: GateFactory) -> None:
     assert repr(gate_factory((3, 3))) == "[i] empty layout\n"
 
 
@@ -36,7 +38,9 @@ def test_empty_gate_layout_representation(gate_factory: Callable) -> None:
         (lambda: shifted_cartesian_gate_layout(arrangement.EVEN_ROW, (1, 1)), "shifted cartesian"),
     ],
 )
-def test_noncartesian_gate_representation_reports_unsupported(make_layout: Callable, message: str) -> None:
+def test_noncartesian_gate_representation_reports_unsupported(
+    make_layout: Callable[[], hexagonal_gate_layout | shifted_cartesian_gate_layout], message: str
+) -> None:
     layout = make_layout()
     layout.create_pi("a", (0, 0))
     assert repr(layout) == f"[e] {message} layout printing is not supported\n"

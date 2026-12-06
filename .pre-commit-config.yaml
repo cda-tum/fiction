@@ -91,7 +91,7 @@ repos:
 
   # Format and lint documentation with MyST support.
   - repo: https://github.com/rvben/rumdl-pre-commit
-    rev: v0.3.7
+    rev: v0.3.10
     hooks:
       - id: rumdl
         files: ^docs/.*\.md$
@@ -141,14 +141,14 @@ repos:
 
   # Format pyproject.toml
   - repo: https://github.com/tox-dev/pyproject-fmt
-    rev: v2.31.2
+    rev: v2.31.4
     hooks:
       - id: pyproject-fmt
         priority: 6
 
   # Ensure uv lock file is up-to-date
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.10
+    rev: 0.13.12
     hooks:
       - id: uv-lock
         priority: 0
@@ -191,11 +191,12 @@ repos:
   # Check Python types with ty. `--no-install-project` installs the runtime dependencies the
   # shell imports without compiling the extension, and the `docs` group resolves the imports of
   # `docs/conf.py` and its Sphinx extension
+  # If ty applies a fix, rerun the hooks so Ruff formats and checks the updated code.
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v0.0.112
+    rev: v1.1.0
     hooks:
       - id: ty
-        args: [--no-install-project, --group, docs]
+        args: [--fix, --no-install-project, --group, docs]
         priority: 9
 
   # Format configuration files with prettier
@@ -209,7 +210,7 @@ repos:
 
   # Check JSON schemata
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: 0.39.0
+    rev: 0.40.0
     hooks:
       - id: check-codecov
         priority: 0
@@ -223,7 +224,7 @@ repos:
 
   # Check the pyproject.toml file
   - repo: https://github.com/henryiii/validate-pyproject-schema-store
-    rev: 2026.11.26
+    rev: 2026.12.02
     hooks:
       - id: validate-pyproject
         priority: 0

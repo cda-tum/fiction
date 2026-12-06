@@ -1,4 +1,14 @@
-# MagCAD & SCERPA
+(magcad-scerpa)=
+
+# QLL Layouts for MagCAD and SCERPA
+
+The QLL writer exports QCA and molQCA layouts as `MolFCN` cells. For molQCA simulation in SCERPA,
+each regular cell's type supplies its clock phase. QCA layouts use the phase assigned to the cell's clock zone.
+
+For ToPoliNano and MagCAD, the writer exports iNML magnets and named input and output pins.
+The writer measures horizontal positions from the leftmost occupied column. Place every iNML input pin
+in that column and every output pin `layout.width() - 1` columns to its right.
+A misplaced pin raises `std::invalid_argument` in C++ or `ValueError` in Python.
 
 ::::{tab-set}
 :sync-group: language

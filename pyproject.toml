@@ -56,6 +56,7 @@ dependencies = [
     # the `fiction` command-line interface
     "prompt-toolkit>=3.0.43",
     "rich>=13.7.0",
+    "typing-extensions>=4.4.0; python_version<'3.12'",
     # 4.10.2 avoids source builds on macOS and Linux aarch64. Windows ARM64 wheels start at 4.15.8.
     "z3-solver>=4.10.2; sys_platform!='win32' or platform_machine!='ARM64'",
     "z3-solver>=4.15.8.0; sys_platform=='win32' and platform_machine=='ARM64'",
@@ -179,7 +180,7 @@ if.env.READTHEDOCS = "True"
 cmake.args = [
     "-DCMAKE_MODULE_LINKER_FLAGS=-fuse-ld=mold",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=mold",
-    "-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=mold"
+    "-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=mold",
 ]
 
 [tool.uv]
@@ -385,9 +386,8 @@ max_supported_python = "3.15"
 table_format = "long"
 sub_table_spacing = "\n"
 
-[tool.ty.terminal]
-# Error if ty emits any warning-level diagnostics.
-error-on-warning = true
+[tool.ty.rules]
+all = "error"
 
 # nanobind generates comparison operands narrower than object.__eq__/__ne__.
 [[tool.ty.overrides]]
@@ -401,6 +401,16 @@ include = [
     "python/mnt/pyfiction/sidb/simulation/logic.pyi",
 ]
 rules = { incompatible-method-override = "ignore" }
+
+# Nanobind's generated stubs omit @override and emit bare container annotations
+# for native Python containers. Keep both rules enabled for handwritten Python.
+[[tool.ty.overrides]]
+include = [ "python/mnt/pyfiction/**/*.pyi" ]
+rules = { missing-override-decorator = "ignore", missing-type-argument = "ignore" }
+
+[tool.ty.analysis]
+strict-equality-semantics = true
+strict-generic-narrowing = true
 
 [tool.pytest]
 addopts = [

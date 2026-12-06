@@ -11,14 +11,19 @@
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
+import sys
+from typing import TYPE_CHECKING, cast
 
 from sphinx import addnodes
 from sphinx.ext.autodoc import AttributeDocumenter, ClassDocumenter, MethodDocumenter, ModuleDocumenter
 from sphinx.util.nodes import find_pending_xref_condition
-from typing_extensions import override
 
 from mnt import pyfiction
+
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
 
 if TYPE_CHECKING:
     from docutils import nodes
@@ -75,10 +80,11 @@ def _inline_markup(match: re.Match[str]) -> str:
     Returns:
         RST markup with inline continuations kept out of block-list parsing.
     """
-    if protected := match[1]:
+    protected, literal, continuation = cast("tuple[str, str, str]", match.groups(""))
+    if protected:
         return protected if protected.startswith("```") else re.sub(r"\n\s*", " ", protected)
-    literal = re.sub(r"\n\s*", " ", match[2])
-    return f"``{literal}``" + ("\\ " + match[3] if match[3] else "")
+    literal = re.sub(r"\n\s*", " ", literal)
+    return f"``{literal}``" + ("\\ " + continuation if continuation else "")
 
 
 def prepare_docstring(_app: Sphinx, _what: str, name: str, _obj: object, _options: Options, lines: list[str]) -> None:

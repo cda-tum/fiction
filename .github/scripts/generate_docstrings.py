@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 from importlib import import_module
+from typing import cast
 
 
 def main() -> int:
@@ -42,7 +43,7 @@ def main() -> int:
             re.compile(r"(?<![\w:])std::" + cpp_name + r"(?!\w|::)"),
             python_name,
         ))
-    return generator.main()
+    return cast("int", generator.main())
 
 
 if __name__ == "__main__":

@@ -1,84 +1,94 @@
 # Getting started
 
-The _fiction_ framework provides a stand-alone CLI tool as well as a C++20 header-only library and a Python module which
-can be used in external projects. Additionally, we provide an experimentation playground that can be used to quickly
-prototype new ideas or script evaluations.
-
-We are continuously testing on Ubuntu, macOS, and Windows with multiple compilers and various Python versions.
-See the badges in the README file for more information.
-
-CI builds every commit in Debug and Release with the following combinations. Any C++20 compiler should work; these are
-the ones we verify.
-
-| Platform                     | Compilers                                    |
-| ---------------------------- | -------------------------------------------- |
-| Ubuntu 24.04 (x86-64)        | GCC 13, GCC 14, Clang 18                     |
-| Ubuntu 24.04 (ARM64)         | Clang 20                                    |
-| Ubuntu 26.04 (x86-64)        | GCC 15, Clang 20, Clang 22                   |
-| Ubuntu 26.04 (ARM64)         | Clang 22                                    |
-| macOS 15 (ARM64)             | Apple Clang                                  |
-| Windows Server 2025 (x86-64) | MSVC `v143`, `ClangCL`                       |
-| Windows 11 (ARM64)           | MSVC                                        |
-
-Native Windows ARM64 wheels support CPython 3.11–3.15 and free-threaded CPython 3.15.
-Install with `pip install mnt.pyfiction` from a native ARM64 Python and run `fiction --help` to check the installation.
-
 ## Quick Start
 
-To help you getting started with _fiction_, pick the interface that best fits your use case:
+_fiction_ is primarily developed as a C++20 library with Python bindings.
+The Python package is available on [PyPI](https://pypi.org/project/mnt.pyfiction/):
 
-| Goal                                   | Recommended Path          | Section                                  |
-| -------------------------------------- | ------------------------- | ---------------------------------------- |
-| Try the tool immediately               | 🐍 `pip install`          | {ref}`CLI (pip) <cli-pip>`               |
-| Run the CLI without installing Python  | 🐳 Docker CLI image       | {ref}`CLI (Docker) <cli-docker>`         |
-| Develop the C++ library                | 💻 Native build           | {ref}`Building from source <cli-source>` |
-| Integrate into a C++ project           | 📚 Header-only library    | {ref}`C++ Library <header-only>`         |
-| Script / notebooks / rapid prototyping | 🐍 Python bindings (PyPI) | {ref}`Python Bindings <python-bindings>` |
+```console
+$ python -m pip install mnt.pyfiction
+```
 
-For a full CLI command list or API reference, see the respective documentation sections.
+Verify the installation:
+
+```console
+$ python -c "from mnt import pyfiction; print(pyfiction.__version__)"
+```
+
+This prints the _fiction_ library version.
+To try the released CLI, run the {ref}`Docker image <cli-docker>`. The [published package guide](https://pypi.org/project/mnt.pyfiction/#description)
+describes the release. The examples below use the {ref}`development shell <cli-pip>` and
+{ref}`Python API <python-bindings>`. For C++ projects, {ref}`link the header-only library <header-only>`
+or {ref}`build the tests from source <cli-source>`.
 
 <span id="cli"></span>
-
-(cli-pip)=
-
-## CLI (pip)
-
-The `fiction` command-line interface is part of the `mnt.pyfiction` Python package:
-
-```console
-$ pip install mnt.pyfiction
-$ fiction
-```
-
-Type `help` at the prompt for the list of commands, or run a flow without entering the shell:
-
-```console
-$ fiction -c "read c17.v; ortho; cell; write_qca c17.qca"
-```
-
-See {ref}`cli` for the full user guide.
 
 (cli-docker)=
 
 ## CLI (Docker)
 
-This is the fastest zero-install path. We release pre-built images of the latest CLI
-on [Docker Hub](https://hub.docker.com/r/mawalter/fiction). Make sure you
-have [Docker installed](https://docs.docker.com/get-docker/) on your local system.
-
-Pull the latest image:
+Select a release tag on [Docker Hub](https://hub.docker.com/r/mawalter/fiction/tags). For example:
 
 ```console
-$ docker pull mawalter/fiction:latest
+$ docker run --rm -it mawalter/fiction:v0.8.0
 ```
 
-Run the interactive CLI session:
+Type `help` at the prompt to list the commands in that release.
+
+(cli-pip)=
+
+## Development CLI
+
+From a clone with [uv](https://docs.astral.sh/uv/), the {ref}`C++ build tools <cli-source>`, and Z3 development
+headers and library, start the shell with:
 
 ```console
-$ docker run --rm -it mawalter/fiction
+$ uv run fiction
 ```
 
-Internally, the repository lives at `/app/fiction`.
+(preview-wheels)=
+
+### Preview wheels
+
+To run the development shell without compiling C++, download the `cibw-wheels-<runner>` artifact for your
+operating system and processor from a [main CI run](https://github.com/cda-tum/fiction/actions/workflows/ci.yml?query=branch%3Amain)
+with a successful **Packaging** wheel job for that runner. Sign in to GitHub, find **Artifacts** at the bottom of the run summary,
+and download and extract the archive. CI builds for Linux and Windows on x86-64 and ARM64, and for macOS on ARM64.
+Choose `cp311-abi3` for ordinary CPython 3.11–3.15, or `cp315-abi3t` for free-threaded CPython 3.15.
+On Windows ARM64, select `windows-11-arm` and use native ARM64 Python. If the artifact has expired or your
+platform has no wheel, build from a checkout or use the {ref}`development Docker image <development-docker>`.
+
+In your Python environment, replace the path below with the extracted wheel's filename.
+
+```console
+$ python -m pip install path/to/mnt_pyfiction-<version>-<tags>.whl
+$ fiction
+```
+
+### Export a first layout
+
+From either installation, enter this command at the shell prompt in a writable directory to generate a 2-to-1 multiplexer:
+
+```text
+generate mux -b 1; ortho; cell; write_qca mux.qca
+```
+
+`ortho` places and routes the logic network. `cell` maps its gates to QCA cells, and `write_qca` writes
+`mux.qca` in the current directory for use with QCADesigner. See {ref}`cli` for commands and scripting.
+
+(development-docker)=
+
+### Build the development image
+
+For the Python shell described on this page, build the image from the root of a clone of the development branch:
+
+```console
+$ docker build -t fiction-dev .
+$ docker run --rm -it fiction-dev
+```
+
+The shell starts in `/app/fiction`. To keep a layout after a `--rm` session, mount a writable host directory
+and write the layout there.
 
 (cli-source)=
 
@@ -151,7 +161,7 @@ Use `debug` in place of `dev` or `tests-slim`, and `sanitizers` in place of `dev
 If you used `dev-full` or `tests-full`, configure `debug` with `-DFICTION_Z3=ON -DFICTION_ALGLIB=ON` for
 solver-enabled tests. Use `experiments` to build experiment executables.
 
-Use {ref}`CLI (pip) <cli-pip>` to install the `fiction` shell from the Python package.
+See {ref}`cli-pip` to run the `fiction` shell from a checkout or preview wheel.
 
 (header-only)=
 
@@ -189,7 +199,6 @@ Then include what you need:
 #include <fiction/technology/qca/layout.hpp>
 #include <fiction/technology/qca/qca_one_library.hpp>
 #include <fiction/technology/qca/io/write_qca_layout.hpp>
-#include <fiction/...>
 ```
 
 Symbols live in namespaces that mirror the directory tree, so a header under
@@ -202,15 +211,8 @@ level: its subdirectories map straight to `fiction::fcn`, `fiction::qca`,
 
 ## Python Bindings
 
-Ideal for notebooks, exploratory scripts, and integration with Python tooling.
-
-Install the library from PyPI:
-
-```console
-$ pip install mnt.pyfiction
-```
-
-Import what you need from the submodule that mirrors its C++ namespace:
+The {ref}`development installation <cli-pip>` provides both the shell and the Python bindings.
+Import the layout type from its submodule:
 
 ```python
 from mnt.pyfiction.layouts import cartesian_layout
@@ -444,6 +446,15 @@ $ cmake --build --preset release --parallel
 $ ctest --preset release
 ```
 
+To time ClusterComplete on a Bestagon crossing and diagonal wires, run the tagged Catch2 cases.
+Add `-DFICTION_ENABLE_JEMALLOC=ON` at configure time to compare allocators.
+
+```console
+$ cmake -S . --preset release -DFICTION_BENCHMARK=ON -DFICTION_ALGLIB=ON
+$ cmake --build --preset release --target bench_simulation --parallel
+$ ./build-release/test/benchmark/bench_simulation "[benchmark][clustercomplete]"
+```
+
 ### Noteworthy CMake options
 
 The following CMake options are available which have a potential positive impact on the build process, debugging
@@ -490,4 +501,5 @@ Windows users need to install jemalloc manually. It can be done by following [th
 
 ### Uninstall
 
-Since all tools were built locally, simply delete the git folder cloned initially to uninstall this project.
+If you installed a wheel with pip, run `python -m pip uninstall mnt.pyfiction` in the same environment.
+For a local CMake test build, the build outputs are in `build-<preset>` inside the checkout.

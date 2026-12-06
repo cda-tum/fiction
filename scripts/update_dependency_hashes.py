@@ -27,7 +27,7 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
     from http.client import HTTPMessage
@@ -69,7 +69,7 @@ def read_variable(text: str, name: str) -> str:
     if match is None:
         msg = f"{name} not found in {DEPENDENCIES_CMAKE.name}"
         raise SystemExit(msg)
-    return match.group(1)
+    return cast("str", match.group(1))
 
 
 def expand(value: str, text: str) -> str:
@@ -95,7 +95,8 @@ class HTTPSOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
     so letting an unauthenticated response decide it would defeat the point of recording it.
     """
 
-    def redirect_request(
+    # Keep this standalone script runnable with only the Python 3.11 standard library.
+    def redirect_request(  # ty: ignore[missing-override-decorator]
         self,
         req: urllib.request.Request,
         fp: IO[bytes],

@@ -200,7 +200,7 @@ TEST_CASE("Test the determination of all combinations of distributing k entities
     /** @brief Entity count, position count, and complete ordered combinations. */
     const auto [k, n, expected] =
         GENERATE(Catch::Generators::table<std::size_t, std::size_t, std::vector<std::vector<std::size_t>>>(
-            {{0, 0, {}},
+            {{0, 0, {{}}},
              {1, 1, {{0}}},
              {2, 3, {{0, 1}, {0, 2}, {1, 2}}},
              {3,
@@ -215,7 +215,7 @@ TEST_CASE("Test the determination of all combinations of distributing k entities
                {1, 2, 4},
                {1, 3, 4},
                {2, 3, 4}}},
-             {0, 5, {}},
+             {0, 5, {{}}},
              {5, 5, {{0, 1, 2, 3, 4}}},
              {6, 5, {}}}));
     CAPTURE(k, n);
