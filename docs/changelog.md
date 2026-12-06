@@ -108,7 +108,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - The {doc}`project overview <about>` and {doc}`getting started guide <getting_started>` introduce the design flow and
     installation options. See {doc}`support` to report a problem and {doc}`contributing` to make a change.
   - The Python guides run as IPython notebooks during documentation builds.
-    The circuit design example checks the SiDB count after writing and reading its SQD file.
+    The circuit design example now constructs a 3 × 3 even-row layout and checks the SiDB count after an SQD round trip.
 
 - I/O:
 

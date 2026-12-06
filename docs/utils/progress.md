@@ -78,10 +78,13 @@ Descriptions can change without changing the worker ID. `gold` uses search-space
 fraction of the search completed.
 
 ```{code-cell} ipython3
+:tags: [remove-output]
+
+from mnt.pyfiction.networks import random_network
 from mnt.pyfiction.physical_design import exact
 
 layout = exact(
-    network,
+    random_network(2, 1, 42),
     on_worker_progress=lambda worker, count, description, done, total, active: print(
         worker, description, done, total, active
     ),

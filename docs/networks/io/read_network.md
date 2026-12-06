@@ -73,11 +73,16 @@ Allocation failures can propagate to the caller. Directory reads visit regular f
 They skip unrelated extensions when inferring the format.
 
 ```{code-cell} ipython3
+:tags: [remove-cell]
+
 from pathlib import Path
 
+Path("network.v").write_text("module top(a,b,f); input a,b; output f; assign f = a & b; endmodule\n", encoding="utf-8")
+```
+
+```{code-cell} ipython3
 from mnt.pyfiction.networks import aig_network
 from mnt.pyfiction.networks.io import read_network
 
-Path("and.v").write_text("module top(a,b,f); input a,b; output f; assign f = a & b; endmodule\n", encoding="utf-8")
-network = read_network("and.v", network_type=aig_network)
+network = read_network("network.v", network_type=aig_network)
 ```

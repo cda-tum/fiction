@@ -427,8 +427,8 @@ versions used by local and hosted builds. HTML builds also produce `llms.txt`,
 Write runnable Python examples as top-level `{code-cell} ipython3` blocks.
 Use the `file_format: mystnb` and `kernelspec` front matter from {doc}`getting_started`.
 Cells on a page share a Python kernel. An exception fails the build.
-For a language tab, give the cell a name and display its source with
-`{literalinclude}`, as in {ref}`on_the_fly_design`.
+For a language tab, put `:name:` last among the cell options. Use that line as
+the start marker for the tab's `{literalinclude}`, as in {ref}`on_the_fly_design`.
 
 MyST-NB caches results by notebook content. After changing the bindings or an
 input file, force a fresh run of every example:
