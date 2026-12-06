@@ -158,7 +158,24 @@ repos:
     rev: v0.17.6
     hooks:
       - id: ruff-format
+        exclude: ^docs/.*\.md$
         priority: 6
+      - id: ruff-format
+        # Ruff's Markdown formatter skips MyST code cells.
+        alias: ruff-format-docs
+        entry: doccmd
+        additional_dependencies: [doccmd==2026.9.16.1]
+        args:
+          - --language=python
+          - --language=ipython3
+          - --temporary-file-extension=.py
+          - --no-pad-file
+          - --no-pad-groups
+          - --command=ruff format
+        name: Ruff format documentation examples
+        files: ^docs/
+        types_or: [markdown]
+        priority: 7
       - id: ruff-check
         require_serial: true
         # ruff lints `pyproject.toml`, where the rule selectors live, and skips every other TOML

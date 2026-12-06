@@ -29,7 +29,9 @@ the throughput must also match.
 ```{code-cell} ipython3
 :tags: [remove-cell]
 
-%cd -q ../..
+import os
+
+os.chdir("../..")
 ```
 
 ```{code-cell} ipython3

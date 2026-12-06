@@ -425,6 +425,7 @@ versions used by local and hosted builds. HTML builds also produce `llms.txt`,
 `llms-full.txt`, and a Markdown copy of each page alongside its HTML file.
 
 Write runnable Python examples as top-level `{code-cell} ipython3` blocks.
+Use Python syntax in these cells so the Ruff hook can format them.
 Use the `file_format: mystnb` and `kernelspec` front matter from {doc}`getting_started`.
 Cells on a page share a Python kernel. An exception fails the build.
 For a language tab, put `:name:` last among the cell options. Use that line as
