@@ -8,23 +8,32 @@ Every command also accepts `-h` for its full list of options.
 
 ## Installation
 
-The shell ships with the Python package:
+This guide covers the development shell. From a local checkout, `uv run fiction` builds and starts it.
+Alternatively, install a {ref}`preview wheel for your platform <preview-wheels>` and start `fiction`.
+Type `help` at the prompt to list the commands:
 
-```console
-$ pip install mnt.pyfiction
-$ fiction
+```text
+help
 ```
 
-`python -m mnt.fiction.cli` starts the same shell. The `mnt.pyfiction` distribution contains both the
-bindings and the `mnt.fiction.cli` module; the executable is named `fiction`.
+`python -m mnt.fiction.cli` starts the same shell in either development installation.
 
-From a local checkout, `uv run fiction` builds and installs the project as needed, then starts the shell.
-After installation, `uv run --no-sync fiction` reuses the environment. To build and run an isolated copy,
-use `uvx --from . fiction`. To run a wheel you already built, use
+After installation, `uv run --no-sync fiction` reuses the environment. Run _fiction_ in an isolated tool environment with
+[uv](https://docs.astral.sh/uv/guides/tools/):
+
+```console
+$ uvx --from . fiction
+```
+
+To run a wheel you already built, use
 `uvx --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction`.
-Source builds require the {ref}`build dependencies <python-bindings>`.
+Source builds require the {ref}`C++ build tools <cli-source>` and the Z3 development headers and library.
+Set `Z3_ROOT` to the Z3 installation directory if CMake cannot find them. The
+[Dockerfile](https://github.com/cda-tum/fiction/blob/main/Dockerfile) shows how to use the headers and
+library supplied by the `z3-solver` Python wheel.
 The `--from` option selects the package that provides the `fiction` executable, as described in
-[uv's tool documentation](https://docs.astral.sh/uv/guides/tools/#commands-with-different-package-names). The {ref}`Docker image <cli-docker>` starts it as well.
+[uv's tool documentation](https://docs.astral.sh/uv/guides/tools/#commands-with-different-package-names).
+The {ref}`Docker image built from the development branch <development-docker>` starts the same shell.
 
 ## The shell
 

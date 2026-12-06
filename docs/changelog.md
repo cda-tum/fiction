@@ -11,14 +11,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Algorithms:
 
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
-    equivalence-checking APIs support planarization with duplicated inputs.
+    equivalence-checking APIs support planarization with duplicated inputs. See the
+    {ref}`PLANE guide <plane>` for C++ and Python examples using the input mapping.
   - Long-running algorithms expose progress callbacks, and SiDB design and simulation
     support shared timeouts.
 
 - CLI:
 
-  - Install the Python `fiction` shell with `pip install mnt.pyfiction`. It supports completion,
-    scripts, JSON statistics, and progress displays.
+  - Run the Python `fiction` shell from a checkout or {ref}`preview wheel <preview-wheels>`.
+    It supports completion, scripts, JSON statistics, and progress displays.
   - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
     against its source network, including duplicated inputs.
 
@@ -29,6 +30,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `mnt.pyfiction` ships type stubs and a `py.typed` marker.
   - Added CPython 3.15 support, including separate wheels for free-threaded CPython 3.15.
   - Published releases include native Windows ARM64 wheels for CPython 3.11–3.15 and free-threaded 3.15.
+
+- Tooling:
+
+  - Select the ClusterComplete Catch2 benchmarks with `[benchmark][clustercomplete]`.
 
 ### Changed
 
@@ -44,7 +49,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     Simulation engines return one layout with separate charge distributions. Use `sim_params`
     for the physical parameters in C++ engine options.
   - QuickSim returns no result for layouts with charged surface defects.
-  - QuickExact locates the changed SiDB directly during two-state Gray-code enumeration.
+  - {ref}`QuickExact <quickexact>` locates the changed SiDB directly during two-state Gray-code enumeration.
   - QuickCell and pruning-only SiDB gate design store site indices for pending combinations and
     construct candidate layouts in the pruning workers, reducing peak memory for large canvases.
     Both `pruning_total` and `time_total` now include enumeration and candidate construction.
@@ -87,14 +92,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     The old include paths and names have no compatibility aliases.
   - **Breaking:** `gate_level_layout` becomes `gate_layout`. Use object IDs and typed ports in
     place of tile-valued signals. Gate layouts own clocking, synchronization, and obstructions.
+    See the {doc}`gate layout guide <layouts/gate_layout>` for examples of wiring and editing a copy.
   - **Breaking:** On a gate layout, `assign_clock_number` assigns one phase to all layers of a
     tile and ignores `z`. Check designs that assign separate phases to ground and crossing layers.
   - **Breaking:** `clocking::scheme::name()` returns a `std::string_view`. Copy the name if it
     must outlive the scheme.
   - **Breaking:** Layouts use signed coordinates and `get_extent()` returns width, height, and
     layer counts. Pass the arrangement at construction for shifted Cartesian and hexagonal layouts.
-  - **Breaking:** Use technology-specific QCA, molQCA, and iNML layouts. QCA and iNML assign clock
+  - **Breaking:** Use technology-specific QCA, molQCA, and iNML layouts. All three support
+    {doc}`QLL export <technology/fcn/io/qll>`. QCA and iNML assign clock
     zones by tile, and gate-library application returns the target technology's layout type.
+
+- Documentation:
+
+  - The {doc}`project overview <about>` and {doc}`getting started guide <getting_started>` introduce the design flow and
+    installation options. See {doc}`support` to report a problem and {doc}`contributing` to make a change.
 
 - I/O:
 
@@ -116,6 +128,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - The pre-commit hook now formats CMake sources and templates with `cmakefmt`.
   - Nox sessions require Nox 2026.08.10 or newer for free-threaded interpreter discovery.
+  - The ty 1.0 pre-commit hook checks more Python types and applies safe fixes.
 
 ### Removed
 
@@ -148,6 +161,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - Choosing zero entities from any number of positions yields one empty combination.
+    Asking for more entities than positions still yields no combinations.
   - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
   - `exact` now returns without examining a layout when the minimum tile count exceeds the area limit, including
     counts above 65,535 and fixed-size searches with dedicated I/O tiles.
@@ -180,6 +195,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - SiDB energy distributions and gate-based critical temperatures count each configuration once
     when energy tolerances overlap. Critical-temperature analysis uses the same energy tolerance
     to distinguish excited states from the ground level.
+
+- Build system:
+
+  - Installed CMake packages now link ALGLIB for ClusterComplete consumers.
 
 - Data structures:
 
@@ -733,7 +752,7 @@ Cliché or not, "stranger than fiction" expresses exactly how I feel about the t
 
 - Fixed a bug in the z-dimension when determining the aspect ratio for cell-level layouts
 - Fixed an issue in the TTS calculation caused by the automatic base detection being activated
-- Fixed links in the README due to the migration of the `mqt-core` repository to a new namespace
+- Fixed links in the README after the linked repository moved
 - Exclude `ClusterComplete` from simulation engine selection when ALGBLIB is disabled
 - Fixed inconsistencies and various bugs in SiDB simulation/analysis
 - Fixed LT, LE, GT, and LE gate handling in the gate-level-layout and the corresponding read and write functions

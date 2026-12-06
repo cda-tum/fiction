@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from rich.markup import escape
 from rich.table import Table
@@ -42,6 +42,7 @@ def _size_of(description: dict[str, object]) -> str:
     """
     size = description.get("size")
     if isinstance(size, dict):
+        size = cast("dict[str, object]", size)
         extent = " x ".join(str(size[axis]) for axis in ("x", "y", "z") if axis in size)
         if extent:
             return extent

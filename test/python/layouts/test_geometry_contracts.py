@@ -16,10 +16,10 @@ import pytest
 from mnt.pyfiction.layouts import arrangement, cartesian_layout, coordinate, extent, hexagonal_layout
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from .conftest import GeometryFactory
 
 
-def test_geometry_sizes_and_empty_axes(geometry_factory: Callable) -> None:
+def test_geometry_sizes_and_empty_axes(geometry_factory: GeometryFactory) -> None:
     layout = geometry_factory((5, 4, 2))
     assert (layout.width(), layout.height(), layout.layers(), layout.area()) == (5, 4, 2, 20)
     assert layout.last_coordinate() == coordinate(4, 3, 1)
@@ -38,7 +38,7 @@ def test_geometry_sizes_and_empty_axes(geometry_factory: Callable) -> None:
             assert getattr(empty, f"{side}_border_of")((0, 0)) is None
 
 
-def test_geometry_ranges_cross_rows_and_layers(geometry_factory: Callable) -> None:
+def test_geometry_ranges_cross_rows_and_layers(geometry_factory: GeometryFactory) -> None:
     layout = geometry_factory((2, 2, 2))
     expected = [coordinate(x, y, z) for z in range(2) for y in range(2) for x in range(2)]
     assert layout.coordinates() == expected
@@ -54,7 +54,7 @@ def test_geometry_ranges_cross_rows_and_layers(geometry_factory: Callable) -> No
     assert wide.coordinates(start=(2**31 - 1, 0)) == [coordinate(2**31 - 1, 0)]
 
 
-def test_geometry_borders_and_neighbors(geometry_factory: Callable) -> None:
+def test_geometry_borders_and_neighbors(geometry_factory: GeometryFactory) -> None:
     layout = geometry_factory((5, 4, 2))
     for c in layout.coordinates():
         assert layout.contains_coordinate(c)
@@ -97,7 +97,7 @@ def test_geometry_borders_and_neighbors(geometry_factory: Callable) -> None:
         assert not layout.is_at_any_border(c)
 
 
-def test_geometry_predicates_ignore_the_frame(geometry_factory: Callable) -> None:
+def test_geometry_predicates_ignore_the_frame(geometry_factory: GeometryFactory) -> None:
     layout = geometry_factory((0, 0, 0))
     for direction, target, distant in [
         ("north", (-3, -3), (-3, -8)),
@@ -118,7 +118,7 @@ def test_geometry_predicates_ignore_the_frame(geometry_factory: Callable) -> Non
     assert not layout.is_adjacent_of((-1, -2), (-1, -2))
 
 
-def test_geometry_signed_neighbor_queries(geometry_factory: Callable) -> None:
+def test_geometry_signed_neighbor_queries(geometry_factory: GeometryFactory) -> None:
     layout = geometry_factory((7, 7, 2))
     for c in [
         (0, 0),
@@ -146,12 +146,13 @@ def test_geometry_signed_neighbor_queries(geometry_factory: Callable) -> None:
     assert wide.south((0, 2**31 - 1)) is None
 
 
-def test_geometry_copies_retain_arrangement(geometry_factory: Callable) -> None:
+def test_geometry_copies_retain_arrangement(geometry_factory: GeometryFactory) -> None:
     original = geometry_factory((3, 3))
     for duplicate in (copy.copy(original), copy.deepcopy(original)):
         duplicate.resize((4, 5, 2))
         assert original.get_extent() == extent(3, 3)
         if not isinstance(original, cartesian_layout):
+            assert not isinstance(duplicate, cartesian_layout)
             assert duplicate.get_arrangement() == original.get_arrangement()
 
 

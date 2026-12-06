@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
@@ -70,11 +70,13 @@ def test_plane_maps_duplicated_inputs(shell: Shell, resource: Callable[[str], st
     shell.ok(f'read "{resource("FA.v")}"; plane')
     network = shell.session.networks.current()
     layout = shell.session.gate_layouts.current()
-    mapping = shell.session.log[-1]["result"]["input_mapping"]
-    assert isinstance(mapping, list)
+    raw_mapping = shell.session.log[-1]["result"]["input_mapping"]
+    assert isinstance(raw_mapping, list)
+    assert all(isinstance(index, int) for index in raw_mapping)
+    mapping = cast("list[int]", raw_mapping)
     assert layout.num_pis() > network.num_pis()
     assert len(mapping) == layout.num_pis()
-    assert sorted(set(mapping)) == list(range(network.num_pis()))
+    assert set(mapping) == set(range(network.num_pis()))
     input_names = [network.get_name(n) for n in network.pis()]
     assert [layout.get_input_name(i) for i in range(layout.num_pis())] == [input_names[j] for j in mapping]
     assert shell.session.gate_layouts.attached("input_mapping") == mapping

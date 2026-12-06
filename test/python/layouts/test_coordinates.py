@@ -185,7 +185,13 @@ def test_default_geometry_is_empty() -> None:
         pytest.param(lambda size, a: shifted_cartesian_gate_layout(a, size), id="shifted_cartesian_gate"),
     ],
 )
-def test_layout_layer_limit(make_layout: Callable, a: arrangement, layers: int) -> None:
+def test_layout_layer_limit(
+    make_layout: Callable[
+        [tuple[int, int, int], arrangement], cartesian_layout | shifted_cartesian_layout | hexagonal_layout
+    ],
+    a: arrangement,
+    layers: int,
+) -> None:
     """Layouts accept at most two layers and retain dimensions after rejected resize."""
     layout = make_layout((2, 3, layers), a)
     assert layout.layers() == layers

@@ -15,12 +15,13 @@ import datetime as dt
 import json
 import os
 import shutil
+import sys
 import tempfile
 import threading
 import time
 from collections.abc import Callable, Generator
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from rich.cells import cell_len
 from rich.console import Console, RenderableType
@@ -45,6 +46,11 @@ from mnt.fiction.cli.statistics import json_value
 from mnt.fiction.cli.stores import CellEntry, GateLayout, Network, Store, describe, element_name, one_line
 from mnt.pyfiction.networks import technology_network
 from mnt.pyfiction.synthesis import convert_network
+
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
 
 if TYPE_CHECKING:
     from mnt.fiction.cli.registry import Result
@@ -81,6 +87,7 @@ def ignore_progress(task: str, done: int, total: int) -> None:
 class TaskBarColumn(BarColumn):
     """Render the bar of a task, and nothing for a spinner."""
 
+    @override
     def __call__(self, task: Task) -> RenderableType:
         """Render the bar of a task.
 
@@ -98,7 +105,8 @@ class TaskBarColumn(BarColumn):
 class CountColumn(ProgressColumn):
     """Render ``done/total`` of a task, only ``done`` while the total is unknown, and nothing for a spinner."""
 
-    def render(self, task: Task) -> Text:  # ruff: ignore[no-self-use] -- rich calls the column's render method
+    @override
+    def render(self, task: Task) -> Text:
         """Render the count of a task.
 
         Args:
@@ -118,6 +126,7 @@ class CountColumn(ProgressColumn):
 class RemainingColumn(TimeRemainingColumn):
     """Render the time remaining of a task, and nothing while its total is unknown."""
 
+    @override
     def render(self, task: Task) -> Text:
         """Render the time remaining of a task.
 
@@ -328,10 +337,13 @@ class Session:
         for name, store in stores.items():
             previous = before[name]
             if store.active is not None and (len(store), store.active) != previous:
-                description = result.get(name) if result and len(store) >= previous[0] else None
-                if not isinstance(description, dict):
-                    description = describe(store.current())
-                self.info(f"{store.kind} {store.position}: {one_line(description)}", style="result")
+                description = result.get(name) if result is not None and len(store) >= previous[0] else None
+                summary = (
+                    cast("dict[str, object]", description)
+                    if isinstance(description, dict)
+                    else describe(store.current())
+                )
+                self.info(f"{store.kind} {store.position}: {one_line(summary)}", style="result")
         return True
 
     def _invoke(self, argv: list[str], entry: dict[str, object]) -> Result:
