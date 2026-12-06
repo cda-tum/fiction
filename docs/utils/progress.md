@@ -1,3 +1,9 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+---
+
 # Progress Reporting
 
 Long-running algorithms report their progress through a callback in their C++ parameters or an `on_progress`
@@ -5,6 +11,17 @@ keyword argument in Python. The callback receives the name
 of the task the algorithm is working on, the number of work items completed so far, and the total number of work items,
 where `0` stands for an unknown total. The `fiction` shell renders these reports as progress bars. Passing no callback
 turns the reporting off.
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+:name: report-progress
+
+from mnt.pyfiction.networks import random_network
+from mnt.pyfiction.physical_design import orthogonal
+
+network = random_network(2, 1, 42)
+layout = orthogonal(network, on_progress=lambda task, done, total: print(f"{task}: {done}/{total}"))
+```
 
 ::::{tab-set}
 :sync-group: language
@@ -35,10 +52,10 @@ const auto layout = fiction::physical_design::orthogonal<fiction::layouts::carte
 :::{tab-item} Python
 :sync: python
 
-```python
-from mnt.pyfiction.physical_design import orthogonal
-
-layout = orthogonal(network, on_progress=lambda task, done, total: print(f"{task}: {done}/{total}"))
+```{literalinclude} progress.md
+:language: python
+:start-after: :name: report-progress
+:end-before: ```
 ```
 
 The algorithms release the global interpreter lock while they run. Callbacks acquire the lock and may run on the calling
@@ -60,7 +77,7 @@ Descriptions can change without changing the worker ID. `gold` uses search-space
 `exact` describes candidate extents in tiles. A candidate's placed-node count describes that candidate, not the
 fraction of the search completed.
 
-```python
+```{code-cell} ipython3
 from mnt.pyfiction.physical_design import exact
 
 layout = exact(

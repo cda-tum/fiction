@@ -1,3 +1,9 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+---
+
 (exact)=
 
 # SMT-Based Exact Physical Design
@@ -61,11 +67,11 @@ which defaults to `cartesian_gate_layout`. `exact` also supports shifted Cartesi
 layouts; `orthogonal` also supports hexagonal layouts. Non-Cartesian layouts require an explicit
 `layout_arrangement`. Pass the exact registered class; subclasses are not supported.
 
-```python
+```{code-cell} ipython3
 from mnt.pyfiction.layouts import arrangement, hexagonal_gate_layout
-from mnt.pyfiction.networks.io import read_network
+from mnt.pyfiction.networks import random_network
 from mnt.pyfiction.physical_design import exact
 
-network = read_network("network.v")
+network = random_network(2, 1, 42)
 layout = exact(network, layout_type=hexagonal_gate_layout, layout_arrangement=arrangement.EVEN_ROW)
 ```

@@ -1,3 +1,9 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+---
+
 # Getting started
 
 ## Quick Start
@@ -214,7 +220,7 @@ level: its subdirectories map straight to `fiction::fcn`, `fiction::qca`,
 The {ref}`development installation <cli-pip>` provides both the shell and the Python bindings.
 Import the layout type from its submodule:
 
-```python
+```{code-cell} ipython3
 from mnt.pyfiction.layouts import cartesian_layout
 ```
 
@@ -237,11 +243,17 @@ member assignments with keywords on the algorithm call; omitted options use the 
 Nested options use their leaf names. Circuit design distinguishes `timeout` from `design_gate_timeout`;
 `time_to_solution` distinguishes `timeout` and `on_progress` from `quicksim_timeout` and `quicksim_on_progress`.
 
-```python
+```{code-cell} ipython3
+from mnt.pyfiction.networks import random_network
+from mnt.pyfiction.sidb import lattice_site, sidb_layout
 from mnt.pyfiction.sidb.simulation.engines import quickexact
 from mnt.pyfiction.synthesis import and_or_not, technology_mapping
 
+layout = sidb_layout()
+layout.assign_sidb(lattice_site(0, 0, 0))
 result = quickexact(layout, base=2, mu_minus=-0.32, epsilon_r=5.6, lambda_tf=5.0)
+
+network = random_network(2, 1, 42)
 mapped = technology_mapping(network, **and_or_not())
 ```
 

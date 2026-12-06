@@ -1,9 +1,49 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+---
+
 # Network Transformation
 
 ## Example
 
 Read a two-input AND network, convert its representation, and check its truth table.
 Map the network to the supplied gate set, place it, and compare the resulting layout.
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+:name: map-network
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from mnt.pyfiction.networks import simulate_outputs
+from mnt.pyfiction.networks.io import read_network
+from mnt.pyfiction.physical_design import orthogonal
+from mnt.pyfiction.synthesis import (
+    and_or_not,
+    convert_network,
+    network_target,
+    technology_mapping,
+)
+from mnt.pyfiction.verification import count_gate_types, eq_type, equivalence_checking
+
+with TemporaryDirectory() as directory:
+    source = Path(directory) / "and.v"
+    source.write_text(
+        "module top(a, b, f);\ninput a, b;\noutput f;\nassign f = a & b;\nendmodule\n",
+        encoding="utf-8",
+    )
+    network = read_network(str(source))
+
+aig = convert_network(network, network_target.AIG)
+assert simulate_outputs(aig) == [("f", [True, False, False, False])]
+mapped = technology_mapping(aig, **and_or_not())
+layout = orthogonal(mapped)
+assert equivalence_checking(network, layout) == eq_type.STRONG
+assert count_gate_types(layout).num_and2 == 1
+```
 
 ::::{tab-set}
 :sync-group: language
@@ -43,35 +83,10 @@ int main()
 :::{tab-item} Python
 :sync: python
 
-```python
-from pathlib import Path
-from tempfile import TemporaryDirectory
-
-from mnt.pyfiction.networks import simulate_outputs
-from mnt.pyfiction.networks.io import read_network
-from mnt.pyfiction.physical_design import orthogonal
-from mnt.pyfiction.synthesis import (
-    and_or_not,
-    convert_network,
-    network_target,
-    technology_mapping,
-)
-from mnt.pyfiction.verification import count_gate_types, eq_type, equivalence_checking
-
-with TemporaryDirectory() as directory:
-    source = Path(directory) / "and.v"
-    source.write_text(
-        "module top(a, b, f);\ninput a, b;\noutput f;\nassign f = a & b;\nendmodule\n",
-        encoding="utf-8",
-    )
-    network = read_network(str(source))
-
-aig = convert_network(network, network_target.AIG)
-assert simulate_outputs(aig) == [("f", [True, False, False, False])]
-mapped = technology_mapping(aig, **and_or_not())
-layout = orthogonal(mapped)
-assert equivalence_checking(network, layout) == eq_type.STRONG
-assert count_gate_types(layout).num_and2 == 1
+```{literalinclude} network_transformation.md
+:language: python
+:start-after: :name: map-network
+:end-before: ```
 ```
 
 :::
@@ -459,6 +474,18 @@ virtual inputs; see its docstring below.
 Construct a truth table from binary, hexadecimal, or Boolean expressions.
 The string forms list the most significant bit first.
 
+```{code-cell} ipython3
+:tags: [remove-cell]
+:name: majority-table
+
+from mnt.pyfiction.synthesis import create_maj_tt, dynamic_truth_table
+
+table = dynamic_truth_table(3)
+table.create_from_expression("<abc>")
+assert table.to_binary() == "11101000"
+assert table.to_hex() == create_maj_tt().to_hex() == "e8"
+```
+
 ::::{tab-set}
 :sync-group: language
 
@@ -483,13 +510,10 @@ int main()
 :::{tab-item} Python
 :sync: python
 
-```python
-from mnt.pyfiction.synthesis import create_maj_tt, dynamic_truth_table
-
-table = dynamic_truth_table(3)
-table.create_from_expression("<abc>")
-assert table.to_binary() == "11101000"
-assert table.to_hex() == create_maj_tt().to_hex() == "e8"
+```{literalinclude} network_transformation.md
+:language: python
+:start-after: :name: majority-table
+:end-before: ```
 ```
 
 :::

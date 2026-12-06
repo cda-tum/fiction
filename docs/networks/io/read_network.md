@@ -1,3 +1,9 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+---
+
 # Logic Networks
 
 ::::{tab-set}
@@ -66,9 +72,12 @@ The readers remove dangling gates before returning a network.
 Allocation failures can propagate to the caller. Directory reads visit regular files directly in the given directory.
 They skip unrelated extensions when inferring the format.
 
-```python
+```{code-cell} ipython3
+from pathlib import Path
+
 from mnt.pyfiction.networks import aig_network
 from mnt.pyfiction.networks.io import read_network
 
-network = read_network("network.v", network_type=aig_network)
+Path("and.v").write_text("module top(a,b,f); input a,b; output f; assign f = a & b; endmodule\n", encoding="utf-8")
+network = read_network("and.v", network_type=aig_network)
 ```

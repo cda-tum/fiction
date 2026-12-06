@@ -1,3 +1,9 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+---
+
 (gate_design)=
 
 # SiDB Gate Designer
@@ -32,9 +38,7 @@ for defaults, exceptions, and cancellation limits.
 
 The Python call releases the GIL and leaves the input skeleton unchanged.
 
-```python
-gates = design_sidb_gates(skeleton, specification, timeout=5_000)
-```
+The worked example below sets a five-second gate-search timeout.
 
 ```{eval-rst}
 .. autoclass:: mnt.pyfiction.sidb.generators.design_sidb_gates_stats
@@ -59,6 +63,35 @@ gates = design_sidb_gates(skeleton, specification, timeout=5_000)
 Search for a two-input AND gate by adding one SiDB inside the canvas.
 The skeleton supplies the input and output wires. The search returns at least one
 operational layout; the number of returned layouts is not fixed.
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+:name: design-and
+
+from mnt.pyfiction.sidb import lattice_site, sidb_dot_tag, sidb_layout
+from mnt.pyfiction.sidb.generators import design_sidb_gates
+from mnt.pyfiction.synthesis import create_and_tt
+
+skeleton = sidb_layout()
+for tag, sites in (
+    (sidb_dot_tag.INPUT, ((0, 0, 1), (2, 1, 1), (20, 0, 1), (18, 1, 1))),
+    (sidb_dot_tag.NORMAL, ((4, 2, 1), (6, 3, 1), (14, 3, 1), (16, 2, 1), (10, 9, 1))),
+    (sidb_dot_tag.OUTPUT, ((10, 6, 0), (10, 7, 0))),
+):
+    for site in sites:
+        skeleton.assign_sidb(lattice_site(*site), tag)
+gates = design_sidb_gates(
+    skeleton,
+    [create_and_tt()],
+    base=2,
+    mu_minus=-0.28,
+    canvas=(lattice_site(4, 4, 0), lattice_site(14, 5, 1)),
+    number_of_canvas_sidbs=1,
+    timeout=5_000,
+)
+assert gates
+print(len(gates))
+```
 
 ::::{tab-set}
 :sync-group: language
@@ -100,30 +133,10 @@ int main()
 :::{tab-item} Python
 :sync: python
 
-```python
-from mnt.pyfiction.sidb import lattice_site, sidb_dot_tag, sidb_layout
-from mnt.pyfiction.sidb.generators import design_sidb_gates
-from mnt.pyfiction.synthesis import create_and_tt
-
-skeleton = sidb_layout()
-for tag, sites in (
-    (sidb_dot_tag.INPUT, ((0, 0, 1), (2, 1, 1), (20, 0, 1), (18, 1, 1))),
-    (sidb_dot_tag.NORMAL, ((4, 2, 1), (6, 3, 1), (14, 3, 1), (16, 2, 1), (10, 9, 1))),
-    (sidb_dot_tag.OUTPUT, ((10, 6, 0), (10, 7, 0))),
-):
-    for site in sites:
-        skeleton.assign_sidb(lattice_site(*site), tag)
-gates = design_sidb_gates(
-    skeleton,
-    [create_and_tt()],
-    base=2,
-    mu_minus=-0.28,
-    canvas=(lattice_site(4, 4, 0), lattice_site(14, 5, 1)),
-    number_of_canvas_sidbs=1,
-    timeout=5_000,
-)
-assert gates
-print(len(gates))
+```{literalinclude} design_gates.md
+:language: python
+:start-after: :name: design-and
+:end-before: ```
 ```
 
 :::

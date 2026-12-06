@@ -84,7 +84,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Linux ARM64 wheel tests reuse source-built dependencies across CI runs.
   - Wheel jobs build with uv directly.
   - CI collects Python line coverage with `sys.monitoring` on supported interpreters.
-  - Documentation builds run the guides' fenced Python examples against the checkout's bindings.
 
 - Data structures:
 
@@ -108,6 +107,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - The {doc}`project overview <about>` and {doc}`getting started guide <getting_started>` introduce the design flow and
     installation options. See {doc}`support` to report a problem and {doc}`contributing` to make a change.
+  - The Python guides run as IPython notebooks during documentation builds.
+    The circuit design example checks the SiDB count after writing and reading its SQD file.
 
 - I/O:
 

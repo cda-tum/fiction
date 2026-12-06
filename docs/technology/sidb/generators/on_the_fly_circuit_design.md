@@ -1,3 +1,9 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+---
+
 (on_the_fly_design)=
 
 # On-the-Fly SiDB Circuit Design
@@ -17,6 +23,30 @@ The returned layout can be exported as SVG or SiQAD SQD.
 
 The circuit's `timeout` covers all gate designs. Set `design_gate_params.operational_params.timeout` in C++
 or `design_gate_timeout` in Python for a shorter per-gate limit. Both use milliseconds; see {ref}`sidb_timeouts` for defaults and limits.
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+:name: design-circuit
+
+from mnt.pyfiction.layouts import arrangement, hexagonal_gate_layout
+from mnt.pyfiction.sidb.generators import (
+    design_sidb_gates_mode,
+    on_the_fly_sidb_circuit_design,
+)
+from mnt.pyfiction.sidb.io import read_sqd_layout, write_sqd_layout
+
+layout = hexagonal_gate_layout(arrangement.EVEN_ROW, (3, 3, 1), "ROW", "AND")
+a = layout.create_pi("a", (0, 0, 0))
+b = layout.create_pi("b", (1, 0, 0))
+gate = layout.create_and(a, b, (1, 1, 0))
+layout.create_po(gate, "f", (0, 2, 0))
+
+circuit = on_the_fly_sidb_circuit_design(
+    layout, timeout=60_000, design_mode=design_sidb_gates_mode.QUICKCELL, number_of_canvas_sidbs=3
+)
+write_sqd_layout(circuit, "and.sqd")
+assert read_sqd_layout("and.sqd").num_dots() == circuit.num_dots() > 0
+```
 
 ::::{tab-set}
 :sync-group: language
@@ -52,25 +82,10 @@ The example places a two-input AND gate on a single layer of a 3 × 3 even-row h
 It selects QuickCell with the `design_mode` keyword.
 The `PRUNING_ONLY` mode skips operational simulation, so it does not verify the designed gates' functionality.
 
-```python
-from mnt.pyfiction.layouts import arrangement, hexagonal_gate_layout
-from mnt.pyfiction.sidb.generators import (
-    design_sidb_gates_mode,
-    on_the_fly_sidb_circuit_design,
-)
-from mnt.pyfiction.sidb.io import read_sqd_layout, write_sqd_layout
-
-layout = hexagonal_gate_layout(arrangement.EVEN_ROW, (3, 3, 1), "ROW", "AND")
-a = layout.create_pi("a", (0, 0, 0))
-b = layout.create_pi("b", (1, 0, 0))
-gate = layout.create_and(a, b, (1, 1, 0))
-layout.create_po(gate, "f", (0, 2, 0))
-
-circuit = on_the_fly_sidb_circuit_design(
-    layout, timeout=60_000, design_mode=design_sidb_gates_mode.QUICKCELL, number_of_canvas_sidbs=3
-)
-write_sqd_layout(circuit, "and.sqd")
-assert read_sqd_layout("and.sqd").num_dots() == circuit.num_dots() > 0
+```{literalinclude} on_the_fly_circuit_design.md
+:language: python
+:start-after: :name: design-circuit
+:end-before: ```
 ```
 
 ```{eval-rst}

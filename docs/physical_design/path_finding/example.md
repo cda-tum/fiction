@@ -1,7 +1,25 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+---
+
 # Path Finding Example
 
 Find a forward path through a 2DDWave-clocked Cartesian layout.
 The returned path includes both endpoints.
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+:name: find-path
+
+from mnt.pyfiction.layouts import cartesian_gate_layout, coordinate
+from mnt.pyfiction.physical_design.path_finding import a_star
+
+layout = cartesian_gate_layout((5, 5), "2DDWave")
+path = a_star(layout, coordinate(0, 0), coordinate(2, 2))
+assert len(path) == 5
+```
 
 ::::{tab-set}
 :sync-group: language
@@ -28,13 +46,10 @@ int main()
 :::{tab-item} Python
 :sync: python
 
-```python
-from mnt.pyfiction.layouts import cartesian_gate_layout, coordinate
-from mnt.pyfiction.physical_design.path_finding import a_star
-
-layout = cartesian_gate_layout((5, 5), "2DDWave")
-path = a_star(layout, coordinate(0, 0), coordinate(2, 2))
-assert len(path) == 5
+```{literalinclude} example.md
+:language: python
+:start-after: :name: find-path
+:end-before: ```
 ```
 
 :::

@@ -1,3 +1,11 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+mystnb:
+  execution_in_temp: false
+---
+
 (plane)=
 
 # Planar Placement and Routing
@@ -17,6 +25,30 @@ Planarization can duplicate primary inputs. Keep the input mapping so that
 The full adder has three inputs, and its layout has six. The mapped comparison returns `WEAK`
 because the layout computes the same sum and carry with a different throughput. Require `STRONG` when
 the throughput must also match.
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+
+%cd -q ../..
+```
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+:name: place-full-adder
+
+from mnt.pyfiction.networks.io import read_network
+from mnt.pyfiction.physical_design import plane
+from mnt.pyfiction.synthesis import network_balancing, planarization
+from mnt.pyfiction.verification import eq_type, equivalence_checking
+
+source = read_network("benchmarks/TOY/FA.v")
+balanced = network_balancing(source, unify_outputs=True, buffer_constant_outputs=False)
+planar, input_mapping = planarization(balanced)
+layout = plane(planar)
+
+assert layout.num_crossings() == 0
+assert equivalence_checking(source, layout, input_mapping=input_mapping) == eq_type.WEAK
+```
 
 ::::{tab-set}
 :sync-group: language
@@ -77,19 +109,10 @@ int main()
 The Python `planarization` binding removes dangling gates before ranking. It raises `ValueError`
 if the remaining network is unbalanced or its nonconstant outputs end on different levels.
 
-```python
-from mnt.pyfiction.networks.io import read_network
-from mnt.pyfiction.physical_design import plane
-from mnt.pyfiction.synthesis import network_balancing, planarization
-from mnt.pyfiction.verification import eq_type, equivalence_checking
-
-source = read_network("benchmarks/TOY/FA.v")
-balanced = network_balancing(source, unify_outputs=True, buffer_constant_outputs=False)
-planar, input_mapping = planarization(balanced)
-layout = plane(planar)
-
-assert layout.num_crossings() == 0
-assert equivalence_checking(source, layout, input_mapping=input_mapping) == eq_type.WEAK
+```{literalinclude} plane.md
+:language: python
+:start-after: :name: place-full-adder
+:end-before: ```
 ```
 
 ```{eval-rst}

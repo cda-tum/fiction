@@ -1,3 +1,9 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+---
+
 # Simulation Engine Example
 
 Simulate three SiDBs with negative and neutral charge states. Turn off QuickExact's automatic
@@ -6,6 +12,22 @@ valid distribution with a positive charge on the middle SiDB.
 
 For this layout and these parameters, three charge distributions have the minimum energy of 0 eV.
 Each has one negative SiDB and two neutral SiDBs.
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+:name: simulate-layout
+
+from mnt.pyfiction.sidb import lattice_site, sidb_layout
+from mnt.pyfiction.sidb.simulation.engines import automatic_base_number_detection, quickexact
+
+layout = sidb_layout()
+for x in range(3):
+    layout.assign_sidb(lattice_site(x, 0, 0))
+result = quickexact(layout, base=2, mu_minus=-0.25, base_number_detection=automatic_base_number_detection.OFF)
+states = result.groundstates()
+assert len(states) == 3
+print(len(states), states[0].energy())
+```
 
 ::::{tab-set}
 :sync-group: language
@@ -42,17 +64,10 @@ int main()
 :::{tab-item} Python
 :sync: python
 
-```python
-from mnt.pyfiction.sidb import lattice_site, sidb_layout
-from mnt.pyfiction.sidb.simulation.engines import automatic_base_number_detection, quickexact
-
-layout = sidb_layout()
-for x in range(3):
-    layout.assign_sidb(lattice_site(x, 0, 0))
-result = quickexact(layout, base=2, mu_minus=-0.25, base_number_detection=automatic_base_number_detection.OFF)
-states = result.groundstates()
-assert len(states) == 3
-print(len(states), states[0].energy())
+```{literalinclude} example.md
+:language: python
+:start-after: :name: simulate-layout
+:end-before: ```
 ```
 
 :::
