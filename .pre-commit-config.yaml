@@ -121,11 +121,14 @@ repos:
           ]
         priority: 6
 
-  # Format CMake sources and templates.
-  - repo: https://github.com/cmakefmt/cmakefmt
-    rev: v2.4.0
+  # Use cmakefmt's official wheel so pre-commit.ci need not build it with its system Rust.
+  - repo: local
     hooks:
       - id: cmakefmt-fix
+        name: cmakefmt (fix)
+        entry: cmakefmt --in-place
+        language: python
+        additional_dependencies: [cmakefmt==2.4.0]
         types: [file]
         files: (\.cmake|CMakeLists.txt)(.in)?$
         priority: 7
