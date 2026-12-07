@@ -223,6 +223,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Python bindings:
 
+  - BDL pairs, wires, and input iterators support equality comparisons with unrelated Python objects.
   - Concurrent BDL iterator calls yield distinct patterns on free-threaded CPython.
 
 ## v0.8.0 - 2026-09-02

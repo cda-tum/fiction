@@ -21,8 +21,11 @@ from mnt.pyfiction.layouts import (
     layout_object_id,
 )
 from mnt.pyfiction.physical_design import place, post_layout_optimization
+from mnt.pyfiction.sidb import sidb_layout
 from mnt.pyfiction.sidb.simulation import sidb_simulation_result
 from mnt.pyfiction.sidb.simulation.logic import (
+    bdl_input_iterator,
+    bdl_pair,
     bdl_wire,
     critical_temperature_domain,
     operational_domain,
@@ -34,6 +37,10 @@ if TYPE_CHECKING:
     from typing import assert_type
 
     from mnt.pyfiction.networks import technology_network
+    from mnt.pyfiction.sidb.model import SIDB_CHARGE_STATES_BASE_2, SIDB_CHARGE_STATES_BASE_3, sidb_charge_state
+
+    assert_type(SIDB_CHARGE_STATES_BASE_2, list[sidb_charge_state])
+    assert_type(SIDB_CHARGE_STATES_BASE_3, list[sidb_charge_state])
 
 
 def test_coordinate_input_and_output_types() -> None:
@@ -109,3 +116,10 @@ def test_additional_simulation_parameter_types() -> None:
     assert result.additional_simulation_parameters == {}
     if TYPE_CHECKING:
         assert_type(result.additional_simulation_parameters, dict[str, int | float | bool | str])
+
+
+@pytest.mark.parametrize("value", [bdl_pair(), bdl_wire(), bdl_input_iterator(sidb_layout())])
+def test_unrelated_bdl_operand(value: object) -> None:
+    """An unrelated operand falls back to Python identity comparison."""
+    unrelated = object()
+    assert (value == unrelated, value != unrelated) == (False, True)

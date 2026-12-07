@@ -9,10 +9,16 @@
 """Quantum-dot Cellular Automata (QCA) cell-level layouts."""
 
 import enum
-from typing import overload
+import sys
+from typing import Any, overload
 
 import mnt.pyfiction.layouts
 from mnt.pyfiction.qca import io as io
+
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
 
 class qca_cell_type(enum.Enum):
     """
@@ -219,14 +225,18 @@ class qca_layout(mnt.pyfiction.layouts.cartesian_layout):
             The minimum  and maximum enclosing coordinate in the associated layout.
         """
 
+    @override
     def __copy__(self) -> qca_layout:
         """Returns an independent copy of the layout."""
 
-    def __deepcopy__(self, memo: dict) -> qca_layout:
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> qca_layout:
         """Returns an independent copy of the layout."""
 
-    def __eq__(self, arg: qca_layout, /) -> bool: ...
-    def __ne__(self, arg: qca_layout, /) -> bool: ...
+    @override
+    def __eq__(self, arg: object, /) -> bool: ...
+    @override
+    def __ne__(self, arg: object, /) -> bool: ...
     def get_tile_size_x(self) -> int:
         """
         Tile width in cells.

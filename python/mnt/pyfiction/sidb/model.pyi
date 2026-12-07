@@ -9,7 +9,13 @@
 """Physical models and parameters of SiDB systems."""
 
 import enum
+import sys
 from collections.abc import Sequence
+
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
 
 class sidb_defect_type(enum.Enum):
     """
@@ -111,7 +117,8 @@ class sidb_defect:
     def lambda_tf(self) -> float:
         """Thomas-Fermi screening distance in nm."""
 
-    def __eq__(self, rhs: sidb_defect) -> bool:
+    @override
+    def __eq__(self, rhs: object) -> bool:
         """
         This operator compares two `defect` instances for equality. It checks
         if the `type`, `charge`, `epsilon_r`, and `lambda_tf` members of the
@@ -121,7 +128,8 @@ class sidb_defect:
             rhs: `defect` instance to compare against.
         """
 
-    def __ne__(self, rhs: sidb_defect) -> bool:
+    @override
+    def __ne__(self, rhs: object) -> bool:
         """
         This operator compares two `sidb_defect` instances for inequality. It uses the `operator==` to check if the two instances are equal and returns the negation of the result.
 
@@ -233,9 +241,9 @@ class sidb_charge_state(enum.Enum):
 
     NONE = 127
 
-SIDB_CHARGE_STATES_BASE_2: list = ...
+SIDB_CHARGE_STATES_BASE_2: list[sidb_charge_state] = ...
 
-SIDB_CHARGE_STATES_BASE_3: list = ...
+SIDB_CHARGE_STATES_BASE_3: list[sidb_charge_state] = ...
 
 def sidb_charge_states_for_base_number(base: int) -> list[sidb_charge_state]:
     """
