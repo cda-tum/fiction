@@ -2,11 +2,13 @@
 #
 #     uvx prek run -a
 #
-# To install pre-commit hooks that run every time you commit:
+# To install or update prek and set up hooks for commits:
 #
-#     uv tool install prek
+#     uv tool install --upgrade prek
 #     prek install
 #
+
+minimum_prek_version: "0.6.0"
 
 ci:
   autoupdate_commit_msg: "⬆️ Bump pre-commit hooks"
@@ -74,11 +76,13 @@ repos:
         priority: 0
       - id: end-of-file-fixer
         priority: 1
+        stage_fixed: true
       - id: mixed-line-ending
         args: ["--fix=lf"]
         priority: 2
       - id: trailing-whitespace
         priority: 3
+        stage_fixed: true
 
   # Handle unwanted unicode characters
   - repo: https://github.com/sirosen/texthooks

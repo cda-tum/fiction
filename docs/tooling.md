@@ -15,9 +15,10 @@ presets, see {doc}`getting_started`. For contribution and review commands, see
 | [clang-tidy](https://clang.llvm.org/extra/clang-tidy/) | Analyze C++ code. | `.clang-tidy`; `uvx nox -s cpp_lint -- --all` runs the CI configuration. |
 | [ccache](https://ccache.dev/) | Cache compilations. | `FICTION_ENABLE_CACHE`; see {ref}`cmake-presets` for the PCH setting. |
 
-The first `cmakefmt` hook run builds the formatter with Cargo and needs a host linker.
-If you supply your own Rust toolchain, use Rust 1.89 or newer. The formatter
-preserves existing command spelling because it has no canonical casing mode.
+The `cmakefmt` hook installs the formatter in an isolated Python environment.
+It uses a prebuilt wheel when one is available. Building from source on other
+platforms requires a Rust toolchain and a host linker. The formatter preserves
+existing command spelling because it has no canonical casing mode.
 
 ## Python bindings and packaging
 
@@ -44,7 +45,7 @@ preserves existing command spelling because it has no canonical casing mode.
 
 | Tool | Purpose | Configuration and use |
 | --- | --- | --- |
-| [prek](https://prek.j178.dev/) | Run formatting and validation hooks. | `.pre-commit-config.yaml`; `prek install` installs the commit hook, and `prek run -a` checks all files. |
+| [prek](https://prek.j178.dev/) | Run formatting and validation hooks. | Use `uv tool install --upgrade prek` for prek 0.6.0 or later. Run `prek install` to install the commit hook or `prek run -a` to check all files. |
 | [license-tools](https://github.com/emzeat/mz-lictools) | Maintain copyright headers. | `.license-tools-config.json`; run through prek instead of editing headers by hand. |
 | [GitHub Actions](https://github.com/cda-tum/fiction/actions) | Run builds, tests, packaging, and static analysis. | `.github/workflows/`; see {doc}`contributing` for check names and review rules. |
 | [Codecov](https://app.codecov.io/gh/cda-tum/fiction) | Report C++ and Python test coverage. | `.codecov.yml`. |
