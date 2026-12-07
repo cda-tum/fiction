@@ -8,15 +8,22 @@
 
 """Coordinates, layout topologies, clocking, and gate-level layouts."""
 
+import builtins
 import enum
+import sys
 from collections.abc import Sequence
-from typing import overload
+from typing import Any, overload
 
 import mnt.pyfiction.inml
 import mnt.pyfiction.mol_qca
 import mnt.pyfiction.qca
 import mnt.pyfiction.synthesis
 from mnt.pyfiction.layouts import io as io
+
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
 
 class coordinate:
     """
@@ -74,7 +81,8 @@ class coordinate:
 
     @z.setter
     def z(self, arg: int, /) -> None: ...
-    def __eq__(self, other: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
+    @override
+    def __eq__(self, other: object) -> bool:
         """
         Compares against another coordinate for equality, axis by axis.
 
@@ -85,7 +93,8 @@ class coordinate:
             `true` iff both coordinates are identical.
         """
 
-    def __ne__(self, other: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
+    @override
+    def __ne__(self, other: object) -> bool:
         """
         Compares against another coordinate for inequality.
 
@@ -148,6 +157,7 @@ class coordinate:
             coordinate.
         """
 
+    @override
     def __hash__(self) -> int:
         """Returns a hash value of the coordinate."""
 
@@ -186,7 +196,8 @@ class extent:
 
     @layers.setter
     def layers(self, arg: int, /) -> None: ...
-    def __eq__(self, other: extent | tuple[int, int] | tuple[int, int, int]) -> bool: ...
+    @override
+    def __eq__(self, other: object) -> bool: ...
 
     __hash__: None = None
 
@@ -845,7 +856,7 @@ class cartesian_layout:
     def __copy__(self) -> cartesian_layout:
         """Returns an independent geometry copy."""
 
-    def __deepcopy__(self, memo: dict) -> cartesian_layout:
+    def __deepcopy__(self, memo: dict[int, Any]) -> cartesian_layout:
         """Returns an independent geometry copy."""
 
 class shifted_cartesian_layout:
@@ -1484,7 +1495,7 @@ class shifted_cartesian_layout:
     def __copy__(self) -> shifted_cartesian_layout:
         """Returns an independent geometry copy."""
 
-    def __deepcopy__(self, memo: dict) -> shifted_cartesian_layout:
+    def __deepcopy__(self, memo: dict[int, Any]) -> shifted_cartesian_layout:
         """Returns an independent geometry copy."""
 
 class hexagonal_layout:
@@ -2138,7 +2149,7 @@ class hexagonal_layout:
     def __copy__(self) -> hexagonal_layout:
         """Returns an independent geometry copy."""
 
-    def __deepcopy__(self, memo: dict) -> hexagonal_layout:
+    def __deepcopy__(self, memo: dict[int, Any]) -> hexagonal_layout:
         """Returns an independent geometry copy."""
 
 class layout_object_id:
@@ -2149,7 +2160,9 @@ class layout_object_id:
     def index(self) -> int: ...
     @property
     def generation(self) -> int: ...
-    def __eq__(self, arg: layout_object_id, /) -> bool: ...
+    @override
+    def __eq__(self, arg: object, /) -> bool: ...
+    @override
     def __hash__(self) -> int: ...
 
 class layout_input_port:
@@ -2162,7 +2175,9 @@ class layout_input_port:
     def object(self) -> layout_object_id: ...
     @property
     def index(self) -> int: ...
-    def __eq__(self, arg: layout_input_port, /) -> bool: ...
+    @override
+    def __eq__(self, arg: builtins.object, /) -> bool: ...
+    @override
     def __hash__(self) -> int: ...
 
 class cartesian_gate_layout(cartesian_layout):
@@ -2555,12 +2570,14 @@ class cartesian_gate_layout(cartesian_layout):
     def clone(self) -> cartesian_gate_layout:
         """Returns an independent value copy."""
 
+    @override
     def __copy__(self) -> cartesian_gate_layout:
         """
         Returns an independent layout copy, including placed objects and metadata.
         """
 
-    def __deepcopy__(self, memo: dict) -> cartesian_gate_layout:
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> cartesian_gate_layout:
         """
         Returns an independent layout copy, including placed objects and metadata.
         """
@@ -3554,12 +3571,14 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
     def clone(self) -> shifted_cartesian_gate_layout:
         """Returns an independent value copy."""
 
+    @override
     def __copy__(self) -> shifted_cartesian_gate_layout:
         """
         Returns an independent layout copy, including placed objects and metadata.
         """
 
-    def __deepcopy__(self, memo: dict) -> shifted_cartesian_gate_layout:
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> shifted_cartesian_gate_layout:
         """
         Returns an independent layout copy, including placed objects and metadata.
         """
@@ -4553,12 +4572,14 @@ class hexagonal_gate_layout(hexagonal_layout):
     def clone(self) -> hexagonal_gate_layout:
         """Returns an independent value copy."""
 
+    @override
     def __copy__(self) -> hexagonal_gate_layout:
         """
         Returns an independent layout copy, including placed objects and metadata.
         """
 
-    def __deepcopy__(self, memo: dict) -> hexagonal_gate_layout:
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> hexagonal_gate_layout:
         """
         Returns an independent layout copy, including placed objects and metadata.
         """

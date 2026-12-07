@@ -10,12 +10,18 @@
 
 import datetime as dt
 import enum
+import sys
 from collections.abc import Callable, Iterator, Sequence
 from typing import Self, overload
 
 import mnt.pyfiction.sidb
 import mnt.pyfiction.sidb.simulation
 import mnt.pyfiction.synthesis
+
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
 
 class input_bdl_configuration(enum.Enum):
     PERTURBER_ABSENCE_ENCODED = 1
@@ -92,7 +98,8 @@ class bdl_input_iterator:
             The layout.
         """
 
-    def __eq__(self, m: int) -> bool:
+    @override
+    def __eq__(self, m: object) -> bool:
         """
         Whether the current input pattern is `m`.
 
@@ -103,7 +110,8 @@ class bdl_input_iterator:
             `true` if the patterns are equal.
         """
 
-    def __ne__(self, m: int) -> bool: ...
+    @override
+    def __ne__(self, m: object) -> bool: ...
     def __lt__(self, m: int) -> bool: ...
     def __le__(self, m: int) -> bool: ...
     def __gt__(self, m: int) -> bool: ...
@@ -269,7 +277,8 @@ class bdl_pair:
         each other via the `operator<` overload.
         """
 
-    def __eq__(self, arg: bdl_pair, /) -> bool:
+    @override
+    def __eq__(self, arg: object, /) -> bool:
         """
         Equality operator. Also provides `operator!=` via `= default`.
 
@@ -280,7 +289,8 @@ class bdl_pair:
             `true` if this BDL pair is equal to the other, `false` otherwise.
         """
 
-    def __ne__(self, arg: bdl_pair, /) -> bool: ...
+    @override
+    def __ne__(self, arg: object, /) -> bool: ...
     def __lt__(self, arg: bdl_pair, /) -> bool:
         """
         Less than operator.
@@ -292,6 +302,7 @@ class bdl_pair:
             `true` if this BDL pair is less than the other, `false` otherwise.
         """
 
+    @override
     def __hash__(self) -> int: ...
 
 def detect_bdl_pairs(
@@ -456,7 +467,8 @@ class bdl_wire:
             Python) if the wire has none.
         """
 
-    def __eq__(self, arg: bdl_wire, /) -> bool:
+    @override
+    def __eq__(self, arg: object, /) -> bool:
         """
         Equality operator. Also provides `operator!=` via `= default`.
 
@@ -467,7 +479,8 @@ class bdl_wire:
             `true` if both wires hold the same pairs, port, and end pairs.
         """
 
-    def __ne__(self, arg: bdl_wire, /) -> bool: ...
+    @override
+    def __ne__(self, arg: object, /) -> bool: ...
 
 def detect_bdl_wires(
     lyt: mnt.pyfiction.sidb.sidb_layout,
@@ -976,7 +989,8 @@ class parameter_point:
             The parameter values for each dimension.
         """
 
-    def __eq__(self, other: parameter_point) -> bool:
+    @override
+    def __eq__(self, other: object) -> bool:
         """
         Equality operator. Finite values within the integer grid use cells of
         width `ERROR_MARGIN`. Values outside the grid compare exactly, and all
@@ -989,7 +1003,8 @@ class parameter_point:
             `true` iff the parameter points are equal.
         """
 
-    def __ne__(self, other: parameter_point) -> bool:
+    @override
+    def __ne__(self, other: object) -> bool:
         """
         Inequality operator. Returns the negation of equality.
 
@@ -997,6 +1012,7 @@ class parameter_point:
         :return: ``True`` iff the parameter points are not equal.
         """
 
+    @override
     def __hash__(self) -> int:
         """Returns a hash value of the parameter point."""
 
