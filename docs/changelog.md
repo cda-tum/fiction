@@ -13,7 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Query a computed operational domain with `nearest_non_operational` in C++ or Python to
     get the closest sampled failure, its signed offset from a target, and its Euclidean distance.
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
-    equivalence-checking APIs support planarization with duplicated inputs.
+    equivalence-checking APIs support planarization with duplicated inputs. See the
+    {ref}`PLANE guide <plane>` for C++ and Python examples using the input mapping.
   - Long-running algorithms expose progress callbacks, and SiDB design and simulation
     support shared timeouts.
 
@@ -152,6 +153,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Tooling:
 
   - The pre-commit hook now formats CMake sources and templates with `cmakefmt`.
+  - The commit hook stages end-of-file and trailing-whitespace fixes automatically.
+    Install or upgrade to prek 0.6.0 or later with `uv tool install --upgrade prek`.
   - Nox sessions require Nox 2026.08.10 or newer for free-threaded interpreter discovery.
   - The ty 1.0 pre-commit hook checks more Python types and applies safe fixes.
 
@@ -186,6 +189,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - Choosing zero entities from any number of positions yields one empty combination.
+    Asking for more entities than positions still yields no combinations.
   - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
   - `exact` now returns without examining a layout when the minimum tile count exceeds the area limit, including
     counts above 65,535 and fixed-size searches with dedicated I/O tiles.
@@ -247,6 +252,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Python bindings:
 
+  - BDL pairs, wires, and input iterators support equality comparisons with unrelated Python objects.
   - Concurrent BDL iterator calls yield distinct patterns on free-threaded CPython.
 
 ## v0.8.0 - 2026-09-02

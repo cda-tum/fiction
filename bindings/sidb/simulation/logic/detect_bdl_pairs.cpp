@@ -65,9 +65,10 @@ void register_detect_bdl_pairs(nb::module_& m)
         .def_ro("upper", &bdl_pair_t::upper, DOC(fiction_sidb_simulation_logic_bdl_pair_upper))
         .def_ro("lower", &bdl_pair_t::lower, DOC(fiction_sidb_simulation_logic_bdl_pair_lower))
         .def(
-            "__eq__", [](const bdl_pair_t& lhs, const bdl_pair_t& rhs) { return lhs == rhs; },
+            "__eq__", [](const bdl_pair_t& lhs, const bdl_pair_t& rhs) { return lhs == rhs; }, nb::is_operator(),
             DOC(fiction_sidb_simulation_logic_bdl_pair_operator_eq))
-        .def("__ne__", [](const bdl_pair_t& lhs, const bdl_pair_t& rhs) { return lhs != rhs; })
+        .def(
+            "__ne__", [](const bdl_pair_t& lhs, const bdl_pair_t& rhs) { return lhs != rhs; }, nb::is_operator())
         .def(
             "__lt__", [](const bdl_pair_t& lhs, const bdl_pair_t& rhs) { return lhs < rhs; },
             DOC(fiction_sidb_simulation_logic_bdl_pair_operator_lt))

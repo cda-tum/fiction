@@ -43,7 +43,7 @@ namespace fiction::utils::math
  * @param n The number of positions available for distribution.
  * @param deadline Shared execution deadline; unlimited by default.
  * @return A vector of vectors representing all possible combinations of
- *         distributing k entities on n positions.
+ *         distributing k entities on n positions. Choosing zero entities yields one empty combination.
  * @throws std::length_error if the number of combinations exceeds the vector's capacity.
  * @throws timeout_error if the deadline is reached during enumeration.
  */
@@ -53,20 +53,18 @@ determine_all_combinations_of_distributing_k_entities_on_n_positions(
     const std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::time_point::max())
 {
     check_deadline(deadline);
-    // Handle a special case
     if (k > n)
     {
         return {};
     }
 
-    std::vector<std::vector<std::size_t>> all_combinations{};
-
     if (k == 0)
     {
-        return all_combinations;
+        return {{}};
     }
 
-    const auto number_of_combinations = binomial_coefficient(n, k);
+    std::vector<std::vector<std::size_t>> all_combinations{};
+    const auto                            number_of_combinations = binomial_coefficient(n, k);
     if (number_of_combinations > all_combinations.max_size())
     {
         throw std::length_error{"number of combinations exceeds vector capacity"};

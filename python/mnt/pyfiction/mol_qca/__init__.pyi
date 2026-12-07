@@ -9,10 +9,16 @@
 """Molecular QCA cell-level layouts."""
 
 import enum
-from typing import overload
+import sys
+from typing import Any, overload
 
 import mnt.pyfiction.layouts
 from mnt.pyfiction.mol_qca import io as io
+
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
 
 class mol_qca_cell_type(enum.Enum):
     """
@@ -231,14 +237,18 @@ class mol_qca_layout(mnt.pyfiction.layouts.cartesian_layout):
             The minimum  and maximum enclosing coordinate in the associated layout.
         """
 
+    @override
     def __copy__(self) -> mol_qca_layout:
         """Returns an independent copy of the layout."""
 
-    def __deepcopy__(self, memo: dict) -> mol_qca_layout:
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> mol_qca_layout:
         """Returns an independent copy of the layout."""
 
-    def __eq__(self, arg: mol_qca_layout, /) -> bool: ...
-    def __ne__(self, arg: mol_qca_layout, /) -> bool: ...
+    @override
+    def __eq__(self, arg: object, /) -> bool: ...
+    @override
+    def __ne__(self, arg: object, /) -> bool: ...
     def assign_cell_type(
         self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int], ct: mol_qca_cell_type
     ) -> None:

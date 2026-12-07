@@ -192,7 +192,7 @@ if.env.READTHEDOCS = "True"
 cmake.args = [
     "-DCMAKE_MODULE_LINKER_FLAGS=-fuse-ld=mold",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=mold",
-    "-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=mold"
+    "-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=mold",
 ]
 
 [tool.uv]
@@ -401,25 +401,6 @@ sub_table_spacing = "\n"
 
 [tool.ty.rules]
 all = "error"
-
-# nanobind generates comparison operands narrower than object.__eq__/__ne__.
-[[tool.ty.overrides]]
-include = [
-    "python/mnt/pyfiction/inml/__init__.pyi",
-    "python/mnt/pyfiction/layouts/__init__.pyi",
-    "python/mnt/pyfiction/mol_qca/__init__.pyi",
-    "python/mnt/pyfiction/qca/__init__.pyi",
-    "python/mnt/pyfiction/sidb/__init__.pyi",
-    "python/mnt/pyfiction/sidb/model.pyi",
-    "python/mnt/pyfiction/sidb/simulation/logic.pyi",
-]
-rules = { incompatible-method-override = "ignore" }
-
-# Nanobind's generated stubs omit @override and emit bare container annotations
-# for native Python containers. Keep both rules enabled for handwritten Python.
-[[tool.ty.overrides]]
-include = [ "python/mnt/pyfiction/**/*.pyi" ]
-rules = { missing-override-decorator = "ignore", missing-type-argument = "ignore" }
 
 [tool.ty.analysis]
 strict-equality-semantics = true
