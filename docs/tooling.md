@@ -44,7 +44,7 @@ preserves existing command spelling because it has no canonical casing mode.
 
 | Tool | Purpose | Configuration and use |
 | --- | --- | --- |
-| [prek](https://prek.j178.dev/) | Run formatting and validation hooks. | `.pre-commit-config.yaml`; `prek install` installs the commit hook, and `prek run -a` checks all files. |
+| [prek](https://prek.j178.dev/) | Run formatting and validation hooks. | Use `uv tool install --upgrade prek` for prek 0.6.0 or later. Run `prek install` to install the commit hook or `prek run -a` to check all files. |
 | [license-tools](https://github.com/emzeat/mz-lictools) | Maintain copyright headers. | `.license-tools-config.json`; run through prek instead of editing headers by hand. |
 | [GitHub Actions](https://github.com/cda-tum/fiction/actions) | Run builds, tests, packaging, and static analysis. | `.github/workflows/`; see {doc}`contributing` for check names and review rules. |
 | [Codecov](https://app.codecov.io/gh/cda-tum/fiction) | Report C++ and Python test coverage. | `.codecov.yml`. |

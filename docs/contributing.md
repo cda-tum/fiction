@@ -65,7 +65,7 @@ Ready to contribute? We value contributions from people with all levels of
 experience. In particular, if this is your first PR, not everything has to be
 perfect. We will guide you through the process.
 
-Set up a checkout using {doc}`getting_started`. Install [prek](https://prek.j178.dev/) and run `prek install` to run formatting and lint checks when you commit. See {doc}`tooling` for individual tools and their configuration.
+Set up a checkout using {doc}`getting_started`. Use `uv tool install --upgrade prek` to install or upgrade [prek](https://prek.j178.dev/) to 0.6.0 or later. Run `prek install` to run formatting and lint checks when you commit. See {doc}`tooling` for individual tools and their configuration.
 
 (core-guidelines)=
 
