@@ -421,8 +421,9 @@ uvx nox --non-interactive -s docs -- -b linkcheck
 The HTML build writes `docs/_build/html/index.html`; the link checker writes its report to `docs/_build/linkcheck`. Additional arguments after `--` are passed to Sphinx. Read the Docs uses the same non-interactive build.
 
 The docs dependency group requires Python 3.12 or newer. `uv.lock` records the
-versions used by local and hosted builds. HTML builds also produce `llms.txt`,
-`llms-full.txt`, and a Markdown copy of each page alongside its HTML file.
+versions used by local and hosted builds. HTML builds produce `llms.txt` and a
+Markdown copy of each page alongside its HTML file. Pass
+`-- -D llms_txt_full_build=1` to the docs session to generate `llms-full.txt` as well.
 
 Write runnable Python examples as top-level `{code-cell} ipython3` blocks.
 Use Python syntax in these cells so the Ruff hook can format them.
