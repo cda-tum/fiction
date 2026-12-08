@@ -62,18 +62,17 @@ Python selects the FGL output representation with a keyword-only registered clas
 supplies the layout arrangement. Pass the exact registered class; subclasses are not supported.
 
 ```{code-cell} ipython3
-:tags: [remove-cell]
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from mnt.pyfiction.layouts import arrangement, hexagonal_gate_layout
-from mnt.pyfiction.layouts.io import write_fgl_layout
+from mnt.pyfiction.layouts.io import read_fgl_layout, write_fgl_layout
 
 original = hexagonal_gate_layout(arrangement.ODD_ROW, (3, 3))
-write_fgl_layout(original, "layout.fgl")
-```
+with TemporaryDirectory() as directory:
+    filename = str(Path(directory) / "layout.fgl")
+    write_fgl_layout(original, filename)
+    layout = read_fgl_layout(filename, layout_type=hexagonal_gate_layout)
 
-```{code-cell} ipython3
-from mnt.pyfiction.layouts import hexagonal_gate_layout
-from mnt.pyfiction.layouts.io import read_fgl_layout
-
-layout = read_fgl_layout("layout.fgl", layout_type=hexagonal_gate_layout)
+assert layout.get_arrangement() == arrangement.ODD_ROW
 ```

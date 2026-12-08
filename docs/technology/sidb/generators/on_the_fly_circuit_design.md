@@ -28,6 +28,9 @@ or `design_gate_timeout` in Python for a shorter per-gate limit. Both use millis
 :tags: [remove-cell]
 :name: design-circuit
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 from mnt.pyfiction.layouts import arrangement, hexagonal_gate_layout
 from mnt.pyfiction.sidb import site_at_row
 from mnt.pyfiction.sidb.generators import (
@@ -50,8 +53,10 @@ circuit = on_the_fly_sidb_circuit_design(
     number_of_canvas_sidbs=3,
     timeout=60_000,
 )
-write_sqd_layout(circuit, "and.sqd")
-assert read_sqd_layout("and.sqd").num_dots() == circuit.num_dots() > 0
+with TemporaryDirectory() as directory:
+    filename = str(Path(directory) / "and.sqd")
+    write_sqd_layout(circuit, filename)
+    assert read_sqd_layout(filename).num_dots() == circuit.num_dots() > 0
 ```
 
 ::::{tab-set}

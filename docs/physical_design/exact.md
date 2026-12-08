@@ -74,4 +74,5 @@ from mnt.pyfiction.physical_design import exact
 
 network = random_network(2, 1, 42)
 layout = exact(network, layout_type=hexagonal_gate_layout, layout_arrangement=arrangement.EVEN_ROW)
+assert layout is not None and layout.get_arrangement() == arrangement.EVEN_ROW
 ```

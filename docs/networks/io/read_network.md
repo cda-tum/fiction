@@ -83,4 +83,7 @@ with TemporaryDirectory() as directory:
     path = Path(directory) / "network.v"
     path.write_text("module top(a,b,f); input a,b; output f; assign f = a & b; endmodule\n", encoding="utf-8")
     network = read_network(str(path), network_type=aig_network)
+
+assert isinstance(network, aig_network)
+assert (network.num_pis(), network.num_pos(), network.num_gates()) == (2, 1, 1)
 ```

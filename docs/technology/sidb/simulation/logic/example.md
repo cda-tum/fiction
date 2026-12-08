@@ -19,6 +19,7 @@ from mnt.pyfiction.sidb.simulation.io import write_operational_domain_to_string
 from mnt.pyfiction.sidb.simulation.logic import (
     operational_domain_grid_search,
     operational_domain_value_range,
+    operational_status,
     sweep_parameter,
 )
 from mnt.pyfiction.synthesis import create_id_tt
@@ -33,7 +34,7 @@ for tag, xs in (
         wire.assign_sidb(lattice_site(x, 0, 0), tag)
 axis = operational_domain_value_range(sweep_parameter.EPSILON_R, 5.5, 5.6, 0.1)
 domain = operational_domain_grid_search(wire, [create_id_tt()], base=2, sweep_dimensions=[axis], timeout=5_000)
-assert len(domain) == 2
+assert domain.values() == [operational_status.NON_OPERATIONAL] * 2
 print(write_operational_domain_to_string(domain))
 ```
 
