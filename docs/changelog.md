@@ -129,6 +129,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Tooling:
 
   - The pre-commit hook now formats CMake sources and templates with `cmakefmt`.
+  - The commit hook stages end-of-file and trailing-whitespace fixes automatically.
+    Install or upgrade to prek 0.6.0 or later with `uv tool install --upgrade prek`.
   - Nox sessions require Nox 2026.08.10 or newer for free-threaded interpreter discovery.
   - The ty 1.0 pre-commit hook checks more Python types and applies safe fixes.
 
@@ -225,6 +227,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Python bindings:
 
+  - BDL pairs, wires, and input iterators support equality comparisons with unrelated Python objects.
   - Concurrent BDL iterator calls yield distinct patterns on free-threaded CPython.
 
 ## v0.8.0 - 2026-09-02

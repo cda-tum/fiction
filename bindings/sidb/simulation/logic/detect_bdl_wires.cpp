@@ -101,10 +101,10 @@ void register_detect_bdl_wires(nb::module_& m)
         .def("find_bdl_pair_by_type", &bdl_wire::find_bdl_pair_by_type, nb::call_guard<nb::gil_scoped_release>(),
              nb::arg("t"), DOC(fiction_sidb_simulation_logic_bdl_wire_find_bdl_pair_by_type))
         .def(
-            "__eq__", [](const bdl_wire& lhs, const bdl_wire& rhs) { return lhs == rhs; },
+            "__eq__", [](const bdl_wire& lhs, const bdl_wire& rhs) { return lhs == rhs; }, nb::is_operator(),
             nb::call_guard<nb::gil_scoped_release>(), DOC(fiction_sidb_simulation_logic_bdl_wire_operator_eq))
         .def(
-            "__ne__", [](const bdl_wire& lhs, const bdl_wire& rhs) { return lhs != rhs; },
+            "__ne__", [](const bdl_wire& lhs, const bdl_wire& rhs) { return lhs != rhs; }, nb::is_operator(),
             nb::call_guard<nb::gil_scoped_release>());
 
     m.def(

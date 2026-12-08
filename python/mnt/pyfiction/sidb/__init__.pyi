@@ -11,6 +11,7 @@ Silicon Dangling Bond (SiDB) lattices, layouts, charge distributions, and simula
 """
 
 import enum
+import sys
 from collections.abc import Sequence
 from typing import overload
 
@@ -18,6 +19,11 @@ from mnt.pyfiction.sidb import generators as generators
 from mnt.pyfiction.sidb import io as io
 from mnt.pyfiction.sidb import model as model
 from mnt.pyfiction.sidb import simulation as simulation
+
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
 
 class lattice_site:
     """
@@ -77,7 +83,8 @@ class lattice_site:
 
     @z.setter
     def z(self, arg: int, /) -> None: ...
-    def __eq__(self, arg: lattice_site, /) -> bool:
+    @override
+    def __eq__(self, arg: object, /) -> bool:
         """
         Compares two sites for equality.
 
@@ -88,7 +95,8 @@ class lattice_site:
             `true` iff both sites are identical.
         """
 
-    def __ne__(self, arg: lattice_site, /) -> bool: ...
+    @override
+    def __ne__(self, arg: object, /) -> bool: ...
     def __lt__(self, arg: lattice_site, /) -> bool:
         """
         Orders two sites in raster order: by `y`, then by `z`, then by `x`.
@@ -137,6 +145,7 @@ class lattice_site:
                         exceeds the lattice-site range.
         """
 
+    @override
     def __hash__(self) -> int: ...
 
 def row_of(site: lattice_site) -> int:
@@ -294,7 +303,8 @@ class lattice:
             IndexError: if either basis index is not 0 or 1.
         """
 
-    def __eq__(self, arg: lattice, /) -> bool:
+    @override
+    def __eq__(self, arg: object, /) -> bool:
         """
         Compares two lattices for equality.
 
@@ -305,7 +315,8 @@ class lattice:
             `true` iff name, vectors, and basis are identical.
         """
 
-    def __ne__(self, arg: lattice, /) -> bool: ...
+    @override
+    def __ne__(self, arg: object, /) -> bool: ...
 
 class sidb_dot_tag(enum.Enum):
     """
@@ -673,7 +684,8 @@ class sidb_layout:
             North-western and south-eastern corner.
         """
 
-    def __eq__(self, arg: sidb_layout, /) -> bool:
+    @override
+    def __eq__(self, arg: object, /) -> bool:
         """
         Compares two layouts for equality: same lattice, name, SiDBs, and
         defects.
@@ -685,7 +697,9 @@ class sidb_layout:
             `true` iff both layouts are identical.
         """
 
-    def __ne__(self, arg: sidb_layout, /) -> bool: ...
+    @override
+    def __ne__(self, arg: object, /) -> bool: ...
+    @override
     def __hash__(self) -> int: ...
 
 class charge_distribution:
@@ -889,7 +903,8 @@ class charge_distribution:
             of SiDBs.
         """
 
-    def __eq__(self, arg: charge_distribution, /) -> bool:
+    @override
+    def __eq__(self, arg: object, /) -> bool:
         """
         Compares two distributions: same charge states and same energy.
 
@@ -900,7 +915,8 @@ class charge_distribution:
             `true` iff charge states and energy are equal.
         """
 
-    def __ne__(self, arg: charge_distribution, /) -> bool: ...
+    @override
+    def __ne__(self, arg: object, /) -> bool: ...
     def __len__(self) -> int: ...
 
     __hash__: None = None

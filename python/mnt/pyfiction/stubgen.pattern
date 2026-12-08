@@ -11,3 +11,62 @@
     @property
     def mapper_stats(self) -> mnt.pyfiction.synthesis.mapper_stats:
         """Statistics for mockturtle's mapper."""
+
+# These native modules expose overrides on all supported Python versions.
+^mnt\.pyfiction\.(?:layouts|inml|mol_qca|qca|sidb(?:\.model|\.simulation\.logic)?)\.__prefix__$:
+    \import sys
+    if sys.version_info >= (3, 12):
+        from typing import override
+    else:
+        from typing_extensions import override
+
+^mnt\.pyfiction\.(?:layouts\.(?:coordinate|extent)|sidb\.simulation\.logic\.parameter_point)\.(__eq__|__ne__)$:
+    @override
+    def \1(self, other: object) -> bool:
+        \doc
+
+^mnt\.pyfiction\.sidb\.model\.sidb_defect\.(__eq__|__ne__)$:
+    @override
+    def \1(self, rhs: object) -> bool:
+        \doc
+
+^mnt\.pyfiction\.sidb\.simulation\.logic\.bdl_input_iterator\.(__eq__|__ne__)$:
+    @override
+    def \1(self, m: object) -> bool:
+        \doc
+
+# The input port's "object" property shadows the builtin type.
+^mnt\.pyfiction\.layouts\.layout_input_port\.__eq__$:
+    \import builtins
+    @override
+    def __eq__(self, arg: builtins.object, /) -> bool:
+        \doc
+
+^mnt\.pyfiction\.(?:inml\.inml_layout|mol_qca\.mol_qca_layout|qca\.qca_layout|layouts\.layout_object_id|sidb\.(?:lattice_site|lattice|sidb_layout|charge_distribution|simulation\.logic\.(?:bdl_pair|bdl_wire)))\.(__eq__|__ne__)$:
+    @override
+    def \1(self, arg: object, /) -> bool:
+        \doc
+
+^mnt\.pyfiction\.(?:layouts\.(?:coordinate|layout_object_id|layout_input_port)|sidb\.(?:lattice_site|sidb_layout|simulation\.logic\.(?:bdl_pair|bdl_wire|parameter_point)))\.__hash__$:
+    @override
+    def __hash__(self) -> int:
+        \doc
+
+^mnt\.pyfiction\.(?:inml|mol_qca|qca|layouts)\.(\w+_gate_layout|inml_layout|mol_qca_layout|qca_layout)\.__copy__$:
+    @override
+    def __copy__(self) -> \1:
+        \doc
+
+^mnt\.pyfiction\.(?:inml|mol_qca|qca|layouts)\.(\w+_gate_layout|inml_layout|mol_qca_layout|qca_layout)\.__deepcopy__$:
+    \from typing import Any
+    @override
+    def __deepcopy__(self, memo: dict[int, Any]) -> \1:
+        \doc
+
+^mnt\.pyfiction\.layouts\.(cartesian_layout|shifted_cartesian_layout|hexagonal_layout)\.__deepcopy__$:
+    \from typing import Any
+    def __deepcopy__(self, memo: dict[int, Any]) -> \1:
+        \doc
+
+^mnt\.pyfiction\.sidb\.model\.(SIDB_CHARGE_STATES_BASE_[23])$:
+    \1: list[sidb_charge_state] = ...
