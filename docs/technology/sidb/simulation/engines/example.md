@@ -16,7 +16,6 @@ Each has one negative SiDB and two neutral SiDBs.
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: simulate-layout
-
 from mnt.pyfiction.sidb import lattice_site, sidb_layout
 from mnt.pyfiction.sidb.simulation.engines import automatic_base_number_detection, quickexact
 

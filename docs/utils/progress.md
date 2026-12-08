@@ -15,7 +15,6 @@ turns the reporting off.
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: report-progress
-
 from mnt.pyfiction.networks import random_network
 from mnt.pyfiction.physical_design import orthogonal
 

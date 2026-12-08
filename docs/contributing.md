@@ -430,8 +430,9 @@ Use Python syntax in these cells so the Ruff hook can format them.
 Use the `file_format: mystnb` and `kernelspec` front matter from {doc}`getting_started`.
 Cells on a page share a Python kernel. An exception fails the build.
 For a language tab, add `:tags: [remove-cell]` to display the example only in
-the tab. Put `:name:` last among the cell options and use that line as the start
-marker for the tab's `{literalinclude}`, as in {ref}`on_the_fly_design`.
+the tab. Put `:name:` last among the cell options and start the Python code on
+the next line. Use the `:name:` line as the start marker for the tab's
+`{literalinclude}`, as in {ref}`on_the_fly_design`.
 
 MyST-NB caches results by notebook content. After changing the bindings or an
 input file, force a fresh run of every example:

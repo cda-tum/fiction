@@ -27,7 +27,6 @@ or `design_gate_timeout` in Python for a shorter per-gate limit. Both use millis
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: design-circuit
-
 from pathlib import Path
 from tempfile import TemporaryDirectory
 

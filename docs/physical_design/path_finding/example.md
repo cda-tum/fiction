@@ -12,7 +12,6 @@ The returned path includes both endpoints.
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: find-path
-
 from mnt.pyfiction.layouts import cartesian_gate_layout, coordinate
 from mnt.pyfiction.physical_design.path_finding import a_star
 

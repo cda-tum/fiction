@@ -14,7 +14,6 @@ Map the network to the supplied gate set, place it, and compare the resulting la
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: map-network
-
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -477,7 +476,6 @@ The string forms list the most significant bit first.
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: majority-table
-
 from mnt.pyfiction.synthesis import create_maj_tt, dynamic_truth_table
 
 table = dynamic_truth_table(3)

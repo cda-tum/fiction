@@ -40,7 +40,6 @@ the next check, and cleanup callbacks can run afterward. Use a separate process 
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: timed-search
-
 from mnt.pyfiction.sidb import lattice_site, sidb_dot_tag, sidb_layout
 from mnt.pyfiction.sidb.simulation.logic import operational_domain_grid_search
 from mnt.pyfiction.synthesis import create_id_tt

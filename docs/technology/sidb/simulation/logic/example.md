@@ -13,7 +13,6 @@ that the layout implements the identity function.
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: sample-domain
-
 from mnt.pyfiction.sidb import lattice_site, sidb_dot_tag, sidb_layout
 from mnt.pyfiction.sidb.simulation.io import write_operational_domain_to_string
 from mnt.pyfiction.sidb.simulation.logic import (

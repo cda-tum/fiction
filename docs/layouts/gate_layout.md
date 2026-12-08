@@ -21,7 +21,6 @@ zero of the wire to complete the path. Query the port to check which object driv
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: connect-input
-
 from mnt.pyfiction.layouts import cartesian_gate_layout, layout_input_port
 
 lyt = cartesian_gate_layout((4, 4), "2DDWave")
@@ -108,7 +107,6 @@ original position, and the original layout retains the connection.
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: edit-copy
-
 from mnt.pyfiction.layouts import cartesian_gate_layout, layout_input_port
 
 original = cartesian_gate_layout((3, 2))

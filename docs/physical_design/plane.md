@@ -37,7 +37,6 @@ os.chdir("../..")
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: place-full-adder
-
 from mnt.pyfiction.networks.io import read_network
 from mnt.pyfiction.physical_design import plane
 from mnt.pyfiction.synthesis import network_balancing, planarization

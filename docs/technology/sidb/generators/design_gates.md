@@ -67,7 +67,6 @@ operational layout; the number of returned layouts is not fixed.
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: design-and
-
 from mnt.pyfiction.sidb import lattice_site, sidb_dot_tag, sidb_layout
 from mnt.pyfiction.sidb.generators import design_sidb_gates
 from mnt.pyfiction.synthesis import create_and_tt

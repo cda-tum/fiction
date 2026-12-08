@@ -21,7 +21,6 @@ Python exposes these assignments through `obstructed_coordinates()` and `obstruc
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: obstruct-coordinate
-
 from mnt.pyfiction.layouts import cartesian_layout, obstructions
 from mnt.pyfiction.physical_design.path_finding import yen_k_shortest_paths
 
