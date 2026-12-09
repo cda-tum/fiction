@@ -17,7 +17,7 @@ the problem, what you expected, and the actual output or error message. Include
 your operating system and the version of _fiction_:
 
 - **C++ checkout:** Run `git describe --tags --always --dirty` in the _fiction_ source tree.
-- **Python:** In the environment that runs your script, run `python -c "from importlib.metadata import version; print(version('mnt.pyfiction'))"`.
+- **Python:** Run `uv run --no-sync python -c "from importlib.metadata import version; print(version('mnt.pyfiction'))"` from the project that reproduces the problem.
 - **CLI:** Enter `version` at the `fiction>` prompt. For a development build, also include the package version or Git revision.
 
 You can also always reach us at

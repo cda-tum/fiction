@@ -80,7 +80,7 @@ intersphinx_mapping = {
     "numpy": ("https://numpy.org/doc/stable/", None),
 }
 
-copybutton_prompt_text = r"(?:\(\.?venv\) )?(?:\[.*\] )?\$ "
+copybutton_prompt_text = r"(?:\[.*\] )?\$ "
 copybutton_prompt_is_regexp = True
 copybutton_line_continuation_character = "\\"
 

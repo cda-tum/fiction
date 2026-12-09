@@ -109,6 +109,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     installation options. See {doc}`support` to report a problem and {doc}`contributing` to make a change.
   - The Python guides run as IPython notebooks during documentation builds.
     The circuit design example now constructs a 3 × 3 even-row layout and checks the SiDB count after an SQD round trip.
+  - Python setup and development instructions now use uv for dependencies, scripts, and tools.
 
 - I/O:
 

@@ -20,7 +20,7 @@ build:
       # Skip docs build if there are no changes related to docs
       - |
         if [ "$READTHEDOCS_VERSION_TYPE" = "external" ] && git diff --quiet origin/main -- \
-          docs/ test/docs/ benchmarks/TOY/FA.v .readthedocs.yaml noxfile.py pyproject.toml uv.lock \
+          docs/ test/docs/ benchmarks/TOY/FA.v .github/SUPPORT.md .readthedocs.yaml noxfile.py pyproject.toml uv.lock \
           CMakeLists.txt CMakePresets.json cmake/ include/fiction/ vendors/ bindings/ python/;
         then
           exit 183;

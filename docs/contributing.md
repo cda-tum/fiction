@@ -170,14 +170,14 @@ The `🔍 Change` job uses the changed paths to select CI jobs. For example, edi
 
 ## Selecting Python Tests
 
-Tests inherit markers from their directories. Run `pytest -m simulation` to select
+Tests inherit markers from their directories. Run `uv run pytest -m simulation` to select
 SiDB simulation tests, or `uvx nox -s tests-3.12 -- -m simulation` to build the bindings
-and run that selection in an isolated environment. Use `pytest --markers` to list
+and run that selection in an isolated environment. Use `uv run pytest --markers` to list
 the available groups.
 
 Markers include `layouts`, `networks`, `physical_design`, `synthesis`, `verification`,
 `fcn`, `inml`, `sidb`, `simulation`, `io`, and `generators`. Nested tests inherit every
-matching ancestor marker: `pytest -m "sidb and io"` selects SiDB I/O tests, including
+matching ancestor marker: `uv run pytest -m "sidb and io"` selects SiDB I/O tests, including
 simulation I/O. New files in those directories need no marker annotations. Running
 without `-m` executes the full suite.
 
@@ -404,8 +404,9 @@ When writing an example, include the setup readers need, show useful output, and
 
 Install [uv](https://docs.astral.sh/uv/), Doxygen, and the C++ build prerequisites
 listed in {doc}`getting_started`. The documentation session uses Python 3.12 and
-builds the checkout's Python bindings. The session installs the Python build dependencies,
-including `z3-solver`; CMake discovers Z3 from that environment.
+builds the checkout's Python bindings. The session installs `z3-solver`, which
+provides Z3 to CMake on platforms with the required link library in the wheel.
+See {ref}`z3-build-dependency` for the native development package needed on MSVC.
 
 ```console
 uvx nox --non-interactive -s docs
@@ -429,6 +430,8 @@ Write runnable Python examples as top-level `{code-cell} ipython3` blocks.
 Use Python syntax in these cells so the Ruff hook can format them.
 Use the `file_format: mystnb` and `kernelspec` front matter from {doc}`getting_started`.
 Cells on a page share a Python kernel. An exception fails the build.
+The kernel normally runs in a temporary directory. Create any input files the example needs
+or document the required fixture and working directory.
 For a language tab, add `:tags: [remove-cell]` to display the example only in
 the tab. Put `:name:` last among the cell options and start the Python code on
 the next line. Use the `:name:` line as the start marker for the tab's

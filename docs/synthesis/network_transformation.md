@@ -6,9 +6,11 @@ kernelspec:
 
 # Network Transformation
 
+(technology-mapping-example)=
+
 ## Example
 
-Read a two-input AND network, convert its representation, and check its truth table.
+Convert a two-input AND network to an AIG.
 Map the network to the supplied gate set, place it, and compare the resulting layout.
 
 ```{code-cell} ipython3

@@ -5,101 +5,18 @@ with [nanobind](https://github.com/wjakob/nanobind).
 
 ## Installation
 
-The bindings can either be built and installed automatically with `pip` or built with `CMake` and installed manually.
-
-### Set up a virtual environment
-
-In order to set up a virtual environment on UNIX-like systems, you can use the following commands:
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-If you are using Windows, you can use the following commands instead:
-
-```batch
-python3 -m venv venv
-venv\Scripts\activate.bat
-```
-
-### Set up `nox`
-
-[`nox`](https://nox.thea.codes/en/stable/index.html) can be used to conveniently run many development tasks like
-testing the bindings on multiple Python installations.
-
-```bash
-(venv) $ pipx install nox
-```
-
-If you use macOS, then `nox` is in `brew`, use `brew install nox`.
-
-> [!NOTE]
-> If you do not have [`pipx`](https://pypa.github.io/pipx/) (pip for applications) installed, you can install it with:
->
-> ```bash
-> (venv) $ pip install pipx
-> (venv) $ pipx ensurepath
-> ```
-
-If you use macOS, then `pipx` is in `brew`, use `brew install pipx`.
-
-### Install `pre-commit`
-
-Install [`pre-commit`](https://pre-commit.com/) to automatically run a set of checks before each commit.
-
-```bash
-(venv) $ pipx install pre-commit
-(venv) $ pre-commit install
-```
-
-If you use macOS, then `pre-commit` is in `brew`, use `brew install pre-commit`.
-
-You can also run the checks manually:
-
-```bash
-(venv) $ pre-commit run --all-files
-```
-
-### Install Z3
-
-Make sure to have the SMT Solver [`Z3 >= 4.8.5`](https://github.com/Z3Prover/z3) installed. This can be accomplished in
-a multitude of ways:
-
-- Under Ubuntu 20.04 and newer: `sudo apt-get install libz3-dev`.
-- Under macOS: `brew install z3`.
-- Alternatively: `pip install z3-solver` in the virtual environment.
-- Download pre-built binaries from https://github.com/Z3Prover/z3/releases and copy the files to the respective system
-  directories.
-- Build Z3 from source and install it to the system.
-
-### Building the bindings with `pip`
-
-```bash
-(venv) $ pip install .
-```
-
-### Building the bindings with `uv` (faster)
-
-```bash
-(venv) $ pipx install uv
-(venv) $ uv pip install .
-```
-
-### Building the bindings with CMake
-
-```bash
-cmake . -B build -DFICTION_PYTHON_BINDINGS=ON
-cd build
-cmake --build . -j4
-```
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and the
+[C++ build tools](../docs/getting_started.md#compilation-requirements). Run `uv sync` from the
+repository root to build and install the bindings. The
+[build guide](../docs/getting_started.md#building-the-python-bindings) covers direct CMake builds.
+See the [contribution guide](../docs/contributing.md) for installing and running prek.
 
 ### Running Python tests
 
 A `nox` session is provided to conveniently run the Python tests.
 
 ```bash
-(venv) $ nox -s tests
+uvx nox -s tests
 ```
 
 This installs all dependencies for running the tests in an isolated environment, builds the Python package, and then
@@ -110,7 +27,7 @@ compatible ones, which exercises the lower bounds in `pyproject.toml`. It requir
 _fiction_ supports.
 
 ```bash
-(venv) $ nox -s minimums
+uvx nox -s minimums
 ```
 
 ## Usage
@@ -145,16 +62,16 @@ A few things must be noted when adding new bindings:
 - Name C++ binding helpers `register_<name>`, including internal template helpers. Use the same prefix for module registries.
 
 - Do not use `""_a` literals in the bindings. Instead, use `nb::arg` to specify the argument names.
-- Regenerate the type stubs with `nox -s stubs` and commit them.
+- Regenerate the type stubs with `uvx nox -s stubs` and commit them.
 - Do not use `from mnt.pyfiction.<submodule> import *` in the Python code. Instead, use explicit imports like
   `from mnt.pyfiction.layouts import cartesian_layout`. This speeds up the import process and helps narrow down the origin of a
   failing test.
 
 ### Docstrings
 
-The auto-generated file `include/pybind11_mkdoc_docstrings.hpp` contains all docstrings extracted from the C++ code.
+The auto-generated file `include/pyfiction/pybind11_mkdoc_docstrings.hpp` contains the docstrings extracted from the C++ code.
 Since it does not contain include guards, we offer the (manually created)
-file `include/documentation.hpp`, which acts as a wrapper around the aforementioned docstrings. Should it be necessary
+file `include/pyfiction/documentation.hpp`, which acts as a wrapper around the generated docstrings. Should it be necessary
 to adjust certain docstrings for Python bindings, this can be done here.
 
 > ⚠️ **Do not directly include the auto-generated file!** Due to the lack of header guards, it leads to compilation
@@ -174,22 +91,18 @@ You can also regenerate the file locally, which is what CI does. `pybind11_mkdoc
 the same include paths, defines, and language standard as the real build. Without them it parses this C++20 code
 base as C++11 and silently drops the docstrings that follow anything it cannot parse, such as a `requires` clause.
 
-Install the tool and the libclang bindings, which must match the `libclang-18` shared library that does the parsing:
-
-```bash
-pip install "pybind11_mkdoc==3.0.0" "clang==18.1.8" nanobind
-```
-
-Configure a build to produce the compile database the flags are read from, then generate the docstrings from
-_fiction_'s base directory:
+On Linux, install LLVM 18 and its libclang shared library. From the repository root, configure the
+compile database and run the generator with uv. The Python `clang` package matches libclang 18.
 
 ```bash
 (
   set -euo pipefail
-  cmake --preset pyfiction
-  mkdoc_flags="$(python3 .github/scripts/mkdoc_compile_flags.py build-pyfiction)"
+  uv sync --locked --no-dev --group build --no-install-project
+  uv run --no-sync cmake --preset pyfiction
+  mkdoc_flags="$(uv run --no-sync .github/scripts/mkdoc_compile_flags.py build-pyfiction)"
   mkdoc_headers="$(find include/fiction -name "*.hpp" -print | LC_ALL=C sort)"
-  python3 .github/scripts/generate_docstrings.py \
+  LIBCLANG_PATH="$(llvm-config-18 --libdir)/libclang.so" \
+  uv run --no-project --with pybind11_mkdoc==3.0.0 --with clang==18.1.8 .github/scripts/generate_docstrings.py \
     -o bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp \
     -std=c++20 \
     "-resource-dir=$(llvm-config-18 --libdir)/clang/18" \
