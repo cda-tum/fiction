@@ -22,5 +22,6 @@ their native representations. Pass the exact registered class; subclasses are no
 ```{code-cell} ipython3
 from mnt.pyfiction.networks import aig_network, random_network
 
-random = random_network(3, 4, 42, network_type=aig_network)
+network = random_network(3, 4, 42, network_type=aig_network)
+assert isinstance(network, aig_network)
 ```

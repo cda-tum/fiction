@@ -90,6 +90,7 @@ raises `RuntimeError`. This interface does not accept defective surfaces or logi
 
 The example places a two-input AND gate on a single layer of a 3 × 3 even-row hexagonal layout.
 QuickCell searches a 7 × 8 site canvas and simulates the surviving candidates with negative and neutral charge states.
+The example writes an SQD file to a temporary directory, reads it back, and checks the SiDB count.
 The `PRUNING_ONLY` mode skips operational simulation, so it does not verify the designed gates' functionality.
 
 ```{literalinclude} on_the_fly_circuit_design.md

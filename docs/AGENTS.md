@@ -16,6 +16,8 @@ build that exits. Read the Docs uses the same session for pull request previews.
 - Where a feature exists in both C++ and Python, use `{tab-set}` with
   `:sync-group: language` and `{tab-item}` with `:sync: cpp` or `:sync: python`,
   following `technology/sidb/generators/design_gates.md`.
+- Follow [Working on the Documentation](contributing.md#working-on-the-documentation)
+  for executable Python examples, including examples shown in language tabs.
 
 ## Prose
 

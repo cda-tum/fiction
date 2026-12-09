@@ -6,7 +6,7 @@ kernelspec:
 
 # Logic Simulation Example
 
-Sweep relative permittivity at two points and write the classified domain as CSV.
+Sweep relative permittivity at two points and print the classified domain as CSV.
 This layout produces two `NON_OPERATIONAL` entries: a completed sweep does not imply
 that the layout implements the identity function.
 

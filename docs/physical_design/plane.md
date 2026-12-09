@@ -18,8 +18,8 @@ Balance the network with unified outputs, then run {ref}`planarization <planariz
 order and insert fanouts. Keep planarization's default `fanout_degree` of two. A larger value can produce
 a node with more than two fanouts, which PLANE rejects. Each node can have at most two nonconstant fanins.
 
-The examples read `benchmarks/TOY/FA.v` from a clone of the _fiction_ repository.
-Run them from the clone's root, including when using the Python wheel.
+The examples read `benchmarks/TOY/FA.v` from the repository root.
+Save the Python example as `example.py` and run `uv run example.py` from that directory.
 Planarization can duplicate primary inputs. Keep the input mapping so that
 {ref}`equivalence checking <equiv>` drives each layout input with its original specification input.
 The full adder has three inputs, and its layout has six. The mapped comparison returns `WEAK`
@@ -47,6 +47,7 @@ balanced = network_balancing(source, unify_outputs=True, buffer_constant_outputs
 planar, input_mapping = planarization(balanced)
 layout = plane(planar)
 
+assert source.num_pis() == 3 and layout.num_pis() == 6
 assert layout.num_crossings() == 0
 assert equivalence_checking(source, layout, input_mapping=input_mapping) == eq_type.WEAK
 ```
@@ -84,6 +85,7 @@ int main()
         fiction::synthesis::flatten_planarization(fiction::synthesis::planarization(ranked));
     const auto layout = fiction::physical_design::plane(planar);
 
+    assert(source.num_pis() == 3 && layout.num_pis() == 6);
     assert(layout.num_crossings() == 0);
     const auto result = fiction::verification::equivalence_checking(source, layout, {.input_mapping = input_mapping});
     assert(result == fiction::verification::eq_type::WEAK);

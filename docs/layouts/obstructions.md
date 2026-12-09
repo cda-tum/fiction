@@ -21,13 +21,15 @@ Python exposes these assignments through `obstructed_coordinates()` and `obstruc
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: obstruct-coordinate
-from mnt.pyfiction.layouts import cartesian_layout, obstructions
+from mnt.pyfiction.layouts import cartesian_layout, coordinate, obstructions
 from mnt.pyfiction.physical_design.path_finding import yen_k_shortest_paths
 
 lyt = cartesian_layout((4, 4))
 blocked = obstructions()
-blocked.obstruct_coordinate((1, 1))
+site = coordinate(1, 1)
+blocked.obstruct_coordinate(site)
 paths = yen_k_shortest_paths(lyt, (0, 0), (3, 3), 3, obstructions=blocked)
+assert paths and all(site not in path for path in paths)
 ```
 
 ::::{tab-set}
