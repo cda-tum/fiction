@@ -356,7 +356,7 @@ extension modules directly with CMake, for example when iterating in an IDE, syn
 and run CMake in the project environment:
 
 ```console
-$ uv sync --locked --no-dev --group build --no-install-project
+$ uv sync --locked --inexact --no-dev --group build --no-install-project
 $ uv run --no-sync cmake --preset pyfiction
 $ uv run --no-sync cmake --build --preset pyfiction --parallel
 ```

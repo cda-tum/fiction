@@ -18,17 +18,23 @@ denominator until the algorithm supplies a total.
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: report-progress
+from threading import Event
+
 from mnt.pyfiction.networks import random_network
 from mnt.pyfiction.physical_design import orthogonal
 
+reported = Event()
+
 
 def report(task: str, done: int, total: int) -> None:
+    reported.set()
     count = f"{done}/{total}" if total else str(done)
     print(f"{task}: {count}")
 
 
 network = random_network(3, 4, 42)
 layout = orthogonal(network, on_progress=report)
+assert reported.is_set()
 ```
 
 ::::{tab-set}
@@ -40,15 +46,18 @@ layout = orthogonal(network, on_progress=report)
 **Header:** `fiction/utils/progress.hpp`
 
 ```cpp
+bool reported{false};
 const fiction::physical_design::orthogonal_physical_design_params params{
-    .on_progress = [](const std::string_view task, const std::size_t done, const std::size_t total)
+    .on_progress = [&reported](const std::string_view task, const std::size_t done, const std::size_t total)
     {
+        reported = true;
         std::cout << task << ": " << done;
         if (total != 0) { std::cout << '/' << total; }
         std::cout << '\n';
     }};
 const auto specification = fiction::synthesis::convert_network<fiction::networks::named_technology_network>(source);
 const auto layout = fiction::physical_design::orthogonal<fiction::layouts::cartesian_layout>(specification, params);
+assert(reported);
 ```
 
 ```{doxygentypedef} fiction::utils::progress_callback
@@ -68,6 +77,13 @@ const auto layout = fiction::physical_design::orthogonal<fiction::layouts::carte
 :language: python
 :start-after: :name: report-progress
 :end-before: ```
+```
+
+One run produces the following output. The total depends on the network.
+
+```text
+placing gates: 0/17
+placing gates: 17/17
 ```
 
 The algorithms release the global interpreter lock while they run. Callbacks acquire the lock and may run on the calling
@@ -93,14 +109,17 @@ Log when an exact placement candidate becomes inactive. The worker label disting
 reports from different threads. The result gives the dimensions of the accepted layout.
 
 ```{code-cell} ipython3
-:tags: [remove-output]
+from threading import Event
 
 from mnt.pyfiction.networks import random_network
 from mnt.pyfiction.physical_design import exact
 
+reported_inactive = Event()
+
 
 def report_candidate(worker: int, count: int, description: str, done: int, total: int, active: bool) -> None:
     if not active:
+        reported_inactive.set()
         progress = f" ({done}/{total})" if total else ""
         print(f"Worker {worker + 1}/{count} inactive: {description}{progress}")
 
@@ -111,6 +130,7 @@ layout = exact(
     on_worker_progress=report_candidate,
 )
 assert layout is not None
+assert reported_inactive.is_set()
 print(f"Accepted layout: {layout.width()} x {layout.height()} tiles")
 ```
 

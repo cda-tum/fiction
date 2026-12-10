@@ -80,10 +80,10 @@ else:
 :::{tab-item} C++
 :sync: cpp
 
-Use the layout and truth table from the {doc}`logic simulation example <logic/example>`.
+In the {doc}`logic simulation example <logic/example>`, keep the wire setup through the
+last `place` call. Replace the domain search and CSV output with the block below.
 
 ```cpp
-namespace logic = fiction::sidb::simulation::logic;
 const std::vector spec{fiction::synthesis::create_id_tt()};
 logic::operational_domain_params params{
     .operational_params = {.sim_params = fiction::sidb::model::simulation_parameters{2}, .timeout = 5'000},

@@ -430,8 +430,10 @@ Write runnable Python examples as top-level `{code-cell} ipython3` blocks.
 Use Python syntax in these cells so the Ruff hook can format them.
 Use the `file_format: mystnb` and `kernelspec` front matter from {doc}`getting_started`.
 Cells on a page share a Python kernel. An exception fails the build.
-The kernel normally runs in a temporary directory. Create any input files the example needs
-or document the required fixture and working directory.
+The kernel normally runs in a temporary directory. Create input files there whenever possible.
+For a checked-in fixture, set `mystnb.execution_in_temp: false` in the page front matter and
+use a hidden setup cell to switch from the page directory to the directory the example uses.
+The {ref}`PLANE example <plane>` uses this approach.
 For a language tab, add `:tags: [remove-cell]` to display the example only in
 the tab. Put `:name:` last among the cell options and start the Python code on
 the next line. Use the `:name:` line as the start marker for the tab's

@@ -91,13 +91,14 @@ You can also regenerate the file locally, which is what CI does. `pybind11_mkdoc
 the same include paths, defines, and language standard as the real build. Without them it parses this C++20 code
 base as C++11 and silently drops the docstrings that follow anything it cannot parse, such as a `requires` clause.
 
-On Linux, install LLVM 18 and its libclang shared library. From the repository root, configure the
-compile database and run the generator with uv. The Python `clang` package matches libclang 18.
+On Linux, install LLVM 18 and the libclang development package, such as `libclang-18-dev`.
+From the repository root, configure the compile database and run the generator with uv.
+The Python `clang` package matches libclang 18.
 
 ```bash
 (
   set -euo pipefail
-  uv sync --locked --no-dev --group build --no-install-project
+  uv sync --locked --inexact --no-dev --group build --no-install-project
   uv run --no-sync cmake --preset pyfiction
   mkdoc_flags="$(uv run --no-sync .github/scripts/mkdoc_compile_flags.py build-pyfiction)"
   mkdoc_headers="$(find include/fiction -name "*.hpp" -print | LC_ALL=C sort)"
