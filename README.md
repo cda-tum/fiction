@@ -72,11 +72,6 @@ that allows quick access to its core functionality.
 
 ## Start with your task
 
-Install [mnt.pyfiction](https://pypi.org/project/mnt.pyfiction/) in a virtual environment to use the released Python bindings.
-For other installation options, follow the
-[source-build instructions](https://fiction.readthedocs.io/en/latest/getting_started.html#cli-source).
-Then choose a starting point:
-
 | Task                                    | Start here                                                                     |
 | --------------------------------------- | ------------------------------------------------------------------------------ |
 | 🐳 **Run the released CLI**             | Start the [Docker CLI](#-cli-docker).                                          |
@@ -102,16 +97,14 @@ Type `help` inside the shell to list the commands in that release.
 
 ### 🐍 Development CLI
 
-Run `uv run fiction` from a checkout with the
-[build prerequisites](https://fiction.readthedocs.io/en/latest/getting_started.html#development-cli),
-or use a [preview wheel](https://fiction.readthedocs.io/en/latest/getting_started.html#preview-wheels).
-Enter this command at the shell prompt to generate a 2-to-1 multiplexer and export its layout for QCADesigner:
+From a checkout with the [CLI prerequisites](https://fiction.readthedocs.io/en/latest/getting_started.html#development-cli),
+set up and launch the development CLI:
 
-```text
-generate mux -b 1; ortho; cell; write_qca mux.qca
+```bash
+uv run fiction
 ```
 
-The output is `mux.qca` in the current directory.
+See the [preview wheel instructions](https://fiction.readthedocs.io/en/latest/getting_started.html#preview-wheels) for a prebuilt CLI.
 
 ### 💻 Building from source
 
@@ -127,9 +120,9 @@ cd fiction
 With CMake 3.26 or later, Ninja, and a C++20 compiler, configure, build, and run the C++ tests:
 
 ```bash
-cmake -S . --preset debug
-cmake --build --preset debug --parallel
-ctest --preset debug
+cmake -S . --preset release
+cmake --build --preset release --parallel
+ctest --preset release
 ```
 
 On Windows with MSVC, run these commands in a Visual Studio developer shell.
@@ -163,16 +156,16 @@ Then include what you need:
 
 ### 🐍 Python Bindings
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and try the released
-bindings from PyPI:
+In an empty directory, create a [uv](https://docs.astral.sh/uv/) project and install the released bindings:
 
 ```bash
-uv run --no-project --python 3.12 --with mnt.pyfiction python -c "from mnt import pyfiction; print(pyfiction.__version__)"
+uv init --bare
+uv add mnt.pyfiction
 ```
 
-This prints the _fiction_ library version. To use the bindings in your own uv project,
-run `uv add mnt.pyfiction` and execute scripts with `uv run`.
+In an existing project, run only `uv add mnt.pyfiction`.
 The [published package guide](https://pypi.org/project/mnt.pyfiction/#description) covers the release.
+See the [bindings guide](bindings/README.md#installation) for development and source builds.
 
 ---
 

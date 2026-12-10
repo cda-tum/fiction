@@ -84,6 +84,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Linux ARM64 wheel tests reuse source-built dependencies across CI runs.
   - Wheel jobs build with uv directly.
   - CI collects Python line coverage with `sys.monitoring` on supported interpreters.
+  - The CI workflow removes five jobs used only to generate README badges.
 
 - Data structures:
 
@@ -110,6 +111,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - The Python guides run as IPython notebooks during documentation builds.
     Worked examples show a routing detour, a handled timeout, and an SQD round trip that preserves dot positions and tags.
   - Python setup and development instructions now use uv for dependencies, scripts, and tools.
+  - README quick-start commands install Python bindings from PyPI, launch the development CLI,
+    and use the `release` preset for C++ builds.
+  - README badges show overall CI status and platform and Python compatibility in both themes.
 
 - I/O:
 
@@ -204,11 +208,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Build system:
 
   - Installed CMake packages now link ALGLIB for ClusterComplete consumers.
-
-- Continuous integration:
-
-  - Centered README badges adapt to light and dark themes and show overall CI status,
-    supported platforms, and Python compatibility.
 
 - Data structures:
 
