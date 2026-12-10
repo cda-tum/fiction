@@ -56,11 +56,11 @@ successful [main CI run](https://github.com/cda-tum/fiction/actions/workflows/ci
 Extract the archive and pass the wheel to uv:
 
 ```console
-$ uvx --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction
+$ uvx --python 3.12 --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction
 ```
 
-Choose `cp311-abi3` for CPython 3.11–3.15. For the free-threaded `cp315-abi3t` wheel, add
-`--python 3.15t` before `--from`. On Windows ARM64, use `windows-11-arm` and ARM64 uv.
+Choose `cp311-abi3` for CPython 3.11–3.15. For the free-threaded `cp315-abi3t` wheel, use
+`--python 3.15t`. On Windows ARM64, use `windows-11-arm` and ARM64 uv.
 If a wheel is unavailable, use the {ref}`development Docker image <development-docker>`.
 
 ### Export a first layout

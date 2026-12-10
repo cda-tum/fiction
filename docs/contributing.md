@@ -401,8 +401,9 @@ uvx nox --non-interactive -s docs
 
 Write runnable Python examples as top-level `{code-cell} ipython3` blocks. Include the
 setup readers need, show useful output, and assert the result. Follow {doc}`getting_started`
-for notebook front matter, {ref}`on_the_fly_design` for language tabs, and {ref}`plane`
-for repository fixtures.
+for notebook front matter and {ref}`on_the_fly_design` for language tabs. For repository fixtures,
+follow the {ref}`PLANE page <plane>` source. Set `execution_in_temp: false` in the MyST-NB front matter
+and use a hidden setup cell to switch to the repository root.
 
 After changing the bindings or a fixture, add `-- -E -D nb_execution_mode=force` to rerun the examples.
 
