@@ -48,6 +48,7 @@ A new binding:
 
 ## Build discovery and generated files
 
+- Name parameters with `nb::arg` and use explicit imports in Python examples.
 - Let `file(GLOB_RECURSE ...)` discover binding sources.
 - Fix bindings or docstrings at the source and regenerate the `.pyi` files. Keep
   manual edits and post-processing out of the generated stubs.

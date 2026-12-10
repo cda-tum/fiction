@@ -8,19 +8,8 @@ Every command also accepts `-h` for its full list of options.
 
 ## Installation
 
-This guide covers the development shell. From a local checkout, `uv run fiction` builds and starts it.
-For a {ref}`preview wheel for your platform <preview-wheels>`, run
-`uvx --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction`.
-Type `help` at the prompt to list the commands:
-
-```text
-help
-```
-
-After building from a checkout, `uv run --no-sync fiction` reuses the project environment.
-Run `uvx --from . fiction` from the checkout to build and run the shell in an isolated tool environment.
-See the {ref}`development installation guide <development-cli>` for build prerequisites and wheel selection.
-The {ref}`Docker image built from the development branch <development-docker>` starts the same shell.
+Run `uv run fiction` from a checkout with the {ref}`build prerequisites <development-cli>`,
+or start the shell from a {ref}`preview wheel <preview-wheels>`.
 
 ## The shell
 
@@ -445,8 +434,7 @@ the operational points, and `--engine` chooses the simulator.
 ## Scripting
 
 From a checkout, `uv run fiction -c "read benchmarks/ISCAS85/c17.v; ortho; cell; write_qca c17.qca"` runs a
-`;`-separated command string and exits. For a preview wheel, use the same arguments after
-`uvx --from path/to/wheel.whl fiction`.
+`;`-separated command string and exits. Pass the same arguments when launching a {ref}`preview wheel <preview-wheels>`.
 The exit status is `1` when a command fails, which stops the string at that command. Pass `-f FLOW` to run the commands
 of a file, one line per line, in the same way; a missing file exits with `2`. `quit` ends either without failing,
 leaving the commands after it unrun. `-i` continues into the interactive shell once the commands are done, and

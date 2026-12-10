@@ -17,12 +17,8 @@ released Python package from [PyPI](https://pypi.org/project/mnt.pyfiction/):
 $ uv run --no-project --python 3.12 --with mnt.pyfiction python -c "from mnt import pyfiction; print(pyfiction.__version__)"
 ```
 
-This prints the _fiction_ library version. To add the package to your own project,
-see {ref}`python-bindings`.
-To try the released CLI, run the {ref}`Docker image <cli-docker>`. The [published package guide](https://pypi.org/project/mnt.pyfiction/#description)
-describes the release. The examples below use the {ref}`development shell <development-cli>` and
-{ref}`Python API <python-bindings>`. For C++ projects, {ref}`link the header-only library <header-only>`
-or {ref}`build the tests from source <cli-source>`.
+The command prints the library version. See {ref}`python-bindings` to add the package to a project,
+{ref}`cli-docker` to run the released CLI, or {ref}`header-only` to use the C++ library.
 
 <span id="cli"></span>
 
@@ -55,23 +51,17 @@ $ uv run fiction
 
 ### Preview wheels
 
-To run the development shell without compiling C++, download the `cibw-wheels-<runner>` artifact for your
-operating system and processor from a [main CI run](https://github.com/cda-tum/fiction/actions/workflows/ci.yml?query=branch%3Amain)
-with a successful **Packaging** wheel job for that runner. Sign in to GitHub, find **Artifacts** at the bottom of the run summary,
-and download and extract the archive. CI builds for Linux and Windows on x86-64 and ARM64, and for macOS on ARM64.
-Choose `cp311-abi3` for ordinary CPython 3.11–3.15, or `cp315-abi3t` for free-threaded CPython 3.15.
-On Windows ARM64, select `windows-11-arm`. If the artifact has expired or your
-platform has no wheel, build from a checkout or use the {ref}`development Docker image <development-docker>`.
-
-Replace the path below with the extracted wheel's filename. Run the shell in an isolated
-tool environment:
+Sign in to GitHub and download the `cibw-wheels-<runner>` artifact for your platform from a
+successful [main CI run](https://github.com/cda-tum/fiction/actions/workflows/ci.yml?query=branch%3Amain).
+Extract the archive and pass the wheel to uv:
 
 ```console
 $ uvx --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction
 ```
 
-For a free-threaded wheel, add `--python 3.15t` before `--from`. On Windows ARM64,
-use the ARM64 build of uv so it selects a matching interpreter.
+Choose `cp311-abi3` for CPython 3.11–3.15. For the free-threaded `cp315-abi3t` wheel, add
+`--python 3.15t` before `--from`. On Windows ARM64, use `windows-11-arm` and ARM64 uv.
+If a wheel is unavailable, use the {ref}`development Docker image <development-docker>`.
 
 ### Export a first layout
 

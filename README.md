@@ -78,10 +78,9 @@ Type `help` inside the shell to list the commands in that release.
 
 ### 🐍 Development CLI
 
-From a clone with [the build prerequisites](https://fiction.readthedocs.io/en/latest/cli.html#installation),
-run `uv run fiction` to start the development shell. To try it without compiling C++, download a
-[preview wheel](https://fiction.readthedocs.io/en/latest/getting_started.html#preview-wheels) and run
-`uvx --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction`.
+Run `uv run fiction` from a checkout with the
+[build prerequisites](https://fiction.readthedocs.io/en/latest/getting_started.html#development-cli),
+or use a [preview wheel](https://fiction.readthedocs.io/en/latest/getting_started.html#preview-wheels).
 Enter this command at the shell prompt to generate a 2-to-1 multiplexer and export its layout for QCADesigner:
 
 ```text
