@@ -78,9 +78,9 @@ Type `help` inside the shell to list the commands in that release.
 
 ### 🐍 Development CLI
 
-From a clone with [the build prerequisites](https://fiction.readthedocs.io/en/latest/cli.html#installation),
-run `uv run fiction` to start the development shell. To try it without compiling C++, install a
-[preview wheel](https://fiction.readthedocs.io/en/latest/getting_started.html#preview-wheels) and run `fiction`.
+Run `uv run fiction` from a checkout with the
+[build prerequisites](https://fiction.readthedocs.io/en/latest/getting_started.html#development-cli),
+or use a [preview wheel](https://fiction.readthedocs.io/en/latest/getting_started.html#preview-wheels).
 Enter this command at the shell prompt to generate a 2-to-1 multiplexer and export its layout for QCADesigner:
 
 ```text
@@ -139,19 +139,15 @@ Then include what you need:
 
 ### 🐍 Python Bindings
 
-Install the released bindings from PyPI:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and try the released
+bindings from PyPI:
 
 ```bash
-python -m pip install mnt.pyfiction
+uv run --no-project --python 3.12 --with mnt.pyfiction python -c "from mnt import pyfiction; print(pyfiction.__version__)"
 ```
 
-Verify the installation:
-
-```bash
-python -c "from mnt import pyfiction; print(pyfiction.__version__)"
-```
-
-This prints the _fiction_ library version.
+This prints the _fiction_ library version. To use the bindings in your own uv project,
+run `uv add mnt.pyfiction` and execute scripts with `uv run`.
 The [published package guide](https://pypi.org/project/mnt.pyfiction/#description) covers the release.
 
 ---

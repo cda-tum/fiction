@@ -1,28 +1,14 @@
 # Support
 
-If you are stuck with a problem using _fiction_ or have questions, please get in
-touch at our [Issues] or [Discussions]. We'd love to help.
+Search existing [issues] and ask questions in [Discussions].
 
-You can save time by following this procedure when reporting a problem:
+Use the [bug report form] to share your operating system, _fiction_ version,
+and the smallest example that shows the expected and actual behavior.
+For Python, add `from importlib.metadata import version` and
+`print(version("mnt.pyfiction"))` to the reproducer.
 
-- Do try to solve the problem on your own first.
-- Search through past [Issues] and [Discussions] to see if someone else already
-  had the same problem.
-- Before filing a bug report, try to create a minimal reproducible example (MRE)
-  that reproduces the problem. It is much easier to identify the cause for the
-  problem if a handful of lines suffice to show that something is not working.
+You can also email [nanotech.cda@xcit.tum.de](mailto:nanotech.cda@xcit.tum.de).
 
-Use the [bug report form] to share the smallest input and command that reproduce
-the problem, what you expected, and the actual output or error message. Include
-your operating system and the version of _fiction_:
-
-- **C++ checkout:** Run `git describe --tags --always --dirty` in the _fiction_ source tree.
-- **Python:** In the environment that runs your script, run `python -c "from importlib.metadata import version; print(version('mnt.pyfiction'))"`.
-- **CLI:** Enter `version` at the `fiction>` prompt. For a development build, also include the package version or Git revision.
-
-You can also always reach us at
-[nanotech.cda@xcit.tum.de](mailto:nanotech.cda@xcit.tum.de).
-
-[Issues]: https://github.com/cda-tum/fiction/issues
+[issues]: https://github.com/cda-tum/fiction/issues
 [Discussions]: https://github.com/cda-tum/fiction/discussions
 [bug report form]: https://github.com/cda-tum/fiction/issues/new?template=bug-report.yml

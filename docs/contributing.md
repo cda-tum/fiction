@@ -170,16 +170,9 @@ The `🔍 Change` job uses the changed paths to select CI jobs. For example, edi
 
 ## Selecting Python Tests
 
-Tests inherit markers from their directories. Run `pytest -m simulation` to select
-SiDB simulation tests, or `uvx nox -s tests-3.12 -- -m simulation` to build the bindings
-and run that selection in an isolated environment. Use `pytest --markers` to list
-the available groups.
-
-Markers include `layouts`, `networks`, `physical_design`, `synthesis`, `verification`,
-`fcn`, `inml`, `sidb`, `simulation`, `io`, and `generators`. Nested tests inherit every
-matching ancestor marker: `pytest -m "sidb and io"` selects SiDB I/O tests, including
-simulation I/O. New files in those directories need no marker annotations. Running
-without `-m` executes the full suite.
+Tests inherit markers from their directories. List them with `uv run pytest --markers`.
+Use `uv run pytest -m simulation` to select simulation tests, or
+`uvx nox -s tests-3.12 -- -m simulation` to run the selection in an isolated build.
 
 ## Python Coverage
 
@@ -395,34 +388,24 @@ This document was inspired by and partially adapted from
 
 ## Working on the Documentation
 
-You'll find the documentation source files in the {code}`docs/` directory. We
-write them in [MyST](https://myst-parser.readthedocs.io/en/latest/index.html), a
-flavor of Markdown, and use [Sphinx](https://www.sphinx-doc.org/en/master/) to
-build the documentation.
+The [MyST Markdown](https://myst-parser.readthedocs.io/) sources live in `docs/`.
+Install [uv](https://docs.astral.sh/uv/), Doxygen, and the {ref}`C++ build tools <cli-source>`.
+On MSVC, install the {ref}`Z3 development package <z3-build-dependency>`.
 
-When writing an example, include the setup readers need, show useful output, and assert the behavior it demonstrates.
-
-Install [uv](https://docs.astral.sh/uv/), Doxygen, and the C++ build prerequisites
-listed in {doc}`getting_started`. The documentation session uses Python 3.12 and
-builds the checkout's Python bindings. The session installs the Python build dependencies,
-including `z3-solver`; CMake discovers Z3 from that environment.
+Run `uvx nox -s docs` for a live preview. The command below builds HTML in
+`docs/_build/html`, as Read the Docs does. Add `-- -b linkcheck` to check external links.
 
 ```console
 uvx nox --non-interactive -s docs
 ```
 
-While editing, you can omit `--non-interactive` to serve the documentation
-locally and preview your changes. You can also check external links with:
+Write runnable Python examples as top-level `{code-cell} ipython3` blocks. Include the
+setup readers need, show useful output, and assert the result. Follow {doc}`getting_started`
+for notebook front matter and {ref}`on_the_fly_design` for language tabs. For repository fixtures,
+follow the {ref}`PLANE page <plane>` source. Set `execution_in_temp: false` in the MyST-NB front matter
+and use a hidden setup cell to switch to the repository root.
 
-```console
-uvx nox --non-interactive -s docs -- -b linkcheck
-```
-
-The HTML build writes `docs/_build/html/index.html`; the link checker writes its report to `docs/_build/linkcheck`. Additional arguments after `--` are passed to Sphinx. Read the Docs uses the same non-interactive build.
-
-The docs dependency group requires Python 3.12 or newer. `uv.lock` records the
-versions used by local and hosted builds. HTML builds also produce `llms.txt`,
-`llms-full.txt`, and a Markdown copy of each page alongside its HTML file.
+After changing the bindings or a fixture, add `-- -E -D nb_execution_mode=force` to rerun the examples.
 
 (citing-publications)=
 

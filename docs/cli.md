@@ -8,32 +8,8 @@ Every command also accepts `-h` for its full list of options.
 
 ## Installation
 
-This guide covers the development shell. From a local checkout, `uv run fiction` builds and starts it.
-Alternatively, install a {ref}`preview wheel for your platform <preview-wheels>` and start `fiction`.
-Type `help` at the prompt to list the commands:
-
-```text
-help
-```
-
-`python -m mnt.fiction.cli` starts the same shell in either development installation.
-
-After installation, `uv run --no-sync fiction` reuses the environment. Run _fiction_ in an isolated tool environment with
-[uv](https://docs.astral.sh/uv/guides/tools/):
-
-```console
-$ uvx --from . fiction
-```
-
-To run a wheel you already built, use
-`uvx --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction`.
-Source builds require the {ref}`C++ build tools <cli-source>` and the Z3 development headers and library.
-Set `Z3_ROOT` to the Z3 installation directory if CMake cannot find them. The
-[Dockerfile](https://github.com/cda-tum/fiction/blob/main/Dockerfile) shows how to use the headers and
-library supplied by the `z3-solver` Python wheel.
-The `--from` option selects the package that provides the `fiction` executable, as described in
-[uv's tool documentation](https://docs.astral.sh/uv/guides/tools/#commands-with-different-package-names).
-The {ref}`Docker image built from the development branch <development-docker>` starts the same shell.
+Run `uv run fiction` from a checkout with the {ref}`build prerequisites <development-cli>`,
+or start the shell from a {ref}`preview wheel <preview-wheels>`.
 
 ## The shell
 
@@ -48,10 +24,11 @@ paths. The command history persists in `~/.fiction_history` between sessions; an
 history, not the shell. The line below the prompt shows how many elements each store holds and which one is
 active.
 
-`fiction --version` prints the version and exits. [aigverse](https://github.com/marcelwa/aigverse), which `aig`,
+Pass `--version` to `fiction` to print the version and exit, for example with `uv run fiction --version`.
+[aigverse](https://github.com/marcelwa/aigverse), which `aig`,
 `abc`, `generate`, and the `.aag` and `.pla` readers need, comes with the package. The one piece that
 does not is an external ABC, which {ref}`abc <abc-cli>` needs. Informational output goes to standard output and
-every error to standard error, so `fiction -c '...' > out.txt` still shows what failed.
+every error to standard error, so `uv run fiction -c '...' > out.txt` still shows what failed.
 
 Several commands may follow one another on a line, separated by `;`, and a `#` starts a comment. Quotes group
 words: `tt -e "[(ab)(!ac)]"`. When a command fails, the shell prints the reason and drops the rest of the line;
@@ -456,33 +433,34 @@ the operational points, and `--engine` chooses the simulator.
 
 ## Scripting
 
-`fiction -c "read c17.v; ortho; cell; write_qca c17.qca"` runs a `;`-separated command string and exits. The exit
-status is `1` when a command fails, which stops the string at that command. `fiction -f FLOW` runs the commands
+From a checkout, `uv run fiction -c "read benchmarks/ISCAS85/c17.v; ortho; cell; write_qca c17.qca"` runs a
+`;`-separated command string and exits. Pass the same arguments when launching a {ref}`preview wheel <preview-wheels>`.
+The exit status is `1` when a command fails, which stops the string at that command. Pass `-f FLOW` to run the commands
 of a file, one line per line, in the same way; a missing file exits with `2`. `quit` ends either without failing,
 leaving the commands after it unrun. `-i` continues into the interactive shell once the commands are done, and
 `-q` suppresses notices and keeps requested results, including `version`, `print`, `store`, `simulate`, `equiv`,
 and `area`.
 
 Piped standard input runs as a batch stream without constructing an interactive prompt, for example
-`printf 'version\nquit\n' | fiction --quiet` on a POSIX shell. Scripts must use UTF-8; decoding failures identify
+`printf 'version\nquit\n' | uv run fiction --quiet` on a POSIX shell. Scripts must use UTF-8; decoding failures identify
 the file and line. Interrupts at the prompt or during Python command execution return control to the shell.
 Native calls can defer Python's interrupt until they return; use native timeout options for bounded searches.
 Timeouts are positive seconds, rounded up to whole milliseconds. A bounded search that finds no layout reports
 that limit, preserves available statistics, and leaves the store unchanged.
 
-Shell loops turn this into batch runs:
+Run `uv sync` once from the checkout, then reuse the environment for every batch invocation:
 
 ```bash
 for filepath in benchmarks/TOY/*.v; do
     f="${filepath##*/}"
-    fiction -c "read $filepath; ortho; cell; write_qca ${f%.*}.qca"
+    uv run --no-sync fiction -c "read $filepath; ortho; cell; write_qca ${f%.*}.qca"
 done
 ```
 
 ### Statistics log
 
-`fiction -l LOG.json ...` writes the statistics of every command to a JSON file when the shell ends — the file
-appears once the session closes, not while it runs. It holds a list with one object per command:
+Pass `-l LOG.json` to write the statistics of every command to a JSON file at the end of the session.
+The file holds a list with one object per command:
 
 ```json
 [

@@ -1,3 +1,11 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+mystnb:
+  execution_in_temp: false
+---
+
 (plane)=
 
 # Planar Placement and Routing
@@ -10,13 +18,46 @@ Balance the network with unified outputs, then run {ref}`planarization <planariz
 order and insert fanouts. Keep planarization's default `fanout_degree` of two. A larger value can produce
 a node with more than two fanouts, which PLANE rejects. Each node can have at most two nonconstant fanins.
 
-The examples read `benchmarks/TOY/FA.v` from a clone of the _fiction_ repository.
-Run them from the clone's root, including when using the Python wheel.
+The examples read `benchmarks/TOY/FA.v` from the repository root.
+Save the Python example as `example.py` and run `uv run example.py` from that directory.
+To use a {ref}`preview wheel <preview-wheels>`, run the command below from the same directory.
+Use `--python 3.15t` for a free-threaded wheel.
+
+```console
+$ uv run --no-project --isolated --python 3.12 --with path/to/wheel.whl example.py
+```
+
 Planarization can duplicate primary inputs. Keep the input mapping so that
 {ref}`equivalence checking <equiv>` drives each layout input with its original specification input.
 The full adder has three inputs, and its layout has six. The mapped comparison returns `WEAK`
 because the layout computes the same sum and carry with a different throughput. Require `STRONG` when
 the throughput must also match.
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+
+import os
+
+os.chdir("../..")
+```
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+:name: place-full-adder
+from mnt.pyfiction.networks.io import read_network
+from mnt.pyfiction.physical_design import plane
+from mnt.pyfiction.synthesis import network_balancing, planarization
+from mnt.pyfiction.verification import eq_type, equivalence_checking
+
+source = read_network("benchmarks/TOY/FA.v")
+balanced = network_balancing(source, unify_outputs=True, buffer_constant_outputs=False)
+planar, input_mapping = planarization(balanced)
+layout = plane(planar)
+
+assert source.num_pis() == 3 and layout.num_pis() == 6
+assert layout.num_crossings() == 0
+assert equivalence_checking(source, layout, input_mapping=input_mapping) == eq_type.WEAK
+```
 
 ::::{tab-set}
 :sync-group: language
@@ -51,6 +92,7 @@ int main()
         fiction::synthesis::flatten_planarization(fiction::synthesis::planarization(ranked));
     const auto layout = fiction::physical_design::plane(planar);
 
+    assert(source.num_pis() == 3 && layout.num_pis() == 6);
     assert(layout.num_crossings() == 0);
     const auto result = fiction::verification::equivalence_checking(source, layout, {.input_mapping = input_mapping});
     assert(result == fiction::verification::eq_type::WEAK);
@@ -77,19 +119,10 @@ int main()
 The Python `planarization` binding removes dangling gates before ranking. It raises `ValueError`
 if the remaining network is unbalanced or its nonconstant outputs end on different levels.
 
-```python
-from mnt.pyfiction.networks.io import read_network
-from mnt.pyfiction.physical_design import plane
-from mnt.pyfiction.synthesis import network_balancing, planarization
-from mnt.pyfiction.verification import eq_type, equivalence_checking
-
-source = read_network("benchmarks/TOY/FA.v")
-balanced = network_balancing(source, unify_outputs=True, buffer_constant_outputs=False)
-planar, input_mapping = planarization(balanced)
-layout = plane(planar)
-
-assert layout.num_crossings() == 0
-assert equivalence_checking(source, layout, input_mapping=input_mapping) == eq_type.WEAK
+```{literalinclude} plane.md
+:language: python
+:start-after: :name: place-full-adder
+:end-before: ```
 ```
 
 ```{eval-rst}

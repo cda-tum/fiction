@@ -1,3 +1,9 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+---
+
 # Gate-Level Layout
 
 A gate-level layout places logic gates, wires, and primary inputs and outputs on tiles.
@@ -11,6 +17,20 @@ into a cell layout, {doc}`apply a gate library </physical_design/apply_gate_libr
 Place a primary input, a wire, and a primary output on three consecutive tiles of a
 2DDWave layout. The wire starts with an empty input. Connect the primary input to port
 zero of the wire to complete the path. Query the port to check which object drives it.
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+:name: connect-input
+from mnt.pyfiction.layouts import cartesian_gate_layout, layout_input_port
+
+lyt = cartesian_gate_layout((4, 4), "2DDWave")
+a = lyt.create_pi("a", (0, 0))
+wire = lyt.create_buf((1, 0))
+lyt.create_po(wire, "f", (2, 0))
+port = layout_input_port(wire, 0)
+lyt.connect(a, port)
+assert lyt.source(port) == a
+```
 
 ::::{tab-set}
 :sync-group: language
@@ -39,16 +59,10 @@ int main()
 :::{tab-item} Python
 :sync: python
 
-```python
-from mnt.pyfiction.layouts import cartesian_gate_layout, layout_input_port
-
-lyt = cartesian_gate_layout((4, 4), "2DDWave")
-a = lyt.create_pi("a", (0, 0))
-wire = lyt.create_buf((1, 0))
-lyt.create_po(wire, "f", (2, 0))
-port = layout_input_port(wire, 0)
-lyt.connect(a, port)
-assert lyt.source(port) == a
+```{literalinclude} gate_layout.md
+:language: python
+:start-after: :name: connect-input
+:end-before: ```
 ```
 
 :::
@@ -90,6 +104,26 @@ The identity-function test `is_buf` also returns true for primary inputs and out
 Disconnect a wire on a cloned layout and move it to a new tile. The manual obstruction stays at its
 original position, and the original layout retains the connection.
 
+```{code-cell} ipython3
+:tags: [remove-cell]
+:name: edit-copy
+from mnt.pyfiction.layouts import cartesian_gate_layout, layout_input_port
+
+original = cartesian_gate_layout((3, 2))
+input_signal = original.create_pi("a", (0, 0))
+wire = original.create_buf(input_signal, (1, 0))
+port = layout_input_port(wire, 0)
+edited = original.clone()
+edited.obstruct_coordinate((1, 0))
+edited.disconnect(port)
+edited.move_object(wire, (1, 1))
+edited.assign_synchronization_element((1, 1), 2)
+
+assert edited.source(port) is None and original.source(port) == input_signal
+assert edited.is_obstructed_coordinate((1, 0))
+assert edited.get_synchronization_element((1, 1)) == 2
+```
+
 ::::{tab-set}
 :sync-group: language
 
@@ -123,22 +157,10 @@ int main()
 :::{tab-item} Python
 :sync: python
 
-```python
-from mnt.pyfiction.layouts import cartesian_gate_layout, layout_input_port
-
-original = cartesian_gate_layout((3, 2))
-input_signal = original.create_pi("a", (0, 0))
-wire = original.create_buf(input_signal, (1, 0))
-port = layout_input_port(wire, 0)
-edited = original.clone()
-edited.obstruct_coordinate((1, 0))
-edited.disconnect(port)
-edited.move_object(wire, (1, 1))
-edited.assign_synchronization_element((1, 1), 2)
-
-assert edited.source(port) is None and original.source(port) == input_signal
-assert edited.is_obstructed_coordinate((1, 0))
-assert edited.get_synchronization_element((1, 1)) == 2
+```{literalinclude} gate_layout.md
+:language: python
+:start-after: :name: edit-copy
+:end-before: ```
 ```
 
 :::
