@@ -331,11 +331,12 @@ def _report_target(output: CommandOutput, domain: operational_domain, args: argp
     nearest = domain.nearest_non_operational(target)
     args.nearest_failure = nearest
     target_text = ", ".join(f"{value:g}" for value in args.target)
-    summary = f"Target ({target_text}) · {status}"
+    summary = f"Target ({target_text}): {status}"
     endpoint = nearest.point.get_parameters() if nearest is not None else None
     if endpoint is not None:
-        summary += " → nearest non-operational (" + ", ".join(f"{value:g}" for value in endpoint) + ")"
-    output.console.print(f"{summary}\n{target_metric_text(domain, nearest)}", markup=False, highlight=False)
+        summary += " -> nearest non-operational (" + ", ".join(f"{value:g}" for value in endpoint) + ")"
+    metric = target_metric_text(domain, nearest, displacement_label="delta")
+    output.console.print(f"{summary}\n{metric}", markup=False, highlight=False)
     return {
         "point": list(args.target),
         "status": status,

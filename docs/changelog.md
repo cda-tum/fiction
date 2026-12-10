@@ -221,6 +221,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Installed CMake packages now link ALGLIB for ClusterComplete consumers.
   - Direct Python binding builds request the stable-ABI component on CMake 3.26 and newer.
 
+- CLI:
+
+  - `opdom --target` reports distances when Windows redirects output to a legacy code page.
+
 - Data structures:
 
   - QCA synchronization assignments apply to the same clock zone on every layer.

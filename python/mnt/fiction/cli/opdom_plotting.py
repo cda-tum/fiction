@@ -279,8 +279,15 @@ def _plot_target(domain: operational_domain, args: argparse.Namespace) -> neares
     return domain.nearest_non_operational(parameter_point(args.target))
 
 
-def target_metric_text(domain: operational_domain, nearest: nearest_non_operational_sample | None) -> str:
+def target_metric_text(
+    domain: operational_domain, nearest: nearest_non_operational_sample | None, *, displacement_label: str = "Δ"
+) -> str:
     """Format the signed displacement in sweep-axis order and its Euclidean norm.
+
+    Args:
+        domain: Supplies the sweep-axis order and units.
+        nearest: The measured failure, if one was sampled.
+        displacement_label: Label to print before the displacement vector.
 
     Returns:
         The measurement shared by the terminal and plot captions.
@@ -290,7 +297,7 @@ def target_metric_text(domain: operational_domain, nearest: nearest_non_operatio
     components = ", ".join(
         f"{value:+.6g}{LABELS[domain.get_dimension(i)][2]}" for i, value in enumerate(nearest.displacement)
     )
-    return f"Δ = ({components})   d = {nearest.distance:.6g}"
+    return f"{displacement_label} = ({components})   d = {nearest.distance:.6g}"
 
 
 def _title(args: argparse.Namespace) -> str:

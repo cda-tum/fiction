@@ -14,6 +14,7 @@ import base64
 import builtins
 import csv
 import importlib
+import io
 import json
 import math
 import os
@@ -781,7 +782,7 @@ def test_target_distance(xor_gate: Shell, target: list[str], status: str, distan
     assert metric["distance"] == pytest.approx(distance)
     assert metric["displacement"] == pytest.approx(delta)
     assert "nearest non-operational (5.7, 5)" in xor_gate.stdout
-    assert f"Δ = ({metric['displacement'][0]:+.6g}, +0 nm)   d = {metric['distance']:.6g}" in xor_gate.stdout
+    assert f"delta = ({metric['displacement'][0]:+.6g}, +0 nm)   d = {metric['distance']:.6g}" in xor_gate.stdout
 
 
 def test_target_no_sampled_failure(xor_gate: Shell) -> None:
@@ -792,6 +793,21 @@ def test_target_no_sampled_failure(xor_gate: Shell) -> None:
     assert metric["distance"] is None
     assert metric["nearest_non_operational"] is None
     assert "d unavailable (no non-operational samples)" in xor_gate.stdout
+
+
+def test_target_report_with_windows_output_encoding(
+    resource: Callable[[str], str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The target report works when redirected output uses a Windows code page."""
+    main = importlib.import_module("mnt.fiction.opdom").main
+    output = io.BytesIO()
+    with io.TextIOWrapper(output, encoding="cp1252", write_through=True) as stream, monkeypatch.context() as context:
+        context.setattr(sys, "stdout", stream)
+        result = main([resource("hex_21_inputsdbp_xor_v1.sqd"), "--gate", "xor", *SMALL_SWEEP, "--target", "5.6", "5"])
+        report = output.getvalue().decode("cp1252")
+    assert result == 0
+    assert "nearest non-operational (5.7, 5)" in report
+    assert "d = 0.1" in report
 
 
 @pytest.mark.parametrize("target", ["--target 5", "--target 5.6 5 0", "--target 5.8 5", "-z mu_minus --target 5.6 5"])
