@@ -24,27 +24,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     It supports completion, scripts, JSON statistics, and progress displays.
   - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
     against its source network, including duplicated inputs.
-  - `fiction opdom` and shell `opdom` show an aspect-correct domain bitmap in graphics terminals
-    and a text preview elsewhere. Optional CSV, static plot, and HTML exports report progress
-    per file after computation. Input-count errors identify the active BDL wire distance and
-    the options for adjusting wire and pair detection.
-  - Both `opdom` commands group help by workflow. Use `--operational-fraction percent` or
-    `permille` to label plots and `--target X Y [Z]` to mark a target and measure its
-    distance to the nearest sampled non-operational point. Plots show η at the top left
-    and Δ and d at the bottom left.
-  - Domain plots draw operational points above non-operational ones. Marker diameters scale with
-    sweep steps unless a fixed size is supplied. Legend dots keep a fixed size.
-  - `fiction repl` starts the shell explicitly. Bare `fiction`, shell flags, and piped input
-    retain their behavior. Leading `--help` or `-h` shows help for the available commands.
-  - Both `opdom` entry points accept `--algorithm` for all reconstruction methods and `--samples`
-    for random sampling, flood fill, and contour tracing. Legacy flags remain accepted, and
-    `--sketch` enables filter-only analysis.
-  - Operational domain plots validate dependencies and colors before computation and preserve
-    broken-package diagnostics. Viewer failures retain exports and statistics.
+  - `fiction opdom` and shell `opdom` preview an operational domain and export CSV, static plots,
+    or offline HTML. Use `--algorithm` to select the reconstruction and `--target` to measure the
+    distance to a sampled failure. Plotting uses the optional `plot` extra.
+  - `fiction repl` starts the shell explicitly. Leading `--help` lists the available entry points.
 
 - Documentation:
 
-  - Added SiQAD OR gate operational domain plots for all four reconstruction methods.
+  - The {ref}`operational domain guide <opdom>` compares four reconstruction methods on the SiQAD OR gate
+    and runs a worked nearest-failure example during the documentation build.
 
 - Python bindings:
 
@@ -132,9 +120,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Documentation:
 
-  - Installation guides use `uv` for CLI tools and Python environments.
   - The {doc}`project overview <about>` and {doc}`getting started guide <getting_started>` introduce the design flow and
     installation options. See {doc}`support` to report a problem and {doc}`contributing` to make a change.
+  - The Python guides run as IPython notebooks during documentation builds.
+    Worked examples show a routing detour, a handled timeout, and an SQD round trip that preserves dot positions and tags.
+  - Python setup and development instructions now use uv for dependencies, scripts, and tools.
 
 - I/O:
 

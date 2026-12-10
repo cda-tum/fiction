@@ -37,6 +37,7 @@ existing command spelling because it has no canonical casing mode.
 | Tool | Purpose | Configuration and use |
 | --- | --- | --- |
 | [Sphinx](https://www.sphinx-doc.org/), [MyST](https://myst-parser.readthedocs.io/), and [Furo](https://pradyunsg.me/furo/) | Build and style the documentation from Markdown. | `docs/conf.py`; see {ref}`building-documentation` for previews, HTML builds, and link checks. |
+| [MyST-NB](https://myst-nb.readthedocs.io/) | Execute Python examples during documentation builds. | `docs/conf.py`; the `ruff-format-docs` hook formats Python cells. |
 | [Doxygen](https://www.doxygen.nl/) and [Breathe](https://breathe.readthedocs.io/) | Render C++ API comments in Sphinx. | `docs/Doxyfile`; the docs session generates XML for Breathe. |
 | [sphinxcontrib-bibtex](https://sphinxcontrib-bibtex.readthedocs.io/) and [bibtex-tidy](https://flamingtempura.github.io/bibtex-tidy/) | Render and format publication references. | `docs/references.bib`; see {ref}`citing-publications`. |
 | [rumdl](https://rumdl.dev/) | Format and lint MyST Markdown. | `.rumdl.toml` and `.pre-commit-config.yaml`; run through prek. |

@@ -32,7 +32,7 @@ llms_txt_description = package_metadata["Summary"]
 
 extensions = [
     "breathe",
-    "myst_parser",
+    "myst_nb",
     "sphinx_copybutton",
     "sphinx_design",
     "sphinx_llm.txt",
@@ -49,6 +49,11 @@ source_suffix = [".md"]
 exclude_patterns = ["_build", "doxyxml", "**/AGENTS.md", "AGENTS.md"]
 myst_enable_extensions = ["amsmath", "colon_fence", "deflist", "dollarmath", "substitution"]
 myst_heading_anchors = 3
+
+nb_execution_mode = "cache"
+nb_execution_raise_on_error = True
+nb_execution_in_temp = True
+nb_execution_timeout = 120
 
 bibtex_bibfiles = ["references.bib"]
 bibtex_default_style = "unsrt"
@@ -75,7 +80,7 @@ intersphinx_mapping = {
     "numpy": ("https://numpy.org/doc/stable/", None),
 }
 
-copybutton_prompt_text = r"(?:\(\.?venv\) )?(?:\[.*\] )?\$ "
+copybutton_prompt_text = r"(?:\[.*\] )?\$ "
 copybutton_prompt_is_regexp = True
 copybutton_line_continuation_character = "\\"
 

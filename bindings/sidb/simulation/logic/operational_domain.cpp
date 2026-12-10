@@ -1150,7 +1150,7 @@ void register_operational_domain(nb::module_& m)
                     if (error.matches(PyExc_ModuleNotFoundError) && error.value().attr("name").equal(nb::str("numpy")))
                     {
                         throw nb::import_error("operational_domain.to_numpy() requires NumPy; install it with "
-                                               "uv pip install 'mnt-pyfiction[plot]'");
+                                               "uv add 'mnt-pyfiction[plot]'");
                     }
                     throw;
                 }
@@ -1195,7 +1195,7 @@ void register_operational_domain(nb::module_& m)
             "Returns the domain as NumPy arrays: a float64 array of shape (points, dimensions) holding the sampled "
             "parameter values in dimension order, and a boolean array of length points that is True where the "
             "point is operational. Point order is unspecified. Requires NumPy; install it with "
-            "uv pip install 'mnt-pyfiction[plot]'.\n\n"
+            "uv add 'mnt-pyfiction[plot]'.\n\n"
             "Raises:\n"
             "    ImportError: NumPy is not installed or cannot be imported.\n"
             "    ValueError: A point does not match the domain dimension count.")
