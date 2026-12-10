@@ -74,7 +74,7 @@ TEST_CASE("A* accepts custom costs with ordering alone", "[A*]")
 
         /** @brief Converts an integer to a cost. @param units Cost in units. */
         // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions): A* converts integer zero to a cost.
-        ordered_cost(const uint64_t units = 0) : value{units} {}
+        ordered_cost(const uint64_t units) : value{units} {}
 
         /** @brief Adds two costs. @param other Cost to add. @return Sum. */
         ordered_cost operator+(const ordered_cost& other) const

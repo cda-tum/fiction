@@ -12,10 +12,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from mnt.fiction.cli.commands.io._write import output_argument, output_path, written
 from mnt.fiction.cli.registry import Category, command
 from mnt.pyfiction.layouts.io import write_fgl_layout
-
-from ._write import output_argument, output_path, written
 
 if TYPE_CHECKING:
     import argparse

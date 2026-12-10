@@ -26,8 +26,9 @@ from mnt.pyfiction.synthesis import dynamic_truth_table
 from mnt.pyfiction.verification import gate_level_drvs
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from pathlib import Path
+
+    from ..conftest import GateFactory
 
 
 LEGACY = """<fgl><layout><name>Test</name><topology>cartesian</topology>
@@ -306,7 +307,7 @@ def test_fgl_sparse_metadata_ignores_frame_area(tmp_path: Path) -> None:
         "BANCS",
     ],
 )
-def test_fgl_preserves_clock_phases_and_zones(tmp_path: Path, gate_factory: Callable, scheme: str) -> None:
+def test_fgl_preserves_clock_phases_and_zones(tmp_path: Path, gate_factory: GateFactory, scheme: str) -> None:
     layout = gate_factory((4, 3, 2), scheme)
     if not layout.is_regularly_clocked():
         layout.assign_clock_number((1, 1, 1), 2)
@@ -437,7 +438,7 @@ def test_fgl_reports_missing_files_and_invalid_output_directory(tmp_path: Path) 
     ],
 )
 def test_fgl_round_trip_keeps_each_binary_function(
-    tmp_path: Path, gate_factory: Callable, kind: str, literal: str
+    tmp_path: Path, gate_factory: GateFactory, kind: str, literal: str
 ) -> None:
     layout = gate_factory((3, 2), "2DDWave", kind)
     a = layout.create_pi("a", (0, 1))
@@ -455,7 +456,7 @@ def test_fgl_round_trip_keeps_each_binary_function(
     assert [None if obj is None else restored.get_name(obj) for obj in restored.inputs(restored_gate)] == ["a", "b"]
 
 
-def test_fgl_empty_extent_round_trip(tmp_path: Path, gate_factory: Callable) -> None:
+def test_fgl_empty_extent_round_trip(tmp_path: Path, gate_factory: GateFactory) -> None:
     layout = gate_factory((0, 0, 0), "2DDWave", "empty")
     path = tmp_path / "empty.fgl"
     write_fgl_layout(layout, str(path))

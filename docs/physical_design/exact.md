@@ -1,9 +1,19 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+---
+
 (exact)=
 
 # SMT-Based Exact Physical Design
 
 Utilizes the SMT solver [Z3](https://github.com/Z3Prover/z3) to generate minimal FCN gate-level layouts from logic
 network specifications under constraints. This approach finds exact results but has a large runtime overhead.
+
+The `timeout` argument sets the search budget in milliseconds. A budget of zero expires immediately.
+If Z3 cannot rule out a smaller area or complete a requested optimization, the search can return
+`std::nullopt` in C++ or `None` in Python. Constraint generation and model extraction can run past the deadline.
 
 ::::{tab-set}
 :sync-group: language
@@ -57,11 +67,25 @@ which defaults to `cartesian_gate_layout`. `exact` also supports shifted Cartesi
 layouts; `orthogonal` also supports hexagonal layouts. Non-Cartesian layouts require an explicit
 `layout_arrangement`. Pass the exact registered class; subclasses are not supported.
 
-```python
+Place and route a two-input AND network on an even-row hexagonal layout with a ten-second
+search budget. Verify the layout against the original network and inspect the resulting dimensions.
+
+```{code-cell} ipython3
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 from mnt.pyfiction.layouts import arrangement, hexagonal_gate_layout
 from mnt.pyfiction.networks.io import read_network
 from mnt.pyfiction.physical_design import exact
+from mnt.pyfiction.verification import eq_type, equivalence_checking
 
-network = read_network("network.v")
-layout = exact(network, layout_type=hexagonal_gate_layout, layout_arrangement=arrangement.EVEN_ROW)
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "and.v"
+    path.write_text("module top(a,b,f); input a,b; output f; assign f = a & b; endmodule\n", encoding="utf-8")
+    network = read_network(str(path))
+
+layout = exact(network, layout_type=hexagonal_gate_layout, layout_arrangement=arrangement.EVEN_ROW, timeout=10_000)
+assert layout is not None and layout.get_arrangement() == arrangement.EVEN_ROW
+assert equivalence_checking(network, layout) == eq_type.STRONG
+print(f"Even-row layout: {layout.width()} x {layout.height()} tiles")
 ```

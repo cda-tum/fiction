@@ -90,6 +90,7 @@ class a_star_impl
             cost{cost_fn},
             params{p}
     {
+        search_nodes.try_emplace(objective.source);
         open_list.push(coordinate_f{objective.source, 0, 0});
     }
 
@@ -116,13 +117,14 @@ class a_star_impl
                 return reconstruct_path();
             }
             // Superseded queue entries must not expand a processed coordinate again.
-            if (!closed_list.insert(current).second)
+            auto& node = search_nodes.at(current);
+            if (node.closed)
             {
                 continue;
             }
 
-            // expand from current coordinate
-            expand(current);
+            node.closed = true;
+            expand(current, node.g);
         }
 
         return {};  // open list is empty, no path has been found
@@ -193,19 +195,18 @@ class a_star_impl
      * Queued improvements sorted by f-value. Superseded entries are skipped after their coordinate is processed.
      */
     a_star_priority_queue open_list{};
-    /**
-     * Closed list that acts as a set of already visited coordinates.
-     */
-    phmap::flat_hash_set<fiction::layouts::layout_base::coordinate> closed_list{};
-    /**
-     * Stores the g-cost for each coordinate c, i.e., the length of the shortest path from source to c found so far.
-     */
-    phmap::flat_hash_map<fiction::layouts::layout_base::coordinate, g_f_type> g_values{};
-    /**
-     * Tracks the origin of each coordinate to recreate the path.
-     */
-    phmap::flat_hash_map<fiction::layouts::layout_base::coordinate, fiction::layouts::layout_base::coordinate>
-        came_from{};
+    /** @brief Search state of a discovered coordinate. */
+    struct search_node
+    {
+        /** @brief Cost of the best path from the source. */
+        g_f_type g{0};
+        /** @brief Previous coordinate on that path. */
+        fiction::layouts::layout_base::coordinate predecessor{};
+        /** @brief Whether the search has expanded this coordinate. */
+        bool closed{};
+    };
+    /** @brief Best path and expansion state for each discovered coordinate. */
+    phmap::flat_hash_map<fiction::layouts::layout_base::coordinate, search_node> search_nodes{};
     /**
      * Fetches and pops the coordinate with the lowest f-value from the open list priority queue.
      *
@@ -222,12 +223,11 @@ class a_star_impl
      * Expands the frontier of coordinates to visit next in the direction of the heuristic cost function.
      *
      * @param current Coordinate that is currently examined.
+     * @param current_g Cost of the best path to the coordinate.
      */
-    void expand(const fiction::layouts::layout_base::coordinate& current)
+    void expand(const fiction::layouts::layout_base::coordinate& current, const g_f_type current_g)
     {
-        /** @brief Fixed path cost of the coordinate being expanded. */
-        const auto current_g         = g(current);
-        const auto explore_successor = [this, current, current_g](const auto& adjacent)
+        const auto explore_successor = [this, &current, &current_g](const auto& adjacent)
         {
             const auto next = physical_design::detail::routing_successor(layout, current, adjacent, objective.target,
                                                                          params.crossings, search_obstructions);
@@ -238,24 +238,22 @@ class a_star_impl
 
             const auto successor = *next;
 
-            if (is_visited(successor))
+            const auto [entry, inserted] = search_nodes.try_emplace(successor);
+            auto& node                   = entry->second;
+            if (node.closed)
             {
-                return;  // skip any coordinate that is already in the closed list
+                return;
             }
 
-            // compute the g-value of cz. In this implementation, the costs of each 'step' are given by a function
             const g_f_type tentative_g = current_g + cost(current, successor);
 
-            /** @brief Best cost found for this successor, if any. */
-            const auto known = g_values.find(successor);
-            if (known != g_values.cend() && tentative_g >= known->second)
+            if (!inserted && tentative_g >= node.g)
             {
                 return;  // skip the coordinate if it does not offer improvement
             }
 
-            // track origin
-            came_from[successor] = current;
-            set_g(successor, tentative_g);
+            node.predecessor = current;
+            node.g           = tentative_g;
 
             /** @brief Heuristic estimate used to prioritize equal total costs. */
             const auto h = static_cast<g_f_type>(distance(successor, objective.target));
@@ -277,52 +275,18 @@ class a_star_impl
         }
     }
     /**
-     * Checks if a coordinate has been visited already.
-     *
-     * @param c Coordinate to check.
-     * @return `true` iff c has already been visited.
-     */
-    [[nodiscard]] bool is_visited(const fiction::layouts::layout_base::coordinate& c) const
-    {
-        return closed_list.count(c) > 0;
-    }
-    /**
-     * Returns the g-value of a coordinate by accessing the g_values map. Returns 0 if no entry exists.
-     *
-     * @param c Coordinate whose g-value is desired.
-     * @return g-value of coordinate c or 0 if no value has been stored.
-     */
-    [[nodiscard]] g_f_type g(const fiction::layouts::layout_base::coordinate& c) const
-    {
-        if (const auto it = g_values.find(c); it != g_values.cend())
-        {
-            return it->second;
-        }
-
-        return 0ul;
-    }
-    /**
-     * Updates the g-value of the given coordinate to the given value.
-     *
-     * @param c Coordinate whose g-value is to be updated to g_val.
-     * @param g_val New g-value for c.
-     */
-    void set_g(const fiction::layouts::layout_base::coordinate& c, const g_f_type g_val)
-    {
-        g_values.insert_or_assign(c, g_val);
-    }
-    /**
-     * Reconstruct the final path from the origin map that was created during the path finding algorithm.
+     * Reconstructs the path by following each coordinate's predecessor.
      *
      * @return The shortest path connecting source and target.
      */
     [[nodiscard]] layout_coordinate_path reconstruct_path() const
     {
-        /** @brief Coordinate path reconstructed from the predecessor map. */
+        /** @brief Coordinates on the path. */
         layout_coordinate_path path{};
 
         // iterate backwards over the found connections and add them to the path
-        for (auto current = objective.target; current != objective.source; current = came_from.at(current))
+        for (auto current = objective.target; current != objective.source;
+             current      = search_nodes.at(current).predecessor)
         {
             path.push_back(current);
         }

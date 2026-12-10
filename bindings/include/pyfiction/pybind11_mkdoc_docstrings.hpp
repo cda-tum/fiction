@@ -336,7 +336,7 @@ Args:
     g: `gate` to rotate.
 
 Returns:
-    Rotated `gate`.
+    Rotated gate with `GateSizeY` columns and `GateSizeX` rows.
 
 )doc";
 
@@ -347,7 +347,7 @@ Args:
     g: `gate` to rotate.
 
 Returns:
-    Rotated `gate`.
+    Rotated gate with `GateSizeY` columns and `GateSizeX` rows.
 
 )doc";
 
@@ -358,7 +358,7 @@ Args:
     g: `gate` to transpose.
 
 Returns:
-    Transposed `gate`.
+    Transposed gate with `GateSizeY` columns and `GateSizeX` rows.
 
 )doc";
 
@@ -9185,14 +9185,11 @@ Args:
     t_num: Thread's identifier.
     ti_list: Pointer to a list of shared thread info that the threads
              use for communication.
-    started: Start of the shared timeout budget.
 
 Returns:
     A found layout or `std::nullopt` when interrupted or timed out.
 
 )doc";
-
-static const char *mkd_doc_fiction_physical_design_detail_exact_impl_lower_bound = R"doc(Lower bound for the number of layout tiles.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_make_layout =
 R"doc(Creates an empty layout of the target type that uses the utilized
@@ -9244,6 +9241,8 @@ Returns:
 )doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_scheme = R"doc(The utilized clocking scheme.)doc";
+
+static const char *mkd_doc_fiction_physical_design_detail_exact_impl_search_deadline = R"doc(Shared deadline for the search and all Z3 checks.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler =
 R"doc(Sub-class to exact to handle construction of SMT instances as well as
@@ -9323,13 +9322,14 @@ R"doc(During incremental SMT calls, several created assertions need to be
 reformulated. To still be able to reuse information like learned
 clauses and lemmas, the push/pop strategy is not employed. Instead,
 assumption literals are used that track, i.e., imply, certain
-assertions and can be negated in order to deactivate them. Over
-incremental calls, the layout size grows either in eastern or southern
-direction. Assertions to deactivate affect tiles sitting at the
-growing borders as they certainly get new neighbors. To not deactivate
-both at once if not needed, there is one assertion literal tracking
-eastern growth and one tracking southern growth. The corner tile is
-implied by their conjunction.)doc";
+assertions and can be negated in order to deactivate them.
+
+Over incremental calls, the layout size grows either in eastern or
+southern direction. Assertions to deactivate affect tiles sitting at
+the growing borders as they certainly get new neighbors. To not
+deactivate both at once if not needed, there is one assertion literal
+tracking eastern growth and one tracking southern growth. The corner
+tile is implied by their conjunction.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_assumption_literals_e =
 R"doc(Watched literals for eastern and southern constraints which are used
@@ -9401,9 +9401,8 @@ adjacent node or another edge.
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_depth_ntk = R"doc(Mapping of levels to nodes used for symmetry breaking.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_eliminate_cycles =
-R"doc(Adds constraints to the solver to prohibit cycles that loop back
-information. To this end, the formerly established paths are used.
-Without this constraint, useless wire loops appear.
+R"doc(Requires each routed connection to increase the topological rank of
+its ground tile.
 
 )doc";
 
@@ -9416,19 +9415,6 @@ primary outputs at the layout's borders.
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_enforce_straight_inverters =
 R"doc(Adds constraints to the solver to enforce that no bent inverters are
 used.
-
-)doc";
-
-static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_establish_sub_paths =
-R"doc(Adds constraints to the solver to map established connections between
-single tiles to sub-paths. They are spanned transitively by the next
-set of constraints.
-
-)doc";
-
-static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_establish_transitive_paths =
-R"doc(Adds constraints to the solver to expand the formerly created sub-
-paths transitively.
 
 )doc";
 
@@ -9473,16 +9459,16 @@ Returns:
 
 )doc";
 
-static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_get_ncl =
-R"doc(Returns an ncl variable from the stored context representing node n's
-(pi) clock number.
+static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_get_node_clock =
+R"doc(Returns the Boolean variable that assigns a clock phase to a network
+node.
 
 Args:
     n: Node to be considered.
     clk: Clock phase of the node.
 
 Returns:
-    ncl variable from ctx.
+    Node clock phase variable.
 
 )doc";
 
@@ -9494,80 +9480,75 @@ Returns:
 
 )doc";
 
-static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_get_tc =
-R"doc(Returns a tc variable from the stored context representing that
-information flows from tile t1 to tile t2.
-
-Args:
-    t1: Tile 1 to be considered.
-    t2: Tile 2 to be considered that is adjacent to t1.
-
-Returns:
-    tc variable from ctx.
-
-)doc";
-
-static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_get_tcl =
-R"doc(Returns a tcl variable from the stored context representing tile t's
-clock number.
+static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_get_tile_clock =
+R"doc(Returns the Boolean variable that assigns a clock phase to a tile.
 
 Args:
     t: Tile to be considered.
     clk: Clock phase of the tile.
 
 Returns:
-    tcl variable from ctx.
+    Tile clock phase variable.
 
 )doc";
 
-static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_get_te =
-R"doc(Returns a te variable from the stored context representing that tile t
-has edge e assigned.
+static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_get_tile_connection =
+R"doc(Returns the Boolean variable for a directed connection between
+adjacent tiles.
+
+Args:
+    t1: Tile 1 to be considered.
+    t2: Tile 2 to be considered that is adjacent to t1.
+
+Returns:
+    Directed connection variable.
+
+)doc";
+
+static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_get_tile_delay =
+R"doc(Returns the integer delay of a synchronization element in clock
+cycles.
+
+Args:
+    t: Tile to be considered.
+
+Returns:
+    Synchronization element delay.
+
+)doc";
+
+static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_get_tile_edge =
+R"doc(Returns the Boolean variable that assigns a network edge to a tile.
 
 Args:
     t: Tile to be considered.
     e: Edge to be considered.
 
 Returns:
-    te variable from ctx.
+    Edge placement variable.
 
 )doc";
 
-static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_get_tn =
-R"doc(Returns a tn variable from the stored context representing that tile t
-has node n assigned.
+static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_get_tile_node =
+R"doc(Returns the Boolean variable that assigns a network node to a tile.
 
 Args:
     t: Tile to be considered.
     n: Node to be considered.
 
 Returns:
-    tn variable from ctx.
+    Node placement variable.
 
 )doc";
 
-static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_get_tp =
-R"doc(Returns a tp variable from the stored context representing that a path
-from tile t1 to tile t2 exists.
+static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_get_tile_rank =
+R"doc(Returns the integer rank of a ground tile in the routing graph.
 
 Args:
-    t1: Tile 1 to be considered.
-    t2: Tile 2 to be considered.
+    t: Ground tile.
 
 Returns:
-    tp variable from ctx.
-
-)doc";
-
-static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_get_tse =
-R"doc(Returns a tse variable from the stored context representing tile t's
-synchronization element delay in cycles.
-
-Args:
-    t: Tile to be considered.
-
-Returns:
-    tse variable from ctx.
+    Topological rank of the tile.
 
 )doc";
 
@@ -9599,12 +9580,16 @@ constraints are moved to an z3::optimize if optimization criteria were
 specified. This way, no unnecessary optimization constraints need to
 be generated over and over for UNSAT instances.
 
-If the instance was found SAT on both levels, a layout is extract from
-the model and stored. The function returns then true.
+Args:
+    deadline: Shared search deadline.
 
 Returns:
-    `true` iff the instance generated for the current configuration is
-    SAT.
+    `true` for a complete layout, or `false` if the solver proves the
+    candidate unsatisfiable.
+
+Raises:
+    z3::exception: if either check is inconclusive or the deadline
+                   expires.
 
 )doc";
 
@@ -9651,8 +9636,7 @@ Args:
 )doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_minimize_wires =
-R"doc(Adds constraints to the given optimize to minimize the number of
-crossing tiles to use.
+R"doc(Minimizes total wire length in tiles.
 
 Args:
     optimize: Pointer to an z3::optimize to add constraints to.
@@ -9758,8 +9742,10 @@ Returns:
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_node2pos =
 R"doc(Maps nodes to tile positions when creating the layout from the SMT
-model. Layout fanout is bounded by max_fanin_size; add a separate
-bound if layouts permit more branches.)doc";
+model.
+
+Layout fanout is bounded by max_fanin_size; add a separate bound if
+layouts permit more branches.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_optimize =
 R"doc(Creates and returns a z3::optimize if optimization criteria were set
@@ -9831,37 +9817,26 @@ Args:
 
 )doc";
 
-static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_set_timeout =
-R"doc(Sets the given timeout for the current solver.
-
-Args:
-    t: Timeout in ms.
-
-)doc";
-
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_skip_const_or_io_edge =
-R"doc(Returns true, iff skip_const_or_io_node returns true for either source
-or target of the given edge..
+R"doc(Skips edges incident to a skipped node.
 
 Args:
     e: Edge in network.
 
 Returns:
-    `true` iff e is to be skipped in a loop due to it having constant
-    or I/O nodes while params.io_ports == false.
+    `true` if either endpoint is skipped by `skip_const_or_io_node`.
 
 )doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_skip_const_or_io_node =
-R"doc(Returns true, iff params.io_ports is set to false and n is either a
-constant or PI or PO node in network.
+R"doc(Skips constants and skips primary inputs and outputs when dedicated
+I/O tiles are disabled.
 
 Args:
     n: Node in network.
 
 Returns:
-    `true` iff n is to be skipped in a loop due to it being a constant
-    or an I/O and params.io_ports == false.
+    `true` if the node is skipped.
 
 )doc";
 
@@ -9947,8 +9922,10 @@ are skipped. E.g. by exploring 4 x 5 after 4 x 4, one would go
 directly from 16 tiles to 20 tiles. If the optimal layout can be found
 at 18 tiles, it would be missed. Therefore, the exploration strategy
 using factorizations is kept and several solvers are employed that can
-be reused at a later point. In the example, the 4 x 4 solver would be
-stored and revisited when 4 x 5 is to be explored.)doc";
+be reused at a later point.
+
+In the example, the 4 x 4 solver would be stored and revisited when 4
+x 5 is to be explored.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_store_solver_state =
 R"doc(Stores the current solver state in the solver tree with extent ex as
@@ -9967,14 +9944,29 @@ restrictions.
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_tile_ite_counters =
 R"doc(Constructs a series of expressions to evaluate how many tiles were
-occupied by a given edge. Therefore, all te variables are translated
-to expressions of the form ite(te, 1, 0) which allows for applying
-z3::sum to them. This is a work around because no such api function
-for pseudo boolean exists.
+occupied by a given edge.
+
+Therefore, all te variables are translated to expressions of the form
+ite(te, 1, 0) which allows for applying z3::sum to them. This is a
+work around because no such api function for pseudo boolean exists.
 
 Args:
     e: Edge to consider.
     ve: Vector of expressions to extend.
+
+)doc";
+
+static const char *mkd_doc_fiction_physical_design_detail_exact_impl_smt_handler_timeout_params =
+R"doc(Computes a positive Z3 timeout from the shared search deadline.
+
+Args:
+    deadline: Search deadline.
+
+Returns:
+    Z3 parameters with the remaining milliseconds.
+
+Raises:
+    z3::exception: if the deadline has passed.
 
 )doc";
 
@@ -10006,15 +9998,9 @@ static const char *mkd_doc_fiction_physical_design_detail_exact_impl_thread_info
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_thread_info_worker_extent = R"doc(Currently examined layout extent.)doc";
 
-static const char *mkd_doc_fiction_physical_design_detail_exact_impl_update_timeout =
-R"doc(Calculates the time left for solving by subtracting the time passed
-from the configured timeout and updates Z3's timeout accordingly.
-
-Args:
-    handler: Handler whose timeout is to be updated.
-    time: Time passed since beginning of the solving process.
-
-)doc";
+static const char *mkd_doc_fiction_physical_design_detail_exact_impl_unresolved_area =
+R"doc(Smallest area a worker could not decide, guarded by
+`result_extent_mutex`.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_exact_impl_worker_progress = R"doc(Serializes the active candidate extents of each solver worker.)doc";
 
@@ -11998,13 +11984,14 @@ found in \"Design Automation for Field-coupled Nanotechnologies\" by
 M. Walter, R. Wille, F. Sill Torres, and R. Drechsler published by
 Springer Nature in 2022.
 
-Via incremental SMT calls, an optimal gate-level layout for a given
-logic network will be found under constraints. Starting with :math:`n`
-tiles, where :math:`n` is the number of logic network nodes, each
-possible layout aspect ratio will be examined by factorization and
-tested for routability with the SMT solver Z3. When no upper bound is
-given, this approach will run until it finds a solution to the
-placement & routing problem instance.
+The search enumerates layout aspect ratios by factoring their areas
+and checks feasible dimensions with incremental Z3 calls. Variable-
+size searches start at the number of prepared gates and primary
+inputs. Fixed-size searches examine only the effective area limit. The
+area and axis bounds and the timeout limit the search. If the starting
+count exceeds the effective area limit, variable-size searches and
+fixed-size searches with dedicated I/O tiles return without examining
+an aspect ratio.
 
 Note that there a combinations of constraints for which no valid
 solution under the given parameters exist for the given logic network.
@@ -12078,15 +12065,18 @@ R"doc(Flag to indicate that a discrepancy in fan-in path lengths is allowed
 (reduces runtime!).)doc";
 
 static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_fixed_size =
-R"doc(Exclusively investigate aspect ratios that conform with the
-restrictions imposed by the upper bound options. E.g., if `fixed_size
-== true` *and* `upper_bound_area == 20`, only aspect ratios with
-exactly 20 tiles will be examined. Restricted imposed by the
-`upper_bound_x` and `upper_bound_y` flags additionally apply.)doc";
+R"doc(Search only aspect ratios with area `min(upper_bound_area,
+upper_bound_x * upper_bound_y)`.
+
+Both axis bounds still apply.)doc";
 
 static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_io_pins =
-R"doc(Flag to indicate that I/Os should be realized by designated wire
-segments (preferred).)doc";
+R"doc(Place primary inputs and outputs on dedicated tiles.
+
+Note:
+    Layout extraction requires dedicated I/O tiles. With this flag
+    cleared, variable-size enumeration still counts gates and primary
+    inputs in its starting area.)doc";
 
 static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_layout_arrangement =
 R"doc(Arrangement of the shifted rows or columns of the created layout.
@@ -12125,21 +12115,21 @@ static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_
 R"doc(Technology-specific constraints that are only to be added for a
 certain target technology.)doc";
 
-static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_timeout = R"doc(Timeout budget for the solving process, in milliseconds.)doc";
+static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_timeout =
+R"doc(Millisecond budget shared by aspect-ratio search, feasibility checks,
+and optimization.
+
+Zero expires immediately. An inconclusive feasibility check or
+requested optimization can leave the search without a layout.
+Constraint generation and model extraction can run past the deadline.)doc";
 
 static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_upper_bound_area =
-R"doc(Number of total tiles to use as an upper bound.
+R"doc(Maximum number of tiles. Every candidate must also satisfy both axis
+bounds.)doc";
 
-Note:
-    If `upper_bound_area` and (either) `upper_bound_x` or
-    `upper_bound_y` are set, the imposed search space restrictions are
-    cumulative. E.g., if `upper_bound_area == 20` and `upper_bound_x
-    == 4`, all aspect ratios with a width of more than 4 *and* a total
-    area of more than 20 will be skipped.)doc";
+static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_upper_bound_x = R"doc(Maximum width of a candidate layout in tiles.)doc";
 
-static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_upper_bound_x = R"doc(Number of tiles to use as an upper bound in x direction.)doc";
-
-static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_upper_bound_y = R"doc(Number of tiles to use as an upper bound in y direction.)doc";
+static const char *mkd_doc_fiction_physical_design_exact_physical_design_params_upper_bound_y = R"doc(Maximum height of a candidate layout in tiles.)doc";
 
 static const char *mkd_doc_fiction_physical_design_exact_physical_design_stats = R"doc(Statistics.)doc";
 
@@ -12991,10 +12981,6 @@ Args:
 
 )doc";
 
-static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_came_from = R"doc(Tracks the origin of each coordinate to recreate the path.)doc";
-
-static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_closed_list = R"doc(Closed list that acts as a set of already visited coordinates.)doc";
-
 static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_coordinate_f = R"doc(Stores a coordinate and its search priorities.)doc";
 
 static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_coordinate_f_coord = R"doc(Coordinate.)doc";
@@ -13026,24 +13012,9 @@ the heuristic cost function.
 
 Args:
     current: Coordinate that is currently examined.
+    current_g: Cost of the best path to the coordinate.
 
 )doc";
-
-static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_g =
-R"doc(Returns the g-value of a coordinate by accessing the g_values map.
-Returns 0 if no entry exists.
-
-Args:
-    c: Coordinate whose g-value is desired.
-
-Returns:
-    g-value of coordinate c or 0 if no value has been stored.
-
-)doc";
-
-static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_g_values =
-R"doc(Stores the g-cost for each coordinate c, i.e., the length of the
-shortest path from source to c found so far.)doc";
 
 static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_get_lowest_f_coord =
 R"doc(Fetches and pops the coordinate with the lowest f-value from the open
@@ -13051,17 +13022,6 @@ list priority queue.
 
 Returns:
     Coordinate with the lowest f-value from the open list.
-
-)doc";
-
-static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_is_visited =
-R"doc(Checks if a coordinate has been visited already.
-
-Args:
-    c: Coordinate to check.
-
-Returns:
-    `true` iff c has already been visited.
 
 )doc";
 
@@ -13078,8 +13038,7 @@ after their coordinate is processed.)doc";
 static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_params = R"doc(Routing parameters.)doc";
 
 static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_reconstruct_path =
-R"doc(Reconstruct the final path from the origin map that was created during
-the path finding algorithm.
+R"doc(Reconstructs the path by following each coordinate's predecessor.
 
 Returns:
     The shortest path connecting source and target.
@@ -13096,16 +13055,17 @@ Returns:
 
 )doc";
 
+static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_search_node = R"doc(Search state of a discovered coordinate.)doc";
+
+static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_search_node_closed = R"doc(Whether the search has expanded this coordinate.)doc";
+
+static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_search_node_g = R"doc(Cost of the best path from the source.)doc";
+
+static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_search_node_predecessor = R"doc(Previous coordinate on that path.)doc";
+
+static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_search_nodes = R"doc(Best path and expansion state for each discovered coordinate.)doc";
+
 static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_search_obstructions = R"doc(Additional constraints owned by the caller.)doc";
-
-static const char *mkd_doc_fiction_physical_design_path_finding_detail_a_star_impl_set_g =
-R"doc(Updates the g-value of the given coordinate to the given value.
-
-Args:
-    c: Coordinate whose g-value is to be updated to g_val.
-    g_val: New g-value for c.
-
-)doc";
 
 static const char *mkd_doc_fiction_physical_design_path_finding_detail_enumerate_all_paths_impl =
 R"doc(Implements loop-free path enumeration.
@@ -15244,7 +15204,10 @@ static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_number_of_
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_number_of_layouts_after_third_pruning = R"doc(Number of canvas layouts that survived the third pruning filter.)doc";
 
-static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_pruning_total = R"doc(Runtime of the pruning.)doc";
+static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_pruning_total =
+R"doc(Time spent enumerating site combinations, constructing layouts in the
+workers, and applying QuickCell's filters. Only QuickCell and pruning-
+only searches measure this duration.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_report =
 R"doc(Prints the statistics.
@@ -15256,25 +15219,13 @@ Args:
 
 static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_sim_engine = R"doc(The simulation engine used.)doc";
 
-static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_time_total = R"doc(Total runtime.)doc";
+static const char *mkd_doc_fiction_sidb_generators_design_gates_stats_time_total =
+R"doc(Runtime of exhaustive, QuickCell, or pruning-only search. Includes
+`pruning_total`. Random search leaves this duration at zero.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl = R"doc(Implementation of the gate designers.)doc";
 
-static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_all_canvas_layouts = R"doc(All canvas layouts: one per combination of canvas SiDBs.)doc";
-
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_available_sidbs_in_canvas = R"doc(Empty, defect-free sites of the canvas.)doc";
-
-static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_design_canvas_layout =
-R"doc(Builds the canvas layout of a combination: its canvas SiDBs plus the
-skeleton's own logic dots.
-
-Args:
-    site_indices: Indices into the canvas sites.
-
-Returns:
-    The canvas layout.
-
-)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_design_gates_impl =
 R"doc(Constructor.
@@ -15289,14 +15240,6 @@ Args:
 Raises:
     ValueError: if the input wire count differs from the
                 specification.
-
-)doc";
-
-static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_determine_all_possible_canvas_layouts =
-R"doc(Builds one canvas layout per combination of canvas SiDBs.
-
-Returns:
-    The canvas layouts.
 
 )doc";
 
@@ -15320,12 +15263,6 @@ Template Args:
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_input_bdl_wires = R"doc(The input wires of the skeleton.)doc";
 
-static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_number_of_discarded_layouts_at_first_pruning = R"doc(Number of canvas layouts the first pruning filter discarded.)doc";
-
-static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_number_of_discarded_layouts_at_second_pruning = R"doc(Number of canvas layouts the second pruning filter discarded.)doc";
-
-static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_number_of_discarded_layouts_at_third_pruning = R"doc(Number of canvas layouts the third pruning filter discarded.)doc";
-
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_number_of_threads = R"doc(Number of threads to use.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_output_bdl_wires = R"doc(The output wires of the skeleton.)doc";
@@ -15341,8 +15278,8 @@ Returns:
 )doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_run_pruning =
-R"doc(Runs the pruning filters of the operational check on every canvas
-layout.
+R"doc(Enumerates site combinations and builds each candidate layout in the
+worker that checks the pruning filters.
 
 Returns:
     The surviving candidates.
@@ -15370,8 +15307,8 @@ Returns:
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_skeleton_layout = R"doc(The skeleton.)doc";
 
 static const char *mkd_doc_fiction_sidb_generators_detail_design_gates_impl_skeleton_layout_with_canvas_sidbs =
-R"doc(Adds the canvas SiDBs of a combination to the skeleton as logic dots;
-sites that hold a defect stay empty.
+R"doc(Adds the selected unoccupied, defect-free sites to a copy of the
+skeleton as logic dots.
 
 Args:
     site_indices: Indices into the canvas sites.
@@ -29363,7 +29300,8 @@ Args:
 
 Returns:
     A vector of vectors representing all possible combinations of
-    distributing k entities on n positions.
+    distributing k entities on n positions. Choosing zero entities
+    yields one empty combination.
 
 Raises:
     ValueError: if the number of combinations exceeds the vector's

@@ -155,10 +155,11 @@ Args:
             },
             nb::lock_self(), DOC(fiction_sidb_simulation_logic_bdl_input_iterator_operator_mul))
         .def(
-            "__eq__", [](const bdl_input_iterator& self, const uint64_t n) { return self == n; }, nb::arg("m"),
-            DOC(fiction_sidb_simulation_logic_bdl_input_iterator_operator_eq))
+            "__eq__", [](const bdl_input_iterator& self, const uint64_t n) { return self == n; }, nb::is_operator(),
+            nb::arg("m"), DOC(fiction_sidb_simulation_logic_bdl_input_iterator_operator_eq))
         .def(
-            "__ne__", [](const bdl_input_iterator& self, const uint64_t n) { return self != n; }, nb::arg("m"))
+            "__ne__", [](const bdl_input_iterator& self, const uint64_t n) { return self != n; }, nb::is_operator(),
+            nb::arg("m"))
         .def(
             "__lt__", [](const bdl_input_iterator& self, const uint64_t n) { return self < n; }, nb::arg("m"))
         .def(

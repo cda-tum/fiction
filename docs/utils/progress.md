@@ -1,3 +1,9 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+---
+
 # Progress Reporting
 
 Long-running algorithms report their progress through a callback in their C++ parameters or an `on_progress`
@@ -5,6 +11,31 @@ keyword argument in Python. The callback receives the name
 of the task the algorithm is working on, the number of work items completed so far, and the total number of work items,
 where `0` stands for an unknown total. The `fiction` shell renders these reports as progress bars. Passing no callback
 turns the reporting off.
+
+Report progress while placing a small network. Show a completed count and omit the
+denominator until the algorithm supplies a total.
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+:name: report-progress
+from threading import Event
+
+from mnt.pyfiction.networks import random_network
+from mnt.pyfiction.physical_design import orthogonal
+
+reported = Event()
+
+
+def report(task: str, done: int, total: int) -> None:
+    reported.set()
+    count = f"{done}/{total}" if total else str(done)
+    print(f"{task}: {count}")
+
+
+network = random_network(3, 4, 42)
+layout = orthogonal(network, on_progress=report)
+assert reported.is_set()
+```
 
 ::::{tab-set}
 :sync-group: language
@@ -15,11 +46,18 @@ turns the reporting off.
 **Header:** `fiction/utils/progress.hpp`
 
 ```cpp
+bool reported{false};
 const fiction::physical_design::orthogonal_physical_design_params params{
-    .on_progress = [](const std::string_view task, const std::size_t done, const std::size_t total)
-    { std::cout << task << ": " << done << '/' << total << '\n'; }};
+    .on_progress = [&reported](const std::string_view task, const std::size_t done, const std::size_t total)
+    {
+        reported = true;
+        std::cout << task << ": " << done;
+        if (total != 0) { std::cout << '/' << total; }
+        std::cout << '\n';
+    }};
 const auto specification = fiction::synthesis::convert_network<fiction::networks::named_technology_network>(source);
 const auto layout = fiction::physical_design::orthogonal<fiction::layouts::cartesian_layout>(specification, params);
+assert(reported);
 ```
 
 ```{doxygentypedef} fiction::utils::progress_callback
@@ -35,10 +73,17 @@ const auto layout = fiction::physical_design::orthogonal<fiction::layouts::carte
 :::{tab-item} Python
 :sync: python
 
-```python
-from mnt.pyfiction.physical_design import orthogonal
+```{literalinclude} progress.md
+:language: python
+:start-after: :name: report-progress
+:end-before: ```
+```
 
-layout = orthogonal(network, on_progress=lambda task, done, total: print(f"{task}: {done}/{total}"))
+One run produces the following output. The total depends on the network.
+
+```text
+placing gates: 0/17
+placing gates: 17/17
 ```
 
 The algorithms release the global interpreter lock while they run. Callbacks acquire the lock and may run on the calling
@@ -60,15 +105,33 @@ Descriptions can change without changing the worker ID. `gold` uses search-space
 `exact` describes candidate extents in tiles. A candidate's placed-node count describes that candidate, not the
 fraction of the search completed.
 
-```python
+Log when an exact placement candidate becomes inactive. The worker label distinguishes
+reports from different threads. The result gives the dimensions of the accepted layout.
+
+```{code-cell} ipython3
+from threading import Event
+
+from mnt.pyfiction.networks import random_network
 from mnt.pyfiction.physical_design import exact
 
+reported_inactive = Event()
+
+
+def report_candidate(worker: int, count: int, description: str, done: int, total: int, active: bool) -> None:
+    if not active:
+        reported_inactive.set()
+        progress = f" ({done}/{total})" if total else ""
+        print(f"Worker {worker + 1}/{count} inactive: {description}{progress}")
+
+
 layout = exact(
-    network,
-    on_worker_progress=lambda worker, count, description, done, total, active: print(
-        worker, description, done, total, active
-    ),
+    random_network(2, 1, 42),
+    timeout=10_000,
+    on_worker_progress=report_candidate,
 )
+assert layout is not None
+assert reported_inactive.is_set()
+print(f"Accepted layout: {layout.width()} x {layout.height()} tiles")
 ```
 
 ```{doxygentypedef} fiction::utils::worker_progress_callback

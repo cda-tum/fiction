@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import os
-import subprocess  # ruff: ignore[suspicious-subprocess-import] -- bounded native crash regressions
+import subprocess
 import sys
 from typing import TYPE_CHECKING
 
@@ -103,7 +103,7 @@ def test_aig_passes_preserve_the_function(shell: Shell, resource: Callable[[str]
     optimized = shell.session.networks.current()
     assert isinstance(original, aig_network)
     assert isinstance(optimized, aig_network)
-    assert aig_equivalent(to_aigverse(shell.session, original), to_aigverse(shell.session, optimized))
+    assert aig_equivalent(to_aigverse(shell.session, original), to_aigverse(shell.session, optimized)) is True
     assert shell.session.log[-1]["result"]["passes"] == ["rewrite", "resub", "refactor", "balance", "cleanup"]
 
 
@@ -145,7 +145,7 @@ def test_bridge_round_trip(mux21_shell: Shell, resource: Callable[[str], str]) -
 def test_abc(shell: Shell, resource: Callable[[str], str]) -> None:
     shell.ok(f'read "{resource("mux21.v")}" --type aig')
     if not abc.is_available():
-        assert not os.environ.get("FICTION_REQUIRE_ABC"), "the integration job requires external ABC"
+        assert not os.environ.get("FICTION_REQUIRE_ABC", ""), "the integration job requires external ABC"
         assert "AIGVERSE_ABC" in shell.fails("abc -s resyn2")
         pytest.skip("ABC is not installed")
     shell.ok("abc -s resyn2; abc -c 'balance; rewrite'")
@@ -156,7 +156,7 @@ def test_abc_xag_and_custom_flow(
     shell: Shell, resource: Callable[[str], str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     if not abc.is_available():
-        assert not os.environ.get("FICTION_REQUIRE_ABC"), "the integration job requires external ABC"
+        assert not os.environ.get("FICTION_REQUIRE_ABC", ""), "the integration job requires external ABC"
         pytest.skip("ABC is not installed")
     shell.ok(f'read "{resource("xor2.v")}" --type xag')
     shell.ok("simulate -n")

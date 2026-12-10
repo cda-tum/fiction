@@ -13,9 +13,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from mnt.fiction.cli.commands.io._common import _type_argument, read_file
 from mnt.fiction.cli.registry import Category, command
-
-from ._common import read_file
 
 if TYPE_CHECKING:
     import argparse
@@ -23,7 +22,6 @@ if TYPE_CHECKING:
     from mnt.fiction.cli.parsing import Parser
     from mnt.fiction.cli.registry import Result
     from mnt.fiction.cli.session import Session
-from ._common import _type_argument
 
 
 def _arguments_read_blif(parser: Parser) -> None:

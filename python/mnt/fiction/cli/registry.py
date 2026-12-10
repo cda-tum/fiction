@@ -20,8 +20,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
-from .errors import CommandError
-from .parsing import Parser
+from mnt.fiction.cli.errors import CommandError
+from mnt.fiction.cli.parsing import Parser
 
 if TYPE_CHECKING:
     import argparse

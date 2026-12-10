@@ -37,9 +37,15 @@ using namespace fiction::sidb;
 using namespace fiction::sidb::model;
 using namespace fiction::sidb::simulation::engines;
 
-TEST_CASE("Benchmark simulators", "[benchmark]")
+namespace
 {
-    // crossing bestagon gate
+
+/**
+ * @brief Construct the Bestagon crossing shared by the simulator benchmarks.
+ * @return The crossing layout.
+ */
+[[nodiscard]] layout bestagon_crossing()
+{
     layout lyt{};
 
     lyt.assign_sidb({36, 1, 0}, dot_tag::INPUT);
@@ -82,6 +88,15 @@ TEST_CASE("Benchmark simulators", "[benchmark]")
     lyt.assign_sidb({2, 19, 0}, dot_tag::NORMAL);
     lyt.assign_sidb({36, 19, 0}, dot_tag::NORMAL);
 
+    return lyt;
+}
+
+}  // namespace
+
+TEST_CASE("Benchmark simulators", "[benchmark]")
+{
+    const auto lyt = bestagon_crossing();
+
     BENCHMARK("QuickExact")
     {
         const quickexact_params sim_params{.sim_params = simulation_parameters{2, -0.32}};
@@ -93,8 +108,13 @@ TEST_CASE("Benchmark simulators", "[benchmark]")
         const quicksim_params qs_params{.sim_params = simulation_parameters{2, -0.32}};
         return quicksim(lyt, qs_params);
     };
+}
 
 #if (FICTION_ALGLIB_ENABLED)
+TEST_CASE("Benchmark ClusterComplete on a Bestagon crossing", "[benchmark][clustercomplete]")
+{
+    const auto lyt = bestagon_crossing();
+
     BENCHMARK("ClusterComplete (multi-threaded)")
     {
         const clustercomplete_params sim_params{.sim_params = simulation_parameters{3, -0.32}};
@@ -109,8 +129,8 @@ TEST_CASE("Benchmark simulators", "[benchmark]")
                                                 .available_threads                                  = 1};
         return clustercomplete(lyt, sim_params);
     };
-#endif  // FICTION_ALGLIB_ENABLED
 }
+#endif  // FICTION_ALGLIB_ENABLED
 //      Mac M1, Sequoia 15.2, Apple clang version 14.0.3 (16.12.24)
 //
 //      Before PR #679:
@@ -284,7 +304,7 @@ TEST_CASE("Benchmark simulators", "[benchmark]")
 //                                           56.9453 us       49.6048 us      67.6442 us
 
 #if (FICTION_ALGLIB_ENABLED)
-TEST_CASE("Benchmark ClusterComplete", "[benchmark]")
+TEST_CASE("Benchmark ClusterComplete", "[benchmark][clustercomplete]")
 {
     /** @brief Create a diagonal wire with the given number of non-terminating segments. */
     const auto create_diagonal_wire_with_n_non_terminating_segments = [](const uint64_t n)

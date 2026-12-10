@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING, Any
 
+from mnt.fiction.cli.commands.physical_design._common import _added, _seconds_to_ms
 from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.parsing import positive_float, positive_int
 from mnt.fiction.cli.registry import Category, command
@@ -27,7 +28,6 @@ if TYPE_CHECKING:
     from mnt.fiction.cli.parsing import Parser
     from mnt.fiction.cli.registry import Result
     from mnt.fiction.cli.session import Session
-from ._common import _added, _seconds_to_ms
 
 
 def _clocking_scheme(name: str, topology: str) -> str:
@@ -68,7 +68,11 @@ def _exact_arguments(parser: Parser) -> None:
     parser.add_argument("--upper-y", type=positive_int, metavar="N", help="maximum layout height in tiles")
     parser.add_argument("--upper-area", type=positive_int, metavar="N", help="maximum layout area in tiles")
     parser.add_argument(
-        "-f", "--fixed-size", type=positive_int, metavar="N", help="only try layouts of exactly N tiles"
+        "-f",
+        "--fixed-size",
+        type=positive_int,
+        metavar="N",
+        help="fix the area to the smaller of N and the product of the axis bounds",
     )
     parser.add_argument("-t", "--timeout", type=positive_float, metavar="SECONDS", help="give up after this long")
     parser.add_argument("-a", "--threads", type=positive_int, metavar="N", help="solve N aspect ratios in parallel")

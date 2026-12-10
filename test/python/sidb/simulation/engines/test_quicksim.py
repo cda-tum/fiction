@@ -11,17 +11,14 @@
 from __future__ import annotations
 
 import threading
-from typing import TYPE_CHECKING, Any
+import time
+from typing import Any
 
 import pytest
 
 from mnt.pyfiction.sidb import lattice, lattice_site, sidb_dot_tag, sidb_layout
-from mnt.pyfiction.sidb.io import read_sqd_layout
 from mnt.pyfiction.sidb.model import sidb_charge_state, sidb_defect, sidb_defect_type
 from mnt.pyfiction.sidb.simulation.engines import quicksim
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 def test_perturber_and_sidb_pair() -> None:
@@ -98,39 +95,46 @@ def test_charged_defects_are_not_supported() -> None:
     assert quicksim(layout) is None
 
 
-def test_quicksim_reports_progress_from_worker_threads(resources_dir: Path) -> None:
+def test_quicksim_reports_progress_from_worker_threads() -> None:
     """The iterations are reported by the worker threads, which needs the GIL released during the call."""
-    layout = read_sqd_layout(str(resources_dir / "21_hex_inputsdbp_and_v19.sqd"))
+    layout = sidb_layout()
+    layout.assign_sidb(lattice_site(0, 0))
+    layout.assign_sidb(lattice_site(1, 0))
 
-    options: dict[str, Any] = {
-        "iteration_steps": 50000,  # long enough for the throttled reporter to forward worker reports
-        "number_threads": 2,
-    }
-
+    iteration_steps = 8
     reports: list[tuple[str, int, int]] = []
     threads: set[int] = set()
+    workers = []
 
     def on_progress(task: str, done: int, total: int) -> None:
         threads.add(threading.get_ident())
         reports.append((task, done, total))
 
-    options["on_progress"] = on_progress
-    workers = []
-    options["on_worker_progress"] = lambda *report: workers.append(report)
+    def on_worker_progress(*report: Any) -> None:
+        if not workers:
+            # Let the 100 ms reporting interval elapse before the first iteration completes.
+            time.sleep(0.11)
+        workers.append(report)
 
-    result = quicksim(layout, **options)
+    result = quicksim(
+        layout,
+        iteration_steps=iteration_steps,
+        number_threads=2,
+        on_progress=on_progress,
+        on_worker_progress=on_worker_progress,
+    )
 
     assert result is not None
     iterations = [(done, total) for task, done, total in reports if task == "iterations"]
-    assert iterations[0] == (0, 50000)
+    assert iterations[0] == (0, iteration_steps)
     assert iterations == sorted(iterations)
-    assert iterations[-1] == (50000, 50000)
+    assert iterations[-1] == (iteration_steps, iteration_steps)
     # a worker thread reported in between, so the calling thread cannot have held the GIL
     assert len(threads) > 1
 
     final = {worker: (done, total) for worker, count, description, done, total, active in workers if not active}
     assert set(final) == {0, 1}
-    assert sum(done for done, total in final.values()) == options["iteration_steps"]
+    assert sum(done for done, total in final.values()) == iteration_steps
     assert all(done == total for done, total in final.values())
     assert all(count == 2 for worker, count, *rest in workers)
 

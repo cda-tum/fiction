@@ -1,84 +1,92 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+---
+
 # Getting started
 
-The _fiction_ framework provides a stand-alone CLI tool as well as a C++20 header-only library and a Python module which
-can be used in external projects. Additionally, we provide an experimentation playground that can be used to quickly
-prototype new ideas or script evaluations.
-
-We are continuously testing on Ubuntu, macOS, and Windows with multiple compilers and various Python versions.
-See the badges in the README file for more information.
-
-CI builds every commit in Debug and Release with the following combinations. Any C++20 compiler should work; these are
-the ones we verify.
-
-| Platform                     | Compilers                                    |
-| ---------------------------- | -------------------------------------------- |
-| Ubuntu 24.04 (x86-64)        | GCC 13, GCC 14, Clang 18                     |
-| Ubuntu 24.04 (ARM64)         | Clang 20                                    |
-| Ubuntu 26.04 (x86-64)        | GCC 15, Clang 20, Clang 22                   |
-| Ubuntu 26.04 (ARM64)         | Clang 22                                    |
-| macOS 15 (ARM64)             | Apple Clang                                  |
-| Windows Server 2025 (x86-64) | MSVC `v143`, `ClangCL`                       |
-| Windows 11 (ARM64)           | MSVC                                        |
-
-Native Windows ARM64 wheels support CPython 3.11–3.15 and free-threaded CPython 3.15.
-Install with `pip install mnt.pyfiction` from a native ARM64 Python and run `fiction --help` to check the installation.
+(python-quick-start)=
 
 ## Quick Start
 
-To help you getting started with _fiction_, pick the interface that best fits your use case:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) to try the
+released Python package from [PyPI](https://pypi.org/project/mnt.pyfiction/):
 
-| Goal                                   | Recommended Path          | Section                                  |
-| -------------------------------------- | ------------------------- | ---------------------------------------- |
-| Try the tool immediately               | 🐍 `pip install`          | {ref}`CLI (pip) <cli-pip>`               |
-| Run the CLI without installing Python  | 🐳 Docker CLI image       | {ref}`CLI (Docker) <cli-docker>`         |
-| Develop the C++ library                | 💻 Native build           | {ref}`Building from source <cli-source>` |
-| Integrate into a C++ project           | 📚 Header-only library    | {ref}`C++ Library <header-only>`         |
-| Script / notebooks / rapid prototyping | 🐍 Python bindings (PyPI) | {ref}`Python Bindings <python-bindings>` |
+```console
+$ uv run --no-project --python 3.12 --with mnt.pyfiction python -c "from mnt import pyfiction; print(pyfiction.__version__)"
+```
 
-For a full CLI command list or API reference, see the respective documentation sections.
+The command prints the library version. See {ref}`python-bindings` to add the package to a project,
+{ref}`cli-docker` to run the released CLI, or {ref}`header-only` to use the C++ library.
 
 <span id="cli"></span>
-
-(cli-pip)=
-
-## CLI (pip)
-
-The `fiction` command-line interface is part of the `mnt.pyfiction` Python package:
-
-```console
-$ pip install mnt.pyfiction
-$ fiction
-```
-
-Type `help` at the prompt for the list of commands, or run a flow without entering the shell:
-
-```console
-$ fiction -c "read c17.v; ortho; cell; write_qca c17.qca"
-```
-
-See {ref}`cli` for the full user guide.
 
 (cli-docker)=
 
 ## CLI (Docker)
 
-This is the fastest zero-install path. We release pre-built images of the latest CLI
-on [Docker Hub](https://hub.docker.com/r/mawalter/fiction). Make sure you
-have [Docker installed](https://docs.docker.com/get-docker/) on your local system.
-
-Pull the latest image:
+Select a release tag on [Docker Hub](https://hub.docker.com/r/mawalter/fiction/tags). For example:
 
 ```console
-$ docker pull mawalter/fiction:latest
+$ docker run --rm -it mawalter/fiction:v0.8.0
 ```
 
-Run the interactive CLI session:
+Type `help` at the prompt to list the commands in that release.
+
+(cli-pip)=
+
+(development-cli)=
+
+## Development CLI
+
+From a clone with [uv](https://docs.astral.sh/uv/), the {ref}`C++ build tools <cli-source>`, and
+{ref}`Z3 development headers and library <z3-build-dependency>`, start the shell with:
 
 ```console
-$ docker run --rm -it mawalter/fiction
+$ uv run fiction
 ```
 
-Internally, the repository lives at `/app/fiction`.
+(preview-wheels)=
+
+### Preview wheels
+
+Sign in to GitHub and download the `cibw-wheels-<runner>` artifact for your platform from a
+successful [main CI run](https://github.com/cda-tum/fiction/actions/workflows/ci.yml?query=branch%3Amain).
+Extract the archive and pass the wheel to uv:
+
+```console
+$ uvx --python 3.12 --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction
+```
+
+Choose `cp311-abi3` for CPython 3.11–3.15. For the free-threaded `cp315-abi3t` wheel, use
+`--python 3.15t`. On Windows ARM64, use `windows-11-arm` and ARM64 uv.
+If a wheel is unavailable, use the {ref}`development Docker image <development-docker>`.
+
+### Export a first layout
+
+From either installation, enter this command at the shell prompt in a writable directory to generate a 2-to-1 multiplexer:
+
+```text
+generate mux -b 1; ortho; cell; write_qca mux.qca
+```
+
+`ortho` places and routes the logic network. `cell` maps its gates to QCA cells, and `write_qca` writes
+`mux.qca` in the current directory for use with QCADesigner. See {ref}`cli` for commands and scripting.
+
+(development-docker)=
+
+### Build the development image
+
+For the Python shell described on this page, build the image from the root of a clone of the development branch:
+
+```console
+$ docker build -t fiction-dev .
+$ docker run --rm -it fiction-dev
+```
+
+The shell starts in `/app/fiction`. To keep a layout after a `--rm` session, mount a writable host directory
+and write the layout there.
 
 (cli-source)=
 
@@ -101,7 +109,7 @@ configuration. The Python bindings require CPython 3.11 or newer. CI tests CPyth
 On Ubuntu 24.04 or later, install the build dependencies with:
 
 ```text
-sudo apt-get install build-essential cmake ninja-build python3 python3-dev
+sudo apt-get install build-essential cmake ninja-build
 ```
 
 (building-tests)=
@@ -151,7 +159,7 @@ Use `debug` in place of `dev` or `tests-slim`, and `sanitizers` in place of `dev
 If you used `dev-full` or `tests-full`, configure `debug` with `-DFICTION_Z3=ON -DFICTION_ALGLIB=ON` for
 solver-enabled tests. Use `experiments` to build experiment executables.
 
-Use {ref}`CLI (pip) <cli-pip>` to install the `fiction` shell from the Python package.
+See {ref}`development-cli` to run the `fiction` shell from a checkout or preview wheel.
 
 (header-only)=
 
@@ -189,7 +197,6 @@ Then include what you need:
 #include <fiction/technology/qca/layout.hpp>
 #include <fiction/technology/qca/qca_one_library.hpp>
 #include <fiction/technology/qca/io/write_qca_layout.hpp>
-#include <fiction/...>
 ```
 
 Symbols live in namespaces that mirror the directory tree, so a header under
@@ -202,19 +209,29 @@ level: its subdirectories map straight to `fiction::fcn`, `fiction::qca`,
 
 ## Python Bindings
 
-Ideal for notebooks, exploratory scripts, and integration with Python tooling.
+To use the released bindings in your own project, run `uv init` in a new project directory
+if it has no `pyproject.toml`, then run `uv add mnt.pyfiction`.
+The [published package guide](https://pypi.org/project/mnt.pyfiction/#description) covers the released API.
 
-Install the library from PyPI:
+The examples on this site use the development API. To run the example below, save it as
+`example.py` in a _fiction_ checkout and run `uv run example.py`. To run it in your own
+project, add a {ref}`preview wheel <preview-wheels>` with `uv add path/to/wheel.whl` first.
+The example connects an input to an output through a wire. The three tiles advance through
+clock phases 0, 1, and 2 under 2DDWave clocking.
 
-```console
-$ pip install mnt.pyfiction
+```{code-cell} ipython3
+from mnt.pyfiction.layouts import cartesian_gate_layout
+
+layout = cartesian_gate_layout((3, 1), "2DDWave")
+signal = layout.create_pi("a", (0, 0))
+wire = layout.create_buf(signal, (1, 0))
+layout.create_po(wire, "f", (2, 0))
+phases = [layout.get_clock_number((x, 0)) for x in range(3)]
+assert phases == [0, 1, 2]
+print(f"Clock phases along the wire: {phases}")
 ```
 
-Import what you need from the submodule that mirrors its C++ namespace:
-
-```python
-from mnt.pyfiction.layouts import cartesian_layout
-```
+See the {doc}`gate-level layout guide <layouts/gate_layout>` to inspect and edit connections.
 
 The Python synopsis is modeled after the C++ API to make it feel as familiar as possible. However, all available Python
 bindings are additionally documented together with the C++ code on this site to make it easier to get started. For each
@@ -235,15 +252,34 @@ member assignments with keywords on the algorithm call; omitted options use the 
 Nested options use their leaf names. Circuit design distinguishes `timeout` from `design_gate_timeout`;
 `time_to_solution` distinguishes `timeout` and `on_progress` from `quicksim_timeout` and `quicksim_on_progress`.
 
-```python
-from mnt.pyfiction.sidb.simulation.engines import quickexact
-from mnt.pyfiction.synthesis import and_or_not, technology_mapping
+Set the screening distance and relative permittivity for a two-SiDB simulation. The two
+ground states place a negative charge on either site. The result records the physical values
+used by the simulation.
 
-result = quickexact(layout, base=2, mu_minus=-0.32, epsilon_r=5.6, lambda_tf=5.0)
-mapped = technology_mapping(network, **and_or_not())
+```{code-cell} ipython3
+from mnt.pyfiction.sidb import lattice_site, sidb_layout
+from mnt.pyfiction.sidb.simulation.engines import automatic_base_number_detection, quickexact
+
+layout = sidb_layout()
+layout.assign_sidb(lattice_site(0, 0, 0))
+layout.assign_sidb(lattice_site(1, 0, 0))
+result = quickexact(
+    layout,
+    base=2,
+    mu_minus=-0.32,
+    epsilon_r=6.0,
+    lambda_tf=4.0,
+    base_number_detection=automatic_base_number_detection.OFF,
+)
+states = result.groundstates()
+assert len(states) == 2 and all(state.num_negative_sidbs() == 1 for state in states)
+params = result.simulation_parameters
+assert (params.epsilon_r, params.lambda_tf) == (6.0, 4.0)
+print(f"{len(states)} ground states at a screening distance of {params.lambda_tf:g} nm")
 ```
 
 Gate-set factories return dictionaries typed as `TechnologyMappingOptions`, whose keys match `technology_mapping`.
+See the {ref}`worked AND mapping example <technology-mapping-example>` for their use.
 
 SiDB computational inputs use the scalar keywords `base`, `mu_minus`, `epsilon_r`, and `lambda_tf`.
 `base` must be 2 or 3, `mu_minus` must be finite, and `epsilon_r` must be positive and finite.
@@ -251,22 +287,6 @@ SiDB computational inputs use the scalar keywords `base`, `mu_minus`, `epsilon_r
 `sidb_simulation_parameters` describes physical model data returned by `result.simulation_parameters`
 and `potential_landscape.params()`. Its keyword-only constructor uses `base_number`, `mu_minus`,
 `relative_permittivity`, and `screening_distance`; algorithms do not accept this object as an option.
-
-### Virtual Environment Setup
-
-In order to set up a virtual environment on UNIX-like systems, you can use the following commands:
-
-```console
-$ python3 -m venv venv
-$ source venv/bin/activate
-```
-
-If you are using Windows, you can use the following commands instead:
-
-```console
-$ python3 -m venv venv
-$ venv\Scripts\activate.bat
-```
 
 (bindings-architecture)=
 
@@ -315,30 +335,35 @@ the submodule's registry.
 
 New source files do not need to be added anywhere manually: `bindings/CMakeLists.txt` collects each module's
 sources with `file(GLOB_RECURSE ...)`. Wire the new function into the directory's `register_<path>.cpp`, then run
-`nox -s stubs` to regenerate the `.pyi` files under `python/mnt/pyfiction/` and commit them.
+`uvx nox -s stubs` to regenerate the `.pyi` files under `python/mnt/pyfiction/` and commit them.
 
-:::{note}
-The bindings are built with [nanobind](https://github.com/wjakob/nanobind), which (unlike the previous
-[pybind11](https://github.com/pybind/pybind11)-based setup) is resolved as an installed Python package rather
-than fetched by CMake. When configuring the `pyfiction` preset directly (e.g. for IDE-based iteration, outside
-of `pip install`), make sure the Python interpreter CMake picks up has `nanobind` installed — the project's
-`uv`-managed virtual environment already does, so pass
-`-DPython_EXECUTABLE=<path_to_repo>/.venv/bin/python3` (or the equivalent `.venv\Scripts\python.exe` on
-Windows) if CMake would otherwise pick up a different interpreter.
+(building-python-bindings)=
 
+### Building the Python Bindings
+
+From the checkout, run `uv sync` to build and install the bindings for Python use. To build the
+extension modules directly with CMake, for example when iterating in an IDE, sync the build dependencies
+and run CMake in the project environment:
+
+```console
+$ uv sync --locked --inexact --no-dev --group build --no-install-project
+$ uv run --no-sync cmake --preset pyfiction
+$ uv run --no-sync cmake --build --preset pyfiction --parallel
+```
+
+CMake finds [nanobind](https://github.com/wjakob/nanobind) through the interpreter that uv provides.
+The `pyfiction` preset also requires {ref}`Z3 <z3-build-dependency>`.
 The preset uses `Release` to match the packaged `nanobind-backend` ABI on MSVC.
-:::
 
 :::{note}
 nanobind is used in _split mode_: the extension contains no nanobind library code and resolves it at import time
 from the separate `nanobind-backend` package, which is therefore a runtime dependency of `mnt.pyfiction`.
 Ordinary CPython uses one `cp311-abi3` wheel per platform. Free-threaded CPython 3.15 uses a separate
 `cp315-abi3t` wheel ([PEP 803](https://peps.python.org/pep-0803/)). CMake rejects free-threaded interpreters
-older than 3.15. To verify that all of the native modules load with the GIL disabled, run this command
-with the free-threaded interpreter.
+older than 3.15. From the checkout, verify that all native modules load with the GIL disabled:
 
 ```console
-python -c "import sys; from mnt.pyfiction import *; assert not sys._is_gil_enabled()"
+$ uv run --isolated --python 3.15t python -c "import sys; from mnt.pyfiction import *; assert not sys._is_gil_enabled()"
 ```
 
 :::
@@ -379,20 +404,20 @@ once per binding group and locally at Python-sensitive boundaries.
 Some functionalities require the presence of third-party dependencies. In the following, it is discussed how to enable
 them.
 
+(z3-build-dependency)=
+
 #### SMT-based `exact` P&R
 
-The {ref}`exact placement and routing algorithm <exact>` utilizes the [SMT solver Z3](https://github.com/Z3Prover/z3).
-Follow the [installation instructions](https://github.com/Z3Prover/z3/blob/master/README-CMake.md) and call
-`sudo make install` to install headers, scripts, and the binary.
+The {ref}`exact placement and routing algorithm <exact>` uses the SMT solver Z3.
+Install the Z3 development headers and library from a system package or the
+[Z3 releases](https://github.com/Z3Prover/z3/releases). If you build Z3 from source,
+use [Release mode](https://github.com/Z3Prover/z3/blob/master/README-CMake.md).
 
-:::{note}
-Be sure to compile Z3 in **Release mode** to avoid performance issues when running _fiction_'s dependent functions!
-This can be achieved by passing `-DCMAKE_BUILD_TYPE=Release` to Z3's `cmake` call.
-:::
-
-Finally, before building _fiction_, pass `-DFICTION_Z3=ON` to the `cmake` call. It should be able to find
-Z3's include path and link against the binary automatically if installed correctly. Otherwise, you can use
-`-DZ3_ROOT=<path_to_z3_root>` to set Z3's root directory that is to be searched for the installed solver.
+For C++ builds, enable Z3 with `-DFICTION_Z3=ON` if the preset leaves it off.
+CMake can also find Z3 in the `z3-solver` Python package on platforms where the wheel
+supplies both the headers and link library. On MSVC, use a Z3 development package that
+includes the import library. If CMake cannot find Z3, set the `Z3_ROOT` environment
+variable to the installation directory.
 
 #### ALGLIB-dependent `ClusterComplete` exact SiDB simulation
 
@@ -444,6 +469,15 @@ $ cmake --build --preset release --parallel
 $ ctest --preset release
 ```
 
+To time ClusterComplete on a Bestagon crossing and diagonal wires, run the tagged Catch2 cases.
+Add `-DFICTION_ENABLE_JEMALLOC=ON` at configure time to compare allocators.
+
+```console
+$ cmake -S . --preset release -DFICTION_BENCHMARK=ON -DFICTION_ALGLIB=ON
+$ cmake --build --preset release --target bench_simulation --parallel
+$ ./build-release/test/benchmark/bench_simulation "[benchmark][clustercomplete]"
+```
+
 ### Noteworthy CMake options
 
 The following CMake options are available which have a potential positive impact on the build process, debugging
@@ -490,4 +524,5 @@ Windows users need to install jemalloc manually. It can be done by following [th
 
 ### Uninstall
 
-Since all tools were built locally, simply delete the git folder cloned initially to uninstall this project.
+Run `uv remove mnt.pyfiction` from the project where you added the dependency.
+For a local CMake test build, the build outputs are in `build-<preset>` inside the checkout.

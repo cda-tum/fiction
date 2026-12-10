@@ -28,7 +28,7 @@ from mnt.pyfiction.networks.io import read_network, write_aiger
 if TYPE_CHECKING:
     from aigverse.networks import Aig
 
-    from .session import Session
+    from mnt.fiction.cli.session import Session
 
 
 def to_aigverse(session: Session, network: aig_network) -> Aig:

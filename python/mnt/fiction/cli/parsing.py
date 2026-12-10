@@ -12,11 +12,17 @@ from __future__ import annotations
 
 import argparse
 import math
+import sys
 import textwrap
 from functools import partial
 from typing import TYPE_CHECKING, NoReturn
 
-from .errors import CommandError, HelpRequested
+from mnt.fiction.cli.errors import CommandError, HelpRequested
+
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
 
 if TYPE_CHECKING:
     from _typeshed import SupportsWrite
@@ -30,7 +36,8 @@ class DefaultsFormatter(argparse.RawDescriptionHelpFormatter):
     """
 
     # an override of argparse's method, which does not need the formatter either
-    def _get_help_string(self, action: argparse.Action) -> str:  # ruff: ignore[no-self-use]
+    @override
+    def _get_help_string(self, action: argparse.Action) -> str:
         """Return the option's help, with its default appended when it has a meaningful one.
 
         Args:
@@ -87,6 +94,7 @@ class Parser(argparse.ArgumentParser):
         """
         return self._actions
 
+    @override
     def error(self, message: str) -> NoReturn:
         """Turn a usage error into a :class:`CommandError` that carries the usage line.
 
@@ -100,7 +108,8 @@ class Parser(argparse.ArgumentParser):
         raise CommandError(msg)
 
     # an override of argparse's method, which does not need the parser either
-    def exit(self, status: int = 0, message: str | None = None) -> NoReturn:  # ruff: ignore[no-self-use]
+    @override
+    def exit(self, status: int = 0, message: str | None = None) -> NoReturn:
         """Never exit the process.
 
         Args:
@@ -115,19 +124,34 @@ class Parser(argparse.ArgumentParser):
             raise CommandError(message or "invalid arguments")
         raise HelpRequested(message or "")
 
-    def format_help(self) -> str:
+    @override
+    def format_help(self, formatter: argparse.HelpFormatter | None = None) -> str:
         """Render options with their defaults, the restrictions, and a shell example.
+
+        Args:
+            formatter: Optional argparse formatter on Python 3.15 and newer.
 
         Returns:
             Detailed plain-text command help.
+
+        Raises:
+            TypeError: If a formatter is supplied on Python older than 3.15.
         """
+        if sys.version_info >= (3, 15):
+            help_text = super().format_help(formatter)
+        else:
+            if formatter is not None:
+                msg = "a custom help formatter requires Python 3.15 or newer"
+                raise TypeError(msg)
+            help_text = super().format_help()
         return (
-            super().format_help()
+            help_text
             + "\nRestrictions:\n"
             + textwrap.indent(self.restrictions, "  ")
             + f"\n\nExample:\n  {self.example}\n"
         )
 
+    @override
     def print_help(self, file: SupportsWrite[str] | None = None) -> None:
         """Hand the help text to the session instead of writing it to a stream.
 
@@ -141,7 +165,7 @@ class Parser(argparse.ArgumentParser):
         raise HelpRequested(self.format_help())
 
 
-def tokenize(line: str, *, incomplete: bool = False) -> list[list[str]]:  # ruff: ignore[complex-structure]
+def tokenize(line: str, *, incomplete: bool = False) -> list[list[str]]:
     """Split commands, preserving quoted separators and literal Windows backslashes.
 
     Args:

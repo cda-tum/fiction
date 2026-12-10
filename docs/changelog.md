@@ -11,14 +11,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Algorithms:
 
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
-    equivalence-checking APIs support planarization with duplicated inputs.
+    equivalence-checking APIs support planarization with duplicated inputs. See the
+    {ref}`PLANE guide <plane>` for C++ and Python examples using the input mapping.
   - Long-running algorithms expose progress callbacks, and SiDB design and simulation
     support shared timeouts.
 
 - CLI:
 
-  - Install the Python `fiction` shell with `pip install mnt.pyfiction`. It supports completion,
-    scripts, JSON statistics, and progress displays.
+  - Run the Python `fiction` shell from a checkout or {ref}`preview wheel <preview-wheels>`.
+    It supports completion, scripts, JSON statistics, and progress displays.
   - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
     against its source network, including duplicated inputs.
 
@@ -30,10 +31,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Added CPython 3.15 support, including separate wheels for free-threaded CPython 3.15.
   - Published releases include native Windows ARM64 wheels for CPython 3.11–3.15 and free-threaded 3.15.
 
+- Tooling:
+
+  - Select the ClusterComplete Catch2 benchmarks with `[benchmark][clustercomplete]`.
+
 ### Changed
 
 - Algorithms:
 
+  - With non-linear clocking, exact physical design now rules out routing cycles with one constraint
+    per possible connection.
   - **Breaking:** Convert inputs to `networks::named_technology_network` before physical design.
     For shifted Cartesian and hexagonal layouts, pass `layout_arrangement` to `exact` and `orthogonal`.
   - **Breaking:** A*, path enumeration, and Yen routing avoid occupied gates and wires by default.
@@ -42,12 +49,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     Simulation engines return one layout with separate charge distributions. Use `sim_params`
     for the physical parameters in C++ engine options.
   - QuickSim returns no result for layouts with charged surface defects.
+  - {ref}`QuickExact <quickexact>` locates the changed SiDB directly during two-state Gray-code enumeration.
+  - QuickCell and pruning-only SiDB gate design store site indices for pending combinations and
+    construct candidate layouts in the pruning workers, reducing peak memory for large canvases.
+    Both `pruning_total` and `time_total` now include enumeration and candidate construction.
   - Critical path and throughput analysis look up clock numbers only at path sources.
+  - Cartesian 2DDWave exact design skips rectangles whose longest clocked path cannot hold the network's gate depth.
   - A* prefers smaller remaining estimates when total costs tie, reducing search work on open grids.
     It may return a different route of the same cost.
+  - A* uses fewer allocations to track discovered coordinates and reconstruct routes.
 
 - Build system:
 
+  - Clang and AppleClang test builds with precompiled headers now reuse ccache entries
+    when the checkout path and header contents match but file timestamps differ.
+  - Standalone C++ test builds now compile Catch2 in batches by default.
+    Set `CMAKE_UNITY_BUILD=OFF` to disable batching.
   - **Breaking:** Source builds require CMake 3.26 or later.
   - **Breaking:** Use `debug` for `dev` and `tests-slim`, `lint` for `ci-tidy`, and `sanitizers`
     for `dev-asan` on Linux or macOS. For `dev-full` and `tests-full`, use `debug` with
@@ -62,6 +79,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     Long options use hyphens, and the `read` command takes one file at a time.
   - **Breaking:** SQD files supply the lattice. Remove `--lattice_orientation` from scripts.
 
+- Continuous integration:
+
+  - Linux ARM64 wheel tests reuse source-built dependencies across CI runs.
+  - Wheel jobs build with uv directly.
+  - CI collects Python line coverage with `sys.monitoring` on supported interpreters.
+
 - Data structures:
 
   - **Breaking:** Update C++ includes and qualified names for the new modules. For example,
@@ -69,14 +92,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     The old include paths and names have no compatibility aliases.
   - **Breaking:** `gate_level_layout` becomes `gate_layout`. Use object IDs and typed ports in
     place of tile-valued signals. Gate layouts own clocking, synchronization, and obstructions.
+    See the {doc}`gate layout guide <layouts/gate_layout>` for examples of wiring and editing a copy.
   - **Breaking:** On a gate layout, `assign_clock_number` assigns one phase to all layers of a
     tile and ignores `z`. Check designs that assign separate phases to ground and crossing layers.
   - **Breaking:** `clocking::scheme::name()` returns a `std::string_view`. Copy the name if it
     must outlive the scheme.
   - **Breaking:** Layouts use signed coordinates and `get_extent()` returns width, height, and
     layer counts. Pass the arrangement at construction for shifted Cartesian and hexagonal layouts.
-  - **Breaking:** Use technology-specific QCA, molQCA, and iNML layouts. QCA and iNML assign clock
+  - **Breaking:** Use technology-specific QCA, molQCA, and iNML layouts. All three support
+    {doc}`QLL export <technology/fcn/io/qll>`. QCA and iNML assign clock
     zones by tile, and gate-library application returns the target technology's layout type.
+
+- Documentation:
+
+  - The {doc}`project overview <about>` and {doc}`getting started guide <getting_started>` introduce the design flow and
+    installation options. See {doc}`support` to report a problem and {doc}`contributing` to make a change.
+  - The Python guides run as IPython notebooks during documentation builds.
+    Worked examples show a routing detour, a handled timeout, and an SQD round trip that preserves dot positions and tags.
+  - Python setup and development instructions now use uv for dependencies, scripts, and tools.
 
 - I/O:
 
@@ -97,7 +130,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Tooling:
 
   - The pre-commit hook now formats CMake sources and templates with `cmakefmt`.
+  - The commit hook stages end-of-file and trailing-whitespace fixes automatically.
+    Install or upgrade to prek 0.6.0 or later with `uv tool install --upgrade prek`.
   - Nox sessions require Nox 2026.08.10 or newer for free-threaded interpreter discovery.
+  - The ty 1.0 pre-commit hook checks more Python types and applies safe fixes.
 
 ### Removed
 
@@ -130,11 +166,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - Choosing zero entities from any number of positions yields one empty combination.
+    Asking for more entities than positions still yields no combinations.
   - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
+  - `exact` now returns without examining a layout when the minimum tile count exceeds the area limit, including
+    counts above 65,535 and fixed-size searches with dedicated I/O tiles.
+  - Exact placement with OPEN clocking now considers both orientations when the layout geometry,
+    a blacklist, or technology constraints distinguish them.
+  - `exact` now shares its timeout across feasibility checks and requested optimizations. Zero expires
+    immediately. An inconclusive check can leave the search without a layout. Constraint generation
+    and model extraction can run past the deadline.
   - QuickExact includes previously omitted charge distributions at charge transitions. Rerun
     affected simulations and analyses that depend on their ground states or excited states.
   - Technology mapping preserves constant-one signals and respects the selected comparison gates.
     Rerun mapping if you used LT, GT, LE, or GE selectors in an earlier version.
+  - `exact_with_blacklist` now allows gates and wires that match only part of a forbidden
+    port pattern.
   - Corrected the LE and GE truth tables and restored Bestagon skeleton lookup. Recheck designs
     that used the old tables. Published experiment reproductions retain their original tables.
   - Network conversion preserves inverters when converting technology networks to AIG, XAG, or MIG.
@@ -154,9 +201,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     when energy tolerances overlap. Critical-temperature analysis uses the same energy tolerance
     to distinguish excited states from the ground level.
 
+- Build system:
+
+  - Installed CMake packages now link ALGLIB for ClusterComplete consumers.
+
 - Continuous integration:
 
-  - README badges show overall CI status, supported platforms, and Python compatibility.
+  - Centered README badges show overall CI status, supported platforms, and Python compatibility.
 
 - Data structures:
 
@@ -166,6 +217,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - Download and lock tooling requires `uv` 0.13.4 or later to reject compromised eMudhra
     certificate chains. Rebuild older Docker images to pick up the patched `uv`.
+
+- Gate libraries:
+
+  - Quarter-turn rotations now return rectangular gates with swapped dimensions.
 
 - I/O:
 
@@ -177,6 +232,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Python bindings:
 
+  - BDL pairs, wires, and input iterators support equality comparisons with unrelated Python objects.
   - Concurrent BDL iterator calls yield distinct patterns on free-threaded CPython.
 
 ## v0.8.0 - 2026-09-02
@@ -706,7 +762,7 @@ Cliché or not, "stranger than fiction" expresses exactly how I feel about the t
 
 - Fixed a bug in the z-dimension when determining the aspect ratio for cell-level layouts
 - Fixed an issue in the TTS calculation caused by the automatic base detection being activated
-- Fixed links in the README due to the migration of the `mqt-core` repository to a new namespace
+- Fixed links in the README after the linked repository moved
 - Exclude `ClusterComplete` from simulation engine selection when ALGBLIB is disabled
 - Fixed inconsistencies and various bugs in SiDB simulation/analysis
 - Fixed LT, LE, GT, and LE gate handling in the gate-level-layout and the corresponding read and write functions

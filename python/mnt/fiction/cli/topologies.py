@@ -35,6 +35,12 @@ SPECS = {
 }
 """Canonical topology names mapped to the native layout family and its arrangement (None for Cartesian)."""
 
+_GATE_LAYOUT_TYPES = {
+    "cartesian": layouts.cartesian_gate_layout,
+    "shifted_cartesian": layouts.shifted_cartesian_gate_layout,
+    "hexagonal": layouts.hexagonal_gate_layout,
+}
+
 ALIASES = {"shifted_cartesian": "odd_column_cartesian", "hexagonal": "even_row_hex"}
 """The two established aliases of canonical topology names."""
 
@@ -96,8 +102,11 @@ def make_gate_layout(topology: str, dimension: tuple[int, int], scheme: str = "2
         The layout.
     """
     family, shift = SPECS[canonical(topology)]
-    cls = getattr(layouts, f"{family}_gate_layout")
-    return cls(dimension, scheme) if shift is None else cls(shift, dimension, scheme)
+    cls = _GATE_LAYOUT_TYPES[family]
+    if cls is layouts.cartesian_gate_layout:
+        return cls(dimension, scheme)
+    assert shift is not None
+    return cls(shift, dimension, scheme)
 
 
 def _fgl_reader(topology: str) -> Callable[[str, str], GateLayout]:
@@ -110,7 +119,7 @@ def _fgl_reader(topology: str) -> Callable[[str, str], GateLayout]:
         A function of file name and layout name.
     """
     name = canonical(topology)
-    cls = getattr(layouts, f"{SPECS[name][0]}_gate_layout")
+    cls = _GATE_LAYOUT_TYPES[SPECS[name][0]]
 
     def reader(filename: str, layout_name: str) -> GateLayout:
         layout = layouts.io.read_fgl_layout(filename, layout_name, layout_type=cls)

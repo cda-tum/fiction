@@ -82,10 +82,10 @@ than one file.
   `cmake --build --preset <preset> --target <target> --parallel`, and run the affected
   tests with `ctest --preset <preset> --output-on-failure -R <pattern>`. Confirm the
   intended tests ran. Broaden the run when the change affects shared behavior.
-- For binding changes, build and test the changed extension with `nox -s tests`.
-  For pure-Python changes, use targeted `pytest` when a compatible extension is
-  installed. Use `nox -s minimums` for supported dependency floors and
-  `nox -s lint` for Python linting. See the contributor guide for
+- For binding changes, build and test the changed extension with `uvx nox -s tests`.
+  For pure-Python changes, run targeted tests with `uv run pytest`.
+  Use `uvx nox -s minimums` for supported dependency floors and
+  `uvx nox -s lint` for Python linting. See the contributor guide for
   [Python test selection](docs/contributing.md#selecting-python-tests) and
   [Clang-Tidy](docs/contributing.md#c-static-analysis).
 - Run `prek run -a` before handing off changed files. Use `uvx prek run -a` if

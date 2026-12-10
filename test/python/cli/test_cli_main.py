@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess  # ruff: ignore[suspicious-subprocess-import] -- bounded native crash regressions
+import subprocess
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -202,7 +202,7 @@ def test_prompt_dims_once_the_line_is_accepted(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(cli_app, "get_app", lambda: Mock(is_done=False))
     active_style, text = cli_app.prompt_message()[0][:2]
     assert text == "fiction> "
-    assert cli_app.PROMPT_STYLE.get_attrs_for_style_str(active_style).bold
+    assert cli_app.PROMPT_STYLE.get_attrs_for_style_str(active_style).bold is True
     monkeypatch.setattr(cli_app, "get_app", lambda: Mock(is_done=True))
     done_style, text = cli_app.prompt_message()[0][:2]
     assert text == "fiction> "
