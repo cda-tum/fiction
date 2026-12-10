@@ -9,37 +9,37 @@
 
 <p align="center">
   <a href="https://github.com/cda-tum/fiction/releases">
-    <img src="https://img.shields.io/github/v/release/cda-tum/fiction?label=Release&amp;style=flat-square&amp;logo=github&amp;logoColor=white" alt="Latest fiction release">
+    <img src="https://img.shields.io/github/v/release/cda-tum/fiction?label=Release&amp;color=0071b8&amp;style=flat-square&amp;logo=github&amp;logoColor=181717&amp;labelColor=e9eef4" alt="Latest fiction release">
   </a>
   <a href="https://fiction.readthedocs.io/">
-    <img src="https://img.shields.io/readthedocs/fiction?label=Docs&amp;style=flat-square&amp;logo=readthedocs&amp;logoColor=white" alt="Documentation build status">
+    <img src="https://img.shields.io/readthedocs/fiction?label=Docs&amp;style=flat-square&amp;logo=readthedocs&amp;logoColor=000000&amp;labelColor=e9eef4" alt="Documentation build status">
   </a>
   <a href="https://github.com/cda-tum/fiction/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/cda-tum/fiction/ci.yml?branch=main&amp;event=push&amp;label=CI&amp;style=flat-square&amp;logo=githubactions&amp;logoColor=white" alt="CI status on main">
+    <img src="https://img.shields.io/github/actions/workflow/status/cda-tum/fiction/ci.yml?branch=main&amp;event=push&amp;label=CI&amp;style=flat-square&amp;logo=githubactions&amp;labelColor=e9eef4" alt="CI status on main">
   </a>
   <a href="https://codecov.io/gh/cda-tum/fiction">
-    <img src="https://img.shields.io/codecov/c/github/cda-tum/fiction?label=Coverage&amp;style=flat-square&amp;logo=codecov&amp;logoColor=white" alt="Code coverage">
+    <img src="https://img.shields.io/codecov/c/github/cda-tum/fiction?label=Coverage&amp;style=flat-square&amp;logo=codecov&amp;labelColor=e9eef4" alt="Code coverage">
   </a>
   <a href="https://github.com/cda-tum/fiction/blob/main/LICENSE.txt">
-    <img src="https://img.shields.io/github/license/cda-tum/fiction?label=License&amp;style=flat-square&amp;logo=opensourceinitiative&amp;logoColor=white" alt="MIT license">
+    <img src="https://img.shields.io/github/license/cda-tum/fiction?label=License&amp;color=0071b8&amp;style=flat-square&amp;logo=opensourceinitiative&amp;labelColor=e9eef4" alt="MIT license">
   </a>
   <a href="https://doi.org/10.48550/arXiv.1905.02477">
-    <img src="https://img.shields.io/static/v1?label=arXiv&amp;message=1905.02477&amp;color=0071b8&amp;style=flat-square&amp;logo=arxiv&amp;logoColor=white" alt="fiction paper on arXiv">
+    <img src="https://img.shields.io/static/v1?label=arXiv&amp;message=1905.02477&amp;color=0071b8&amp;style=flat-square&amp;logo=arxiv&amp;logoColor=b31b1b&amp;labelColor=e9eef4" alt="fiction paper on arXiv">
   </a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Linux-0071b8?style=flat-square&amp;logo=ubuntu&amp;logoColor=white" alt="Linux">
-  <img src="https://img.shields.io/badge/macOS-0071b8?style=flat-square&amp;logo=apple&amp;logoColor=white" alt="macOS">
-  <img src="https://img.shields.io/badge/Windows-0071b8?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCAyMyAyMyIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KIDxwYXRoIGQ9Ik0xIDFoMTB2MTBIMXoiIGZpbGw9IiNmMzUzMjUiLz4KIDxwYXRoIGQ9Ik0xMiAxaDEwdjEwSDEyeiIgZmlsbD0iIzgxYmMwNiIvPgogPHBhdGggZD0iTTEgMTJoMTB2MTBIMXoiIGZpbGw9IiMwNWE2ZjAiLz4KIDxwYXRoIGQ9Ik0xMiAxMmgxMHYxMEgxMnoiIGZpbGw9IiNmZmJhMDgiLz4KPC9zdmc%2BCg%3D%3D&amp;style=flat-square" alt="Windows">
+  <img src="https://img.shields.io/badge/Ubuntu-e9eef4?style=flat-square&amp;logo=ubuntu" alt="Ubuntu">
+  <img src="https://img.shields.io/badge/macOS-e9eef4?style=flat-square&amp;logo=apple&amp;logoColor=000000" alt="macOS">
+  <img src="https://img.shields.io/badge/Windows-e9eef4?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCAyMyAyMyIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KIDxwYXRoIGQ9Ik0xIDFoMTB2MTBIMXoiIGZpbGw9IiNmMzUzMjUiLz4KIDxwYXRoIGQ9Ik0xMiAxaDEwdjEwSDEyeiIgZmlsbD0iIzgxYmMwNiIvPgogPHBhdGggZD0iTTEgMTJoMTB2MTBIMXoiIGZpbGw9IiMwNWE2ZjAiLz4KIDxwYXRoIGQ9Ik0xMiAxMmgxMHYxMEgxMnoiIGZpbGw9IiNmZmJhMDgiLz4KPC9zdmc%2BCg%3D%3D&amp;style=flat-square" alt="Windows">
   <a href="https://hub.docker.com/r/mawalter/fiction">
-    <img src="https://img.shields.io/badge/Docker-0071b8?style=flat-square&amp;logo=docker&amp;logoColor=white" alt="Docker image">
+    <img src="https://img.shields.io/badge/Docker-e9eef4?style=flat-square&amp;logo=docker" alt="Docker image">
   </a>
   <a href="https://pypi.org/project/mnt.pyfiction/">
-    <img src="https://img.shields.io/static/v1?label=PyPI&amp;message=mnt.pyfiction&amp;color=0071b8&amp;style=flat-square&amp;logo=pypi&amp;logoColor=white" alt="mnt.pyfiction on PyPI">
+    <img src="https://img.shields.io/static/v1?label=PyPI&amp;message=mnt.pyfiction&amp;color=0071b8&amp;style=flat-square&amp;logo=pypi&amp;labelColor=e9eef4" alt="mnt.pyfiction on PyPI">
   </a>
   <a href="https://fiction.readthedocs.io/en/latest/getting_started.html#python-bindings">
-    <img src="https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fcda-tum%2Ffiction%2Fmain%2Fpyproject.toml&amp;label=Python&amp;style=flat-square&amp;logo=python&amp;logoColor=white" alt="Supported Python versions">
+    <img src="https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fcda-tum%2Ffiction%2Fmain%2Fpyproject.toml&amp;label=Python&amp;style=flat-square&amp;logo=python&amp;labelColor=e9eef4" alt="Supported Python versions">
   </a>
 </p>
 
