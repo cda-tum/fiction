@@ -28,6 +28,7 @@ from mnt.pyfiction.sidb.simulation.logic import (
     operational_analysis_strategy,
     operational_condition,
     operational_domain,
+    operational_domain_adaptive_sampling,
     operational_domain_contour_tracing,
     operational_domain_flood_fill,
     operational_domain_grid_search,
@@ -265,6 +266,32 @@ def test_operational_domain_xor_gate_100_lattice(resources_dir: Path) -> None:
     stats_contour_tracing = operational_domain_stats()
     operational_domain_contour_tracing(lyt, [create_xor_tt()], 100, stats=stats_contour_tracing, **options)
     assert stats_contour_tracing.num_operational_parameter_combinations > 0
+
+
+def test_operational_domain_adaptive_sampling(resources_dir: Path) -> None:
+    """Adaptive sampling evaluates exactly the budget of distinct points and agrees with grid search."""
+    lyt = read_sqd_layout(str(resources_dir / "siqad_or_gate.sqd"))
+    options: dict[str, Any] = {
+        "sim_engine": sidb_simulation_engine.QUICKEXACT,
+        "base": 2,
+        "mu_minus": -0.28,
+        "threshold_bdl_interdistance": 1.5,
+        "op_condition": operational_condition.TOLERATE_KINKS,
+        "sweep_dimensions": [
+            operational_domain_value_range(sweep_parameter.EPSILON_R, 5.70, 5.80, 0.01),
+            operational_domain_value_range(sweep_parameter.LAMBDA_TF, 3.00, 3.10, 0.01),
+        ],
+    }
+    reference = operational_domain_grid_search(lyt, [create_or_tt()], **options)
+
+    stats = operational_domain_stats()
+    domain = operational_domain_adaptive_sampling(lyt, [create_or_tt()], 50, stats=stats, **options)
+    assert len(domain) == stats.num_evaluated_parameter_combinations == 50
+    assert stats.num_total_parameter_points == 121
+    for point, status in domain.items():
+        assert reference[point] == status
+
+    assert len(operational_domain_adaptive_sampling(lyt, [create_or_tt()], 1000, **options)) == 121
 
 
 def test_critical_temperature_domain_xor_gate_100_lattice(resources_dir: Path) -> None:

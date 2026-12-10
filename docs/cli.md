@@ -437,7 +437,7 @@ axis parameter does not change its range, so set the bounds and step to match. S
 not exceed maxima, and `epsilon_r` and `lambda_tf` minima must be positive.
 
 Grid search (`--algorithm grid_search`) evaluates every point by default. The `random_sampling`,
-`flood_fill`, and `contour_tracing` algorithms require `--samples N`. Use `--sketch` for filter-only
+`adaptive_sampling`, `flood_fill`, and `contour_tracing` algorithms require `--samples N`. Use `--sketch` for filter-only
 analysis on layouts with `LOGIC` dots. Sketch implies kink rejection and reports potentially
 operational points. See {ref}`opdom` for the algorithms and their tradeoffs.
 
