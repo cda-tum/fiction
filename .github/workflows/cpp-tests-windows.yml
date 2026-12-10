@@ -67,6 +67,8 @@ jobs:
           Add-Content -LiteralPath $env:GITHUB_ENV -Value "COMPILER=$clangCl"
 
       - name: Setup ccache
+        # Git for Windows on ARM64 does not ship the unzip used by this action.
+        if: runner.arch != 'ARM64'
         uses: hendrikmuhs/ccache-action@5ebbd400eff9e74630f759d94ddd7b6c26299639 # v1.2
         with:
           key: "${{ inputs.runs-on }}-${{ inputs.toolset }}"
