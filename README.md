@@ -72,13 +72,13 @@ that allows quick access to its core functionality.
 
 ## Start with your task
 
-| Task                                    | Start here                                                                     |
-| --------------------------------------- | ------------------------------------------------------------------------------ |
-| 🐳 **Run the released CLI**             | Start the [Docker CLI](#-cli-docker).                                          |
-| 🐍 **Use Python scripts and notebooks** | Install the [Python bindings](#-python-bindings).                              |
-| 📐 **Export a first layout**            | Use the [development CLI](#-development-cli) from a checkout or preview wheel. |
-| 💻 **Develop the C++ library**          | [Build and run the tests](#-building-from-source).                             |
-| 📚 **Integrate into a C++ project**     | Link the [header-only library](#-c-library).                                   |
+| Task                                    | Start here                                                            |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| 🐳 **Run the released CLI**             | Start the [Docker CLI](#-cli-docker).                                 |
+| 🐍 **Use Python scripts and notebooks** | Install the [Python bindings](#-python-bindings).                     |
+| 📐 **Run the development CLI**          | [Launch the CLI](#-development-cli) from a checkout or preview wheel. |
+| 💻 **Develop the C++ library**          | [Build and run the tests](#-building-from-source).                    |
+| 📚 **Integrate into a C++ project**     | Link the [header-only library](#-c-library).                          |
 
 See the [command-line guide](https://fiction.readthedocs.io/en/latest/cli.html)
 for installation paths and command options.
@@ -165,7 +165,7 @@ uv add mnt.pyfiction
 
 In an existing project, run only `uv add mnt.pyfiction`.
 The [published package guide](https://pypi.org/project/mnt.pyfiction/#description) covers the release.
-See the [bindings guide](bindings/README.md#installation) for development and source builds.
+See the [bindings guide](https://github.com/cda-tum/fiction/blob/main/bindings/README.md#installation) for development and source builds.
 
 ---
 
