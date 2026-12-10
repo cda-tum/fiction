@@ -37,11 +37,18 @@ Finite budgets support QuickExact, ExGS, and QuickSim. ClusterComplete rejects t
 Cancellation is cooperative: individual operations and callbacks can overrun the budget before
 the next check, and cleanup callbacks can run afterward. Use a separate process for a hard deadline.
 
+Run a two-point sweep with a five-second budget, then repeat it with a zero budget.
+The zero budget exercises the timeout handler independently of machine speed.
+
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: timed-search
 from mnt.pyfiction.sidb import lattice_site, sidb_dot_tag, sidb_layout
-from mnt.pyfiction.sidb.simulation.logic import operational_domain_grid_search
+from mnt.pyfiction.sidb.simulation.logic import (
+    operational_domain_grid_search,
+    operational_domain_value_range,
+    sweep_parameter,
+)
 from mnt.pyfiction.synthesis import create_id_tt
 
 layout = sidb_layout()
@@ -54,7 +61,17 @@ for tag, xs in (
         layout.assign_sidb(lattice_site(x, 0, 0), tag)
 spec = [create_id_tt()]
 
-domain = operational_domain_grid_search(layout, spec, timeout=5_000)
+axis = operational_domain_value_range(sweep_parameter.EPSILON_R, 5.5, 5.6, 0.1)
+domain = operational_domain_grid_search(layout, spec, base=2, sweep_dimensions=[axis], timeout=5_000)
+assert len(domain.values()) == 2
+print(f"Classified {len(domain.values())} points")
+
+try:
+    operational_domain_grid_search(layout, spec, base=2, sweep_dimensions=[axis], timeout=0)
+except TimeoutError:
+    print("The sweep timed out")
+else:
+    raise AssertionError("A zero budget must time out")
 ```
 
 ::::{tab-set}
@@ -63,10 +80,27 @@ domain = operational_domain_grid_search(layout, spec, timeout=5_000)
 :::{tab-item} C++
 :sync: cpp
 
+Use the layout and truth table from the {doc}`logic simulation example <logic/example>`.
+
 ```cpp
-const fiction::sidb::simulation::logic::operational_domain_params params{
-    .operational_params = {.timeout = 5'000}};
-const auto domain = fiction::sidb::simulation::logic::operational_domain_grid_search(layout, spec, params);
+namespace logic = fiction::sidb::simulation::logic;
+const std::vector spec{fiction::synthesis::create_id_tt()};
+logic::operational_domain_params params{
+    .operational_params = {.sim_params = fiction::sidb::model::simulation_parameters{2}, .timeout = 5'000},
+    .sweep_dimensions = {{logic::sweep_parameter::EPSILON_R, 5.5, 5.6, 0.1}}};
+const auto domain = logic::operational_domain_grid_search(wire, spec, params);
+assert(domain.size() == 2);
+
+params.operational_params.timeout = 0;
+try
+{
+    static_cast<void>(logic::operational_domain_grid_search(wire, spec, params));
+    assert(false && "A zero budget must time out");
+}
+catch (const fiction::utils::timeout_error&)
+{
+    std::cout << "The sweep timed out\n";
+}
 ```
 
 :::

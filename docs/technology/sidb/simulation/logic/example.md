@@ -8,7 +8,7 @@ kernelspec:
 
 Sweep relative permittivity at two points and print the classified domain as CSV.
 This layout produces two `NON_OPERATIONAL` entries: a completed sweep does not imply
-that the layout implements the identity function.
+that the layout implements the identity function. The CSV uses `0` for each non-operational point.
 
 ```{code-cell} ipython3
 :tags: [remove-cell]

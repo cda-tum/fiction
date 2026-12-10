@@ -226,14 +226,22 @@ The [published package guide](https://pypi.org/project/mnt.pyfiction/#descriptio
 The examples on this site use the development API. To run the example below, save it as
 `example.py` in a _fiction_ checkout and run `uv run example.py`. To run it in your own
 project, add a {ref}`preview wheel <preview-wheels>` with `uv add path/to/wheel.whl` first.
-The example imports the layout type from its submodule and prints the width of a 3 × 3 grid.
+The example connects an input to an output through a wire. The three tiles advance through
+clock phases 0, 1, and 2 under 2DDWave clocking.
 
 ```{code-cell} ipython3
-from mnt.pyfiction.layouts import cartesian_layout
+from mnt.pyfiction.layouts import cartesian_gate_layout
 
-layout = cartesian_layout((3, 3))
-print(layout.width())
+layout = cartesian_gate_layout((3, 1), "2DDWave")
+signal = layout.create_pi("a", (0, 0))
+wire = layout.create_buf(signal, (1, 0))
+layout.create_po(wire, "f", (2, 0))
+phases = [layout.get_clock_number((x, 0)) for x in range(3)]
+assert phases == [0, 1, 2]
+print(f"Clock phases along the wire: {phases}")
 ```
+
+See the {doc}`gate-level layout guide <layouts/gate_layout>` to inspect and edit connections.
 
 The Python synopsis is modeled after the C++ API to make it feel as familiar as possible. However, all available Python
 bindings are additionally documented together with the C++ code on this site to make it easier to get started. For each
@@ -254,14 +262,30 @@ member assignments with keywords on the algorithm call; omitted options use the 
 Nested options use their leaf names. Circuit design distinguishes `timeout` from `design_gate_timeout`;
 `time_to_solution` distinguishes `timeout` and `on_progress` from `quicksim_timeout` and `quicksim_on_progress`.
 
+Set the screening distance and relative permittivity for a two-SiDB simulation. The two
+ground states place a negative charge on either site. The result records the physical values
+used by the simulation.
+
 ```{code-cell} ipython3
 from mnt.pyfiction.sidb import lattice_site, sidb_layout
-from mnt.pyfiction.sidb.simulation.engines import quickexact
+from mnt.pyfiction.sidb.simulation.engines import automatic_base_number_detection, quickexact
 
 layout = sidb_layout()
 layout.assign_sidb(lattice_site(0, 0, 0))
-result = quickexact(layout, base=2, mu_minus=-0.32, epsilon_r=5.6, lambda_tf=5.0)
-assert result.groundstates()
+layout.assign_sidb(lattice_site(1, 0, 0))
+result = quickexact(
+    layout,
+    base=2,
+    mu_minus=-0.32,
+    epsilon_r=6.0,
+    lambda_tf=4.0,
+    base_number_detection=automatic_base_number_detection.OFF,
+)
+states = result.groundstates()
+assert len(states) == 2 and all(state.num_negative_sidbs() == 1 for state in states)
+params = result.simulation_parameters
+assert (params.epsilon_r, params.lambda_tf) == (6.0, 4.0)
+print(f"{len(states)} ground states at a screening distance of {params.lambda_tf:g} nm")
 ```
 
 Gate-set factories return dictionaries typed as `TechnologyMappingOptions`, whose keys match `technology_mapping`.

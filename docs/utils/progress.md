@@ -12,14 +12,23 @@ of the task the algorithm is working on, the number of work items completed so f
 where `0` stands for an unknown total. The `fiction` shell renders these reports as progress bars. Passing no callback
 turns the reporting off.
 
+Report progress while placing a small network. Show a completed count and omit the
+denominator until the algorithm supplies a total.
+
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: report-progress
 from mnt.pyfiction.networks import random_network
 from mnt.pyfiction.physical_design import orthogonal
 
-network = random_network(2, 1, 42)
-layout = orthogonal(network, on_progress=lambda task, done, total: print(f"{task}: {done}/{total}"))
+
+def report(task: str, done: int, total: int) -> None:
+    count = f"{done}/{total}" if total else str(done)
+    print(f"{task}: {count}")
+
+
+network = random_network(3, 4, 42)
+layout = orthogonal(network, on_progress=report)
 ```
 
 ::::{tab-set}
@@ -33,7 +42,11 @@ layout = orthogonal(network, on_progress=lambda task, done, total: print(f"{task
 ```cpp
 const fiction::physical_design::orthogonal_physical_design_params params{
     .on_progress = [](const std::string_view task, const std::size_t done, const std::size_t total)
-    { std::cout << task << ": " << done << '/' << total << '\n'; }};
+    {
+        std::cout << task << ": " << done;
+        if (total != 0) { std::cout << '/' << total; }
+        std::cout << '\n';
+    }};
 const auto specification = fiction::synthesis::convert_network<fiction::networks::named_technology_network>(source);
 const auto layout = fiction::physical_design::orthogonal<fiction::layouts::cartesian_layout>(specification, params);
 ```
@@ -76,18 +89,29 @@ Descriptions can change without changing the worker ID. `gold` uses search-space
 `exact` describes candidate extents in tiles. A candidate's placed-node count describes that candidate, not the
 fraction of the search completed.
 
+Log when an exact placement candidate becomes inactive. The worker label distinguishes
+reports from different threads. The result gives the dimensions of the accepted layout.
+
 ```{code-cell} ipython3
 :tags: [remove-output]
 
 from mnt.pyfiction.networks import random_network
 from mnt.pyfiction.physical_design import exact
 
+
+def report_candidate(worker: int, count: int, description: str, done: int, total: int, active: bool) -> None:
+    if not active:
+        progress = f" ({done}/{total})" if total else ""
+        print(f"Worker {worker + 1}/{count} inactive: {description}{progress}")
+
+
 layout = exact(
     random_network(2, 1, 42),
-    on_worker_progress=lambda worker, count, description, done, total, active: print(
-        worker, description, done, total, active
-    ),
+    timeout=10_000,
+    on_worker_progress=report_candidate,
 )
+assert layout is not None
+print(f"Accepted layout: {layout.width()} x {layout.height()} tiles")
 ```
 
 ```{doxygentypedef} fiction::utils::worker_progress_callback

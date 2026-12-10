@@ -18,18 +18,26 @@ The same data works with bare coordinate grids. Search data contains no layout o
 `foreach_obstructed_coordinate` and `foreach_obstructed_connection` enumerate manual assignments.
 Python exposes these assignments through `obstructed_coordinates()` and `obstructed_connections()`.
 
+Block a tile on the straight path between two coordinates. The shortest route grows
+from three to five steps because it must detour around the blocked tile.
+
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: obstruct-coordinate
 from mnt.pyfiction.layouts import cartesian_layout, coordinate, obstructions
-from mnt.pyfiction.physical_design.path_finding import yen_k_shortest_paths
+from mnt.pyfiction.physical_design.path_finding import a_star, yen_k_shortest_paths
 
 lyt = cartesian_layout((4, 4))
+start, end = (0, 1), (3, 1)
+direct = a_star(lyt, start, end)
 blocked = obstructions()
 site = coordinate(1, 1)
 blocked.obstruct_coordinate(site)
-paths = yen_k_shortest_paths(lyt, (0, 0), (3, 3), 3, obstructions=blocked)
+paths = yen_k_shortest_paths(lyt, start, end, 3, obstructions=blocked)
+
 assert paths and all(site not in path for path in paths)
+assert len(direct) == 4 and len(paths[0]) == 6
+print(f"Shortest route: {len(direct) - 1} steps unblocked, {len(paths[0]) - 1} with the detour")
 ```
 
 ::::{tab-set}
@@ -43,10 +51,14 @@ assert paths and all(site not in path for path in paths)
 ```cpp
 using grid = fiction::layouts::cartesian_layout;
 grid lyt{{4, 4}};
+const grid::coordinate start{0, 1}, end{3, 1};
+const auto direct = fiction::physical_design::path_finding::a_star(lyt, {start, end});
 fiction::layouts::obstructions blocked;
 blocked.obstruct_coordinate({1, 1});
-auto paths = fiction::physical_design::path_finding::yen_k_shortest_paths(
-    lyt, {{0, 0}, {3, 3}}, 3, {}, blocked);
+const auto paths = fiction::physical_design::path_finding::yen_k_shortest_paths(
+    lyt, {start, end}, 3, {}, blocked);
+assert(!paths.empty());
+assert(direct.size() == 4 && paths.front().size() == 6);
 ```
 
 ```{doxygenclass} fiction::layouts::obstructions

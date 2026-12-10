@@ -31,7 +31,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from mnt.pyfiction.layouts import arrangement, hexagonal_gate_layout
-from mnt.pyfiction.sidb import site_at_row
+from mnt.pyfiction.sidb import sidb_dot_tag, site_at_row
 from mnt.pyfiction.sidb.generators import (
     design_sidb_gates_mode,
     on_the_fly_sidb_circuit_design,
@@ -55,7 +55,14 @@ circuit = on_the_fly_sidb_circuit_design(
 with TemporaryDirectory() as directory:
     filename = str(Path(directory) / "and.sqd")
     write_sqd_layout(circuit, filename)
-    assert read_sqd_layout(filename).num_dots() == circuit.num_dots() > 0
+    restored = read_sqd_layout(filename)
+
+assert restored.num_dots() > 0
+assert sorted(restored.sidbs()) == sorted(circuit.sidbs())
+for tag in (sidb_dot_tag.INPUT, sidb_dot_tag.OUTPUT):
+    terminals = restored.dots_with_tag(tag)
+    assert terminals and sorted(terminals) == sorted(circuit.dots_with_tag(tag))
+print(f"Restored {restored.num_dots()} SiDBs with their input and output tags")
 ```
 
 ::::{tab-set}
@@ -89,8 +96,9 @@ An unsupported gate type or orientation raises `ValueError`; an unsuccessful gat
 raises `RuntimeError`. This interface does not accept defective surfaces or logic networks.
 
 The example places a two-input AND gate on a single layer of a 3 × 3 even-row hexagonal layout.
-QuickCell searches a 7 × 8 site canvas and simulates the surviving candidates with negative and neutral charge states.
-The example writes an SQD file to a temporary directory, reads it back, and checks the SiDB count.
+QuickCell searches a 7 × 8 site canvas and simulates the surviving gate candidates with
+negative and neutral charge states. The SQD round trip checks the dot positions and terminal
+tags in the assembled layout. To keep the SQD file, write it to a path outside the temporary directory.
 The `PRUNING_ONLY` mode skips operational simulation, so it does not verify the designed gates' functionality.
 
 ```{literalinclude} on_the_fly_circuit_design.md

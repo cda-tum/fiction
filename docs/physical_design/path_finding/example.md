@@ -6,8 +6,9 @@ kernelspec:
 
 # Path Finding Example
 
-Find a forward path through a 2DDWave-clocked Cartesian layout.
-The returned path includes both endpoints.
+Find a forward path through a 2DDWave-clocked Cartesian layout. The path includes both
+endpoints. Swapping the endpoints leaves no path because every move must advance to
+the next clock phase.
 
 ```{code-cell} ipython3
 :tags: [remove-cell]
@@ -20,6 +21,7 @@ start, end = coordinate(0, 0), coordinate(2, 2)
 path = a_star(layout, start, end)
 assert len(path) == 5
 assert path[0] == start and path[-1] == end
+assert not a_star(layout, end, start)
 ```
 
 ::::{tab-set}
@@ -41,6 +43,7 @@ int main()
     const auto path = fiction::physical_design::path_finding::a_star(lyt, {start, end});
     assert(path.size() == 5);
     assert(path.front() == start && path.back() == end);
+    assert(fiction::physical_design::path_finding::a_star(lyt, {end, start}).empty());
 }
 ```
 

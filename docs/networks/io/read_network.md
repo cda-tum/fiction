@@ -72,18 +72,36 @@ The readers remove dangling gates before returning a network.
 Allocation failures can propagate to the caller. Directory reads visit regular files directly in the given directory.
 They skip unrelated extensions when inferring the format.
 
+Read a Verilog half adder as an AIG. Simulate both named outputs to verify that the
+network preserves the XOR sum and the AND carry. The tables list the bits for input
+assignments from `11` down to `00`.
+
 ```{code-cell} ipython3
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from mnt.pyfiction.networks import aig_network
+from mnt.pyfiction.networks import aig_network, simulate_outputs
 from mnt.pyfiction.networks.io import read_network
 
 with TemporaryDirectory() as directory:
-    path = Path(directory) / "network.v"
-    path.write_text("module top(a,b,f); input a,b; output f; assign f = a & b; endmodule\n", encoding="utf-8")
+    path = Path(directory) / "half_adder.v"
+    path.write_text(
+        "module top(a, b, sum, carry);\n"
+        "input a, b;\n"
+        "output sum, carry;\n"
+        "assign sum = a ^ b;\n"
+        "assign carry = a & b;\n"
+        "endmodule\n",
+        encoding="utf-8",
+    )
     network = read_network(str(path), network_type=aig_network)
 
 assert isinstance(network, aig_network)
-assert (network.num_pis(), network.num_pos(), network.num_gates()) == (2, 1, 1)
+tables = simulate_outputs(network)
+assert tables == [
+    ("sum", [False, True, True, False]),
+    ("carry", [True, False, False, False]),
+]
+for output, bits in tables:
+    print(f"{output}: {''.join(str(int(bit)) for bit in bits)}")
 ```

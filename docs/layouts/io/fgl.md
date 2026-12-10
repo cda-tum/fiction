@@ -61,18 +61,31 @@ leaves an existing destination layout unchanged.
 Python selects the FGL output representation with a keyword-only registered class. The file
 supplies the layout arrangement. Pass the exact registered class; subclasses are not supported.
 
+Write a routed signal to FGL and reload it as an odd-row hexagonal layout. Follow the
+output's driver back through the wire to verify that the file preserves the connection.
+
 ```{code-cell} ipython3
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from mnt.pyfiction.layouts import arrangement, hexagonal_gate_layout
+from mnt.pyfiction.layouts import arrangement, hexagonal_gate_layout, layout_input_port
 from mnt.pyfiction.layouts.io import read_fgl_layout, write_fgl_layout
 
-original = hexagonal_gate_layout(arrangement.ODD_ROW, (3, 3))
+original = hexagonal_gate_layout(arrangement.ODD_ROW, (3, 3), "ROW")
+signal = original.create_pi("a", (0, 0))
+wire = original.create_buf(signal, (0, 1))
+original.create_po(wire, "f", (0, 2))
+
 with TemporaryDirectory() as directory:
     filename = str(Path(directory) / "layout.fgl")
     write_fgl_layout(original, filename)
     layout = read_fgl_layout(filename, layout_type=hexagonal_gate_layout)
 
 assert layout.get_arrangement() == arrangement.ODD_ROW
+signal, output = layout.pi_at(0), layout.pos()[0]
+wire = layout.find_object((0, 1))
+assert wire is not None
+assert layout.source(layout_input_port(output, 0)) == wire
+assert layout.source(layout_input_port(wire, 0)) == signal
+print(f"{layout.get_name(signal)} -> wire -> {layout.get_name(output)}")
 ```
