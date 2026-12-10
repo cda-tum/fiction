@@ -26,10 +26,12 @@
 #include <fmt/format.h>
 #include <kitty/dynamic_truth_table.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -1023,6 +1025,34 @@ void register_operational_domain(nb::module_& m)
         .def("get_number_of_dimensions",
              &fiction::sidb::simulation::logic::operational_domain::get_number_of_dimensions,
              DOC(fiction_sidb_simulation_logic_operational_domain_get_number_of_dimensions))
+        .def(
+            "sample_status_grid",
+            [](const fiction::sidb::simulation::logic::operational_domain& self, const std::vector<double>& x,
+               const std::vector<double>& y, const std::vector<double>& fixed_coordinates)
+            {
+                using fiction::sidb::simulation::logic::operational_status;
+
+                const auto             grid = self.sample_status_grid(x, y, fixed_coordinates);
+                std::vector<nb::bytes> rows{};
+                rows.reserve(grid.size());
+                std::string bytes(x.size(), '\0');
+                for (const auto& row : grid)
+                {
+                    std::ranges::transform(
+                        row, bytes.begin(),
+                        [](const auto status)
+                        {
+                            return status ? static_cast<char>(1 + (*status == operational_status::OPERATIONAL)) : '\0';
+                        });
+                    rows.emplace_back(bytes.data(), bytes.size());
+                }
+                return rows;
+            },
+            nb::arg("x"), nb::arg("y"), nb::arg("fixed_coordinates") = std::vector<double>{},
+            "Return a row of bytes per y coordinate in input order. Columns follow x order. "
+            "Values are 0 for unsampled, 1 for non-operational, and 2 for operational. "
+            "Supply one fixed coordinate per remaining sweep dimension, in sweep order. "
+            "A dimension mismatch raises ValueError.")
         .def("nearest_non_operational", &fiction::sidb::simulation::logic::operational_domain::nearest_non_operational,
              nb::arg("target"), DOC(fiction_sidb_simulation_logic_operational_domain_nearest_non_operational))
 

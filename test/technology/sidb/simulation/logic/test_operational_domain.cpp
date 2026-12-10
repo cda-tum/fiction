@@ -146,6 +146,20 @@ TEST_CASE("Nearest sampled non-operational point", "[operational-domain]")
     }
 }
 
+TEST_CASE("Sample an operational domain slice in axis order", "[operational-domain]")
+{
+    operational_domain domain{{sweep_parameter::EPSILON_R, sweep_parameter::LAMBDA_TF, sweep_parameter::MU_MINUS}};
+    domain.add_value(parameter_point{{1.0, 3.0, -0.3}}, {operational_status::OPERATIONAL});
+    domain.add_value(parameter_point{{2.0, 4.0, -0.3}}, {operational_status::NON_OPERATIONAL});
+    domain.add_value(parameter_point{{1.0, 4.0, -0.2}}, {operational_status::OPERATIONAL});
+
+    const std::vector<std::vector<std::optional<operational_status>>> expected{
+        {std::nullopt, operational_status::NON_OPERATIONAL, std::nullopt},
+        {operational_status::OPERATIONAL, std::nullopt, operational_status::OPERATIONAL}};
+    CHECK(domain.sample_status_grid({1.0, 2.0, 1.0}, {4.0, 3.0}, {-0.3}) == expected);
+    CHECK_THROWS_AS(domain.sample_status_grid({1.0}, {3.0}, {}), std::invalid_argument);
+}
+
 /** @brief Tests whether mapped values can form a simulation domain. @tparam Mapped Value types. */
 template <typename... Mapped>
 concept domain_values = requires { typename domain<int, Mapped...>; };

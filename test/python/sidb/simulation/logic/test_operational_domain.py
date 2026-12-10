@@ -82,6 +82,21 @@ def test_operational_domain_add_dimension() -> None:
         domain.get_dimension(1)
 
 
+def test_operational_domain_sample_status_grid() -> None:
+    """Sample an ordered slice in bulk, including unsampled points and repeated columns."""
+    domain = operational_domain([sweep_parameter.EPSILON_R, sweep_parameter.LAMBDA_TF, sweep_parameter.MU_MINUS])
+    domain[parameter_point([1.0, 3.0, -0.3])] = operational_status.OPERATIONAL
+    domain[parameter_point([2.0, 4.0, -0.3])] = operational_status.NON_OPERATIONAL
+    domain[parameter_point([1.0, 4.0, -0.2])] = operational_status.OPERATIONAL
+
+    assert domain.sample_status_grid([1.0, 2.0, 1.0], [4.0, 3.0], [-0.3]) == [
+        bytes([0, 1, 0]),
+        bytes([2, 0, 2]),
+    ]
+    with pytest.raises(ValueError, match="one coordinate per remaining sweep dimension"):
+        domain.sample_status_grid([1.0], [3.0], [])
+
+
 def test_nearest_non_operational_sample() -> None:
     """The native lookup returns a sampled failure and its displacement in domain axis order."""
     domain = operational_domain([sweep_parameter.MU_MINUS, sweep_parameter.LAMBDA_TF])

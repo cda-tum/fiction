@@ -291,6 +291,45 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
         return dimensions.size();
     }
     /**
+     * Looks up a rectangular slice of sampled statuses without interpolating or simulating new points.
+     *
+     * @param x Coordinates along the first sweep dimension.
+     * @param y Coordinates along the second sweep dimension.
+     * @param fixed_coordinates Coordinates for all subsequent dimensions, in sweep order.
+     * @return One row per y coordinate and one status per x coordinate, in input order. Unsampled points are
+     * `std::nullopt`.
+     * @throws std::invalid_argument If the domain has fewer than two dimensions or the fixed coordinates have the
+     * wrong count.
+     */
+    [[nodiscard]] std::vector<std::vector<std::optional<operational_status>>>
+    sample_status_grid(const std::vector<double>& x, const std::vector<double>& y,
+                       const std::vector<double>& fixed_coordinates = {}) const
+    {
+        if (dimensions.size() < 2 || fixed_coordinates.size() != dimensions.size() - 2)
+        {
+            throw std::invalid_argument{"expected two sweep axes and one coordinate per remaining sweep dimension"};
+        }
+
+        std::vector<double> coordinates{0.0, 0.0};
+        coordinates.insert(coordinates.end(), fixed_coordinates.begin(), fixed_coordinates.end());
+        std::vector<std::vector<std::optional<operational_status>>> grid{};
+        grid.reserve(y.size());
+        for (const auto y_coord : y)
+        {
+            coordinates[1] = y_coord;
+            auto& row      = grid.emplace_back();
+            row.reserve(x.size());
+            for (const auto x_coord : x)
+            {
+                coordinates[0]   = x_coord;
+                const auto value = this->contains(parameter_point{coordinates});
+                row.push_back(value ? std::optional{std::get<0>(*value)} : std::nullopt);
+            }
+        }
+        return grid;
+    }
+
+    /**
      * Finds the closest sampled non-operational point using Euclidean distance in the original numeric coordinates.
      * Equal distances select the lexicographically smallest coordinate vector in sweep dimension order.
      *

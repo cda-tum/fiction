@@ -48,6 +48,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Python bindings:
 
+  - `operational_domain.sample_status_grid()` looks up a rectangular slice of sampled statuses in
+    one native call. The CLI uses it for the terminal preview.
   - `operational_domain.to_numpy()` returns sampled coordinates and operational flags as NumPy
     arrays. It rejects mismatched dimensions and reports an installation hint when NumPy is missing.
   - Added AIG, XAG, and MIG support for network I/O, conversion, mapping, and simulation.

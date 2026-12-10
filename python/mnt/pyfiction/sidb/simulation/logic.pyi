@@ -1205,6 +1205,13 @@ class operational_domain:
             The number of dimensions to sweep over.
         """
 
+    def sample_status_grid(
+        self, x: Sequence[float], y: Sequence[float], fixed_coordinates: Sequence[float] = []
+    ) -> list[bytes]:
+        """
+        Return a row of bytes per y coordinate in input order. Columns follow x order. Values are 0 for unsampled, 1 for non-operational, and 2 for operational. Supply one fixed coordinate per remaining sweep dimension, in sweep order. A dimension mismatch raises ValueError.
+        """
+
     def nearest_non_operational(self, target: parameter_point) -> nearest_non_operational_sample | None:
         """
         Finds the closest sampled non-operational point using Euclidean

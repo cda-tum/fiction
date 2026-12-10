@@ -25187,6 +25187,26 @@ points in the given parameter space.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_ratio_params_op_domain_params = R"doc(Parameters for the operational domain computation.)doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_sample_status_grid =
+R"doc(Looks up a rectangular slice of sampled statuses without interpolating
+or simulating new points.
+
+Args:
+    x: Coordinates along the first sweep dimension.
+    y: Coordinates along the second sweep dimension.
+    fixed_coordinates: Coordinates for all subsequent dimensions, in
+                       sweep order.
+
+Returns:
+    One row per y coordinate and one status per x coordinate, in input
+    order. Unsampled points are `std::nullopt`.
+
+Raises:
+    ValueError: If the domain has fewer than two dimensions or the
+                fixed coordinates have the wrong count.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_stats =
 R"doc(Statistics for the operational domain computation. The statistics are
 used across the different operational domain computation algorithms.)doc";

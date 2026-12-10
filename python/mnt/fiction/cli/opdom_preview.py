@@ -17,7 +17,6 @@ from rich.text import Text
 
 from mnt.fiction.cli.opdom_graphics import bitmap_sequence, cell_pixels, graphics_protocol
 from mnt.fiction.cli.opdom_plotting import LABELS
-from mnt.pyfiction.sidb.simulation.logic import operational_status, parameter_point
 
 if TYPE_CHECKING:
     import argparse
@@ -67,15 +66,7 @@ def _sample_raster(
 
     xs = coordinates(width, nx, args.x_min, args.x_step)
     ys = coordinates(height, ny, args.y_min, args.y_step)
-    unique_xs = dict.fromkeys(xs)
-    rows = {}
-    for y in dict.fromkeys(ys):
-        values = {}
-        for x in unique_xs:
-            point = parameter_point([x, y, *z])
-            values[x] = 1 + int(domain[point] == operational_status.OPERATIONAL) if point in domain else 0
-        rows[y] = bytes(values[x] for x in xs)
-    return [rows[y] for y in reversed(ys)]
+    return domain.sample_status_grid(xs, ys[::-1], z)
 
 
 def _preview_size(console: Console, protocol: str, margin: int, nx: int, ny: int, aspect: float) -> tuple[int, int]:
