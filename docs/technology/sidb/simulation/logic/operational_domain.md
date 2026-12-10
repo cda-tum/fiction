@@ -28,29 +28,29 @@ uv run --extra plot fiction opdom test/python/resources/siqad_or_gate.sqd --gate
     --title "SiQAD OR gate: grid search" --plot opdom_siqad_or_grid_search.png
 ```
 
-```{figure} /_static/opdom_siqad_or_grid_search.png
+```{image} /_static/opdom_siqad_or_grid_search.png
 :alt: SiQAD OR gate grid search with every point sampled.
+```
 
 Grid search evaluates every point in the grid.
-```
 
-```{figure} /_static/opdom_siqad_or_random_sampling.png
+```{image} /_static/opdom_siqad_or_random_sampling.png
 :alt: SiQAD OR gate random sampling with isolated samples.
+```
 
 Random sampling evaluates isolated points across the grid.
-```
 
-```{figure} /_static/opdom_siqad_or_flood_fill.png
+```{image} /_static/opdom_siqad_or_flood_fill.png
 :alt: SiQAD OR gate flood fill with samples covering the operational region.
+```
 
 Flood fill expands from operational seeds and retains its initial random samples.
-```
 
-```{figure} /_static/opdom_siqad_or_contour_tracing.png
+```{image} /_static/opdom_siqad_or_contour_tracing.png
 :alt: SiQAD OR gate contour tracing with samples concentrated along the operational boundary.
+```
 
 Contour tracing follows the operational boundary and retains its initial random samples.
-```
 
 (nearest-sampled-failure)=
 

@@ -453,7 +453,7 @@ The terminal preview and CSV export use the base package. For plots, run `uv run
 from a checkout. When launching a {ref}`preview wheel <preview-wheels>` with `uvx`, append `[plot]`
 to the wheel path and quote it, for example `--from 'path/to/wheel.whl[plot]'`.
 
-From the checkout root, sweep the SiQAD OR gate and export the same domain as CSV, SVG, and offline HTML:
+This command runs from the checkout root. It sweeps the SiQAD OR gate and exports CSV, SVG, and offline HTML.
 
 ```bash
 uv run --extra plot fiction opdom test/python/resources/siqad_or_gate.sqd --gate or \

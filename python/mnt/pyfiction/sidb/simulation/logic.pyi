@@ -1260,7 +1260,7 @@ class operational_domain:
         Annotated[NDArray[np.float64], {"shape": (None, None)}], Annotated[NDArray[np.bool_], {"shape": (None,)}]
     ]:
         """
-        Returns the domain as NumPy arrays: a float64 array of shape (points, dimensions) holding the sampled parameter values in dimension order, and a boolean array of length points that is True where the point is operational. Point order is unspecified. Requires NumPy; install it with uv pip install 'mnt-pyfiction[plot]'.
+        Returns the domain as NumPy arrays: a float64 array of shape (points, dimensions) holding the sampled parameter values in dimension order, and a boolean array of length points that is True where the point is operational. Point order is unspecified. Requires NumPy; install it with uv add 'mnt-pyfiction[plot]'.
 
         Raises:
             ImportError: NumPy is not installed or cannot be imported.
