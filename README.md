@@ -125,6 +125,9 @@ cmake --build --preset release --parallel
 ctest --preset release
 ```
 
+If CMake reports that interprocedural optimization (IPO/LTO) is unavailable, add
+`-DFICTION_ENABLE_IPO=OFF` to the configure command.
+
 On Windows with MSVC, run these commands in a Visual Studio developer shell.
 
 See the

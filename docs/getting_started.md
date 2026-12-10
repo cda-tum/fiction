@@ -142,7 +142,7 @@ $ cmake --list-presets
 | Task | Preset | What it configures |
 | --- | --- | --- |
 | Iterate on C++ tests | `debug` | Debug tests with precompiled headers and reduced debug information |
-| Test optimized C++ code | `release` | Release tests with IPO when supported |
+| Test optimized C++ code | `release` | Release tests with IPO enabled. The toolchain must support IPO. |
 | Check memory errors and undefined behavior | `sanitizers` | Debug tests with ASan and UBSan on Linux and macOS. Z3 and ALGLIB are off by default. |
 | Collect C++ coverage | `coverage` | Instrumented Debug tests with Z3 and ALGLIB. CI uses GCC and `lcov`. |
 | Build research experiments | `experiments` | Release experiment executables with Z3 and ALGLIB |
@@ -484,6 +484,7 @@ The following CMake options are available which have a potential positive impact
 attempts, or performance of the resulting binaries:
 
 - `-DFICTION_ENABLE_IPO=ON`: Enable IPO/LTO to improve performance of resulting binaries on some systems.
+  If your toolchain lacks IPO/LTO support, configure the `release` preset with `-DFICTION_ENABLE_IPO=OFF`.
 - `-DFICTION_ENABLE_PCH=ON`: Enable precompiled headers (PCH) for the test suite to speed up compilation.
   The `debug` preset turns this on. On Windows, add `sloppiness = pch_defines,time_macros` to your
   ccache configuration, or ccache will stop caching the compilations that use the PCH.
