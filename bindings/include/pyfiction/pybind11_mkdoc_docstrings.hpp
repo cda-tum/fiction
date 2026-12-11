@@ -23433,16 +23433,16 @@ Args:
     stats: Operational domain computation statistics. May be
            `nullptr`.
     run: The algorithm to run.
-    validation_args: Minimum number of sweep dimensions and algorithm
-                     name, forwarded to
-                     `validate_operational_domain_params`.
+    min_sweep_dimensions: Minimum number of sweep dimensions the
+                          algorithm requires, forwarded to
+                          `validate_operational_domain_params`.
+    algorithm_name: Name of the algorithm, forwarded to
+                    `validate_operational_domain_params`.
 
 Template Args:
     OpDomain: Domain type to compute.
     Run: Callable that runs the algorithm on an
          `operational_domain_impl<OpDomain>` and returns its domain.
-    ValidationArgs: Types of the additional arguments to
-                    `validate_operational_domain_params`.
 
 Returns:
     The domain computed by `run`.
