@@ -386,8 +386,8 @@ class write_qca_layout_svg_impl
         const auto ct = lyt.get_cell_type(c);
         if (ct == qca::cell_type::NORMAL)
         {
-            const auto color = lyt.is_synchronization_element(c) ? svg::CLOCK_ZONE_LATCH_CELL :
-                                                                   cell_colors.at(lyt.get_clock_number(c));
+            const auto* const color = lyt.is_synchronization_element(c) ? svg::CLOCK_ZONE_LATCH_CELL :
+                                                                          cell_colors.at(lyt.get_clock_number(c));
             if (ps.simple)
             {
                 return {svg::SIMPLE_CELL, color};

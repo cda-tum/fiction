@@ -157,8 +157,8 @@ inline constexpr const char* HEADER = "<?xml version=\"1.0\" encoding=\"UTF-8\" 
 inline void write_document(std::ostream& os, const uint64_t width, const uint64_t height, const double distance,
                            const std::string_view content)
 {
-    const auto viewbox_x = 2 * VIEWBOX_DISTANCE + static_cast<double>(width) * distance;
-    const auto viewbox_y = 2 * VIEWBOX_DISTANCE + static_cast<double>(height) * distance;
+    const auto viewbox_x = (2 * VIEWBOX_DISTANCE) + (static_cast<double>(width) * distance);
+    const auto viewbox_y = (2 * VIEWBOX_DISTANCE) + (static_cast<double>(height) * distance);
     os << fmt::format(HEADER, FICTION_VERSION, FICTION_REPO, viewbox_x, viewbox_y, content);
 }
 
