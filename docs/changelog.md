@@ -110,7 +110,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     installation options. See {doc}`support` to report a problem and {doc}`contributing` to make a change.
   - The Python guides run as IPython notebooks during documentation builds.
     Worked examples show a routing detour, a handled timeout, and an SQD round trip that preserves dot positions and tags.
-  - Python setup and development instructions now use uv for dependencies, scripts, and tools.
+  - Python setup and development instructions use uv for dependencies, scripts, and tools.
+    Examples let uv select the Python version.
   - README quick-start commands install Python bindings from PyPI, launch the development CLI,
     and use the `release` preset for C++ builds.
   - README badges show overall CI status and platform and Python compatibility in both themes.

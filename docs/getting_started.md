@@ -14,7 +14,7 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/) to try the
 released Python package from [PyPI](https://pypi.org/project/mnt.pyfiction/):
 
 ```console
-$ uv run --no-project --python 3.12 --with mnt.pyfiction python -c "from mnt import pyfiction; print(pyfiction.__version__)"
+$ uv run --no-project --with mnt.pyfiction python -c "from mnt import pyfiction; print(pyfiction.__version__)"
 ```
 
 The command prints the library version. See {ref}`python-bindings` to add the package to a project,
@@ -56,11 +56,12 @@ successful [main CI run](https://github.com/cda-tum/fiction/actions/workflows/ci
 Extract the archive and pass the wheel to uv:
 
 ```console
-$ uvx --python 3.12 --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction
+$ uvx --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction
 ```
 
-Choose `cp311-abi3` for CPython 3.11–3.15. For the free-threaded `cp315-abi3t` wheel, use
-`--python 3.15t`. On Windows ARM64, use `windows-11-arm` and ARM64 uv.
+Choose `cp311-abi3` for CPython 3.11–3.15 or `cp315-abi3t` for supported free-threaded CPython.
+If uv selects an incompatible interpreter, pass the path to a compatible one with `--python`.
+On Windows ARM64, use `windows-11-arm` and ARM64 uv.
 If a wheel is unavailable, use the {ref}`development Docker image <development-docker>`.
 
 ### Export a first layout
@@ -360,10 +361,11 @@ nanobind is used in _split mode_: the extension contains no nanobind library cod
 from the separate `nanobind-backend` package, which is therefore a runtime dependency of `mnt.pyfiction`.
 Ordinary CPython uses one `cp311-abi3` wheel per platform. Free-threaded CPython 3.15 uses a separate
 `cp315-abi3t` wheel ([PEP 803](https://peps.python.org/pep-0803/)). CMake rejects free-threaded interpreters
-older than 3.15. From the checkout, verify that all native modules load with the GIL disabled:
+older than 3.15. From the checkout, use the path to your free-threaded interpreter to verify that
+all native modules load with the GIL disabled:
 
 ```console
-$ uv run --isolated --python 3.15t python -c "import sys; from mnt.pyfiction import *; assert not sys._is_gil_enabled()"
+$ uv run --isolated --python path/to/python python -c "import sys; from mnt.pyfiction import *; assert not sys._is_gil_enabled()"
 ```
 
 :::
