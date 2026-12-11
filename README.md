@@ -2,8 +2,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/mnt_light.svg" width="320">
-    <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/mnt_dark.svg" width="320" alt="Munich Nanotech Toolkit logo">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/mnt_light.svg" width="60%">
+    <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/mnt_dark.svg" width="60%" alt="Munich Nanotech Toolkit logo">
   </picture>
 </p>
 
@@ -117,16 +117,14 @@ git clone https://github.com/cda-tum/fiction.git
 cd fiction
 ```
 
-With CMake 3.26 or later, Ninja, and a C++20 compiler, configure, build, and run the C++ tests:
+With CMake 3.26 or later, Ninja, and a C++20 toolchain that supports link-time optimization,
+configure, build, and run the C++ tests:
 
 ```bash
 cmake -S . --preset release
 cmake --build --preset release --parallel
 ctest --preset release
 ```
-
-If CMake reports that interprocedural optimization (IPO/LTO) is unavailable, add
-`-DFICTION_ENABLE_IPO=OFF` to the configure command.
 
 On Windows with MSVC, run these commands in a Visual Studio developer shell.
 
