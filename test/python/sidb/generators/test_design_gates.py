@@ -105,11 +105,7 @@ def test_siqad_and_gate_skeleton_100() -> None:
 
 
 def test_nor_gate_111(nor_gate_skeleton: sidb_layout) -> None:
-    """The operational condition and the pruning-only mode reach the C++ gate designer.
-
-    The C++ suite checks the counts on the taller `(10, 11, 0)` to `(14, 17, 0)` canvas, which takes
-    several times longer to enumerate.
-    """
+    """The operational condition and the pruning-only mode reach the C++ gate designer."""
     layout = nor_gate_skeleton
     options: dict[str, Any] = {
         "base": 2,
