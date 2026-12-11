@@ -23172,6 +23172,43 @@ Logic Beyond Conventional Operability\" by M. Walter, J. Drewniok, and
 R. Wille in IEEE-NANO 2025
 (https://ieeexplore.ieee.org/abstract/document/11113672).)doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_logic_critical_temperature_domain_adaptive_sampling =
+R"doc( Computes a partial critical temperature domain of the given SiDB
+ layout by adaptive random sampling. The critical temperature domain
+ consists of all parameter combinations for which the layout is
+ logically operational, along with the critical temperature for each
+ specific parameter point.
+
+ The samples are chosen exactly as in
+ `operational_domain_adaptive_sampling`: up to `samples` distinct grid
+ points, denser in and around the operational domain than uniform
+ random sampling with the same budget. The critical temperature is
+ computed for each operational sample. For each sample, the algorithm
+ performs one operational check on the layout, where each operational
+ check consists of up to
+$2^n $ exact ground state simulations, where
+
+$n $ is the number of inputs of the layout.
+
+Args:
+    lyt: Layout to compute the critical temperature domain for.
+    spec: Expected Boolean function of the layout given as a multi-
+          output truth table.
+    samples: Maximum number of distinct grid points to evaluate.
+    params: Operational domain computation parameters.
+    stats: Operational domain computation statistics.
+
+Returns:
+    The (partial) critical temperature domain of the layout.
+
+Raises:
+    ValueError: if the given sweep parameters are invalid, or if the
+                operational domain sketch is requested without
+                rejecting kinks or on a layout without `LOGIC` dots.
+                At least one sweep dimension is required.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_logic_critical_temperature_domain_add_dimension =
 R"doc(Adds a dimension to sweep over. The first dimension is the x
 dimension, the second dimension is the y dimension, etc.
