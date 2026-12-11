@@ -23,6 +23,7 @@
 #include <phmap.h>
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 
@@ -257,3 +258,17 @@ class layout : public layouts::cell_grid<cell_type>, public layouts::tile_clocki
 };
 
 }  // namespace fiction::qca
+
+namespace std
+{
+
+/**
+ * @brief Provides a hash implementation for `fiction::qca::layout` that is consistent with its equality.
+ *
+ * It hashes the underlying cell grid; see `std::hash<fiction::layouts::cell_grid>`.
+ */
+template <>
+struct hash<fiction::qca::layout> : hash<fiction::layouts::cell_grid<fiction::qca::cell_type>>
+{};
+
+}  // namespace std
