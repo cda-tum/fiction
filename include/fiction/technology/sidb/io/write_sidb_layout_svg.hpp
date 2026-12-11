@@ -103,17 +103,17 @@ namespace detail
 namespace svg
 {
 
-// Color definitions
-inline constexpr const char* NEUTRAL_COLOR                   = "#6e7175";
-inline constexpr const char* NEGATIVE_COLOR                  = "#00ADAE";
-inline constexpr const char* POSITIVE_COLOR                  = "#E34857";
-inline constexpr const char* BACKGROUND_COLOR_BRIGHT         = "#ffffff";
-inline constexpr const char* BACKGROUND_COLOR_DARK           = "#25323D";
-inline constexpr const char* SIDB_DOT_DARK_MODE              = "#C8C8C8";
-inline constexpr const char* SIDB_DOT_BRIGHT_MODE            = "#ffffff";
-inline constexpr const char* SIDB_DOT_LINE_COLOR_DARK_MODE   = "#ffffff";
-inline constexpr const char* SIDB_DOT_LINE_COLOR_BRIGHT_MODE = "#C8C8C8";
-inline constexpr const char* SI_LATTICE                      = "#6e7175";
+// SVG templates supply the leading # for all hex colors.
+inline constexpr const char* NEUTRAL_COLOR                   = "6e7175";
+inline constexpr const char* NEGATIVE_COLOR                  = "00ADAE";
+inline constexpr const char* POSITIVE_COLOR                  = "E34857";
+inline constexpr const char* BACKGROUND_COLOR_BRIGHT         = "ffffff";
+inline constexpr const char* BACKGROUND_COLOR_DARK           = "25323D";
+inline constexpr const char* SIDB_DOT_DARK_MODE              = "C8C8C8";
+inline constexpr const char* SIDB_DOT_BRIGHT_MODE            = "ffffff";
+inline constexpr const char* SIDB_DOT_LINE_COLOR_DARK_MODE   = "ffffff";
+inline constexpr const char* SIDB_DOT_LINE_COLOR_BRIGHT_MODE = "C8C8C8";
+inline constexpr const char* SI_LATTICE                      = "6e7175";
 
 // SVG Header with numbered placeholders
 inline constexpr const char* HEADER_TEMPLATE = R"(<?xml version="1.0" encoding="UTF-8" standalone="no"?>
@@ -219,7 +219,7 @@ class sidb_layout_svg_writer
             {
                 const auto [x, y] = lyt.get_lattice().nm_position(padded(s));
 
-                svg_content << fmt::format(R"(<use xlink:href="#lattice_point" x="{0}" y="{1}" style="fill:{2};"/>)",
+                svg_content << fmt::format(R"(<use xlink:href="#lattice_point" x="{0}" y="{1}" style="fill:#{2};"/>)",
                                            x * 10, y * 10, svg::SI_LATTICE);
                 lattice_progress.advance();
             }
@@ -266,7 +266,7 @@ class sidb_layout_svg_writer
                 }
 
                 svg_content << fmt::format(
-                    R"(<use xlink:href="#sidb_color" x="{0}" y="{1}" style="fill:{2}; fill-opacity:{3}; stroke:{4}; stroke-width:{5};"/>)",
+                    R"(<use xlink:href="#sidb_color" x="{0}" y="{1}" style="fill:#{2}; fill-opacity:{3}; stroke:#{4}; stroke-width:{5};"/>)",
                     x * 10, y * 10, fill_color, fill_opacity, border_color, ps.sidb_border_width);
                 progress.advance();
             });
@@ -280,7 +280,7 @@ class sidb_layout_svg_writer
         const auto viewbox_height = (max_y - min_y) * 10;
 
         const auto background_rect =
-            fmt::format(R"(<rect x="{0}" y="{1}" width="{2}" height="{3}" style="fill:{4};"/>)", viewbox_x, viewbox_y,
+            fmt::format(R"(<rect x="{0}" y="{1}" width="{2}" height="{3}" style="fill:#{4};"/>)", viewbox_x, viewbox_y,
                         viewbox_width, viewbox_height, background_color);
 
         os << fmt::format(svg::HEADER_TEMPLATE, FICTION_VERSION, FICTION_REPO, viewbox_x, viewbox_y, viewbox_width,
