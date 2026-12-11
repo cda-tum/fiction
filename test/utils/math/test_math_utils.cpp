@@ -183,6 +183,15 @@ TEST_CASE("Test the computation of the cartesian combinations", "[cartesian_comb
         REQUIRE(result == expected);
     }
 
+    SECTION("Product beyond vector capacity")
+    {
+        std::vector<std::vector<int>> axes(std::numeric_limits<std::size_t>::digits, std::vector<int>{0, 1});
+        CHECK_THROWS_AS(cartesian_combinations(axes), std::length_error);
+
+        axes.emplace_back();
+        CHECK(cartesian_combinations(axes).empty());
+    }
+
     SECTION("Mixed types")
     {
         const std::vector<std::vector<std::string>> input{{"a", "b"}, {"x", "y"}};

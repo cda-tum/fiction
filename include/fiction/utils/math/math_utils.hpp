@@ -28,7 +28,6 @@
 #include <numeric>
 #include <stdexcept>
 #include <type_traits>
-#include <utility>
 #include <vector>
 
 namespace fiction::utils::math
@@ -110,42 +109,54 @@ template <std::integral T>
 }
 
 /**
- * This function computes the Cartesian product of a list of vectors. Each vector in the input list
- * represents a dimension, and the function produces all possible combinations where each combination
- * consists of one element from each dimension vector.
+ * Computes the Cartesian product of the dimensions in input order. The last dimension varies fastest.
  *
  * @tparam VectorDataType The type of elements in the vectors.
- * @param sets The sets to compute the Cartesian product for. In this implementation, a vector of vectors is utilized
- * for efficiency. Each inner vector represents one dimension. The function generates combinations using one element
- * from each dimension vector.
- * @return A vector of vectors, where each inner vector represents a combination of elements, one from each dimension.
- * The total number of combinations is the product of the sizes of the input vectors.
+ * @param sets One vector of values per dimension.
+ * @return One row for each choice of a value from every dimension. Zero dimensions yield one empty row.
+ * An empty dimension yields zero rows.
+ * @throws std::length_error If the result would exceed the vector's capacity.
+ * @throws std::bad_alloc If the result cannot be allocated.
  */
 template <typename VectorDataType>
 [[nodiscard]] inline std::vector<std::vector<VectorDataType>>
-cartesian_combinations(const std::vector<std::vector<VectorDataType>>& sets) noexcept
+cartesian_combinations(const std::vector<std::vector<VectorDataType>>& sets)
 {
-    std::vector<std::vector<VectorDataType>> all_combinations{{}};
-
-    for (const auto& dimension : sets)
+    std::vector<std::vector<VectorDataType>> all_combinations{};
+    if (std::ranges::any_of(sets, [](const auto& dimension) { return dimension.empty(); }))
     {
-        std::vector<std::vector<VectorDataType>> expanded_products{};
-        expanded_products.reserve(all_combinations.size() * dimension.size());
-
-        for (const auto& product : all_combinations)
-        {
-            for (const auto& element : dimension)
-            {
-                std::vector<VectorDataType> new_product = product;
-                new_product.push_back(element);
-                // Keep this copy: moving appended rows can retain excess capacity.
-                expanded_products.push_back(new_product);
-            }
-        }
-        all_combinations = std::move(expanded_products);
+        return all_combinations;
     }
 
-    return all_combinations;  // Return the final list of combinations
+    std::size_t count{1};
+    for (const auto& dimension : sets)
+    {
+        if (count > all_combinations.max_size() / dimension.size())
+        {
+            throw std::length_error{"Cartesian product exceeds vector capacity"};
+        }
+        count *= dimension.size();
+    }
+    all_combinations.reserve(count);
+    std::vector<std::size_t> indices(sets.size());
+    while (all_combinations.size() < count)
+    {
+        auto& row = all_combinations.emplace_back();
+        row.reserve(sets.size());
+        for (std::size_t i = 0; i < sets.size(); ++i)
+        {
+            row.push_back(sets[i][indices[i]]);
+        }
+        for (auto i = sets.size(); i > 0; --i)
+        {
+            if (++indices[i - 1] < sets[i - 1].size())
+            {
+                break;
+            }
+            indices[i - 1] = 0;
+        }
+    }
+    return all_combinations;
 }
 
 /**

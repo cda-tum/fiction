@@ -43,6 +43,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - `cartesian_combinations` now builds only complete rows for SiDB parameter sweeps and
+    displacement searches. Products larger than the result vector can hold raise `std::length_error`.
   - With non-linear clocking, exact physical design now rules out routing cycles with one constraint
     per possible connection.
   - **Breaking:** Convert inputs to `networks::named_technology_network` before physical design.
