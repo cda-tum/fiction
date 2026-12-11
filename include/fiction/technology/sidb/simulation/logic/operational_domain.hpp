@@ -235,30 +235,25 @@ struct nearest_non_operational_sample
     double distance{};
 };
 /**
- * An operational domain is a set of simulation parameter values for which a given SiDB layout is logically operational.
- * This means that a layout is deemed operational if the layout's ground state corresponds with a given Boolean function
- * at the layout's outputs for all possible input combinations. In this implementation, \f$n\f$ BDL input wires and a
- * single BDL output wire are assumed for a given layout. Any operational domain computation algorithm toggles through
- * all \f$2^n\f$ input combinations and evaluates the layout's output behavior in accordance with the given Boolean
- * function. The layout is only considered operational for a certain parameter combination, if the output behavior is
- * correct for all input combinations. The operational domain can be computed by sweeping over specified simulation
- * parameters and checking the operational status of the layout for each parameter combination. The operational domain
- * is then defined as the set of all parameter combinations for which the layout is operational. Different techniques
- * for performing these sweep are implemented.
+ * A domain over the parameter points of a sweep. It stores the swept dimensions in addition to the values of the
+ * generic `sidb::simulation::domain`. `operational_domain` and `critical_temperature_domain` derive from it.
+ *
+ * @tparam MappedTypes Value types stored for each parameter point.
  */
-class operational_domain : public sidb::simulation::domain<parameter_point, operational_status>
+template <typename... MappedTypes>
+class parameter_domain : public sidb::simulation::domain<parameter_point, MappedTypes...>
 {
   public:
     /**
      * Default constructor.
      */
-    operational_domain() = default;
+    parameter_domain() = default;
     /**
      * Standard constructor.
      *
      * @param dims Dimensions.
      */
-    explicit operational_domain(const std::vector<sweep_parameter>& dims) : dimensions(dims) {}
+    explicit parameter_domain(const std::vector<sweep_parameter>& dims) : dimensions(dims) {}
     /**
      * Adds a dimension to sweep over. The first dimension is the x dimension, the second dimension is the y dimension,
      * etc.
@@ -290,6 +285,30 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
     {
         return dimensions.size();
     }
+
+  private:
+    /**
+     * The dimensions to sweep over, ordered by priority. The first dimension is the x dimension, the second dimension
+     * is the y dimension, etc.
+     */
+    std::vector<sweep_parameter> dimensions;
+};
+/**
+ * An operational domain is a set of simulation parameter values for which a given SiDB layout is logically operational.
+ * This means that a layout is deemed operational if the layout's ground state corresponds with a given Boolean function
+ * at the layout's outputs for all possible input combinations. In this implementation, \f$n\f$ BDL input wires and a
+ * single BDL output wire are assumed for a given layout. Any operational domain computation algorithm toggles through
+ * all \f$2^n\f$ input combinations and evaluates the layout's output behavior in accordance with the given Boolean
+ * function. The layout is only considered operational for a certain parameter combination, if the output behavior is
+ * correct for all input combinations. The operational domain can be computed by sweeping over specified simulation
+ * parameters and checking the operational status of the layout for each parameter combination. The operational domain
+ * is then defined as the set of all parameter combinations for which the layout is operational. Different techniques
+ * for performing these sweep are implemented.
+ */
+class operational_domain : public parameter_domain<operational_status>
+{
+  public:
+    using parameter_domain::parameter_domain;
     /**
      * Looks up a rectangular slice of sampled statuses without interpolating or simulating new points.
      *
@@ -305,7 +324,7 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
     sample_status_grid(const std::vector<double>& x, const std::vector<double>& y,
                        const std::vector<double>& fixed_coordinates = {}) const
     {
-        if (dimensions.size() < 2 || fixed_coordinates.size() != dimensions.size() - 2)
+        if (get_number_of_dimensions() < 2 || fixed_coordinates.size() != get_number_of_dimensions() - 2)
         {
             throw std::invalid_argument{"expected two sweep axes and one coordinate per remaining sweep dimension"};
         }
@@ -341,7 +360,7 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
     [[nodiscard]] std::optional<nearest_non_operational_sample>
     nearest_non_operational(const parameter_point& target) const
     {
-        const auto validate = [count = dimensions.size()](const std::vector<double>& coordinates)
+        const auto validate = [count = get_number_of_dimensions()](const std::vector<double>& coordinates)
         {
             if (coordinates.size() != count ||
                 !std::ranges::all_of(coordinates, [](const double value) { return std::isfinite(value); }))
@@ -396,13 +415,6 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
         }
         return nearest;
     }
-
-  private:
-    /**
-     * The dimensions to sweep over. The first dimension is the x dimension, the second dimension is the y dimension,
-     * etc.
-     */
-    std::vector<sweep_parameter> dimensions;
 };
 /**
  * The `critical_temperature_domain` class collects the critical temperature and the operational status for a range of
@@ -414,50 +426,10 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
  * Silicon Dangling Bond Logic Beyond Conventional Operability\" by M. Walter, J. Drewniok, and R. Wille in IEEE-NANO
  * 2025 (https://ieeexplore.ieee.org/abstract/document/11113672).
  */
-class critical_temperature_domain : public sidb::simulation::domain<parameter_point, operational_status, double>
+class critical_temperature_domain : public parameter_domain<operational_status, double>
 {
   public:
-    /**
-     * Default constructor.
-     */
-    critical_temperature_domain() = default;
-    /**
-     * Standard constructor.
-     *
-     * @param dims Dimensions.
-     */
-    explicit critical_temperature_domain(const std::vector<sweep_parameter>& dims) : dimensions(dims) {}
-    /**
-     * Adds a dimension to sweep over. The first dimension is the x dimension, the second dimension is the y dimension,
-     * etc.
-     *
-     * @param param The dimension to add.
-     */
-    void add_dimension(const sweep_parameter& param)
-    {
-        dimensions.push_back(param);
-    }
-    /**
-     * Returns a specific dimension by index.
-     *
-     * @param index The index of the dimension to return.
-     * @return The dimension at the specified index.
-     * @throws std::out_of_range if the index is out of range.
-     */
-    [[nodiscard]] const sweep_parameter& get_dimension(const std::size_t index) const
-    {
-        return dimensions.at(index);
-    }
-    /**
-     * Returns the number of dimensions to sweep over.
-     *
-     * @return The number of dimensions to sweep over.
-     */
-    [[nodiscard]]
-    std::size_t get_number_of_dimensions() const noexcept
-    {
-        return dimensions.size();
-    }
+    using parameter_domain::parameter_domain;
     /**
      * Finds the minimum critical temperature in the domain.
      *
@@ -498,13 +470,6 @@ class critical_temperature_domain : public sidb::simulation::domain<parameter_po
 
         return max_ct;
     }
-
-  private:
-    /**
-     * The dimensions to sweep over, ordered by priority. The first dimension is the x dimension, the second dimension
-     * is the y dimension, etc.
-     */
-    std::vector<sweep_parameter> dimensions;
 };
 
 /**

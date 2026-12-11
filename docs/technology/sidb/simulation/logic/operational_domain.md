@@ -190,6 +190,10 @@ int main()
 
 ```
 
+```{doxygenclass} fiction::sidb::simulation::logic::parameter_domain
+:members:
+```
+
 ```{doxygenclass} fiction::sidb::simulation::logic::operational_domain
 :members:
 ```
