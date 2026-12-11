@@ -705,6 +705,17 @@ def test_named_algorithm(
     assert csv.exists()
 
 
+@pytest.mark.parametrize("algorithm", ["random_sampling", "adaptive_sampling"])
+def test_seed_reproduces_sampling(xor_gate: Shell, tmp_path: Path, algorithm: str) -> None:
+    """A fixed seed selects the same samples in every run."""
+    contents = []
+    for run in range(2):
+        csv = tmp_path / f"domain_{run}.csv"
+        xor_gate.ok(f'opdom "{csv}" --algorithm {algorithm} --samples 5 --seed 42 ' + " ".join(SMALL_SWEEP))
+        contents.append(csv.read_text(encoding="utf-8"))
+    assert contents[0] == contents[1]
+
+
 @pytest.mark.parametrize(
     "options",
     [
@@ -715,6 +726,8 @@ def test_named_algorithm(
         "--algorithm flood_fill",
         "--algorithm contour_tracing",
         "--algorithm grid_search --samples 4",
+        "--algorithm grid_search --seed 1",
+        "--algorithm random_sampling --samples 4 --seed -1",
         "--samples 4",
         "--algorithm random_sampling --samples 0",
         "--algorithm grid_search --flood-fill 4",

@@ -2986,3 +2986,73 @@ TEST_CASE("Adaptive sampling of the BDL wire operational domain", "[operational-
                         std::invalid_argument);
     }
 }
+
+TEST_CASE("Seeded operational domain sampling is reproducible", "[operational-domain]")
+{
+    const auto lat  = blueprints::bdl_wire();
+    const auto spec = std::vector{create_id_tt()};
+
+    simulation_parameters sim_params{};
+    sim_params.base = 2;
+
+    // 16 x 16 grid with 80 operational points
+    operational_domain_params params{
+        .operational_params = {.sim_params = sim_params},
+        .sweep_dimensions   = {{.dimension = sweep_parameter::EPSILON_R, .min = 0.5, .max = 4.25, .step = 0.25},
+                               {.dimension = sweep_parameter::LAMBDA_TF, .min = 0.5, .max = 4.25, .step = 0.25}},
+        .number_of_threads  = 4,
+        .seed               = 42};
+
+    const auto check_reproducible = [&params](const auto& compute)
+    {
+        operational_domain_stats first_stats{};
+        operational_domain_stats second_stats{};
+        const auto               first  = compute(params, &first_stats);
+        const auto               second = compute(params, &second_stats);
+
+        REQUIRE(first.size() > 0);
+        CHECK(first.size() == second.size());
+        CHECK(first_stats.num_evaluated_parameter_combinations == second_stats.num_evaluated_parameter_combinations);
+        CHECK(first_stats.num_simulator_invocations == second_stats.num_simulator_invocations);
+        first.for_each([&second](const auto& pp, const auto& value) { CHECK(second.contains(pp) == value); });
+    };
+
+    SECTION("random sampling")
+    {
+        check_reproducible([&](const auto& ps, auto* st)
+                           { return operational_domain_random_sampling(lat, spec, 50, ps, st); });
+        check_reproducible([&](const auto& ps, auto* st)
+                           { return critical_temperature_domain_random_sampling(lat, spec, 50, ps, st); });
+    }
+    SECTION("adaptive sampling")
+    {
+        check_reproducible([&](const auto& ps, auto* st)
+                           { return operational_domain_adaptive_sampling(lat, spec, 50, ps, st); });
+        check_reproducible([&](const auto& ps, auto* st)
+                           { return critical_temperature_domain_adaptive_sampling(lat, spec, 50, ps, st); });
+    }
+    SECTION("flood fill")
+    {
+        check_reproducible([&](const auto& ps, auto* st)
+                           { return operational_domain_flood_fill(lat, spec, 10, ps, st); });
+        check_reproducible([&](const auto& ps, auto* st)
+                           { return critical_temperature_domain_flood_fill(lat, spec, 10, ps, st); });
+    }
+    SECTION("contour tracing")
+    {
+        check_reproducible([&](const auto& ps, auto* st)
+                           { return operational_domain_contour_tracing(lat, spec, 10, ps, st); });
+        check_reproducible([&](const auto& ps, auto* st)
+                           { return critical_temperature_domain_contour_tracing(lat, spec, 10, ps, st); });
+    }
+    SECTION("different seeds select different samples")
+    {
+        const auto first = operational_domain_random_sampling(lat, spec, 50, params);
+        params.seed      = 43;
+        const auto other = operational_domain_random_sampling(lat, spec, 50, params);
+
+        std::size_t shared{};
+        first.for_each([&other, &shared](const auto& pp, const auto&) { shared += other.contains(pp).has_value(); });
+        CHECK(shared < first.size());
+    }
+}
