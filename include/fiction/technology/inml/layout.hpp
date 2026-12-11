@@ -21,6 +21,7 @@
 #include "fiction/layouts/tile_clocking.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 
@@ -138,3 +139,17 @@ class layout : public layouts::cell_grid<magnet_type>, public layouts::tile_cloc
 };
 
 }  // namespace fiction::inml
+
+namespace std
+{
+
+/**
+ * @brief Provides a hash implementation for `fiction::inml::layout` that is consistent with its equality.
+ *
+ * It hashes the underlying cell grid; see `std::hash<fiction::layouts::cell_grid>`.
+ */
+template <>
+struct hash<fiction::inml::layout> : hash<fiction::layouts::cell_grid<fiction::inml::magnet_type>>
+{};
+
+}  // namespace std

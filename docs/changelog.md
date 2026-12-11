@@ -23,6 +23,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
     against its source network, including duplicated inputs.
 
+- Data structures:
+
+  - `std::hash` supports `cell_grid` and the QCA, iNML, and molQCA layouts, so they can key unordered containers.
+
 - Python bindings:
 
   - Added AIG, XAG, and MIG support for network I/O, conversion, mapping, and simulation.
@@ -245,6 +249,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - BDL pairs, wires, and input iterators support equality comparisons with unrelated Python objects.
   - Concurrent BDL iterator calls yield distinct patterns on free-threaded CPython.
+  - Equal `sidb_defect` objects and QCA, iNML, and molQCA layouts now hash alike. `lattice`, `bdl_wire`,
+    and `bdl_input_iterator` are now unhashable; key collections by their fields instead.
 
 ## v0.8.0 - 2026-09-02
 

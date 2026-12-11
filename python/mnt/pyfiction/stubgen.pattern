@@ -47,7 +47,7 @@
     def \1(self, arg: object, /) -> bool:
         \doc
 
-^mnt\.pyfiction\.(?:layouts\.(?:coordinate|layout_object_id|layout_input_port)|sidb\.(?:lattice_site|sidb_layout|simulation\.logic\.(?:bdl_pair|bdl_wire|parameter_point)))\.__hash__$:
+^mnt\.pyfiction\.(?:inml\.inml_layout|mol_qca\.mol_qca_layout|qca\.qca_layout|layouts\.(?:coordinate|layout_object_id|layout_input_port)|sidb\.(?:lattice_site|sidb_layout|model\.sidb_defect|simulation\.logic\.(?:bdl_pair|parameter_point)))\.__hash__$:
     @override
     def __hash__(self) -> int:
         \doc

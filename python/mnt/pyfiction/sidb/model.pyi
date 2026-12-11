@@ -137,6 +137,10 @@ class sidb_defect:
             `sidb_defect` instance to compare against.
         """
 
+    @override
+    def __hash__(self) -> int:
+        """Returns a hash value of the defect that is consistent with equality."""
+
 def is_charged_defect_type(defect: sidb_defect) -> bool:
     """
     Checks whether the given defect type is a charged one. `DB`,

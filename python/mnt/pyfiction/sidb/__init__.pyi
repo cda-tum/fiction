@@ -318,6 +318,8 @@ class lattice:
     @override
     def __ne__(self, arg: object, /) -> bool: ...
 
+    __hash__: None = None
+
 class sidb_dot_tag(enum.Enum):
     """
     Tags describing the role of a silicon dangling bond. EMPTY denotes an

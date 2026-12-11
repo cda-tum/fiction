@@ -21,6 +21,8 @@
 #include <fiction/layouts/clocking_scheme.hpp>
 #include <fiction/technology/inml/layout.hpp>
 
+#include <functional>
+
 using namespace fiction;
 using namespace fiction::layouts;
 using namespace fiction::inml;
@@ -46,6 +48,7 @@ TEST_CASE("iNML layouts hold planar, clocked magnets", "[inml-layout]")
 
     auto copy = lyt;
     CHECK(copy == lyt);
+    CHECK(std::hash<layout>{}(copy) == std::hash<layout>{}(lyt));
     copy.assign_cell_type({1, 1}, magnet_type::NORMAL);
     CHECK(copy.get_cell_type({1, 1}) == magnet_type::NORMAL);
     CHECK(lyt.get_cell_type({1, 1}) == magnet_type::INVERTER_MAGNET);

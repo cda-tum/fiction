@@ -20,6 +20,7 @@
 #include <fiction/technology/sidb/model/defect.hpp>
 
 #include <cstdint>
+#include <functional>
 
 #include <nanobind/nanobind.h>
 #include <nanobind/operators.h>
@@ -85,6 +86,11 @@ void register_defect(nb::module_& m)
              "check if the two instances are equal and returns the negation of the result.\n\n"
              "Parameter ``rhs``:\n"
              "    `sidb_defect` instance to compare against.")
+        // Defects are immutable in Python, so equal defects can share a value hash.
+        .def(
+            "__hash__",
+            [](const fiction::sidb::model::defect& d) { return std::hash<fiction::sidb::model::defect>{}(d); },
+            "Returns a hash value of the defect that is consistent with equality.")
 
         ;
 

@@ -30984,15 +30984,36 @@ static const char *mkd_doc_std_hash_3 = R"doc(Hashes `fiction::fcn::port_positio
 
 static const char *mkd_doc_std_hash_4 = R"doc(Hashes `fiction::fcn::port_direction` values.)doc";
 
-static const char *mkd_doc_std_hash_5 = R"doc(Hash for charge distributions, over the charge states.)doc";
+static const char *mkd_doc_std_hash_5 =
+R"doc(Provides a hash implementation for `fiction::inml::layout` that is
+consistent with its equality.
 
-static const char *mkd_doc_std_hash_6 = R"doc(Hash for lattice sites.)doc";
+It hashes the underlying cell grid; see
+`std::hash<fiction::layouts::cell_grid>`.)doc";
 
-static const char *mkd_doc_std_hash_7 = R"doc(Hash for SiDB layouts, over the SiDBs and their dot tags.)doc";
+static const char *mkd_doc_std_hash_6 =
+R"doc(Provides a hash implementation for `fiction::mol_qca::layout` that is
+consistent with its equality.
 
-static const char *mkd_doc_std_hash_8 = R"doc(Provides a hash implementation for `fiction::defect`.)doc";
+It hashes the underlying cell grid; see
+`std::hash<fiction::layouts::cell_grid>`.)doc";
 
-static const char *mkd_doc_std_hash_9 = R"doc(Hashes parameter points by their equality identities.)doc";
+static const char *mkd_doc_std_hash_7 =
+R"doc(Provides a hash implementation for `fiction::qca::layout` that is
+consistent with its equality.
+
+It hashes the underlying cell grid; see
+`std::hash<fiction::layouts::cell_grid>`.)doc";
+
+static const char *mkd_doc_std_hash_8 = R"doc(Hash for charge distributions, over the charge states.)doc";
+
+static const char *mkd_doc_std_hash_9 = R"doc(Hash for lattice sites.)doc";
+
+static const char *mkd_doc_std_hash_10 = R"doc(Hash for SiDB layouts, over the SiDBs and their dot tags.)doc";
+
+static const char *mkd_doc_std_hash_11 = R"doc(Provides a hash implementation for `fiction::defect`.)doc";
+
+static const char *mkd_doc_std_hash_12 = R"doc(Hashes parameter points by their equality identities.)doc";
 
 static const char *mkd_doc_std_hash_operator_call = R"doc(Returns the identity's hash.)doc";
 

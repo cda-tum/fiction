@@ -22,6 +22,8 @@
 
 #include <fiction/technology/mol_qca/layout.hpp>
 
+#include <functional>
+
 using namespace fiction;
 using namespace fiction::mol_qca;
 
@@ -62,6 +64,8 @@ TEST_CASE("molQCA layouts are planar", "[mol-qca-layout]")
     CHECK(clock_number(lyt.get_cell_type({1, 4})) == 1);
 
     auto copy = lyt;
+    CHECK(copy == lyt);
+    CHECK(std::hash<layout>{}(copy) == std::hash<layout>{}(lyt));
     copy.assign_cell_type({1, 4}, cell_type::EMPTY);
     CHECK(lyt.get_cell_type({1, 4}) == cell_type::NORMAL2);
     CHECK(copy != lyt);
