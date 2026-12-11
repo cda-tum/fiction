@@ -1628,6 +1628,7 @@ class operational_domain_impl
      */
     [[nodiscard]] sidb::simulation::domain<parameter_point, uint64_t>
     grid_search_for_physically_valid_parameters(const charge_distribution& cd)
+        requires std::is_same_v<OpDomain, operational_domain>
     {
         utils::check_deadline(params.operational_params.deadline);
         sidb::simulation::domain<parameter_point, uint64_t> suitable_params_domain{};
@@ -1690,85 +1691,82 @@ class operational_domain_impl
             [&sim_params, &cd, this, &suitable_params_domain](const auto& param_point, const auto& status)
             {
                 utils::check_deadline(params.operational_params.deadline);
-                if constexpr (std::is_same_v<OpDomain, operational_domain>)
+                if (std::get<0>(status) == operational_status::NON_OPERATIONAL)
                 {
-                    if (std::get<0>(status) == operational_status::NON_OPERATIONAL)
-                    {
-                        return;
-                    }
+                    return;
+                }
 
-                    for (auto d = 0u; d < num_dimensions; ++d)
-                    {
-                        set_dimension_value(sim_params, param_point.get_parameters().at(d), d);
-                    }
+                for (auto d = 0u; d < num_dimensions; ++d)
+                {
+                    set_dimension_value(sim_params, param_point.get_parameters().at(d), d);
+                }
 
-                    auto sim_results = result{};
+                auto sim_results = result{};
 
-                    if (params.operational_params.sim_engine == engine::QUICKEXACT)
-                    {
-                        // perform an exact ground state simulation
-                        sim_results = sidb::simulation::engines::quickexact(
-                            sidb_layout,
-                            sidb::simulation::engines::quickexact_params{
-                                .sim_params = sim_params,
-                                .base_number_detection =
-                                    sidb::simulation::engines::quickexact_params::automatic_base_number_detection::OFF,
-                                .deadline = params.operational_params.deadline});
-                    }
-                    else if (params.operational_params.sim_engine == engine::EXGS)
-                    {
-                        // perform an exhaustive ground state simulation
-                        sim_results = sidb::simulation::engines::exhaustive_ground_state_simulation(
-                            sidb_layout, sim_params, {}, params.operational_params.deadline);
-                    }
-                    else if (params.operational_params.sim_engine == engine::QUICKSIM)
-                    {
-                        // perform a heuristic simulation
-                        const sidb::simulation::engines::quicksim_params qs_params{
-                            .sim_params      = sim_params,
-                            .iteration_steps = 500,
-                            .alpha           = 0.6,
-                            .deadline        = params.operational_params.deadline};
+                if (params.operational_params.sim_engine == engine::QUICKEXACT)
+                {
+                    // perform an exact ground state simulation
+                    sim_results = sidb::simulation::engines::quickexact(
+                        sidb_layout,
+                        sidb::simulation::engines::quickexact_params{
+                            .sim_params = sim_params,
+                            .base_number_detection =
+                                sidb::simulation::engines::quickexact_params::automatic_base_number_detection::OFF,
+                            .deadline = params.operational_params.deadline});
+                }
+                else if (params.operational_params.sim_engine == engine::EXGS)
+                {
+                    // perform an exhaustive ground state simulation
+                    sim_results = sidb::simulation::engines::exhaustive_ground_state_simulation(
+                        sidb_layout, sim_params, {}, params.operational_params.deadline);
+                }
+                else if (params.operational_params.sim_engine == engine::QUICKSIM)
+                {
+                    // perform a heuristic simulation
+                    const sidb::simulation::engines::quicksim_params qs_params{.sim_params      = sim_params,
+                                                                               .iteration_steps = 500,
+                                                                               .alpha           = 0.6,
+                                                                               .deadline =
+                                                                                   params.operational_params.deadline};
 
-                        if (const auto qs_result = sidb::simulation::engines::quicksim(sidb_layout, qs_params);
-                            qs_result.has_value())
-                        {
-                            sim_results = qs_result.value();
-                        }
-                        else
-                        {
-                            return;
-                        }
+                    if (const auto qs_result = sidb::simulation::engines::quicksim(sidb_layout, qs_params);
+                        qs_result.has_value())
+                    {
+                        sim_results = qs_result.value();
                     }
                     else
                     {
-                        assert(false && "unsupported simulation engine");
+                        return;
                     }
+                }
+                else
+                {
+                    assert(false && "unsupported simulation engine");
+                }
 
-                    const auto energy_dist =
-                        sidb::simulation::analysis::calculate_energy_distribution(sim_results.charge_distributions);
+                const auto energy_dist =
+                    sidb::simulation::analysis::calculate_energy_distribution(sim_results.charge_distributions);
 
-                    const auto layout_energy = potential_landscape{sidb_layout, sim_params}.energy(cd);
+                const auto layout_energy = potential_landscape{sidb_layout, sim_params}.energy(cd);
 
-                    // The excited-state number counts lower energy levels, not charge configurations.
-                    uint64_t excited_state_number{};
-                    bool     layout_energy_found{};
-                    energy_dist.for_each(
-                        [&](const double energy, const auto&)
-                        {
-                            if (std::abs(energy - layout_energy) < utils::math::ERROR_MARGIN)
-                            {
-                                layout_energy_found = true;
-                            }
-                            else if (energy < layout_energy)
-                            {
-                                ++excited_state_number;
-                            }
-                        });
-                    if (layout_energy_found)
+                // The excited-state number counts lower energy levels, not charge configurations.
+                uint64_t excited_state_number{};
+                bool     layout_energy_found{};
+                energy_dist.for_each(
+                    [&](const double energy, const auto&)
                     {
-                        suitable_params_domain.add_value(param_point, std::make_tuple(excited_state_number));
-                    }
+                        if (std::abs(energy - layout_energy) < utils::math::ERROR_MARGIN)
+                        {
+                            layout_energy_found = true;
+                        }
+                        else if (energy < layout_energy)
+                        {
+                            ++excited_state_number;
+                        }
+                    });
+                if (layout_energy_found)
+                {
+                    suitable_params_domain.add_value(param_point, std::make_tuple(excited_state_number));
                 }
             });
 
@@ -2088,37 +2086,6 @@ class operational_domain_impl
             return std::get<0>(*op_value);
         }
 
-        const auto operational = [this, &param_point](const std::optional<double>& ct_value = std::nullopt)
-        {
-            if constexpr (std::is_same_v<OpDomain, critical_temperature_domain>)
-            {
-                if (ct_value.has_value())
-                {
-                    op_domain.add_value(param_point, std::tuple{operational_status::OPERATIONAL, ct_value.value()});
-                }
-            }
-            else
-            {
-                op_domain.add_value(param_point, std::make_tuple(operational_status::OPERATIONAL));
-            }
-
-            return operational_status::OPERATIONAL;
-        };
-
-        const auto non_operational = [this, &param_point]()
-        {
-            if constexpr (std::is_same_v<OpDomain, critical_temperature_domain>)
-            {
-                op_domain.add_value(param_point, std::tuple{operational_status::NON_OPERATIONAL, 0.0});
-            }
-            else
-            {
-                op_domain.add_value(param_point, std::make_tuple(operational_status::NON_OPERATIONAL));
-            }
-
-            return operational_status::NON_OPERATIONAL;
-        };
-
         ++num_evaluated_parameter_combinations;
         progress.advance();
 
@@ -2138,27 +2105,31 @@ class operational_domain_impl
 
         num_simulator_invocations += sim_calls;
 
-        if (status == operational_status::NON_OPERATIONAL)
-        {
-            return non_operational();
-        }
-
         if constexpr (std::is_same_v<OpDomain, critical_temperature_domain>)
         {
-            // the input pattern layouts and the BDL detection results do not depend on the swept parameters, so the
-            // ones generated once in the constructor are handed to every sample point instead of being re-derived here
-            const auto ct = sidb::simulation::analysis::critical_temperature_gate_based(
-                input_pattern_layouts, truth_table,
-                sidb::simulation::analysis::critical_temperature_params{.operational_params =
-                                                                            op_params_set_dimension_values},
-                output_bdl_pairs, input_bdl_wires, output_bdl_wires);
+            // non-operational points are stored with a critical temperature of 0 K
+            double ct{0.0};
 
-            return operational(ct);
+            if (status == operational_status::OPERATIONAL)
+            {
+                // the input pattern layouts and the BDL detection results do not depend on the swept parameters, so
+                // the ones generated once in the constructor are handed to every sample point instead of being
+                // re-derived here
+                ct = sidb::simulation::analysis::critical_temperature_gate_based(
+                    input_pattern_layouts, truth_table,
+                    sidb::simulation::analysis::critical_temperature_params{.operational_params =
+                                                                                op_params_set_dimension_values},
+                    output_bdl_pairs, input_bdl_wires, output_bdl_wires);
+            }
+
+            op_domain.add_value(param_point, std::make_tuple(status, ct));
         }
         else
         {
-            return operational();
+            op_domain.add_value(param_point, std::make_tuple(status));
         }
+
+        return status;
     }
     /**
      * This function checks if the given charge distribution surface (CDS) is physically valid for the parameter point
