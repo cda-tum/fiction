@@ -400,3 +400,32 @@ jobs:
             ${{ !fromJSON(needs.change-detection.outputs.run-workflows)
             && 'zizmor' || '' }}
           jobs: ${{ toJSON(needs) }}
+
+  # Every compiler cache key ends in a timestamp or run ID, so each `main` run adds a new entry
+  # per job and leaves the one it restored behind. One set of entries is about 8 GB; two do not
+  # fit the 10 GB repository budget, and GitHub then evicts whole caches that other jobs still
+  # restore. Once the run has saved its entries, delete every older `main` entry they supersede.
+  # This job does not gate anything, so `🚦 Check` does not wait for it.
+  prune-caches:
+    name: 🧹 Prune caches
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: required-checks-pass
+    runs-on: ubuntu-slim
+    permissions:
+      actions: write # required to delete cache entries
+    steps:
+      - name: Delete superseded cache entries on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        # Strip the run-specific suffix (an ISO timestamp, a run ID, or a commit SHA) to group
+        # the entries of one cache, then keep each group's newest entry. A concurrent run may
+        # already have deleted an entry, so a failed deletion only warns.
+        run: |
+          gh cache list --ref refs/heads/main --limit 1000 --json id,key,createdAt --jq '
+            map(.group = (.key | sub("-([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z|[0-9]+|[0-9a-f]{40})$"; "")))
+            | group_by(.group)[] | sort_by(.createdAt) | .[:-1][] | "\(.id) \(.key)"' |
+            while read -r id key; do
+              echo "Deleting $key"
+              gh cache delete "$id" || echo "::warning::Could not delete $key"
+            done
