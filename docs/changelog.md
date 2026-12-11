@@ -115,6 +115,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - README quick-start commands install Python bindings from PyPI, launch the development CLI,
     and use the `release` preset for C++ builds.
   - README badges show overall CI status and platform and Python compatibility in both themes.
+  - Getting Started and Contributing focus on common workflows. Setup instructions live in the project guides.
 
 - I/O:
 
