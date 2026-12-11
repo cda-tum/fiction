@@ -572,6 +572,14 @@ struct operational_domain_params
     utils::progress_callback on_progress{};
     /** @brief Reports logical worker activity with a fixed worker count for each invocation. */
     utils::worker_progress_callback on_worker_progress{};
+    /**
+     * @brief Seed of the random number generator that selects samples. Generated randomly if not specified.
+     *
+     * Within one build, a fixed seed reproduces the samples drawn by random sampling, adaptive sampling, flood fill,
+     * and contour tracing, and thereby their resulting domains and statistics. Grid search evaluates every point
+     * regardless of the seed. Timeouts and deadlines can still end a run at a different point.
+     */
+    std::optional<uint64_t> seed = std::nullopt;
 };
 /**
  * Statistics for the operational domain computation. The statistics are used across the different operational domain
@@ -720,7 +728,8 @@ class operational_domain_impl
                                               params.operational_params.input_bdl_iterator_params.bdl_wire_params,
                                               bdl_wire_selection::OUTPUT)},
             input_pattern_layouts{generate_bdl_input_pattern_layouts(
-                source_layout, params.operational_params.input_bdl_iterator_params, input_bdl_wires)}
+                source_layout, params.operational_params.input_bdl_iterator_params, input_bdl_wires)},
+            generator{params.seed ? *params.seed : std::random_device{}()}
     {
         // The canvas contains the LOGIC sites that the filter-only operational analysis evaluates. The entry points
         // in `is_operational` build theirs with the same helper, so the two agree by construction.
@@ -750,7 +759,8 @@ class operational_domain_impl
             truth_table{std::vector<kitty::dynamic_truth_table>{}},
             params{checked_parameters(ps)},
             stats{st},
-            num_dimensions{params.sweep_dimensions.size()}
+            num_dimensions{params.sweep_dimensions.size()},
+            generator{params.seed ? *params.seed : std::random_device{}()}
     {
 
         initialize_sweep();
@@ -780,7 +790,7 @@ class operational_domain_impl
         // faster on average because of the early termination condition. Thus, threads that mainly simulate
         // non-operational points will finish earlier and will be idle while other threads are still simulating the more
         // expensive operational points
-        std::ranges::shuffle(all_step_points, std::mt19937_64{std::random_device{}()});
+        std::ranges::shuffle(all_step_points, generator);
 
         progress.set_total(all_step_points.size());
 
@@ -836,8 +846,6 @@ class operational_domain_impl
 
         const auto budget = std::min(samples, num_parameter_points);
         progress.set_total(budget);
-
-        std::mt19937_64 generator{std::random_device{}()};
 
         // normalized coordinates and operational status of every evaluated point, in evaluation order
         std::vector<std::vector<double>> coordinates{};
@@ -1097,7 +1105,7 @@ class operational_domain_impl
 
         // the samples are generated in lexicographic order, which distributes poorly over the slice-based thread
         // assignment; shuffle them for better load balancing. The order is irrelevant for the flood fill itself
-        std::ranges::shuffle(step_point_samples, std::mt19937_64{std::random_device{}()});
+        std::ranges::shuffle(step_point_samples, generator);
 
         simulate_operational_status_in_parallel(step_point_samples);
 
@@ -1924,6 +1932,11 @@ class operational_domain_impl
      */
     const std::vector<layout> input_pattern_layouts;
     /**
+     * Random number generator for all sample selection, seeded from `operational_domain_params::seed`. Only the
+     * calling thread draws from it.
+     */
+    std::mt19937_64 generator;
+    /**
      * A step point holds one step value per sweep dimension, each from 0 to the maximum number of steps in that
      * dimension. A step point does not hold the actual parameter values, but the step values.
      *
@@ -2221,10 +2234,9 @@ class operational_domain_impl
      * @param samples Maximum number of random `step_point`s to generate.
      * @return A vector of unique random `step_point`s in the stored parameter range of size at most equal to `samples`.
      */
-    [[nodiscard]] std::vector<step_point> generate_random_step_points(const std::size_t samples) const
+    [[nodiscard]] std::vector<step_point> generate_random_step_points(const std::size_t samples)
     {
         utils::check_deadline(params.operational_params.deadline);
-        std::mt19937_64 generator{std::random_device{}()};
 
         // instantiate distributions
         std::vector<std::uniform_int_distribution<std::size_t>> distributions{};
