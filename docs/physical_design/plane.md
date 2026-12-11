@@ -19,12 +19,6 @@ order and insert fanouts. Keep planarization's default `fanout_degree` of two. A
 a node with more than two fanouts, which PLANE rejects. Each node can have at most two nonconstant fanins.
 
 The examples read `benchmarks/TOY/FA.v` from the repository root.
-Save the Python example as `example.py` and run `uv run example.py` from that directory.
-To use a {ref}`preview wheel <preview-wheels>`, run the command below from the same directory.
-
-```console
-$ uv run --no-project --isolated --with path/to/wheel.whl example.py
-```
 
 Planarization can duplicate primary inputs. Keep the input mapping so that
 {ref}`equivalence checking <equiv>` drives each layout input with its original specification input.

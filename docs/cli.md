@@ -6,10 +6,7 @@
 into stores, runs the design, verification, and simulation algorithms on them, and writes the results to files.
 Every command also accepts `-h` for its full list of options.
 
-## Installation
-
-Run `uv run fiction` from a checkout with the {ref}`build prerequisites <development-cli>`,
-or start the shell from a {ref}`preview wheel <preview-wheels>`.
+See {ref}`Getting Started <development-cli>` for launch options.
 
 ## The shell
 
@@ -24,11 +21,11 @@ paths. The command history persists in `~/.fiction_history` between sessions; an
 history, not the shell. The line below the prompt shows how many elements each store holds and which one is
 active.
 
-Pass `--version` to `fiction` to print the version and exit, for example with `uv run fiction --version`.
+Pass `--version` to `fiction` to print the version and exit, for example with `fiction --version`.
 [aigverse](https://github.com/marcelwa/aigverse), which `aig`,
 `abc`, `generate`, and the `.aag` and `.pla` readers need, comes with the package. The one piece that
 does not is an external ABC, which {ref}`abc <abc-cli>` needs. Informational output goes to standard output and
-every error to standard error, so `uv run fiction -c '...' > out.txt` still shows what failed.
+every error to standard error, so `fiction -c '...' > out.txt` still shows what failed.
 
 Several commands may follow one another on a line, separated by `;`, and a `#` starts a comment. Quotes group
 words: `tt -e "[(ab)(!ac)]"`. When a command fails, the shell prints the reason and drops the rest of the line;
@@ -389,9 +386,8 @@ It detects whether two or three charge states per SiDB are needed. `-g` applies 
 _ClusterComplete_ is exact as well and scales to layouts with several gates in base 3 by pruning charge
 assignments to clusters of SiDBs in a hierarchy. `--base 2|3` sets the charge states, `-w` and `-o` set the
 witness partitioning limits of the first pruning stage, and `-r` reports its statistics, which indicate the
-complexity of the remaining problem. `--base` defaults to 3 here, the base ClusterComplete is built for, while
-`temp` and `opdom` default to 2. The command requires a build with ALGLIB. `help` identifies unavailable native capabilities; builds without
-ALGLIB or Z3 still import the package and run commands that do not need those solvers.
+complexity of the remaining problem. `--base` defaults to 3 for `clustercomplete` and to 2 for `temp` and `opdom`.
+`clustercomplete` requires {ref}`ALGLIB <alglib-build-dependency>`. `help` indicates which commands are available.
 
 ### QuickSim (`quicksim`)
 
@@ -433,8 +429,8 @@ the operational points, and `--engine` chooses the simulator.
 
 ## Scripting
 
-From a checkout, `uv run fiction -c "read benchmarks/ISCAS85/c17.v; ortho; cell; write_qca c17.qca"` runs a
-`;`-separated command string and exits. Pass the same arguments when launching a {ref}`preview wheel <preview-wheels>`.
+Pass `-c` to run a `;`-separated command string and exit. From the repository root, run
+`fiction -c "read benchmarks/ISCAS85/c17.v; ortho; cell; write_qca c17.qca"`.
 The exit status is `1` when a command fails, which stops the string at that command. Pass `-f FLOW` to run the commands
 of a file, one line per line, in the same way; a missing file exits with `2`. `quit` ends either without failing,
 leaving the commands after it unrun. `-i` continues into the interactive shell once the commands are done, and
@@ -442,18 +438,18 @@ leaving the commands after it unrun. `-i` continues into the interactive shell o
 and `area`.
 
 Piped standard input runs as a batch stream without constructing an interactive prompt, for example
-`printf 'version\nquit\n' | uv run fiction --quiet` on a POSIX shell. Scripts must use UTF-8; decoding failures identify
+`printf 'version\nquit\n' | fiction --quiet` on a POSIX shell. Scripts must use UTF-8; decoding failures identify
 the file and line. Interrupts at the prompt or during Python command execution return control to the shell.
 Native calls can defer Python's interrupt until they return; use native timeout options for bounded searches.
 Timeouts are positive seconds, rounded up to whole milliseconds. A bounded search that finds no layout reports
 that limit, preserves available statistics, and leaves the store unchanged.
 
-Run `uv sync` once from the checkout, then reuse the environment for every batch invocation:
+To export one layout per Verilog file, run this loop from the repository root:
 
 ```bash
 for filepath in benchmarks/TOY/*.v; do
     f="${filepath##*/}"
-    uv run --no-sync fiction -c "read $filepath; ortho; cell; write_qca ${f%.*}.qca"
+    fiction -c "read $filepath; ortho; cell; write_qca ${f%.*}.qca"
 done
 ```
 
