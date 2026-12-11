@@ -220,6 +220,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - Installed CMake packages now link ALGLIB for ClusterComplete consumers.
 
+- CLI:
+
+  - Script decoding errors now report the line used by the command interpreter for all supported line breaks.
+
 - Continuous integration:
 
   - Windows Arm64 C++ builds use native ccache and keep the shared compiler cache enabled.

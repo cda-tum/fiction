@@ -389,11 +389,11 @@ class Session:
             lines = path.read_text(encoding="utf-8").splitlines()
         except (OSError, UnicodeError) as error:
             if isinstance(error, UnicodeDecodeError):
-                line_number = error.object[: error.start].count(b"\n") + 1
-                msg_0 = f"{path}:{line_number}: script must be UTF-8"
-                raise CommandError(msg_0) from error
-            msg_0 = f"cannot read script '{path}': {error}"
-            raise CommandError(msg_0) from error
+                prefix = error.object[: error.start + 1].decode("utf-8", errors="replace")
+                message = f"{path}:{len(prefix.splitlines())}: script must be UTF-8"
+            else:
+                message = f"cannot read script '{path}': {error}"
+            raise CommandError(message) from error
         previous_source = self._source
         try:
             for number, line in enumerate(lines, 1):
