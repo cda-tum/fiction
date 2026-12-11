@@ -74,7 +74,8 @@ jobs:
           # Only `main` writes; pull requests restore its cache. Caches are
           # branch-scoped and the repository shares a 10 GB budget.
           save: ${{ github.ref == 'refs/heads/main' }}
-          max-size: 800M
+          # MSVC Debug and Release objects need up to 1.1 GB; ClangCL needs 0.3 GB.
+          max-size: 1200M
 
       - name: Setup Z3 Solver
         id: z3
@@ -84,13 +85,17 @@ jobs:
 
       # Build and test pipeline for Debug mode.
       # jemalloc is absent throughout: it cannot be downloaded and linked automatically on
-      # Windows, which is why the Linux and macOS Release builds layer it on and this one does not
-
+      # Windows, which is why the Linux and macOS Release builds layer it on and this one does not.
+      #
+      # The runners' ccache 4.9 rejects MSVC's /Yc, and the regenerated precompiled header
+      # changes the result key of every object that uses it. MSVC therefore builds both
+      # configurations without one, so ccache can reuse each test object on its own.
       - name: Configure CMake (Debug)
         run: >
           cmake -S . --preset ci-debug
           -DCMAKE_CXX_COMPILER="$env:COMPILER"
           -DCMAKE_C_COMPILER="$env:COMPILER"
+          $(if ($env:COMPILER -eq 'cl') { '-DFICTION_ENABLE_PCH=OFF' })
 
       - name: Build (Debug)
         run: cmake --build --preset ci-debug
@@ -98,7 +103,8 @@ jobs:
       - name: Test (Debug)
         run: ctest --preset ci-debug --output-on-failure --repeat until-pass:3
 
-      # MSVC regenerates the PCH on each runner, invalidating cached Release test objects.
+      # Build and test pipeline for Release mode
+
       - name: Configure CMake (Release)
         run: >
           cmake -S . --preset ci-release
