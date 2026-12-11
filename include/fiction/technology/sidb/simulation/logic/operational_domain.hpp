@@ -2764,7 +2764,7 @@ template <typename OpDomain, typename Run, typename... ValidationArgs>
  * operational check per parameter combination, i.e., the product of the step counts of all sweep dimensions, where
  * each operational check consists of up to \f$2^n\f$ exact ground
  * state simulations, where \f$n\f$ is the number of inputs of the layout. Each exact ground state simulation has
- * exponential complexity in of itself. Therefore, the algorithm is only feasible for small layouts with few inputs.
+ * exponential complexity in and of itself. Therefore, the algorithm is only feasible for small layouts with few inputs.
  *
  * @param lyt Layout to compute the operational domain for.
  * @param spec Expected Boolean functions, one dynamic truth table per output.
@@ -2792,8 +2792,8 @@ operational_domain_grid_search(const layout& lyt, const std::vector<kitty::dynam
  * up to `samples` uniformly-distributed random samples, stopping when every grid point has been collected. For each
  * sample, the algorithm performs one operational check on the layout, where each operational check consists of up to
  * \f$2^n\f$ exact ground state simulations, where \f$n\f$ is the number of inputs of the layout. Each exact ground
- * state simulation has exponential complexity in of itself. Therefore, the algorithm is only feasible for small layouts
- * with few inputs.
+ * state simulation has exponential complexity in and of itself. Therefore, the algorithm is only feasible for small
+ * layouts with few inputs.
  *
  * @param lyt Layout to compute the operational domain for.
  * @param spec Expected Boolean function of the layout given as a multi-output truth table.
@@ -2874,7 +2874,7 @@ operational_domain_adaptive_sampling(const layout& lyt, const std::vector<kitty:
  * From there, it performs another number of samples equal to the number of points within the operational domain plus
  * the first non-operational point in each direction. For each sample, the algorithm performs one operational check on
  * the layout, where each operational check consists of up to \f$2^n\f$ exact ground state simulations, where \f$n\f$ is
- * the number of inputs of the layout. Each exact ground state simulation has exponential complexity in of itself.
+ * the number of inputs of the layout. Each exact ground state simulation has exponential complexity in and of itself.
  * Therefore, the algorithm is only feasible for small layouts with few inputs.
  *
  * This flavor of operational domain computation was proposed in \"Reducing the Complexity of Operational Domain
@@ -2907,7 +2907,7 @@ operational_domain_flood_fill(const layout& lyt, const std::vector<kitty::dynami
  * implementing the given truth table. The input BDL pairs of the layout are assumed to be in the same order as the
  * inputs of the truth table.
  *
- * This algorithm first uses random sampling to find a set of operational point within the parameter range. From there,
+ * This algorithm first uses random sampling to find a set of operational points within the parameter range. From there,
  * it traverses outwards to find the edge of the operational area and performs Moore neighborhood contour tracing to
  * explore the contour of the operational domain. This is repeated for all initially sampled points that do not lie
  * within a contour. The algorithm is guaranteed to determine the contours of all operational "islands" if the initial
@@ -2919,8 +2919,8 @@ operational_domain_flood_fill(const layout& lyt, const std::vector<kitty::dynami
  * each operational area. Finally, it performs up to 8 samples for each contour point (however, the actual number is
  * usually lower). For each sample, the algorithm performs one operational check on the layout, where each operational
  * check consists of up to \f$2^n\f$ exact ground state simulations, where \f$n\f$ is the number of inputs of the
- * layout. Each exact ground state simulation has exponential complexity in of itself. Therefore, the algorithm is only
- * feasible for small layouts with few inputs.
+ * layout. Each exact ground state simulation has exponential complexity in and of itself. Therefore, the algorithm is
+ * only feasible for small layouts with few inputs.
  *
  * @param lyt Layout to compute the operational domain for.
  * @param spec Expected Boolean function of the layout given as a multi-output truth table.
@@ -2943,21 +2943,13 @@ operational_domain_contour_tracing(const layout& lyt, const std::vector<kitty::d
         "Contour tracing");
 }
 /**
- * Computes the critical temperature domain of the given SiDB layout. The critical temperature domain
- * consists of all parameter combinations for which the layout is logically operational, along with the critical
- * temperature for each specific parameter point.
+ * Computes the critical temperature domain of the given SiDB layout like `operational_domain_grid_search`, i.e., by
+ * exhaustively sweeping all sweep dimensions. The critical temperature domain consists of all parameter combinations
+ * for which the layout is logically operational, along with the critical temperature of each operational point.
+ * Computing the critical temperature of an operational point requires further simulations.
  *
- * This algorithm uses a grid search to find the operational domain. The grid search is performed by exhaustively
- * sweeping all sweep dimensions. Since grid search is exhaustive, the algorithm is guaranteed
- * to find the operational domain, if it exists within the parameter range. However, the algorithm performs one
- * operational check per parameter combination, i.e., the product of the step counts of all sweep dimensions, where
- * each operational check consists of up to \f$2^n\f$ exact ground
- * state simulations, where \f$n\f$ is the number of inputs of the layout. Each exact ground state simulation has
- * exponential complexity in of itself. Therefore, the algorithm is only feasible for small layouts with few inputs.
- *
- * @param lyt Layout to compute the operational domain for.
- * @param spec Expected vector of truth tables of the layout. Each truth table represents an output of the Boolean
- * function.
+ * @param lyt Layout to compute the critical temperature domain for.
+ * @param spec Expected Boolean function of the layout given as a multi-output truth table.
  * @param params Operational domain computation parameters.
  * @param stats Operational domain computation statistics.
  * @return The critical temperature domain of the layout.
@@ -2974,18 +2966,12 @@ critical_temperature_domain_grid_search(const layout& lyt, const std::vector<kit
                                                                [](auto& impl) { return impl.grid_search(); });
 }
 /**
- * Computes the critical temperature domain of the given SiDB layout. The critical temperature domain
- * consists of all parameter combinations for which the layout is logically operational, along with the critical
- * temperature for each specific parameter point.
+ * Computes a partial critical temperature domain of the given SiDB layout like `operational_domain_random_sampling`,
+ * i.e., by uniformly-distributed random sampling. The critical temperature domain consists of all parameter
+ * combinations for which the layout is logically operational, along with the critical temperature of each operational
+ * point. Computing the critical temperature of an operational point requires further simulations.
  *
- * This algorithm uses random sampling to find a part of the operational domain that might not be complete. It performs
- * up to `samples` uniformly-distributed random samples, stopping when every grid point has been collected. For each
- * sample, the algorithm performs one operational check on the layout, where each operational check consists of up to
- * \f$2^n\f$ exact ground state simulations, where \f$n\f$ is the number of inputs of the layout. Each exact ground
- * state simulation has exponential complexity in of itself. Therefore, the algorithm is only feasible for small layouts
- * with few inputs.
- *
- * @param lyt Layout to compute the operational domain for.
+ * @param lyt Layout to compute the critical temperature domain for.
  * @param spec Expected Boolean function of the layout given as a multi-output truth table.
  * @param samples Number of samples to perform.
  * @param params Operational domain computation parameters.
@@ -3004,15 +2990,11 @@ critical_temperature_domain_random_sampling(const layout& lyt, const std::vector
                                                                { return impl.random_sampling(samples); });
 }
 /**
- * Computes a partial critical temperature domain of the given SiDB layout by adaptive random sampling. The critical
- * temperature domain consists of all parameter combinations for which the layout is logically operational, along with
- * the critical temperature for each specific parameter point.
- *
- * The samples are chosen exactly as in `operational_domain_adaptive_sampling`: up to `samples` distinct grid points,
- * denser in and around the operational domain than uniform random sampling with the same budget. The critical
- * temperature is computed for each operational sample. For each sample, the algorithm performs one operational check
- * on the layout, where each operational check consists of up to $2^n$ exact ground state simulations, where
- * $n$ is the number of inputs of the layout.
+ * Computes a partial critical temperature domain of the given SiDB layout like
+ * `operational_domain_adaptive_sampling`, i.e., by adaptive random sampling that is denser in and around the
+ * operational domain than uniform random sampling with the same budget. The critical temperature domain consists of
+ * all parameter combinations for which the layout is logically operational, along with the critical temperature of
+ * each operational point. Computing the critical temperature of an operational point requires further simulations.
  *
  * @param lyt Layout to compute the critical temperature domain for.
  * @param spec Expected Boolean function of the layout given as a multi-output truth table.
@@ -3033,23 +3015,12 @@ critical_temperature_domain_adaptive_sampling(const layout& lyt, const std::vect
                                                                { return impl.adaptive_sampling(samples); });
 }
 /**
- * Computes the critical temperature domain of the given SiDB layout. The critical temperature domain
- * consists of all parameter combinations for which the layout is logically operational, along with the critical
- * temperature for each specific parameter point.
+ * Computes the critical temperature domain of the given SiDB layout like `operational_domain_flood_fill`, i.e., by
+ * flood fill from randomly sampled operational points. The critical temperature domain consists of all parameter
+ * combinations for which the layout is logically operational, along with the critical temperature of each operational
+ * point. Computing the critical temperature of an operational point requires further simulations.
  *
- * This algorithm first uses random sampling to find several operational points within the parameter range. From there,
- * it employs the "flood fill" algorithm to explore the operational domain. The algorithm is guaranteed to determine all
- * operational "islands" in their entirety if the initial random sampling found at least one operational point within
- * them. Thereby, this algorithm works for disconnected operational domains.
- *
- * It performs up to `samples` uniformly-distributed random samples, stopping when every grid point has been collected.
- * From there, it performs another number of samples equal to the number of points within the operational domain plus
- * the first non-operational point in each direction. For each sample, the algorithm performs one operational check on
- * the layout, where each operational check consists of up to \f$2^n\f$ exact ground state simulations, where \f$n\f$ is
- * the number of inputs of the layout. Each exact ground state simulation has exponential complexity in of itself.
- * Therefore, the algorithm is only feasible for small layouts with few inputs.
- *
- * @param lyt Layout to compute the operational domain for.
+ * @param lyt Layout to compute the critical temperature domain for.
  * @param spec Expected Boolean function of the layout given as a multi-output truth table.
  * @param samples Number of samples to perform.
  * @param params Operational domain computation parameters.
@@ -3070,26 +3041,13 @@ critical_temperature_domain_flood_fill(const layout& lyt, const std::vector<kitt
         "Flood fill");
 }
 /**
- * Computes the critical temperature domain of the given SiDB layout. The critical temperature domain
- * consists of all parameter combinations for which the layout is logically operational, along with the critical
- * temperature for each specific parameter point.
+ * Computes the critical temperature domain of the given SiDB layout like `operational_domain_contour_tracing`, i.e.,
+ * by tracing the contours of the operational domain from randomly sampled operational points. The critical
+ * temperature domain consists of all parameter combinations for which the layout is logically operational, along with
+ * the critical temperature of each operational point. Computing the critical temperature of an operational point
+ * requires further simulations.
  *
- * This algorithm first uses random sampling to find a set of operational point within the parameter range. From there,
- * it traverses outwards to find the edge of the operational area and performs Moore neighborhood contour tracing to
- * explore the contour of the operational domain. This is repeated for all initially sampled points that do not lie
- * within a contour. The algorithm is guaranteed to determine the contours of all operational "islands" if the initial
- * random sampling found at least one operational point within them. Thereby, this algorithm works for disconnected
- * operational domains. The critical temperature is computed for each operational point.
- *
- * It performs up to `samples` uniformly-distributed random samples, stopping when every grid point has been collected.
- * For each discovered operational island, it performs another number of samples equal to the distance to an edge of
- * each operational area. Finally, it performs up to 8 samples for each contour point (however, the actual number is
- * usually lower). For each sample, the algorithm performs one operational check on the layout, where each operational
- * check consists of up to \f$2^n\f$ exact ground state simulations, where \f$n\f$ is the number of inputs of the
- * layout. Each exact ground state simulation has exponential complexity in of itself. Therefore, the algorithm is only
- * feasible for small layouts with few inputs.
- *
- * @param lyt Layout to compute the operational domain for.
+ * @param lyt Layout to compute the critical temperature domain for.
  * @param spec Expected Boolean function of the layout given as a multi-output truth table.
  * @param samples Number of samples to perform.
  * @param params Operational domain computation parameters.
