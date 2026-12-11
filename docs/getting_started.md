@@ -129,16 +129,65 @@ See [CMakePresets.json](https://github.com/cda-tum/fiction/blob/main/CMakePreset
 
 #### Z3
 
-The {ref}`exact placement and routing algorithm <exact>` uses Z3. Install the headers and library from a system
-package or the [Z3 releases](https://github.com/Z3Prover/z3/releases). Set `Z3_ROOT` to the installation directory if
-CMake cannot find Z3. Enable Z3 with `-DFICTION_Z3=ON` for presets that leave it off.
+The {ref}`exact placement and routing algorithm <exact>` uses Z3. Enable it with `-DFICTION_Z3=ON` if the preset
+leaves it off. Install Z3 4.8.5 or later with headers and a link library from a system package or the
+[Z3 releases](https://github.com/Z3Prover/z3/releases). With MSVC, use a development package that includes a
+matching import library.
+
+Set `Z3_ROOT` to the installation directory if CMake cannot find Z3. CMake can also use `z3-solver` from the
+Python environment it detects when the package includes compatible headers and a link library.
 
 (alglib-build-dependency)=
 
 #### ALGLIB
 
 {ref}`ClusterComplete <clustercomplete>` uses [ALGLIB](https://www.alglib.net). CMake downloads and links it
-when a preset or `-DFICTION_ALGLIB=ON` enables it.
+when a preset or `-DFICTION_ALGLIB=ON` enables it. For ALGLIB builds on Windows, use MSVC.
+
+### Noteworthy CMake options
+
+Pass these options when configuring a build.
+
+| Option | Use |
+| --- | --- |
+| `-DFICTION_ENABLE_PCH=ON` | Precompile headers for C++ tests on supported compilers. The `debug` preset enables it. |
+| `-DFICTION_LIGHTWEIGHT_DEBUG_BUILDS=ON` | Reduce Debug build memory use. The `debug` preset enables it. |
+| `-DFICTION_ENABLE_CACHE=ON` | Use ccache or sccache with Ninja. Enabled by default when a cache is available. |
+| `-DFICTION_ENABLE_SANITIZER_ADDRESS=ON` | Detect invalid memory access. |
+| `-DFICTION_ENABLE_SANITIZER_LEAK=ON` | Detect memory leaks on supported toolchains. |
+| `-DFICTION_ENABLE_SANITIZER_UNDEFINED=ON` | Detect undefined behavior. |
+| `-DFICTION_ENABLE_SANITIZER_THREAD=ON` | Detect data races. Use a separate build from AddressSanitizer or LeakSanitizer. |
+| `-DFICTION_ENABLE_SANITIZER_MEMORY=ON` | Detect uninitialized reads with Clang and instrumented dependencies. |
+| `-DFICTION_ENABLE_JEMALLOC=ON` | Link jemalloc. See {ref}`jemalloc`. |
+| `-DFICTION_ENABLE_TIME_TRACE=ON` | Record Clang compilation times. See {ref}`clang-time-trace`. |
+
+On Windows, when using ccache with precompiled headers, set `sloppiness = pch_defines,time_macros` and
+`keep_comments_cpp = true` in your ccache configuration.
+
+(clang-time-trace)=
+
+#### Profiling compilation time
+
+Use a fresh build directory so Clang compiles each file and writes its trace. Disable the compiler cache for that
+build. [ClangBuildAnalyzer](https://github.com/aras-p/ClangBuildAnalyzer) aggregates the traces.
+
+```console
+$ cmake -S . --preset debug -B build-debug-trace -DCMAKE_CXX_COMPILER=clang++ -DFICTION_ENABLE_TIME_TRACE=ON -DFICTION_ENABLE_CACHE=OFF
+$ cmake --build build-debug-trace --parallel
+$ ClangBuildAnalyzer --all build-debug-trace trace.bin
+$ ClangBuildAnalyzer --analyze trace.bin
+```
+
+(jemalloc)=
+
+#### Usage of jemalloc
+
+On Linux and macOS, the build uses an installed jemalloc package if CMake finds one. Otherwise, it builds
+jemalloc with Bash, Autotools, and Make. On Windows, install a jemalloc package that provides a CMake package
+configuration and add its installation prefix to `CMAKE_PREFIX_PATH` if needed.
+
+Compare allocators on the same workload. The {ref}`benchmark example <building-code-benchmarks>` shows how to
+run the ClusterComplete cases.
 
 (header-only)=
 
@@ -228,4 +277,17 @@ $ cmake -S . --preset experiments
 $ cmake --build --preset experiments --target libfiction_demo
 ```
 
+(building-code-benchmarks)=
+
+### Building code benchmarks
+
 The `test/benchmark` directory contains Catch2 microbenchmarks. Enable them with `-DFICTION_BENCHMARK=ON`.
+To run the ClusterComplete benchmarks, enable ALGLIB and pass the Catch2 tag filter.
+
+```console
+$ cmake -S . --preset release -DFICTION_BENCHMARK=ON -DFICTION_ALGLIB=ON
+$ cmake --build --preset release --target bench_simulation --parallel
+$ ./build-release/test/benchmark/bench_simulation "[benchmark][clustercomplete]"
+```
+
+To compare jemalloc with the default allocator, repeat the build and benchmark with `-DFICTION_ENABLE_JEMALLOC=ON`.
