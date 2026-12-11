@@ -46,6 +46,7 @@ test/docs/test_tabs.mjs run-python-linter
 bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp !run-cpp-linter !run-codeql !run-python-tests !run-packaging !run-docker run-docstrings
 bindings/include/pyfiction/documentation.hpp !run-cpp-linter
 .github/scripts/mkdoc_compile_flags.py run-docstrings
+.github/scripts/generate_docstrings.py run-docstrings
 
 .github/workflows/** run-workflows
 .github/workflows/cpp-tests-ubuntu.yml run-cpp-tests
