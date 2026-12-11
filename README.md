@@ -75,6 +75,7 @@ docker run --rm -it mawalter/fiction:latest
 Type `help` inside the shell to list the commands in that release.
 
 <a id="-cli-pip"></a>
+<a id="-cli-uv"></a>
 
 ### 🐍 Development CLI
 
@@ -88,6 +89,9 @@ generate mux -b 1; ortho; cell; write_qca mux.qca
 ```
 
 The output is `mux.qca` in the current directory.
+
+Use the [operational domain CLI guide](https://fiction.readthedocs.io/en/latest/cli.html#opdom-plots)
+to preview an SiDB gate's operational domain and export plots.
 
 ### 💻 Building from source
 

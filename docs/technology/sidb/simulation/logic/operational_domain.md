@@ -1,6 +1,169 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+mystnb:
+  execution_in_temp: false
+---
+
 (opdom)=
 
 # Operational Domain Computation
+
+The plots below show the {download}`SiQAD OR gate <../../../../../test/python/resources/siqad_or_gate.sqd>`
+with each reconstruction method. QuickExact evaluates the OR truth table with two charge states,
+distance-encoded inputs, tolerated kinks, and $\mu^{-} = -0.32\,\mathrm{eV}$. Both $\epsilon_r$ and
+$\lambda_{\mathrm{TF}}$ range from 1 to 10 in steps of 0.1; the latter is measured in nm.
+Purple marks operational samples, gray marks non-operational samples, and blank areas contain no samples.
+Random sampling uses 500 draws; flood fill and contour tracing start from 500 random draws.
+These three methods can produce different samples on each run.
+
+Run this command from the checkout root to reproduce the grid-search plot. Use
+`--algorithm random_sampling`, `flood_fill`, or `contour_tracing` with `--samples 500` and a
+distinct output filename for the other methods. See {ref}`opdom-plots` for preview-wheel usage.
+
+```bash
+uv run --extra plot fiction opdom test/python/resources/siqad_or_gate.sqd --gate or \
+    --bdl-wire-distance 1.5 --threads 4 --width 7 --height 5 --dpi 180 \
+    --title "SiQAD OR gate: grid search" --plot opdom_siqad_or_grid_search.png
+```
+
+```{image} /_static/opdom_siqad_or_grid_search.png
+:alt: SiQAD OR gate grid search with every point sampled.
+```
+
+Grid search evaluates every point in the grid.
+
+```{image} /_static/opdom_siqad_or_random_sampling.png
+:alt: SiQAD OR gate random sampling with isolated samples.
+```
+
+Random sampling evaluates isolated points across the grid.
+
+```{image} /_static/opdom_siqad_or_flood_fill.png
+:alt: SiQAD OR gate flood fill with samples covering the operational region.
+```
+
+Flood fill expands from operational seeds and retains its initial random samples.
+
+```{image} /_static/opdom_siqad_or_contour_tracing.png
+:alt: SiQAD OR gate contour tracing with samples concentrated along the operational boundary.
+```
+
+Contour tracing follows the operational boundary and retains its initial random samples.
+
+(nearest-sampled-failure)=
+
+## Measure the nearest sampled failure
+
+After reconstruction, use `domain.nearest_non_operational(target)` to measure the distance to a
+sampled failure without further simulation. Supply a `parameter_point` in sweep-axis order. The
+result contains the selected point, its signed displacement from the target, and the Euclidean
+distance in the original numeric coordinates. If no sampled failure exists, the result is empty
+(`std::nullopt` in C++, `None` in Python). Off-grid targets are supported. Sweep resolution and
+coverage determine how closely this distance approximates a physical boundary.
+
+The examples use a 12-point grid of the same OR gate. Keep the 1.5 nm BDL wire threshold to
+separate its two BDL inputs. From the checkout root, the examples find 7 operational points and
+measure from the operational target `(5, 3)` to the sampled failure `(6, 3)`.
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+
+import os
+
+os.chdir("../../../../..")
+```
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+:name: nearest-failure
+from mnt.pyfiction.sidb.io import read_sqd_layout
+from mnt.pyfiction.sidb.simulation.logic import (
+    operational_domain_grid_search,
+    operational_domain_value_range,
+    operational_status,
+    parameter_point,
+    sweep_parameter,
+)
+from mnt.pyfiction.synthesis import create_or_tt
+
+gate = read_sqd_layout("test/python/resources/siqad_or_gate.sqd")
+domain = operational_domain_grid_search(
+    gate,
+    [create_or_tt()],
+    base=2,
+    threshold_bdl_interdistance=1.5,
+    sweep_dimensions=[
+        operational_domain_value_range(sweep_parameter.EPSILON_R, 5, 7, 1),
+        operational_domain_value_range(sweep_parameter.LAMBDA_TF, 3, 6, 1),
+    ],
+    number_of_threads=1,
+    timeout=5_000,
+)
+target = parameter_point([5, 3])
+assert len(domain) == 12
+assert domain.values().count(operational_status.OPERATIONAL) == 7
+assert domain[target] == operational_status.OPERATIONAL
+failure = domain.nearest_non_operational(target)
+assert failure is not None
+assert failure.point.get_parameters() == [6, 3]
+assert failure.displacement == [1, 0]
+assert failure.distance == 1
+```
+
+::::{tab-set}
+:sync-group: language
+
+:::{tab-item} C++
+:sync: cpp
+
+```cpp
+#include <fiction/synthesis/truth_tables.hpp>
+#include <fiction/technology/sidb/io/read_sqd_layout.hpp>
+#include <fiction/technology/sidb/simulation/logic/operational_domain.hpp>
+
+#include <cassert>
+#include <vector>
+
+int main()
+{
+    namespace sidb = fiction::sidb;
+    namespace logic = sidb::simulation::logic;
+    const auto gate = sidb::io::read_sqd_layout("test/python/resources/siqad_or_gate.sqd");
+    const logic::operational_domain_params params{
+        .operational_params = {.sim_params = sidb::model::simulation_parameters{2},
+                               .input_bdl_iterator_params = {.bdl_wire_params = {.threshold_bdl_interdistance = 1.5}},
+                               .timeout = 5'000},
+        .sweep_dimensions = {{logic::sweep_parameter::EPSILON_R, 5, 7, 1},
+                             {logic::sweep_parameter::LAMBDA_TF, 3, 6, 1}},
+        .number_of_threads = 1};
+    logic::operational_domain_stats stats{};
+    const auto domain = logic::operational_domain_grid_search(gate, {fiction::synthesis::create_or_tt()}, params, &stats);
+    const logic::parameter_point target{{5, 3}};
+    const auto failure = domain.nearest_non_operational(target);
+    assert(domain.size() == 12 && stats.num_operational_parameter_combinations == 7);
+    assert((failure && failure->point.get_parameters() == std::vector<double>{6, 3}));
+    assert((failure->displacement == std::vector<double>{1, 0} && failure->distance == 1));
+}
+```
+
+:::
+
+:::{tab-item} Python
+:sync: python
+
+```{literalinclude} operational_domain.md
+:language: python
+:start-after: :name: nearest-failure
+:end-before: ```
+```
+
+:::
+
+::::
+
+## API reference
 
 ::::{tab-set}
 :sync-group: language
@@ -19,6 +182,10 @@
 ```
 
 ```{doxygenclass} fiction::sidb::simulation::logic::operational_domain
+:members:
+```
+
+```{doxygenstruct} fiction::sidb::simulation::logic::nearest_non_operational_sample
 :members:
 ```
 
@@ -118,6 +285,9 @@ C++ tab for why combining it with flood fill or contour tracing needs a much hig
    :members:
 
 .. autoclass:: mnt.pyfiction.sidb.simulation.logic.operational_domain
+   :members:
+
+.. autoclass:: mnt.pyfiction.sidb.simulation.logic.nearest_non_operational_sample
    :members:
 
 .. autoclass:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain

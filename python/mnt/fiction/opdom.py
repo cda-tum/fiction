@@ -1,0 +1,101 @@
+# Copyright (c) 2018 - 2023 Marcel Walter
+# Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+# All rights reserved.
+#
+# SPDX-License-Identifier: MIT
+#
+# Licensed under the MIT License
+
+"""Preview the operational domain of an SQD gate and optionally save CSV or plots."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from mnt.fiction.cli.errors import HelpRequested
+from mnt.fiction.cli.opdom import domain_arguments, run_domain
+from mnt.fiction.cli.opdom_plotting import validate_outputs
+from mnt.fiction.cli.output import CommandOutput
+from mnt.fiction.cli.parsing import Parser, existing_file
+from mnt.fiction.cli.statistics import json_value
+from mnt.pyfiction.sidb.io import read_sqd_layout
+
+if TYPE_CHECKING:
+    import argparse
+    from collections.abc import Sequence
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the installed command or module entry point.
+
+    Args:
+        argv: Arguments without the executable name; None reads the process arguments.
+
+    Returns:
+        Zero on success or help, one on a computation or output failure.
+    """
+    parser = Parser(
+        "fiction opdom",
+        __doc__ or "Operational domain computation.",
+        inputs="One SQD gate layout and an explicit logic specification.",
+        example="fiction opdom gate.sqd --gate xor",
+        unavailable=None,
+    )
+    parser.add_argument("input", type=Path, help="SQD gate layout")
+    domain_arguments(parser, standalone=True)
+    session = CommandOutput()
+    started = time.perf_counter()
+    entry: dict[str, object] = {"command": "opdom", "args": {}, "status": "error"}
+    status = 0
+    try:
+        args = parser.parse_args(argv)
+        _configure_session(session, args, entry)
+        entry["result"] = _run(session, args)
+        entry["status"] = "ok"
+    except HelpRequested as request:
+        session.console.print(request.text, markup=False, highlight=False)
+    except (Exception, KeyboardInterrupt) as error:  # ruff: ignore[blind-except] -- native failures return a CLI exit status
+        message = "interrupted" if isinstance(error, KeyboardInterrupt) else str(error)
+        session.error(message)
+        entry["error"] = message
+        status = 1
+    finally:
+        entry["runtime_s"] = time.perf_counter() - started
+        session.close()
+    return status or int(session.close_failed)
+
+
+def _configure_session(session: CommandOutput, args: argparse.Namespace, entry: dict[str, object]) -> None:
+    """Configure output and logging for one invocation.
+
+    Args:
+        session: The command session.
+        args: Parsed options.
+        entry: The log entry.
+    """
+    validate_outputs(args, log_path=args.log)
+    session.log_path = args.log
+    session.quiet = args.quiet
+    session.log.append(entry)
+    entry["args"] = json_value(vars(args))
+
+
+def _run(session: CommandOutput, args: argparse.Namespace) -> dict[str, object] | None:
+    """Load one SQD layout and run shared domain orchestration.
+
+    Args:
+        session: Supplies the progress display and console output.
+        args: SQD input and computation options.
+
+    Returns:
+        Statistics and output paths for the log.
+    """
+    existing_file(args.input, (".sqd",))
+    layout = read_sqd_layout(str(args.input), args.input.stem)
+    return run_domain(layout, session, args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

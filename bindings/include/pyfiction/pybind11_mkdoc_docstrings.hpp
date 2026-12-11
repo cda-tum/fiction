@@ -24838,6 +24838,16 @@ Raises:
 
 )doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_logic_nearest_non_operational_sample = R"doc(A sampled non-operational point and its offset from a query target.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_nearest_non_operational_sample_displacement = R"doc(Sample coordinate minus target coordinate on each axis.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_nearest_non_operational_sample_distance =
+R"doc(Euclidean norm of the displacement in the original numeric
+coordinates.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_nearest_non_operational_sample_point = R"doc(Stored coordinates in sweep dimension order.)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain =
 R"doc(An operational domain is a set of simulation parameter values for
 which a given SiDB layout is logically operational. This means that a
@@ -25034,6 +25044,28 @@ Raises:
 
 )doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_nearest_non_operational =
+R"doc(Finds the closest sampled non-operational point using Euclidean
+distance in the original numeric coordinates. Equal distances select
+the lexicographically smallest coordinate vector in sweep dimension
+order.
+
+Args:
+    target: Coordinates in sweep dimension order. The target may be
+            off the sampled grid.
+
+Returns:
+    The nearest sampled failure, or `std::nullopt` if no sampled point
+    is non-operational.
+
+Raises:
+    ValueError: If the target or any sample lacks a finite coordinate
+                for each dimension.
+    OverflowError: If the distance to the nearest sampled failure
+                   exceeds the range of a double.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_operational_domain = R"doc(Default constructor.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_operational_domain_2 =
@@ -25154,6 +25186,26 @@ around a specified parameter point to the total number of parameter
 points in the given parameter space.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_ratio_params_op_domain_params = R"doc(Parameters for the operational domain computation.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_sample_status_grid =
+R"doc(Looks up a rectangular slice of sampled statuses without interpolating
+or simulating new points.
+
+Args:
+    x: Coordinates along the first sweep dimension.
+    y: Coordinates along the second sweep dimension.
+    fixed_coordinates: Coordinates for all subsequent dimensions, in
+                       sweep order.
+
+Returns:
+    One row per y coordinate and one status per x coordinate, in input
+    order. Unsampled points are `std::nullopt`.
+
+Raises:
+    ValueError: If the domain has fewer than two dimensions or the
+                fixed coordinates have the wrong count.
+
+)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_stats =
 R"doc(Statistics for the operational domain computation. The statistics are
