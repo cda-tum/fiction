@@ -1611,12 +1611,13 @@ def critical_temperature_domain_grid_search(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
     Compute the critical-temperature domain by exhaustively sweeping every parameter combination.
     The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
-    Confidence uses the native critical-temperature default of 0.99.
     Raises ValueError for invalid sweep dimensions, bounds, or steps.
 
     Args:
@@ -1633,6 +1634,8 @@ def critical_temperature_domain_grid_search(
         number_of_threads: Number of workers; None uses the native default.
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+        confidence_level: Required probability of a correct gate output, strictly between 0 and 1.
+        max_temperature: Maximum temperature examined in K.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1661,12 +1664,13 @@ def critical_temperature_domain_random_sampling(
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
     seed: int | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
     Compute the critical-temperature domain by randomly sampling parameter combinations.
     The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
-    Confidence uses the native critical-temperature default of 0.99.
     Raises ValueError for invalid sweep dimensions, bounds, or steps.
 
     Args:
@@ -1684,6 +1688,8 @@ def critical_temperature_domain_random_sampling(
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
         seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
+        confidence_level: Required probability of a correct gate output, strictly between 0 and 1.
+        max_temperature: Maximum temperature examined in K.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1712,6 +1718,8 @@ def critical_temperature_domain_adaptive_sampling(
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
     seed: int | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
@@ -1721,7 +1729,6 @@ def critical_temperature_domain_adaptive_sampling(
     `samples` distinct grid points and computes the critical temperature of each
     operational one.
     The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
-    Confidence uses the native critical-temperature default of 0.99.
     Raises ValueError for invalid sweep dimensions, bounds, or steps.
 
     Args:
@@ -1739,6 +1746,8 @@ def critical_temperature_domain_adaptive_sampling(
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
         seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
+        confidence_level: Required probability of a correct gate output, strictly between 0 and 1.
+        max_temperature: Maximum temperature examined in K.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1767,12 +1776,13 @@ def critical_temperature_domain_flood_fill(
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
     seed: int | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
     Compute the critical-temperature domain by expanding from sampled operational points.
     The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
-    Confidence uses the native critical-temperature default of 0.99.
     Raises ValueError for invalid sweep dimensions, bounds, or steps.
 
     Args:
@@ -1790,6 +1800,8 @@ def critical_temperature_domain_flood_fill(
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
         seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
+        confidence_level: Required probability of a correct gate output, strictly between 0 and 1.
+        max_temperature: Maximum temperature examined in K.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1818,12 +1830,13 @@ def critical_temperature_domain_contour_tracing(
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
     seed: int | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
     Compute the critical-temperature domain by tracing operational boundaries.
     The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
-    Confidence uses the native critical-temperature default of 0.99.
     Raises ValueError for invalid sweep dimensions, bounds, or steps.
 
     Args:
@@ -1841,6 +1854,8 @@ def critical_temperature_domain_contour_tracing(
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
         seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
+        confidence_level: Required probability of a correct gate output, strictly between 0 and 1.
+        max_temperature: Maximum temperature examined in K.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.

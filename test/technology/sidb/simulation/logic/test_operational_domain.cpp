@@ -2174,12 +2174,67 @@ TEST_CASE("Bestagon AND gate operational domain and temperature computation", "[
         check_op_domain_params_and_operational_status(op_domain, op_domain_params, operational_status::OPERATIONAL);
 
         CHECK(mockturtle::to_seconds(op_domain_stats.time_total) > 0.0);
-        CHECK(op_domain_stats.num_simulator_invocations == 36);
+        // 9 points with 4 input patterns each: 36 operational checks plus 36 critical temperature simulations
+        CHECK(op_domain_stats.num_simulator_invocations == 72);
         CHECK(op_domain_stats.num_evaluated_parameter_combinations == 9);
         CHECK(op_domain_stats.num_operational_parameter_combinations == 9);
         CHECK(op_domain_stats.num_non_operational_parameter_combinations == 0);
         CHECK_THAT(op_domain.minimum_ct(), Catch::Matchers::WithinAbs(54.40, 0.01));
         CHECK_THAT(op_domain.maximum_ct(), Catch::Matchers::WithinAbs(60.21, 0.01));
+    }
+    SECTION("critical temperature parameters")
+    {
+        const auto reference =
+            critical_temperature_domain_grid_search(lyt, std::vector{create_and_tt()}, op_domain_params);
+
+        SECTION("maximum temperature caps the critical temperature")
+        {
+            op_domain_params.max_temperature = 50.0;
+
+            const auto op_domain =
+                critical_temperature_domain_grid_search(lyt, std::vector{create_and_tt()}, op_domain_params);
+
+            CHECK(op_domain.size() == 9);
+            CHECK_THAT(op_domain.minimum_ct(), Catch::Matchers::WithinAbs(50.0, 1e-9));
+            CHECK_THAT(op_domain.maximum_ct(), Catch::Matchers::WithinAbs(50.0, 1e-9));
+        }
+        SECTION("a lower confidence level raises the critical temperature")
+        {
+            op_domain_params.confidence_level = 0.5;
+
+            const auto op_domain =
+                critical_temperature_domain_grid_search(lyt, std::vector{create_and_tt()}, op_domain_params);
+
+            CHECK(op_domain.size() == 9);
+            op_domain.for_each(
+                [&reference](const auto& pp, const auto& value)
+                {
+                    const auto expected = reference.contains(pp);
+                    REQUIRE(expected.has_value());
+                    CHECK(std::get<1>(value) > std::get<1>(*expected));
+                });
+        }
+        SECTION("invalid values are rejected before any simulation")
+        {
+            for (const auto confidence_level : {0.0, 1.0, -0.5, std::numeric_limits<double>::quiet_NaN()})
+            {
+                CAPTURE(confidence_level);
+                op_domain_params.confidence_level = confidence_level;
+                CHECK_THROWS_AS(critical_temperature_domain_grid_search(lyt, std::vector{create_and_tt()},
+                                                                        op_domain_params, &op_domain_stats),
+                                std::invalid_argument);
+            }
+            op_domain_params.confidence_level = 0.99;
+
+            for (const auto max_temperature : {-1.0, std::numeric_limits<double>::quiet_NaN()})
+            {
+                CAPTURE(max_temperature);
+                op_domain_params.max_temperature = max_temperature;
+                CHECK_THROWS_AS(critical_temperature_domain_random_sampling(lyt, std::vector{create_and_tt()}, 5,
+                                                                            op_domain_params, &op_domain_stats),
+                                std::invalid_argument);
+            }
+        }
     }
     SECTION("random_sampling in non-operational regime")
     {
@@ -2240,7 +2295,7 @@ TEST_CASE("Bestagon AND gate operational domain and temperature computation", "[
         check_op_domain_params_and_operational_status(op_domain, op_domain_params, operational_status::OPERATIONAL);
 
         CHECK(mockturtle::to_seconds(op_domain_stats.time_total) > 0.0);
-        CHECK(op_domain_stats.num_simulator_invocations <= 36);
+        CHECK(op_domain_stats.num_simulator_invocations <= 72);
         CHECK(op_domain_stats.num_evaluated_parameter_combinations <= 9);
         CHECK(op_domain_stats.num_operational_parameter_combinations <= 9);
         CHECK(op_domain_stats.num_non_operational_parameter_combinations == 0);

@@ -135,7 +135,8 @@ void register_domain_keys(nb::class_<Domain>& cls)
 
 /**
  * @brief Seed parameter of a domain algorithm. Expanding it over the `Samples` pack of
- * `register_domain_algorithm` yields one seed parameter for the sampling algorithms and none for grid search.
+ * `domain_algorithm_registrar::register_algorithm` yields one seed parameter for the sampling algorithms and none for
+ * grid search.
  */
 template <typename>
 using seed_parameter = decltype(operational_domain_options{}.seed);
@@ -161,93 +162,129 @@ auto seed_arg()
 }
 
 /**
- * @brief Registers an operational domain or critical temperature domain algorithm with the shared keyword options.
- *
- * @tparam Samples Empty for grid search, which takes neither `samples` nor `seed`. `std::size_t` for the sampling
- * algorithms, which take a positional `samples` argument and a `seed` keyword.
- * @tparam Algorithm Pointer to the native algorithm.
- * @param m The module.
- * @param name Python name of the algorithm.
- * @param algorithm Native algorithm to call.
- * @param doc Docstring. nanobind keeps the pointer, so it must have static lifetime.
+ * @brief Returns the `confidence_level` keyword argument of a critical temperature domain algorithm.
+ * @return The argument annotation with its default.
  */
-template <typename... Samples, typename Algorithm>
-void register_domain_algorithm(nb::module_& m, const char* name, const Algorithm algorithm, const char* doc)
+template <typename>
+auto confidence_level_arg()
 {
-    m.def(
-        name,
-        [algorithm](
-            const fiction::sidb::layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
-            const Samples... samples, const decltype(operational_options{}.timeout)          timeout,
-            const decltype(operational_options{}.sim_params.base)      base,
-            const decltype(operational_options{}.sim_params.mu_minus)  mu_minus,
-            const decltype(operational_options{}.sim_params.epsilon_r) epsilon_r,
-            const decltype(operational_options{}.sim_params.lambda_tf) lambda_tf,
-            const decltype(operational_options{}.sim_engine)           sim_engine,
-            const decltype(operational_options{}.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance)
-                                                  threshold_bdl_interdistance,
-            const decltype(operational_options{}
-                               .input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params
-                               .minimum_distance) minimum_distance,
-            const decltype(operational_options{}
-                               .input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params
-                               .maximum_distance) maximum_distance,
-            const decltype(operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
-            const decltype(operational_options{}.op_condition)                               op_condition,
-            const decltype(operational_options{}
-                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
-            const std::optional<decltype(operational_domain_options{}.sweep_dimensions)>& sweep_dimensions,
-            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
-            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
-            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-            const seed_parameter<Samples>... seed, fiction::sidb::simulation::logic::operational_domain_stats* stats)
-        {
-            operational_domain_options params{
-                .operational_params =
-                    make_operational_parameters(timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
-                                                threshold_bdl_interdistance, minimum_distance, maximum_distance,
-                                                input_bdl_config, op_condition, strategy_to_analyze_operational_status),
-                .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
-            ((params.seed = seed), ...);
-            if (sweep_dimensions)
-            {
-                params.sweep_dimensions = *sweep_dimensions;
-            }
-            if (number_of_threads)
-            {
-                params.number_of_threads = *number_of_threads;
-            }
-            // `params` owns Python callables, so it must be destroyed after the GIL is reacquired
-            const nb::gil_scoped_release release{};
-
-            return algorithm(lyt, spec, samples..., params, stats);
-        },
-        nb::arg("lyt"), nb::arg("spec"), samples_arg<Samples>()..., nb::kw_only(),
-        nb::arg("timeout")    = operational_domain_options{}.operational_params.timeout,
-        nb::arg("base")       = operational_domain_options{}.operational_params.sim_params.base,
-        nb::arg("mu_minus")   = operational_domain_options{}.operational_params.sim_params.mu_minus,
-        nb::arg("epsilon_r")  = operational_domain_options{}.operational_params.sim_params.epsilon_r,
-        nb::arg("lambda_tf")  = operational_domain_options{}.operational_params.sim_params.lambda_tf,
-        nb::arg("sim_engine") = operational_domain_options{}.operational_params.sim_engine,
-        nb::arg("threshold_bdl_interdistance") =
-            operational_domain_options{}
-                .operational_params.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance,
-        nb::arg("minimum_distance") =
-            operational_domain_options{}
-                .operational_params.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
-        nb::arg("maximum_distance") =
-            operational_domain_options{}
-                .operational_params.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") =
-            operational_domain_options{}.operational_params.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition") = operational_domain_options{}.operational_params.op_condition,
-        nb::arg("strategy_to_analyze_operational_status") =
-            operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
-        nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
-        nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        seed_arg<Samples>()..., nb::arg("stats")                                         = nullptr, doc);
+    return nb::arg("confidence_level") = operational_domain_options{}.confidence_level;
 }
+
+/**
+ * @brief Returns the `max_temperature` keyword argument of a critical temperature domain algorithm.
+ * @return The argument annotation with its default.
+ */
+template <typename>
+auto max_temperature_arg()
+{
+    return nb::arg("max_temperature") = operational_domain_options{}.max_temperature;
+}
+
+/**
+ * @brief Registers operational domain or critical temperature domain algorithms with the shared keyword options.
+ *
+ * @tparam Temperatures Empty for the operational domain. `double` for the critical temperature domain, whose
+ * algorithms take the `confidence_level` and `max_temperature` keywords.
+ */
+template <typename... Temperatures>
+struct domain_algorithm_registrar
+{
+    /**
+     * @brief Registers one algorithm.
+     *
+     * @tparam Samples Empty for grid search, which takes neither `samples` nor `seed`. `std::size_t` for the sampling
+     * algorithms, which take a positional `samples` argument and a `seed` keyword.
+     * @tparam Algorithm Pointer to the native algorithm.
+     * @param m The module.
+     * @param name Python name of the algorithm.
+     * @param algorithm Native algorithm to call.
+     * @param doc Docstring. nanobind keeps the pointer, so it must have static lifetime.
+     */
+    template <typename... Samples, typename Algorithm>
+    static void register_algorithm(nb::module_& m, const char* name, const Algorithm algorithm, const char* doc)
+    {
+        m.def(
+            name,
+            [algorithm](
+                const fiction::sidb::layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
+                const Samples... samples, const decltype(operational_options{}.timeout)          timeout,
+                const decltype(operational_options{}.sim_params.base)      base,
+                const decltype(operational_options{}.sim_params.mu_minus)  mu_minus,
+                const decltype(operational_options{}.sim_params.epsilon_r) epsilon_r,
+                const decltype(operational_options{}.sim_params.lambda_tf) lambda_tf,
+                const decltype(operational_options{}.sim_engine)           sim_engine,
+                const decltype(operational_options{}
+                                   .input_bdl_iterator_params.bdl_wire_params
+                                   .threshold_bdl_interdistance)           threshold_bdl_interdistance,
+                const decltype(operational_options{}
+                                   .input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params
+                                   .minimum_distance)                      minimum_distance,
+                const decltype(operational_options{}
+                                   .input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params
+                                   .maximum_distance)                      maximum_distance,
+                const decltype(operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
+                const decltype(operational_options{}.op_condition)                               op_condition,
+                const decltype(operational_options{}
+                                   .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
+                const std::optional<decltype(operational_domain_options{}.sweep_dimensions)>& sweep_dimensions,
+                const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
+                const decltype(operational_domain_options{}.on_progress)&                     on_progress,
+                const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
+                const seed_parameter<Samples>... seed, const Temperatures... confidence_level,
+                const Temperatures... max_temperature,
+                fiction::sidb::simulation::logic::operational_domain_stats* stats)
+            {
+                operational_domain_options params{.operational_params = make_operational_parameters(
+                                                      timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
+                                                      threshold_bdl_interdistance, minimum_distance, maximum_distance,
+                                                      input_bdl_config, op_condition,
+                                                      strategy_to_analyze_operational_status),
+                                                  .on_progress        = on_progress,
+                                                  .on_worker_progress = on_worker_progress};
+                ((params.seed = seed), ...);
+                ((params.confidence_level = confidence_level), ...);
+                ((params.max_temperature = max_temperature), ...);
+                if (sweep_dimensions)
+                {
+                    params.sweep_dimensions = *sweep_dimensions;
+                }
+                if (number_of_threads)
+                {
+                    params.number_of_threads = *number_of_threads;
+                }
+                // `params` owns Python callables, so it must be destroyed after the GIL is reacquired
+                const nb::gil_scoped_release release{};
+
+                return algorithm(lyt, spec, samples..., params, stats);
+            },
+            nb::arg("lyt"), nb::arg("spec"), samples_arg<Samples>()..., nb::kw_only(),
+            nb::arg("timeout")    = operational_domain_options{}.operational_params.timeout,
+            nb::arg("base")       = operational_domain_options{}.operational_params.sim_params.base,
+            nb::arg("mu_minus")   = operational_domain_options{}.operational_params.sim_params.mu_minus,
+            nb::arg("epsilon_r")  = operational_domain_options{}.operational_params.sim_params.epsilon_r,
+            nb::arg("lambda_tf")  = operational_domain_options{}.operational_params.sim_params.lambda_tf,
+            nb::arg("sim_engine") = operational_domain_options{}.operational_params.sim_engine,
+            nb::arg("threshold_bdl_interdistance") =
+                operational_domain_options{}
+                    .operational_params.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance,
+            nb::arg("minimum_distance") =
+                operational_domain_options{}
+                    .operational_params.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
+            nb::arg("maximum_distance") =
+                operational_domain_options{}
+                    .operational_params.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
+            nb::arg("input_bdl_config") =
+                operational_domain_options{}.operational_params.input_bdl_iterator_params.input_bdl_config,
+            nb::arg("op_condition") = operational_domain_options{}.operational_params.op_condition,
+            nb::arg("strategy_to_analyze_operational_status") =
+                operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
+            nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
+            nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
+            seed_arg<Samples>()..., confidence_level_arg<Temperatures>()..., max_temperature_arg<Temperatures>()...,
+            nb::arg("stats") = nullptr, doc);
+    }
+};
 
 // The docstrings are composed from shared parts by string literal concatenation, which gives each one the static
 // lifetime that nanobind requires. A function cannot concatenate literals at compile time, hence the macros.
@@ -293,9 +330,11 @@ void register_domain_algorithm(nb::module_& m, const char* name, const Algorithm
     "    seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.\n"
 
 /**
- * @brief Note on the confidence of the critical temperature domain algorithms.
+ * @brief Documentation of the critical temperature arguments of the critical temperature domain algorithms.
  */
-#define PYFICTION_CT_DOMAIN_NOTES "Confidence uses the native critical-temperature default of 0.99.\n"
+#define PYFICTION_CT_DOMAIN_ARGS_DOC                                                                   \
+    "    confidence_level: Required probability of a correct gate output, strictly between 0 and 1.\n" \
+    "    max_temperature: Maximum temperature examined in K.\n"
 
 // NOLINTEND(cppcoreguidelines-macro-usage)
 
@@ -308,15 +347,15 @@ inline void register_operational_domain_functions(nb::module_& m)
 {
     namespace logic = fiction::sidb::simulation::logic;
 
-    register_domain_algorithm<>(
+    domain_algorithm_registrar<>::register_algorithm<>(
         m, "operational_domain_grid_search", &logic::operational_domain_grid_search,
         PYFICTION_DOMAIN_DOC("Compute the operational domain by exhaustively sweeping every parameter combination.", "",
                              ""));
-    register_domain_algorithm<std::size_t>(
+    domain_algorithm_registrar<>::register_algorithm<std::size_t>(
         m, "operational_domain_random_sampling", &logic::operational_domain_random_sampling,
         PYFICTION_DOMAIN_DOC("Compute the operational domain by randomly sampling parameter combinations.", "",
                              PYFICTION_DOMAIN_SEED_DOC));
-    register_domain_algorithm<std::size_t>(
+    domain_algorithm_registrar<>::register_algorithm<std::size_t>(
         m, "operational_domain_adaptive_sampling", &logic::operational_domain_adaptive_sampling,
         PYFICTION_DOMAIN_DOC(
             "Compute the operational domain by adaptive random sampling that concentrates samples around operational "
@@ -327,45 +366,45 @@ inline void register_operational_domain_functions(nb::module_& m)
             "samples, so\n"
             "well-sampled regions receive fewer new samples. Evaluates up to `samples` distinct grid points.",
             "", PYFICTION_DOMAIN_SEED_DOC));
-    register_domain_algorithm<std::size_t>(
+    domain_algorithm_registrar<>::register_algorithm<std::size_t>(
         m, "operational_domain_flood_fill", &logic::operational_domain_flood_fill,
         PYFICTION_DOMAIN_DOC("Compute the operational domain by expanding from sampled operational points.", "",
                              PYFICTION_DOMAIN_SEED_DOC));
-    register_domain_algorithm<std::size_t>(
+    domain_algorithm_registrar<>::register_algorithm<std::size_t>(
         m, "operational_domain_contour_tracing", &logic::operational_domain_contour_tracing,
         PYFICTION_DOMAIN_DOC("Compute the operational domain by tracing operational boundaries.", "",
                              PYFICTION_DOMAIN_SEED_DOC));
 
-    register_domain_algorithm<>(
+    domain_algorithm_registrar<double>::register_algorithm<>(
         m, "critical_temperature_domain_grid_search", &logic::critical_temperature_domain_grid_search,
         PYFICTION_DOMAIN_DOC(
-            "Compute the critical-temperature domain by exhaustively sweeping every parameter combination.",
-            PYFICTION_CT_DOMAIN_NOTES, ""));
-    register_domain_algorithm<std::size_t>(
+            "Compute the critical-temperature domain by exhaustively sweeping every parameter combination.", "",
+            PYFICTION_CT_DOMAIN_ARGS_DOC));
+    domain_algorithm_registrar<double>::register_algorithm<std::size_t>(
         m, "critical_temperature_domain_random_sampling", &logic::critical_temperature_domain_random_sampling,
-        PYFICTION_DOMAIN_DOC("Compute the critical-temperature domain by randomly sampling parameter combinations.",
-                             PYFICTION_CT_DOMAIN_NOTES, PYFICTION_DOMAIN_SEED_DOC));
-    register_domain_algorithm<std::size_t>(
+        PYFICTION_DOMAIN_DOC("Compute the critical-temperature domain by randomly sampling parameter combinations.", "",
+                             PYFICTION_DOMAIN_SEED_DOC PYFICTION_CT_DOMAIN_ARGS_DOC));
+    domain_algorithm_registrar<double>::register_algorithm<std::size_t>(
         m, "critical_temperature_domain_adaptive_sampling", &logic::critical_temperature_domain_adaptive_sampling,
         PYFICTION_DOMAIN_DOC("Compute a partial critical-temperature domain by adaptive random sampling.\n"
                              "Samples are chosen as in operational_domain_adaptive_sampling: denser around\n"
                              "operational samples than uniform sampling with the same budget. Evaluates up to\n"
                              "`samples` distinct grid points and computes the critical temperature of each\n"
                              "operational one.",
-                             PYFICTION_CT_DOMAIN_NOTES, PYFICTION_DOMAIN_SEED_DOC));
-    register_domain_algorithm<std::size_t>(
+                             "", PYFICTION_DOMAIN_SEED_DOC PYFICTION_CT_DOMAIN_ARGS_DOC));
+    domain_algorithm_registrar<double>::register_algorithm<std::size_t>(
         m, "critical_temperature_domain_flood_fill", &logic::critical_temperature_domain_flood_fill,
         PYFICTION_DOMAIN_DOC("Compute the critical-temperature domain by expanding from sampled operational points.",
-                             PYFICTION_CT_DOMAIN_NOTES, PYFICTION_DOMAIN_SEED_DOC));
-    register_domain_algorithm<std::size_t>(
+                             "", PYFICTION_DOMAIN_SEED_DOC PYFICTION_CT_DOMAIN_ARGS_DOC));
+    domain_algorithm_registrar<double>::register_algorithm<std::size_t>(
         m, "critical_temperature_domain_contour_tracing", &logic::critical_temperature_domain_contour_tracing,
-        PYFICTION_DOMAIN_DOC("Compute the critical-temperature domain by tracing operational boundaries.",
-                             PYFICTION_CT_DOMAIN_NOTES, PYFICTION_DOMAIN_SEED_DOC));
+        PYFICTION_DOMAIN_DOC("Compute the critical-temperature domain by tracing operational boundaries.", "",
+                             PYFICTION_DOMAIN_SEED_DOC PYFICTION_CT_DOMAIN_ARGS_DOC));
 }
 
 #undef PYFICTION_DOMAIN_DOC
 #undef PYFICTION_DOMAIN_SEED_DOC
-#undef PYFICTION_CT_DOMAIN_NOTES
+#undef PYFICTION_CT_DOMAIN_ARGS_DOC
 
 }  // namespace detail
 

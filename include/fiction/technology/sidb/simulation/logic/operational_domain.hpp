@@ -580,6 +580,20 @@ struct operational_domain_params
      * regardless of the seed. Timeouts and deadlines can still end a run at a different point.
      */
     std::optional<uint64_t> seed = std::nullopt;
+    /**
+     * @brief Confidence level of the critical temperature computed at each operational point.
+     *
+     * Only the critical temperature domain functions use it. See `critical_temperature_params::confidence_level`.
+     * Must lie strictly between 0 and 1.
+     */
+    double confidence_level{0.99};
+    /**
+     * @brief Maximum temperature in K up to which the critical temperature is computed at each operational point.
+     *
+     * Only the critical temperature domain functions use it. See `critical_temperature_params::max_temperature`.
+     * Must be nonnegative and fit the centikelvin iteration range.
+     */
+    double max_temperature{400};
 };
 /**
  * Statistics for the operational domain computation. The statistics are used across the different operational domain
@@ -592,7 +606,7 @@ struct operational_domain_stats
      */
     mockturtle::stopwatch<>::duration time_total{0};
     /**
-     * Number of simulator invocations.
+     * Number of simulator invocations, including the simulations of the critical temperature domain functions.
      */
     std::size_t num_simulator_invocations{0};
     /**
@@ -2115,11 +2129,17 @@ class operational_domain_impl
                 // the input pattern layouts and the BDL detection results do not depend on the swept parameters, so
                 // the ones generated once in the constructor are handed to every sample point instead of being
                 // re-derived here
+                sidb::simulation::analysis::critical_temperature_stats ct_stats{};
+
                 ct = sidb::simulation::analysis::critical_temperature_gate_based(
                     input_pattern_layouts, truth_table,
                     sidb::simulation::analysis::critical_temperature_params{.operational_params =
-                                                                                op_params_set_dimension_values},
-                    output_bdl_pairs, input_bdl_wires, output_bdl_wires);
+                                                                                op_params_set_dimension_values,
+                                                                            .confidence_level = params.confidence_level,
+                                                                            .max_temperature  = params.max_temperature},
+                    output_bdl_pairs, input_bdl_wires, output_bdl_wires, &ct_stats);
+
+                num_simulator_invocations += ct_stats.num_simulator_invocations;
             }
 
             op_domain.add_value(param_point, std::make_tuple(status, ct));
@@ -2737,6 +2757,18 @@ template <typename OpDomain, typename Run, typename... ValidationArgs>
     // this may throw an `std::invalid_argument` exception
     validate_operational_domain_params(lyt, params, validation_args...);
 
+    if constexpr (std::is_same_v<OpDomain, critical_temperature_domain>)
+    {
+        if (std::isnan(params.confidence_level) || params.confidence_level <= 0 || params.confidence_level >= 1)
+        {
+            throw std::invalid_argument("confidence_level must be strictly between 0 and 1");
+        }
+        // the critical temperature computation validates its temperature range when the first operational point is
+        // found; checking it here rejects it before any simulation
+        static_cast<void>(sidb::simulation::analysis::detail::checked_parameters(
+            sidb::simulation::analysis::critical_temperature_params{.max_temperature = params.max_temperature}));
+    }
+
     operational_domain_stats          st{};
     operational_domain_impl<OpDomain> p{lyt, spec, params, st};
 
@@ -2953,7 +2985,8 @@ operational_domain_contour_tracing(const layout& lyt, const std::vector<kitty::d
  * @param params Operational domain computation parameters.
  * @param stats Operational domain computation statistics.
  * @return The critical temperature domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
+ * @throws std::invalid_argument if the given sweep parameters, `confidence_level`, or `max_temperature` are invalid,
+ * or if the operational domain sketch
  * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
  * dimension is required.
  */
@@ -2977,7 +3010,8 @@ critical_temperature_domain_grid_search(const layout& lyt, const std::vector<kit
  * @param params Operational domain computation parameters.
  * @param stats Operational domain computation statistics.
  * @return The critical temperature domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
+ * @throws std::invalid_argument if the given sweep parameters, `confidence_level`, or `max_temperature` are invalid,
+ * or if the operational domain sketch
  * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
  * dimension is required.
  */
@@ -3002,7 +3036,8 @@ critical_temperature_domain_random_sampling(const layout& lyt, const std::vector
  * @param params Operational domain computation parameters.
  * @param stats Operational domain computation statistics.
  * @return The (partial) critical temperature domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
+ * @throws std::invalid_argument if the given sweep parameters, `confidence_level`, or `max_temperature` are invalid,
+ * or if the operational domain sketch
  * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
  * dimension is required.
  */
@@ -3026,7 +3061,8 @@ critical_temperature_domain_adaptive_sampling(const layout& lyt, const std::vect
  * @param params Operational domain computation parameters.
  * @param stats Operational domain computation statistics.
  * @return The critical temperature domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
+ * @throws std::invalid_argument if the given sweep parameters, `confidence_level`, or `max_temperature` are invalid,
+ * or if the operational domain sketch
  * is requested without rejecting kinks or on a layout without `LOGIC` dots. Flood fill and contour
  * tracing additionally require at least two sweep dimensions; grid search and random sampling require
  * at least one.
@@ -3053,7 +3089,8 @@ critical_temperature_domain_flood_fill(const layout& lyt, const std::vector<kitt
  * @param params Operational domain computation parameters.
  * @param stats Operational domain computation statistics.
  * @return The critical temperature domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
+ * @throws std::invalid_argument if the given sweep parameters, `confidence_level`, or `max_temperature` are invalid,
+ * or if the operational domain sketch
  * is requested without rejecting kinks or on a layout without `LOGIC` dots. Flood fill and contour
  * tracing additionally require at least two sweep dimensions; grid search and random sampling require
  * at least one.

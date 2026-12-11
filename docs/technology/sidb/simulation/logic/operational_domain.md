@@ -217,7 +217,9 @@ int main()
 Five strategies sample the parameter space. Grid search and random sampling place their samples
 independently. Adaptive sampling steers its samples towards operational points while spreading them
 out. These three accept one or more sweep dimensions. The critical temperature domain offers all five
-strategies. Flood fill and contour tracing follow the
+strategies. It computes the critical temperature of each operational point with the `confidence_level` and
+`max_temperature` of `operational_domain_params`, and its `num_simulator_invocations` includes those simulations.
+Flood fill and contour tracing follow the
 shape of the operational region and therefore need a neighborhood to expand over, which requires at
 least two dimensions. In two dimensions, contour tracing walks the boundary as a closed curve; in
 three or more, where the boundary is a surface, it collects the boundary instead.

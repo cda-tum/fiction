@@ -332,6 +332,41 @@ def test_seed_reproduces_domain(
     assert runs[0] == runs[1]
 
 
+def test_critical_temperature_domain_parameters(resources_dir: Path) -> None:
+    """The critical temperature keywords reach the computation, and its simulations are counted."""
+    lyt = read_sqd_layout(str(resources_dir / "hex_21_inputsdbp_xor_v1.sqd"))
+    options: dict[str, Any] = {
+        "sim_engine": sidb_simulation_engine.QUICKEXACT,
+        "base": 2,
+        "sweep_dimensions": [
+            operational_domain_value_range(sweep_parameter.EPSILON_R, 5.60, 5.60, 0.01),
+            operational_domain_value_range(sweep_parameter.LAMBDA_TF, 5.00, 5.00, 0.01),
+        ],
+    }
+    point = parameter_point([5.6, 5.0])
+
+    stats = operational_domain_stats()
+    default = critical_temperature_domain_grid_search(lyt, [create_xor_tt()], stats=stats, **options)
+    assert default[point][0] == operational_status.OPERATIONAL
+    # four operational checks and four critical temperature simulations, one per input pattern
+    assert stats.num_simulator_invocations == 8
+
+    capped = critical_temperature_domain_grid_search(lyt, [create_xor_tt()], max_temperature=20, **options)
+    assert capped[point][1] == pytest.approx(20)
+
+    relaxed = critical_temperature_domain_grid_search(lyt, [create_xor_tt()], confidence_level=0.5, **options)
+    assert relaxed[point][1] > default[point][1]
+
+    invalid_values: list[dict[str, Any]] = [
+        {"confidence_level": 1.0},
+        {"confidence_level": 0.0},
+        {"max_temperature": -1.0},
+    ]
+    for invalid in invalid_values:
+        with pytest.raises(ValueError, match=r"confidence_level|max_temperature"):
+            critical_temperature_domain_grid_search(lyt, [create_xor_tt()], **invalid, **options)
+
+
 def test_critical_temperature_domain_xor_gate_100_lattice(resources_dir: Path) -> None:
     """Critical-temperature searches agree on every evaluated XOR parameter point."""
     lyt = read_sqd_layout(str(resources_dir / "hex_21_inputsdbp_xor_v1.sqd"))

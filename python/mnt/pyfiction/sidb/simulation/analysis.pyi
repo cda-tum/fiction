@@ -146,6 +146,10 @@ class critical_temperature_stats:
         excited state (unit: meV).
         """
 
+    @property
+    def num_simulator_invocations(self) -> int:
+        """Number of physical simulations performed."""
+
 @overload
 def critical_temperature_gate_based(
     lyt: mnt.pyfiction.sidb.sidb_layout,

@@ -16,6 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Set `seed` in `operational_domain_params`, the `seed` keyword of the Python sampling functions, or `--seed` in
     `fiction opdom` to reproduce random sampling, adaptive sampling, flood fill, and contour tracing runs. Omitting
     it keeps drawing a random seed.
+  - Set `confidence_level` and `max_temperature` in `operational_domain_params`, or as keywords of the Python
+    `critical_temperature_domain_*` functions, to control the critical temperature computed at each operational point.
+    They default to 0.99 and 400 K as before.
+  - `critical_temperature_stats` reports `num_simulator_invocations` in C++ and Python.
   - Query a computed operational domain with `nearest_non_operational` in C++ or Python to
     get the closest sampled failure, its signed offset from a target, and its Euclidean distance.
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
@@ -60,6 +64,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - `num_simulator_invocations` of the critical temperature domain functions now includes the simulations of the
+    critical temperature computation, so it is higher than before for domains with operational points.
   - With non-linear clocking, exact physical design now rules out routing cycles with one constraint
     per possible connection.
   - **Breaking:** Convert inputs to `networks::named_technology_network` before physical design.
