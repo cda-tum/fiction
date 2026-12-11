@@ -10,207 +10,142 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
-  - `operational_domain_adaptive_sampling` and `critical_temperature_domain_adaptive_sampling`
-    reconstruct a domain within a fixed sample budget in C++ and Python. In `fiction opdom`,
-    use `--algorithm adaptive_sampling --samples N`.
-  - Set `operational_domain_params::seed` in C++, `seed` in Python or `--seed` in `fiction opdom`
-    to repeat random sampling, adaptive sampling, flood fill or contour tracing. The CLI
-    records the seed in the JSON result even when it draws one at random.
-  - Set `confidence_level` and `max_temperature` in `operational_domain_params`, or as keywords of the Python
-    `critical_temperature_domain_*` functions, to control the critical temperature computed at each operational point.
-    The defaults are 0.99 and 400 K.
-  - `critical_temperature_stats` reports `num_simulator_invocations` in C++ and Python.
-  - Query a computed operational domain with `nearest_non_operational` in C++ or Python to
-    get the closest sampled failure, its signed offset from a target, and its Euclidean distance.
-  - PLANE places and routes planarized networks without wire crossings. The synthesis and
-    equivalence-checking APIs support planarization with duplicated inputs. See the
-    {ref}`PLANE guide <plane>` for C++ and Python examples using the input mapping.
-  - Long-running algorithms expose progress callbacks, and SiDB design and simulation
-    support shared timeouts.
+  - PLANE places and routes planarized networks without wire crossings. Use the input mapping to
+    check equivalence when planarization duplicates inputs.
+  - Long-running algorithms report progress through callbacks.
+  - SiDB design and simulation share a timeout in milliseconds, unlimited by default.
+    ClusterComplete rejects finite deadlines.
+  - Adaptive sampling reconstructs operational and critical temperature domains within a sample
+    budget.
+  - Set `operational_domain_params::seed` in C++ or `seed` in Python to repeat sampling with the
+    same build and deterministic simulation settings.
+  - `nearest_non_operational` returns the closest sampled failure, its offset and its distance.
+  - Set `confidence_level` and `max_temperature` for critical temperature domains in C++ and
+    Python. The defaults are 0.99 and 400 K.
 
 - CLI:
 
-  - Run the Python `fiction` shell from a checkout or {ref}`preview wheel <preview-wheels>`.
-    It supports completion, scripts, JSON statistics, and progress displays.
-  - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
-    against its source network, including duplicated inputs.
-  - `fiction opdom` and shell `opdom` preview an operational domain and export CSV. Use
-    `--algorithm` to select the reconstruction and `--target` to measure the distance to a sampled failure.
-  - Install the `plot` extra for static plots and interactive offline HTML. Plots draw each
-    series in sweep-axis order and use a compact sample layer for dense SVG files.
-  - Specify a z range for a 3D domain with coordinate-based shading and a full sweep summary.
-    Use `--azimuth` to set the initial view or drag to rotate the HTML plot.
-  - `fiction repl` starts the shell explicitly. Leading `--help` lists the available entry points.
+  - Start the Python shell with `fiction repl` for completion, scripts, JSON logs and progress
+    displays. Run `plane` for crossing-free design and `equiv -n -g` to check the result.
+  - `fiction opdom` previews operational domains and exports CSV. Install the `plot` extra for
+    static plots and interactive HTML in 2D and 3D.
+  - Use `opdom --target` to locate the nearest sampled failure and
+    `--algorithm adaptive_sampling --samples N` to limit sampling. Replay the seed from the JSON
+    result with `--seed`.
 
 - Data structures:
 
-  - `std::hash` supports `cell_grid` and the QCA, iNML, and molQCA layouts, so they can key unordered containers.
-
-- Documentation:
-
-  - The {ref}`operational domain guide <opdom>` compares five reconstruction methods on the SiQAD OR gate
-    and runs a worked nearest-failure example during the documentation build.
+  - `std::hash` supports `cell_grid` and QCA, iNML and molQCA layouts.
 
 - Python bindings:
 
-  - Python's `defect_influence_grid_search()` uses the default physical parameters and accepts a timeout and
-    worker count. The domain's `to_numpy()` method exports lattice sites and influence flags.
-  - `critical_temperature_domain.to_numpy()` returns aligned coordinates, operational flags and
-    temperatures in kelvin for the sampled points.
-  - `operational_domain.sample_status_grid()` looks up a rectangular slice of sampled statuses in
-    one native call. The CLI uses it for the terminal preview.
-  - `operational_domain.to_numpy()` returns sampled coordinates and operational flags as NumPy
-    arrays. It rejects mismatched dimensions and reports an installation hint when NumPy is missing.
   - Added AIG, XAG, and MIG support for network I/O, conversion, mapping, and simulation.
   - Added on-the-fly SiDB circuit design from routed hexagonal gate layouts.
-  - `mnt.pyfiction` ships type stubs and a `py.typed` marker.
-  - Added CPython 3.15 support, including separate wheels for free-threaded CPython 3.15.
-  - Published releases include native Windows ARM64 wheels for CPython 3.11–3.15 and free-threaded 3.15.
-
-- Tooling:
-
-  - Select the ClusterComplete Catch2 benchmarks with `[benchmark][clustercomplete]`.
+  - `mnt.pyfiction` ships type stubs and a `py.typed` marker. Python help and stubs describe each
+    overload's arguments, results and exceptions.
+  - Added CPython 3.15 and separate free-threaded 3.15 wheels, with native Windows ARM64 wheels
+    for CPython 3.11–3.15 and free-threaded 3.15. Concurrent BDL iterator calls yield distinct
+    patterns on free-threaded CPython.
+  - Use `to_numpy()` on operational, critical temperature and defect influence domains.
+    `operational_domain.sample_status_grid()` returns a rectangular slice of sampled statuses.
+  - `defect_influence_grid_search()` uses default physical parameters and accepts `timeout` and
+    `number_of_threads`.
 
 ### Changed
 
 - Algorithms:
 
-  - `cartesian_combinations` now builds only complete rows for SiDB parameter sweeps and
-    displacement searches. Products larger than the result vector can hold raise `std::length_error`.
-  - Gate-based critical temperature searches skip temperatures at or above the lowest threshold found so far
-    and skip the temperature scan for input patterns with no erroneous states.
-  - Defect grid searches generate only the sampled lattice sites. Ground-state scans without a specification
-    reuse the ground states of the unchanged layout.
-  - Defect influence scans validate gate specifications and count physical simulations. Three-state scans compare
-    ground states even when the candidate layout permits positive charges.
-  - Gate-based critical temperature simulation rejects mismatched inputs and outputs and QuickSim with base 3.
-    Kink checks use the specified BDL distances and require one wire per input and output.
-  - Non-gate-based critical temperature simulation rejects unsupported engines such as EXGS.
-  - The critical temperature domain functions reject the operational domain sketch (`FILTER_ONLY`) with
-    `std::invalid_argument` in C++ and `ValueError` in Python. Use `FILTER_THEN_SIMULATION` instead.
-  - `num_simulator_invocations` of the critical temperature domain functions now includes the simulations of the
-    critical temperature computation, so it is higher than before for domains with operational points.
-  - With non-linear clocking, exact physical design now rules out routing cycles with one constraint
-    per possible connection.
-  - Gate-based SiDB occupation probabilities now evaluate each state's Boltzmann factor once per temperature.
-  - **Breaking:** Convert inputs to `networks::named_technology_network` before physical design.
-    For shifted Cartesian and hexagonal layouts, pass `layout_arrangement` to `exact` and `orthogonal`.
+  - **Breaking:** Convert inputs to `networks::named_technology_network` for physical design. For
+    shifted Cartesian and hexagonal layouts, pass `layout_arrangement` to `exact` and
+    `orthogonal`.
   - **Breaking:** A*, path enumeration, and Yen routing avoid occupied gates and wires by default.
     Pass extra constraints through `obstructions`.
-  - **Breaking:** SiDB simulation, analysis, and design now use `sidb::layout` and `lattice_site`.
-    Simulation engines return one layout with separate charge distributions. Use `sim_params`
-    for the physical parameters in C++ engine options.
+  - **Breaking:** Set C++ engine parameters in `sim_params` and use `sidb::layout` and
+    `lattice_site` for SiDB simulation, analysis, and design. Engines return one layout with
+    separate charge distributions.
   - QuickSim returns no result for layouts with charged surface defects.
-  - {ref}`QuickExact <quickexact>` locates the changed SiDB directly during two-state Gray-code enumeration.
-  - QuickCell and pruning-only SiDB gate design store site indices for pending combinations and
-    construct candidate layouts in the pruning workers, reducing peak memory for large canvases.
-    Both `pruning_total` and `time_total` now include enumeration and candidate construction.
+  - Multidimensional contour tracing explores surfaces in parallel.
+  - **Breaking:** Use `FILTER_THEN_SIMULATION` instead of `FILTER_ONLY` for critical temperature
+    domains.
+  - `num_simulator_invocations` counts physical simulations in defect influence scans and critical
+    temperature calculations, including domain sweeps.
+  - Gate-based critical temperature checks reject incompatible specifications and QuickSim in base
+    3. Kink checks use the specified BDL distances and require one wire per input and output.
+  - Non-gate-based critical temperature simulation rejects unsupported engines such as EXGS.
+  - Gate-based critical temperature searches skip redundant temperature scans and reuse Boltzmann
+    factors.
+  - Defect grid searches generate only sampled sites and reuse reference ground states when no
+    specification is given.
+  - QuickExact locates the changed SiDB directly in two-state Gray-code enumeration.
+  - QuickCell and pruning-only gate design use less memory on large canvases. Both `pruning_total`
+    and `time_total` include enumeration and candidate construction.
   - Critical path and throughput analysis look up clock numbers only at path sources.
-  - `num_adjacent_coordinates` counts neighbors on built-in layouts without allocating a coordinate vector.
-  - Cartesian 2DDWave exact design skips rectangles whose longest clocked path cannot hold the network's gate depth.
-  - A* prefers smaller remaining estimates when total costs tie, reducing search work on open grids.
-    It may return a different route of the same cost.
-  - A* uses fewer allocations to track discovered coordinates and reconstruct routes.
-  - Multithreaded graph-oriented layout design waits for its workers instead of polling them
-    with timed sleeps, which made it slower than the sequential search, especially on Windows.
+  - `num_adjacent_coordinates` counts neighbors on built-in layouts without allocating a vector.
+  - `cartesian_combinations` builds only complete rows and throws `std::length_error` for
+    oversized products.
+  - `exact` skips Cartesian 2DDWave rectangles too shallow for the network and uses one constraint
+    per possible connection to prevent cycles with non-linear clocking.
+  - A* uses fewer allocations and prefers smaller remaining estimates when total costs tie. It may
+    return a different route of the same cost.
+  - GOLD reduces placement overhead and waits for worker completion without polling, speeding up
+    multithreaded searches especially on Windows.
 
 - Build system:
 
-  - Clang and AppleClang test builds with precompiled headers now reuse ccache entries
-    when the checkout path and header contents match but file timestamps differ.
-  - Standalone C++ test builds now compile Catch2 in batches by default.
-    Set `CMAKE_UNITY_BUILD=OFF` to disable batching.
-  - **Breaking:** Source builds require CMake 3.26 or later.
+  - **Breaking:** Source builds require CMake 3.26 or later and direct binding builds require
+    nanobind 3.1 or later. The `pyfiction` preset defaults to Release for MSVC ABI compatibility.
   - **Breaking:** Use `debug` for `dev` and `tests-slim`, `lint` for `ci-tidy`, and `sanitizers`
-    for `dev-asan` on Linux or macOS. For `dev-full` and `tests-full`, use `debug` with
-    `FICTION_Z3` and `FICTION_ALGLIB` enabled or `experiments` for experiment executables.
-  - The `pyfiction` preset defaults to Release to match the packaged bindings' ABI on MSVC.
-  - Direct CMake builds of the Python bindings require nanobind 3.1 or later.
+    for `dev-asan` on Linux or macOS. For `dev-full` and `tests-full`, enable `FICTION_Z3` and
+    `FICTION_ALGLIB` in `debug` or build experiments with `experiments`.
   - **Breaking:** Link `fiction::libfiction` in place of the removed `fiction::mockturtle` target.
 
 - CLI:
 
-  - **Breaking:** Store positions are one-based. Use `-f` to run scripts and `quit` to exit.
-    Long options use hyphens, and the `read` command takes one file at a time.
-  - **Breaking:** SQD files supply the lattice. Remove `--lattice_orientation` from scripts.
-
-- Continuous integration:
-
-  - Linux ARM64 wheel tests reuse source-built dependencies across CI runs.
-  - Wheel jobs build with uv directly.
-  - CI collects Python line coverage with `sys.monitoring` on supported interpreters.
-  - MSVC Debug test builds in CI skip the precompiled header so ccache can reuse their objects.
-  - CI trims unused ccache objects and prunes superseded compiler caches on `main`.
-  - The CI workflow removes five jobs used only to generate README badges.
+  - **Breaking:** Use one-based store positions, `-f` for scripts, `quit` to exit, and hyphenated
+    long options. Pass one file per `read` and drop `--lattice_orientation` because SQD files
+    supply the lattice.
 
 - Data structures:
 
-  - **Breaking:** Use `fiction::utils::stl::hash<Key>` for pair, array, set, and multiset keys in unordered containers.
-    See the {doc}`hashing guide <utils/stl/hashing>` for a C++ example.
-  - **Breaking:** Include `fiction/technology/sidb/simulation/logic/critical_temperature_domain.hpp`
-    for the critical temperature domain. Use `sidb::simulation` for `parameter_point`, `sweep_parameter`
-    and the new `parameter_domain` in `domain.hpp`.
-  - **Breaking:** Import `parameter_point` and `sweep_parameter` from `mnt.pyfiction.sidb.simulation` in Python.
-  - **Breaking:** Update C++ includes and qualified names for the new modules. For example,
-    use `fiction::sidb::simulation::engines::quickexact` and `fiction::layouts::clocking::scheme`.
-    The old include paths and names have no compatibility aliases.
-  - **Breaking:** `gate_level_layout` becomes `gate_layout`. Use object IDs and typed ports in
-    place of tile-valued signals. Gate layouts own clocking, synchronization, and obstructions.
-    See the {doc}`gate layout guide <layouts/gate_layout>` for examples of wiring and editing a copy.
-  - **Breaking:** On a gate layout, `assign_clock_number` assigns one phase to all layers of a
-    tile and ignores `z`. Check designs that assign separate phases to ground and crossing layers.
-  - **Breaking:** `clocking::scheme::name()` returns a `std::string_view`. Copy the name if it
-    must outlive the scheme.
-  - **Breaking:** Layouts use signed coordinates and `get_extent()` returns width, height, and
-    layer counts. Pass the arrangement at construction for shifted Cartesian and hexagonal layouts.
-  - **Breaking:** Use technology-specific QCA, molQCA, and iNML layouts. All three support
-    {doc}`QLL export <technology/fcn/io/qll>`. QCA and iNML assign clock
-    zones by tile, and gate-library application returns the target technology's layout type.
-
-- Documentation:
-
-  - The {doc}`project overview <about>` and {doc}`getting started guide <getting_started>` introduce the design flow and
-    installation options. See {doc}`support` to report a problem and {doc}`contributing` to make a change.
-  - The Python guides run as IPython notebooks during documentation builds.
-    Worked examples show a routing detour, a handled timeout, and an SQD round trip that preserves dot positions and tags.
-  - Python setup and development instructions use uv for dependencies, scripts, and tools.
-    Examples let uv select the Python version.
-  - README quick-start commands install Python bindings from PyPI, launch the development CLI,
-    and use the `release` preset for C++ builds.
-  - README badges show overall CI status and platform and Python compatibility in both themes.
-  - Getting Started and Contributing focus on common workflows. The build guide covers optional
-    dependencies, CMake settings, profiling, and benchmarks.
-  - The support guide explains where to ask for help and how to identify the version in bug reports.
-
-- Experiments:
-
-  - `critical_temperature_domain_bestagon` includes the shared parameter space and critical temperature domain headers.
-  - The build guide and command help explain benchmark selection for `plane` and `planarization`.
+  - **Breaking:** Update C++ includes and qualified names for the new modules, including
+    `fiction::sidb::simulation::engines::quickexact` and `fiction::layouts::clocking::scheme`. No
+    aliases remain.
+  - **Breaking:** Use `fiction::utils::stl::hash<Key>` for pair, array, set and multiset keys in
+    unordered containers.
+  - **Breaking:** Include
+    `fiction/technology/sidb/simulation/logic/critical_temperature_domain.hpp` for critical
+    temperature domains. Use `sidb::simulation` for `parameter_point`, `sweep_parameter` and
+    `parameter_domain` in `domain.hpp`.
+  - **Breaking:** Replace `gate_level_layout` with `gate_layout` and tile-valued signals with
+    object IDs and typed ports. Gate layouts own clocking, synchronization, and obstructions.
+  - **Breaking:** Gate-layout `assign_clock_number` ignores `z`. Check designs that assigned
+    different phases on crossing layers. Copy the `std::string_view` from
+    `clocking::scheme::name()` into a string if it must outlive the scheme.
+  - **Breaking:** Use signed coordinates and read width, height, and layer counts from
+    `get_extent()`. Pass the arrangement at construction for shifted Cartesian and hexagonal
+    layouts.
+  - **Breaking:** Gate-library application returns a technology-specific QCA, molQCA, or iNML
+    layout. All three support QLL export, and QCA and iNML assign clock zones by tile.
 
 - I/O:
 
   - **Breaking:** FGL writers emit version 2 with size counts, interface order, and numbered
-    connections. Readers still accept legacy FGL files.
-  - **Breaking:** Use `read_network<Ntk>` or `read_networks<Ntk>` in place of the C++ `network_reader`.
-    SQD I/O uses `sidb::layout` and reads the lattice from the file.
+    connections. Readers still accept legacy files.
+  - **Breaking:** Replace the C++ `network_reader` with `read_network<Ntk>` or
+    `read_networks<Ntk>`. SQD I/O uses `sidb::layout` and reads the lattice from the file.
 
 - Python bindings:
 
-  - Python help and type stubs now describe each overload's arguments, results, and exceptions.
-  - **Breaking:** Import bound names from their `mnt.pyfiction` submodules. Pass algorithm options
-    as keyword arguments in place of parameter objects.
-  - **Breaking:** Use `network_type` or `layout_type` to select variants of readers and design algorithms.
-  - **Breaking:** Use `coordinate` in place of `offset_coordinate`. `coordinate()` denotes the
+  - **Breaking:** Import names from `mnt.pyfiction` submodules and replace algorithm parameter
+    objects with keyword arguments. Select reader and design variants with `network_type` or
+    `layout_type`.
+  - **Breaking:** Import `parameter_point` and `sweep_parameter` from
+    `mnt.pyfiction.sidb.simulation`.
+  - **Breaking:** Replace `offset_coordinate` with `coordinate`. `coordinate()` denotes the
     origin, and missing neighbors and empty bounds return `None`.
+  - **Breaking:** Use field values as keys for `lattice`, `bdl_wire` and `bdl_input_iterator`
+    objects, which are unhashable.
   - More native calls release the GIL. Synchronize concurrent access to shared native objects.
-
-- Tooling:
-
-  - The pre-commit hook now formats CMake sources and templates with `cmakefmt`.
-  - The commit hook stages end-of-file and trailing-whitespace fixes automatically.
-    Install or upgrade to prek 0.6.0 or later with `uv tool install --upgrade prek`.
-  - Nox sessions require Nox 2026.08.10 or newer for free-threaded interpreter discovery.
-  - The ty 1.0 pre-commit hook checks more Python types and applies safe fixes.
 
 ### Removed
 
@@ -221,15 +156,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - CLI:
 
-  - **Breaking:** The Python shell replaces the C++ CLI. See {doc}`cli` for the command
-    and option migration table.
+  - **Breaking:** The Python shell replaces the C++ CLI. See {doc}`cli` for the command and option
+    migration table.
 
 - Data structures:
 
-  - **Breaking:** The generic cell layout and lattice-specific SiDB templates are gone. Use the
-    technology-specific layouts and the single lattice-based SiDB API in C++ and Python.
-  - **Breaking:** Stacked layouts and the volume API are gone. Layouts support a ground layer
-    and an optional crossing layer.
+  - **Breaking:** Replace generic cell layouts and lattice-specific SiDB templates with
+    technology-specific layouts. Stacked layouts and the volume API are gone, leaving a ground
+    layer and an optional crossing layer.
 
 - I/O:
 
@@ -237,79 +171,67 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Python bindings:
 
-  - **Breaking:** Python 3.10 is no longer supported. Upgrade to CPython 3.11 or newer.
+  - **Breaking:** Upgrade from Python 3.10 to CPython 3.11 or newer.
 
 ### Fixed
 
 - Algorithms:
 
-  - `round_to_n_decimal_places` now preserves the exact value of 64-bit integers.
-  - Choosing zero entities from any number of positions yields one empty combination.
-    Asking for more entities than positions still yields no combinations.
-  - Routing conflict graphs now detect a shared interior tile in either objective order.
-  - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
-  - `aspect_ratio_iterator` now supports C++20 forward iteration and `std::distance`.
-    Legacy algorithms see an input iterator because dereferencing returns an extent by value.
-  - `exact` now returns without examining a layout when the minimum tile count exceeds the area limit, including
-    counts above 65,535 and fixed-size searches with dedicated I/O tiles.
-  - Exact placement with OPEN clocking now considers both orientations when the layout geometry,
-    a blacklist, or technology constraints distinguish them.
-  - `exact` now shares its timeout across feasibility checks and requested optimizations. Zero expires
-    immediately. An inconclusive check can leave the search without a layout. Constraint generation
-    and model extraction can run past the deadline.
+  - Choosing zero entities yields one empty combination. Asking for more entities than positions
+    still yields none.
+  - `round_to_n_decimal_places` preserves 64-bit integers.
+  - `aspect_ratio_iterator` supports C++20 forward iteration and `std::distance`.
+  - Routing conflict graphs detect shared interior tiles in either objective order.
+  - Parallel `exact` checks the first aspect ratio and respects area and axis bounds, including
+    large and fixed-size searches. OPEN clocking considers both orientations when constraints or
+    geometry distinguish them.
+  - `exact` shares its timeout across feasibility checks and optimizations. A budget of zero
+    expires immediately and inconclusive checks may leave no layout, while constraint generation
+    and model extraction can overrun the deadline.
+  - `exact_with_blacklist` allows gates and wires that match only part of a forbidden port
+    pattern.
   - QuickExact includes previously omitted charge distributions at charge transitions. Rerun
-    affected simulations and analyses that depend on their ground states or excited states.
-  - Network balancing, planar rebalancing, and fanout substitution preserve complemented gate inputs. Complemented
-    outputs respect fanout limits when the destination network supports buffer nodes.
-  - Technology mapping preserves constant-one signals and respects the selected comparison gates.
-    Rerun mapping if you used LT, GT, LE, or GE selectors in an earlier version.
-  - `exact_with_blacklist` now allows gates and wires that match only part of a forbidden
-    port pattern.
-  - Corrected the LE and GE truth tables and restored Bestagon skeleton lookup. Recheck designs
-    that used the old tables. Published experiment reproductions retain their original tables.
-  - Network conversion preserves inverters when converting technology networks to AIG, XAG, or MIG.
+    affected simulations and analyses of ground or excited states.
+  - Technology mapping preserves constant-one signals and respects comparison gate selection.
+    Rerun mapping with LT, GT, LE, or GE selectors.
+  - Recheck designs that used the old LE and GE truth tables. Bestagon skeleton lookup uses the
+    corrected tables, while published reproductions retain the original tables.
+  - Network conversion preserves inverters when converting technology networks to AIG, XAG, or
+    MIG.
+  - Network balancing, planar rebalancing and fanout substitution preserve complemented gate
+    inputs. Complemented outputs respect fanout limits on networks with buffers.
   - Default A* and Yen routing find shortest paths on shifted Cartesian and hexagonal layouts.
-  - Nearest-failure queries break distance ties consistently across permutations of the sweep axes.
-  - SiDB filtering preserves high output bits on Windows and rejects more than 63 output wires
-    or 64 canvas SiDBs.
-  - Domain sweeps validate the specification even with zero samples and check the deadline after sampling.
-  - SiDB contour tracing terminates on isolated operational points. Parameter sweeps reject
-    invalid ranges and steps.
-  - `operational_input_patterns` excludes patterns with no physically valid charge distribution.
-    Recheck pattern results from earlier releases if simulations returned no states.
-  - SiDB ground-state comparisons preserve distinct charge distributions beyond the 64-bit
-    charge-index range.
-  - SiDB result equivalence now rejects charge distributions with non-finite energies.
-  - SiDB energy labeling counts each matching charge distribution once when rejecting kinks,
-    and time-to-solution estimates include failed QuickSim attempts.
-  - SiDB time-to-solution now counts a heuristic run as successful only if the exact result has a ground state.
-  - `time_to_solution` now checks its deadline after the final progress report before publishing statistics.
-  - `energy_distribution::degeneracy` returns the number of states at an energy. Recheck analyses
-    that used earlier degeneracy values.
-  - SiDB energy distributions reject non-finite energies during calculation and manual insertion.
-  - SiDB energy distributions and gate-based critical temperatures count each configuration once
-    when energy tolerances overlap. Critical-temperature analysis uses the same energy tolerance
-    to distinguish excited states from the ground level.
+  - SiDB contour tracing terminates on isolated operational points. Sweeps reject invalid ranges
+    and steps.
+  - SiDB filtering preserves high output bits on Windows and rejects more than 63 output wires or
+    64 canvas SiDBs.
+  - Domain sweeps validate specifications even with zero samples and check deadlines after
+    sampling.
+  - Defect influence scans validate gate specifications and compare ground states even when
+    three-state candidates permit positive charges.
+  - `operational_input_patterns` excludes patterns without physically valid charge distributions.
+    Recheck earlier results if simulations returned no states.
+  - SiDB ground-state comparisons distinguish distributions beyond the 64-bit charge-index range.
+    Time-to-solution estimates include failed QuickSim attempts.
+  - `time_to_solution` requires a reference ground state to count a success and checks the
+    deadline after the final progress report.
+  - SiDB result comparisons reject charge distributions with non-finite energies.
+  - SiDB energy distributions reject non-finite energies and count each configuration once,
+    including for overlapping tolerances, kink rejection, and gate-based critical temperatures.
+    Recheck `energy_distribution::degeneracy` results and derived analyses.
+  - Critical temperature analysis uses one energy tolerance to group configurations and identify
+    excited states.
 
 - Build system:
 
-  - Installed CMake packages now link ALGLIB for ClusterComplete consumers.
-  - Enabling ALGLIB preserves the parent project's library type across CMake runs.
-    If an older build selected shared libraries unexpectedly, rerun its configure
-    command with `-U BUILD_SHARED_LIBS` to clear the cached choice.
+  - Installed CMake packages link ALGLIB for ClusterComplete consumers.
+  - Enabling ALGLIB preserves the parent project's library type. If CMake cached an unintended
+    choice, reconfigure with `-U BUILD_SHARED_LIBS`.
 
 - CLI:
 
-  - `opdom` rejects output pairs that share a wire and preserves files on log path conflicts.
-  - `opdom --target` reports distances when Windows redirects output to a legacy code page.
-  - `opdom --target` uses generated sweep coordinates for targets on the decimal grid.
-  - Failed JSON log writes preserve existing regular files.
-  - Script decoding errors now report the line used by the command interpreter for all supported line breaks.
-
-- Continuous integration:
-
-  - Windows Arm64 C++ builds use native ccache and keep the shared compiler cache enabled.
-  - CI now selects jobs from every changed path, including both names of a renamed file.
+  - The Python shell reports decoding errors on the affected script line and preserves existing
+    files when JSON log writes fail.
 
 - Data structures:
 
@@ -317,34 +239,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Dependencies:
 
-  - Download and lock tooling requires `uv` 0.13.4 or later to reject compromised eMudhra
-    certificate chains. Rebuild older Docker images to pick up the patched `uv`.
+  - Use `uv` 0.13.4 or newer for downloads and lock files to reject compromised eMudhra
+    certificate chains. Rebuild older Docker images to pick up the fix.
 
 - Experiments:
 
-  - The planarization failure summary now counts only benchmarks selected by the name filter.
+  - Planarization failure summaries count only the selected benchmarks.
 
 - Gate libraries:
 
-  - Quarter-turn rotations now return rectangular gates with swapped dimensions.
+  - Quarter turns swap the dimensions of rectangular gates.
 
 - I/O:
 
   - FGL round trips preserve three-phase clocking and irregular clocks on crossing layers.
-  - QLL and QCC preserve XML punctuation and whitespace in pin and component names.
-  - SiDB SVG viewports enclose rotated and oblique lattice reconstructions.
+  - QLL and QCC preserve XML punctuation and whitespace in component and pin names.
   - SQD import preserves custom lattice geometry and rejects fractional coordinates and invalid
     defect parameters.
+  - SiDB SVG viewports enclose rotated and oblique lattice reconstructions.
   - Transactional writers replace existing files only after successful serialization and report
     replacement errors as stream failures.
 
 - Python bindings:
 
-  - BDL pairs, wires, and input iterators support equality comparisons with unrelated Python objects.
-  - Other `mnt` packages on separate Python paths are now importable alongside `mnt.pyfiction`.
-  - Concurrent BDL iterator calls yield distinct patterns on free-threaded CPython.
-  - Equal `sidb_defect` objects and QCA, iNML, and molQCA layouts now hash alike. `lattice`, `bdl_wire`,
-    and `bdl_input_iterator` are now unhashable; key collections by their fields instead.
+  - BDL pairs, wires, and input iterators support equality comparisons with unrelated Python
+    objects.
+  - Equal `sidb_defect` objects and QCA, iNML and molQCA layouts have equal hashes.
+  - `mnt.pyfiction` shares the `mnt` namespace with packages on other Python paths.
 
 ## v0.8.0 - 2026-09-02
 
