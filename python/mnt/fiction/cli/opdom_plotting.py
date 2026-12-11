@@ -82,7 +82,7 @@ def plot_arguments(parser: Parser, files: argparse._ArgumentGroup) -> None:
     )
     plot.add_argument("--show", action="store_true", help="open saved plots in the platform viewer")
     plot.add_argument("--no-legend", action="store_true", help="hide plot legends")
-    plot.add_argument("--no-non-operational", action="store_true", help="hide non-operational samples in plots")
+    plot.add_argument("--no-non-operational", action="store_true", help="hide non-operational samples in 2D plots")
     plot.add_argument(
         "--operational-fraction",
         choices=("off", "percent", "permille"),
@@ -92,7 +92,7 @@ def plot_arguments(parser: Parser, files: argparse._ArgumentGroup) -> None:
     title = plot.add_mutually_exclusive_group()
     title.add_argument("--no-title", action="store_true", help="hide plot titles")
     title.add_argument("--title", help="custom plot title")
-    plot.add_argument("--operational-color", help="operational marker color; purple, or yellow for Sketch")
+    plot.add_argument("--operational-color", help="use a solid color for operational markers")
     plot.add_argument("--non-operational-color", default="#BFBFBF", help="non-operational marker color")
     plot.add_argument(
         "--operational-size",
@@ -273,7 +273,7 @@ def _plot_samples(
     positive_points = coordinates[operational]
     scale = _marker_scale(domain, args)
     result = [(label, colors[0], args.operational_size or 4 * scale, positive_points)]
-    if not args.no_non_operational:
+    if domain.get_number_of_dimensions() != DIMENSIONS_3D and not args.no_non_operational:
         result.append(("Non-operational", colors[1], args.non_operational_size or 2 * scale, coordinates[~operational]))
     annotation = ""
     if args.operational_fraction != "off":
@@ -284,6 +284,27 @@ def _plot_samples(
         else:
             annotation = "η undefined (no samples)"
     return result, annotation
+
+
+def _coordinate_colors(points: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Reproduce the Operational Domain Explorer's color scheme for 3D samples.
+
+    Args:
+        points: Nonempty array of XYZ sample coordinates.
+
+    Returns:
+        RGB colors, with purple shaded by the magnitude of z and red weighted by the magnitude of y.
+    """
+    import numpy as np  # ruff: ignore[import-outside-top-level] -- optional plotting dependency
+
+    magnitudes = np.abs(points[:, 1:])
+    offsets = magnitudes - magnitudes.min(axis=0)
+    span = offsets.max(axis=0)
+    y, z = np.divide(offsets, span, out=np.zeros_like(offsets), where=span != 0).T
+    purple = np.array([128, 26, 153]) / 255
+    colors = (1 - z[:, None]) * purple
+    colors[:, 0] += y
+    return np.clip(colors, 0, 1)
 
 
 def _plot_target(domain: operational_domain, args: argparse.Namespace) -> nearest_non_operational_sample | None:
@@ -360,8 +381,13 @@ def matplotlib_figure(domain: operational_domain, args: argparse.Namespace, *, s
     series, annotation = _plot_samples(domain, args)
     rasterize = svg and sum(len(points) for _, _, _, points in series) > SVG_VECTOR_SAMPLE_LIMIT
     for rank, (label, color, size, points) in enumerate(series):
+        shades = (
+            _coordinate_colors(points)
+            if dimensions == DIMENSIONS_3D and args.operational_color is None and len(points)
+            else color
+        )
         axis.scatter(
-            *points.T, color=color, s=size**2, linewidths=0, label=label, zorder=2 - rank, rasterized=rasterize
+            *points.T, color=shades, s=size**2, linewidths=0, label=label, zorder=2 - rank, rasterized=rasterize
         )
     metric = ""
     if target := args.target:
@@ -434,13 +460,21 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
     for rank in reversed(range(len(series))):
         label, color, size, points = series[rank]
         coordinates = dict(zip(axis_names, points.T, strict=True))
+        shades = (
+            [
+                f"#{red:02x}{green:02x}{blue:02x}"
+                for red, green, blue in (_coordinate_colors(points) * 255).round().astype(int)
+            ]
+            if dimensions == DIMENSIONS_3D and args.operational_color is None and len(points)
+            else color
+        )
         figure.add_trace(
             trace(
                 **coordinates,
                 mode="markers",
                 name=label,
                 legendrank=rank,
-                marker={"color": color, "size": size, "line": {"width": 0}},
+                marker={"color": shades, "size": size, "line": {"width": 0}},
                 hovertemplate=hover + "<extra>" + label + "</extra>",
             )
         )
@@ -520,7 +554,7 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
         plot_bgcolor="white",
         width=max(10, round(args.width * 96)),
         height=max(10, round(args.height * 96)),
-        **({"scene": axes} if dimensions == DIMENSIONS_3D else axes),
+        **({"scene": {**axes, "dragmode": "orbit"}} if dimensions == DIMENSIONS_3D else axes),
     )
     return figure
 

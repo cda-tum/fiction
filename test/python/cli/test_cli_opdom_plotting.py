@@ -74,23 +74,27 @@ def test_static_sample_coordinates_and_axes(domain: operational_domain) -> None:
     assert "lambda" in axis.get_xlabel().lower()
     assert "epsilon" in axis.get_ylabel().lower()
     assert not axis.texts
-    assert len(axis.collections) == 2
     legend = axis.get_legend()
     assert legend is not None
-    assert [text.get_text() for text in legend.get_texts()] == ["Operational", "Non-operational"]
+    labels = [text.get_text() for text in legend.get_texts()]
     if domain.get_number_of_dimensions() == 2:
+        assert labels == ["Operational", "Non-operational"]
+        assert len(axis.collections) == 2
         assert np.asarray(axis.collections[0].get_offsets()).tolist() == [[5.0, 5.6]]
         assert np.asarray(axis.collections[1].get_offsets()).tolist() == [[5.1, 5.7]]
     else:
+        assert labels == ["Operational"]
+        assert len(axis.collections) == 1
         assert isinstance(axis, Axes3D)
         assert "mu" in axis.get_zlabel().lower()
 
 
 def test_sample_layer_order_and_step_sizes(domain: operational_domain) -> None:
-    """Both renderers layer positives over negatives and size markers from the configured steps."""
+    """Both renderers size markers from the sweep steps and layer positives above negatives in 2D."""
     plotting = importlib.import_module("mnt.fiction.cli.opdom_plotting")
     dimensions = domain.get_number_of_dimensions()
     args = options()
+    expected_labels = ["Non-operational", "Operational"] if dimensions == 2 else ["Operational"]
 
     def sizes(samples: operational_domain) -> list[float]:
         """Return the HTML diameters after checking their static counterparts and draw order."""
@@ -102,21 +106,15 @@ def test_sample_layer_order_and_step_sizes(domain: operational_domain) -> None:
         layers = sorted(axis.collections, key=lambda layer: layer.get_zorder())
         legend = axis.get_legend()
         assert legend is not None
-        assert len(legend.legend_handles) == 2
+        assert len(legend.legend_handles) == len(expected_labels)
         for handle in legend.legend_handles:
             assert isinstance(handle, PathCollection)
             assert handle.get_sizes().tolist() == [6**2]
         interactive = plotting.plotly_figure(samples, args)
         assert interactive.layout.legend.itemsizing == "constant"
         traces = interactive.data
-        assert (
-            [layer.get_label() for layer in layers]
-            == [trace.name for trace in traces]
-            == [
-                "Non-operational",
-                "Operational",
-            ]
-        )
+        assert [layer.get_label() for layer in layers] == expected_labels
+        assert [trace.name for trace in traces] == expected_labels
         diameters: list[float] = []
         for layer, trace in zip(layers, traces, strict=True):
             diameter = trace.marker.size
@@ -127,7 +125,7 @@ def test_sample_layer_order_and_step_sizes(domain: operational_domain) -> None:
         return diameters
 
     baseline = sizes(domain)
-    assert baseline == pytest.approx([2, 4])
+    assert baseline == pytest.approx([2, 4] if dimensions == 2 else [4])
     args.x_step /= 2
     fine = sizes(domain)
     assert all(f < b for f, b in zip(fine, baseline, strict=True))
@@ -140,7 +138,7 @@ def test_sample_layer_order_and_step_sizes(domain: operational_domain) -> None:
     else:
         assert sizes(domain) == fine
     args.operational_size, args.non_operational_size = 7, 3
-    assert sizes(domain) == [3, 7]
+    assert sizes(domain) == ([3, 7] if dimensions == 2 else [7])
 
 
 def test_interactive_samples_and_visibility(domain: operational_domain) -> None:
@@ -191,6 +189,26 @@ def test_static_visibility_and_size(domain: operational_domain) -> None:
     assert not figure.axes[0].get_title()
     assert figure.get_size_inches().tolist() == [8, 4]
     assert figure.dpi == 150
+
+
+def test_3d_coordinate_shading() -> None:
+    """3D plots use the Explorer's purple and red blend at the same coordinates."""
+    plotting = importlib.import_module("mnt.fiction.cli.opdom_plotting")
+    colors = importlib.import_module("matplotlib.colors")
+    domain = operational_domain([sweep_parameter.EPSILON_R, sweep_parameter.LAMBDA_TF, sweep_parameter.MU_MINUS])
+    expected = {(4, -0.3): "#801a99", (5, -0.3): "#ff1a99", (4, -0.4): "#000000", (5, -0.4): "#ff0000"}
+    for y, z in expected:
+        domain[parameter_point([5.6, y, z])] = operational_status.OPERATIONAL
+
+    static = plotting.matplotlib_figure(domain, options())
+    static.savefig(BytesIO(), format="png")
+    (markers,) = static.axes[0].collections
+    rgb = np.asarray(markers.get_facecolor())[:, :3]
+    np.testing.assert_allclose(sorted(rgb.tolist()), sorted(list(colors.to_rgb(color)) for color in expected.values()))
+
+    interactive = plotting.plotly_figure(domain, options())
+    (trace,) = interactive.data
+    assert dict(zip(zip(trace.y, trace.z, strict=True), trace.marker.color, strict=True)) == expected
 
 
 @pytest.mark.parametrize(("unit", "value"), [("percent", "50.0%"), ("permille", "500.0‰")])
@@ -349,17 +367,22 @@ def test_z_bounds_export_three_dimensions(resource: Callable[[str], str], tmp_pa
         == 0
     )
 
-    assert csv.read_text(encoding="utf-8").splitlines()[0] == "epsilon_r,lambda_tf,mu_minus,operational status"
+    header, *samples = csv.read_text(encoding="utf-8").splitlines()
+    assert header == "epsilon_r,lambda_tf,mu_minus,operational status"
+    assert {sample.rsplit(",", 1)[-1] for sample in samples} == {"0", "1"}
     assert png.read_bytes().startswith(b"\x89PNG")
     svg_data = svg.read_text(encoding="utf-8")
     assert "μ" in svg_data
     assert "<text" in svg_data
+    assert "Non-operational" not in svg_data
     assert 'href="#DejaVuSans-' not in svg_data
     html_data = html.read_text(encoding="utf-8")
     payload = re.search(r'id="plot-data" type="application/octet-stream">([^<]+)', html_data)
     assert payload is not None
     figure = json.loads(gzip.decompress(base64.b64decode(payload[1])))
+    assert [trace["name"] for trace in figure["data"]] == ["Operational"]
     assert all(trace["type"] == "scatter3d" and "z" in trace for trace in figure["data"])
+    assert figure["layout"]["scene"]["dragmode"] == "orbit"
     assert figure["layout"]["scene"]["zaxis"]["title"]["text"] == "μ<sup>\N{MINUS SIGN}</sup> [eV]"
     plotly = importlib.import_module("plotly.offline")
     assert html.stat().st_size < len(plotly.get_plotlyjs()) / 2

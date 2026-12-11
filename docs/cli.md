@@ -464,12 +464,15 @@ uv run --extra plot fiction opdom test/python/resources/siqad_or_gate.sqd --gate
 
 The 1.5 nm threshold keeps the two BDL inputs separate. The sweep finds 7 of 12 points operational.
 The target `(5, 3)` is operational, and its nearest sampled failure is `(6, 3)`.
-Repeat `--plot` for each output format. In a 3D sweep, PNG, SVG, and PDF show a fixed 3D view, and
-HTML lets you rotate it in a current browser without a network connection. Dense SVG plots embed
-the sample layer at 144 DPI by default (`--dpi` overrides this) and keep the axes and annotations as
-vector artwork. Use `--show` to
-open the plots after export. Each completed export stays on disk if another export or the viewer
-fails. Run `uv run fiction opdom --help` for sweep, simulator, and plot options.
+Repeat `--plot` for each output format. In 3D plots, only operational samples are drawn. They use
+the Operational Domain Explorer's purple and red shading based on y and z coordinates. Use
+`--operational-color` to specify a solid color. Drag the 3D plot in an HTML export to rotate it
+without a network connection. PNG, SVG, and PDF show a fixed 3D view.
+
+Dense SVG plots embed the sample layer at 144 DPI by default (`--dpi` overrides this) and keep
+the axes and annotations as vector artwork. Use `--show` to open the plots after export.
+Each completed export stays on disk if another export or the viewer fails.
+Run `uv run fiction opdom --help` for sweep, simulator, and plot options.
 
 (sampled-fraction-and-target-distance)=
 
