@@ -468,11 +468,12 @@ struct domain_sample_traits
      * Computes the values stored for a sampled parameter point.
      *
      * @param sample The sampled parameter point.
-     * @param num_simulator_invocations Incremented by the number of physical simulations performed.
+     * @param num_simulator_invocations Incremented by the number of physical simulations performed. The primary
+     * template performs none.
      * @return The values to store for the parameter point.
      */
-    [[nodiscard]] static std::tuple<operational_status> evaluate(const domain_sample& sample,
-                                                                 std::size_t& /*num_simulator_invocations*/) noexcept
+    [[nodiscard]] static std::tuple<operational_status>
+    evaluate(const domain_sample& sample, [[maybe_unused]] std::size_t& num_simulator_invocations) noexcept
     {
         return std::make_tuple(sample.status);
     }
