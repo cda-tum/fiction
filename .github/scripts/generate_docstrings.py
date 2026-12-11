@@ -10,9 +10,14 @@
 
 from __future__ import annotations
 
+import os
 import re
+import sys
 from importlib import import_module
+from pathlib import Path
 from typing import cast
+
+from mkdoc_compile_flags import compile_flags
 
 
 def main() -> int:
@@ -47,4 +52,14 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.argv.extend(compile_flags(Path("build-pyfiction")))
+    # mkdoc numbers repeated symbol names in input order.
+    sys.argv.extend(
+        sorted(
+            (Path(root) / name).as_posix()
+            for root, _, names in os.walk("include/fiction", onerror=lambda error: sys.exit(str(error)))
+            for name in names
+            if name.endswith(".hpp")
+        )
+    )
     raise SystemExit(main())
