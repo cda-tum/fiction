@@ -2741,6 +2741,44 @@ class operational_domain_impl
     }
 };
 
+/**
+ * Validates the parameters, runs one domain algorithm, and reports its statistics. The statistics are written to
+ * `stats` only if the algorithm completes.
+ *
+ * @tparam OpDomain Domain type to compute.
+ * @tparam Run Callable that runs the algorithm on an `operational_domain_impl<OpDomain>` and returns its domain.
+ * @tparam ValidationArgs Types of the additional arguments to `validate_operational_domain_params`.
+ * @param lyt Layout to compute the domain for.
+ * @param spec Expected Boolean function of the layout given as a multi-output truth table.
+ * @param params Operational domain computation parameters.
+ * @param stats Operational domain computation statistics. May be `nullptr`.
+ * @param run The algorithm to run.
+ * @param validation_args Minimum number of sweep dimensions and algorithm name, forwarded to
+ * `validate_operational_domain_params`.
+ * @return The domain computed by `run`.
+ * @throws std::invalid_argument if the parameters are invalid.
+ */
+template <typename OpDomain, typename Run, typename... ValidationArgs>
+[[nodiscard]] OpDomain compute_domain(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
+                                      const operational_domain_params& params, operational_domain_stats* stats,
+                                      const Run& run, const ValidationArgs&... validation_args)
+{
+    // this may throw an `std::invalid_argument` exception
+    validate_operational_domain_params(lyt, params, validation_args...);
+
+    operational_domain_stats          st{};
+    operational_domain_impl<OpDomain> p{lyt, spec, params, st};
+
+    auto result = run(p);
+
+    if (stats != nullptr)
+    {
+        *stats = st;
+    }
+
+    return result;
+}
+
 }  // namespace detail
 
 /**
@@ -2770,20 +2808,8 @@ class operational_domain_impl
 operational_domain_grid_search(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
                                const operational_domain_params& params = {}, operational_domain_stats* stats = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params);
-
-    operational_domain_stats                                                              st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<operational_domain> p{lyt, spec, params, st};
-
-    const auto result = p.grid_search();
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<operational_domain>(lyt, spec, params, stats,
+                                                      [](auto& impl) { return impl.grid_search(); });
 }
 /**
  * Computes the operational domain of the given SiDB layout. The operational domain is the set of all
@@ -2813,20 +2839,8 @@ operational_domain_random_sampling(const layout& lyt, const std::vector<kitty::d
                                    const std::size_t samples, const operational_domain_params& params = {},
                                    operational_domain_stats* stats = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params);
-
-    operational_domain_stats                                                              st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<operational_domain> p{lyt, spec, params, st};
-
-    const auto result = p.random_sampling(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<operational_domain>(lyt, spec, params, stats,
+                                                      [samples](auto& impl) { return impl.random_sampling(samples); });
 }
 /**
  * Computes a partial operational domain of the given SiDB layout by adaptive random sampling. The operational domain
@@ -2871,20 +2885,8 @@ operational_domain_adaptive_sampling(const layout& lyt, const std::vector<kitty:
                                      const std::size_t samples, const operational_domain_params& params = {},
                                      operational_domain_stats* stats = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params);
-
-    operational_domain_stats                                                              st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<operational_domain> p{lyt, spec, params, st};
-
-    const auto result = p.adaptive_sampling(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<operational_domain>(lyt, spec, params, stats, [samples](auto& impl)
+                                                      { return impl.adaptive_sampling(samples); });
 }
 /**
  * Computes the operational domain of the given SiDB layout. The operational domain is the set of all
@@ -2924,20 +2926,9 @@ operational_domain_flood_fill(const layout& lyt, const std::vector<kitty::dynami
                               const std::size_t samples, const operational_domain_params& params = {},
                               operational_domain_stats* stats = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params, 2, "Flood fill");
-
-    operational_domain_stats                                                              st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<operational_domain> p{lyt, spec, params, st};
-
-    const auto result = p.flood_fill(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<operational_domain>(
+        lyt, spec, params, stats, [samples](auto& impl) { return impl.flood_fill(samples); }, std::size_t{2},
+        "Flood fill");
 }
 /**
  * Computes the operational domain of the given SiDB layout. The operational domain is the set of all
@@ -2976,19 +2967,9 @@ operational_domain_contour_tracing(const layout& lyt, const std::vector<kitty::d
                                    const std::size_t samples, const operational_domain_params& params = {},
                                    operational_domain_stats* stats = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params, 2, "Contour tracing");
-
-    operational_domain_stats                                                              st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<operational_domain> p{lyt, spec, params, st};
-    const auto result = p.contour_tracing(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<operational_domain>(
+        lyt, spec, params, stats, [samples](auto& impl) { return impl.contour_tracing(samples); }, std::size_t{2},
+        "Contour tracing");
 }
 /**
  * Computes the critical temperature domain of the given SiDB layout. The critical temperature domain
@@ -3018,21 +2999,8 @@ critical_temperature_domain_grid_search(const layout& lyt, const std::vector<kit
                                         const operational_domain_params& params = {},
                                         operational_domain_stats*        stats  = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params);
-
-    operational_domain_stats                                                                       st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<critical_temperature_domain> p{lyt, spec, params,
-                                                                                                     st};
-
-    const auto result = p.grid_search();
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<critical_temperature_domain>(lyt, spec, params, stats,
+                                                               [](auto& impl) { return impl.grid_search(); });
 }
 /**
  * Computes the critical temperature domain of the given SiDB layout. The critical temperature domain
@@ -3061,21 +3029,8 @@ critical_temperature_domain_random_sampling(const layout& lyt, const std::vector
                                             const std::size_t samples, const operational_domain_params& params = {},
                                             operational_domain_stats* stats = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params);
-
-    operational_domain_stats                                                                       st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<critical_temperature_domain> p{lyt, spec, params,
-                                                                                                     st};
-
-    const auto result = p.random_sampling(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<critical_temperature_domain>(lyt, spec, params, stats, [samples](auto& impl)
+                                                               { return impl.random_sampling(samples); });
 }
 /**
  * Computes a partial critical temperature domain of the given SiDB layout by adaptive random sampling. The critical
@@ -3103,21 +3058,8 @@ critical_temperature_domain_adaptive_sampling(const layout& lyt, const std::vect
                                               const std::size_t samples, const operational_domain_params& params = {},
                                               operational_domain_stats* stats = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params);
-
-    operational_domain_stats                                                                       st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<critical_temperature_domain> p{lyt, spec, params,
-                                                                                                     st};
-
-    const auto result = p.adaptive_sampling(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<critical_temperature_domain>(lyt, spec, params, stats, [samples](auto& impl)
+                                                               { return impl.adaptive_sampling(samples); });
 }
 /**
  * Computes the critical temperature domain of the given SiDB layout. The critical temperature domain
@@ -3152,21 +3094,9 @@ critical_temperature_domain_flood_fill(const layout& lyt, const std::vector<kitt
                                        const std::size_t samples, const operational_domain_params& params = {},
                                        operational_domain_stats* stats = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params, 2, "Flood fill");
-
-    operational_domain_stats                                                                       st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<critical_temperature_domain> p{lyt, spec, params,
-                                                                                                     st};
-
-    const auto result = p.flood_fill(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<critical_temperature_domain>(
+        lyt, spec, params, stats, [samples](auto& impl) { return impl.flood_fill(samples); }, std::size_t{2},
+        "Flood fill");
 }
 /**
  * Computes the critical temperature domain of the given SiDB layout. The critical temperature domain
@@ -3204,20 +3134,9 @@ critical_temperature_domain_contour_tracing(const layout& lyt, const std::vector
                                             const std::size_t samples, const operational_domain_params& params = {},
                                             operational_domain_stats* stats = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params, 2, "Contour tracing");
-
-    operational_domain_stats                                                                       st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<critical_temperature_domain> p{lyt, spec, params,
-                                                                                                     st};
-    const auto result = p.contour_tracing(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<critical_temperature_domain>(
+        lyt, spec, params, stats, [samples](auto& impl) { return impl.contour_tracing(samples); }, std::size_t{2},
+        "Contour tracing");
 }
 
 }  // namespace fiction::sidb::simulation::logic
