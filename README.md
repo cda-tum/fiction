@@ -68,6 +68,11 @@ with an ABC-like
 [CLI tool](https://fiction.readthedocs.io/en/latest/cli.html)
 that allows quick access to its core functionality.
 
+<p align="center">
+  <a href="https://fiction.readthedocs.io/en/latest/"><img width="30%"
+    src="https://img.shields.io/badge/documentation-0071b8?style=for-the-badge&amp;logo=readthedocs&amp;logoColor=white" alt="Documentation"></a>
+</p>
+
 <a id="-getting-started"></a>
 
 ## Start with your task
