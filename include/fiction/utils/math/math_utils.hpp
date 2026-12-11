@@ -40,7 +40,8 @@ namespace fiction::utils::math
 inline constexpr double ERROR_MARGIN = 1E-6;
 
 /**
- * Rounds a number to a specified number of decimal places.
+ * Rounds a number to a specified number of decimal places. Integral inputs retain their exact value for every
+ * precision. Floating-point inputs use double precision, and scaling by a power of ten can overflow.
  *
  * @tparam T The type of the number to round.
  * @param number The number to round.
