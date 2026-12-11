@@ -51,8 +51,15 @@ template <typename T>
     requires std::integral<T> || std::floating_point<T>
 [[nodiscard]] inline T round_to_n_decimal_places(const T number, const uint64_t n) noexcept
 {
-    const auto factor = std::pow(10.0, static_cast<double>(n));
-    return static_cast<T>(std::round(static_cast<double>(number) * factor) / factor);
+    if constexpr (std::integral<T>)
+    {
+        return number;
+    }
+    else
+    {
+        const auto factor = std::pow(10.0, static_cast<double>(n));
+        return static_cast<T>(std::round(static_cast<double>(number) * factor) / factor);
+    }
 }
 /**
  * Takes the absolute value of an integral number if it is signed, and otherwise computes the identity. This avoids a

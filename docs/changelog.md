@@ -181,6 +181,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - `round_to_n_decimal_places` now preserves the exact value of 64-bit integers.
   - Choosing zero entities from any number of positions yields one empty combination.
     Asking for more entities than positions still yields no combinations.
   - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
