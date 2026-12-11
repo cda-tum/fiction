@@ -22,7 +22,6 @@
 #include "fiction/technology/mol_qca/layout.hpp"
 #include "fiction/utils/atomic_write.hpp"
 #include "fiction/utils/progress.hpp"
-#include "fiction/utils/version_info.hpp"
 
 #include <fmt/format.h>
 
@@ -156,6 +155,14 @@ inline constexpr const char* SIMPLE_CELL = "<g\n"
                                            "style=\"fill:#{0};stroke:#000000;\" />\n"
                                            "</g>";
 
+/** @brief SVG templates and colors for ports and constant cells. */
+inline constexpr fcn::io::detail::svg::cell_templates CELL_TEMPLATES{.simple       = SIMPLE_CELL,
+                                                                     .regular      = CELL,
+                                                                     .zero         = CONST0,
+                                                                     .one          = CONST1,
+                                                                     .input_color  = PI_CELL,
+                                                                     .output_color = PO_CELL};
+
 }  // namespace svg
 
 /** @brief Draws a molecular QCA layout as SVG. */
@@ -189,60 +196,24 @@ class write_mol_qca_layout_svg_impl
     write_mol_qca_layout_svg_params ps;
 
     /**
-     * Generates and returns a pair of strings representing the description and color of the given cell.
-     *
-     * @param c The cell for which to generate the description and color.
-     * @return A pair of strings representing the description and color of the given cell `c`.
+     * @brief Selects the SVG template and fill for an occupied cell.
+     * @param c Cell position.
+     * @return Views of the static template and fill color.
+     * @throws fcn::io::unsupported_cell_type_exception If the cell type has no SVG representation.
      */
-    std::pair<std::string, std::string> generate_description_color(const mol_qca::layout::cell& c)
+    [[nodiscard]] std::pair<std::string_view, std::string_view>
+    generate_description_color(const mol_qca::layout::cell& c) const
     {
-        std::string cell_description{};
-        std::string cell_color{};
-
-        static constexpr const std::array<const char*, 4> cell_colors{
+        static constexpr std::array<const char*, 4> cell_colors{
             {svg::CLOCK_ZONE_1_CELL, svg::CLOCK_ZONE_2_CELL, svg::CLOCK_ZONE_3_CELL, svg::CLOCK_ZONE_4_CELL}};
 
         const auto ct = lyt.get_cell_type(c);
-
         if (mol_qca::is_normal(ct))
         {
-            cell_color = cell_colors.at(mol_qca::clock_number(ct));
-
-            if (ps.simple)
-            {
-                cell_description = svg::SIMPLE_CELL;
-            }
-            else
-            {
-                cell_description = svg::CELL;
-            }
-        }
-        else if (ct == mol_qca::cell_type::INPUT)
-        {
-            cell_color       = svg::PI_CELL;
-            cell_description = ps.simple ? svg::SIMPLE_CELL : svg::CELL;
-        }
-        else if (ct == mol_qca::cell_type::OUTPUT)
-        {
-            cell_color       = svg::PO_CELL;
-            cell_description = ps.simple ? svg::SIMPLE_CELL : svg::CELL;
-        }
-        else if (ct == mol_qca::cell_type::CONST_0)
-        {
-            cell_color       = fcn::io::detail::svg::CONST_CELL;
-            cell_description = ps.simple ? svg::SIMPLE_CELL : svg::CONST0;
-        }
-        else if (ct == mol_qca::cell_type::CONST_1)
-        {
-            cell_color       = fcn::io::detail::svg::CONST_CELL;
-            cell_description = ps.simple ? svg::SIMPLE_CELL : svg::CONST1;
-        }
-        else
-        {
-            throw fcn::io::unsupported_cell_type_exception(c);
+            return {ps.simple ? svg::SIMPLE_CELL : svg::CELL, cell_colors.at(mol_qca::clock_number(ct))};
         }
 
-        return std::make_pair(cell_description, cell_color);
+        return svg::CELL_TEMPLATES.port_or_constant(ct, c, ps.simple);
     }
 
     /**
@@ -258,10 +229,8 @@ class write_mol_qca_layout_svg_impl
             {
                 if (!lyt.is_empty_cell(c))
                 {
-                    // Determines cell type and color
                     const auto desc_col = generate_description_color(c);
 
-                    // Current cell-description can now be appended to the description of all cells
                     cell_descriptions << fmt::format(fmt::runtime(desc_col.first), desc_col.second,
                                                      fcn::io::detail::svg::STARTING_OFFSET_TILE_X +
                                                          svg::STARTING_OFFSET_CELL_X + (c.x * svg::CELL_DISTANCE),
@@ -271,13 +240,8 @@ class write_mol_qca_layout_svg_impl
                 progress.advance();
             });
 
-        const double viewbox_x =
-            (2 * fcn::io::detail::svg::VIEWBOX_DISTANCE) + (static_cast<double>(lyt.width()) * svg::CELL_DISTANCE);
-        const double viewbox_y =
-            (2 * fcn::io::detail::svg::VIEWBOX_DISTANCE) + (static_cast<double>(lyt.height()) * svg::CELL_DISTANCE);
-
-        os << fmt::format(fcn::io::detail::svg::HEADER, FICTION_VERSION, FICTION_REPO, viewbox_x, viewbox_y,
-                          cell_descriptions.str());
+        fcn::io::detail::svg::write_document(os, lyt.width(), lyt.height(), svg::CELL_DISTANCE,
+                                             std::move(cell_descriptions).str());
     }
 };
 
