@@ -57,7 +57,7 @@ void register_operational_domain_ratio(nb::module_& m)
 {
     using fiction::sidb::layout;
 
-    using fiction::sidb::simulation::logic::parameter_point;
+    using fiction::sidb::simulation::parameter_point;
 
     m.def(
         "operational_domain_ratio",

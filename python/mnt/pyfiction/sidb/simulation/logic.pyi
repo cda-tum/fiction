@@ -1036,92 +1036,6 @@ class sweep_parameter(enum.Enum):
     MU_MINUS = 2
     """The energy transition level."""
 
-class critical_temperature_domain:
-    """
-    The `critical_temperature_domain` class collects the critical
-    temperature and the operational status for a range of different
-    physical parameters of a given SiDB layout. It allows for the
-    evaluation of how the critical temperature depends on variations in
-    the underlying parameter points. This enables simulations to explore
-    the critical temperature's behavior across different conditions and
-    configurations.
-
-    It was proposed in \\"The Operational Domain Explorer: A Comprehensive
-    Framework to Unveil the Thermal Landscape of Silicon Dangling Bond
-    Logic Beyond Conventional Operability\\" by M. Walter, J. Drewniok, and
-    R. Wille in IEEE-NANO 2025
-    (https://ieeexplore.ieee.org/abstract/document/11113672).
-    """
-
-    @overload
-    def __init__(self) -> None:
-        """Default constructor."""
-
-    @overload
-    def __init__(self, dims: Sequence[sweep_parameter]) -> None:
-        """
-        Constructs a critical temperature domain with the given sweep dimensions.
-        """
-
-    def get_dimension(self, index: int) -> sweep_parameter:
-        """
-        Returns a specific dimension by index.
-
-        Args:
-            index: The index of the dimension to return.
-
-        Returns:
-            The dimension at the specified index.
-
-        Raises:
-            IndexError: if the index is out of range.
-        """
-
-    def get_number_of_dimensions(self) -> int:
-        """
-        Returns the number of dimensions to sweep over.
-
-        Returns:
-            The number of dimensions to sweep over.
-        """
-
-    def minimum_ct(self) -> float:
-        """
-        Finds the minimum critical temperature in the domain.
-
-        Returns:
-            The minimum critical temperature.
-        """
-
-    def maximum_ct(self) -> float:
-        """
-        Finds the maximum critical temperature in the domain.
-
-        Returns:
-            The maximum critical temperature.
-        """
-
-    def __getitem__(self, arg: parameter_point, /) -> tuple[operational_status, float]:
-        """
-        Returns the value stored for the given parameter point, raising a KeyError if it does not exist.
-        """
-
-    def __setitem__(self, arg0: parameter_point, arg1: tuple[operational_status, float], /) -> None:
-        """Sets the value stored for the given parameter point."""
-
-    def __contains__(self, arg: parameter_point, /) -> bool:
-        """Checks whether the given parameter point is contained in the domain."""
-
-    def __len__(self) -> int:
-        """Returns the number of parameter points stored in the domain."""
-
-    def __iter__(self) -> Iterator[parameter_point]:
-        """Returns an iterator over the parameter points stored in the domain."""
-
-    def keys(self) -> list[parameter_point]: ...
-    def values(self) -> list[tuple[operational_status, float]]: ...
-    def items(self) -> list[tuple[parameter_point, tuple[operational_status, float]]]: ...
-
 class nearest_non_operational_sample:
     """A sampled non-operational point and its offset from a query target."""
 
@@ -1590,6 +1504,92 @@ def operational_domain_contour_tracing(
         op_condition: Require the selected operational condition for every input pattern.
         strategy_to_analyze_operational_status: Operational-status analysis strategy.
     """
+
+class critical_temperature_domain:
+    """
+    The `critical_temperature_domain` class collects the critical
+    temperature and the operational status for a range of different
+    physical parameters of a given SiDB layout. It allows for the
+    evaluation of how the critical temperature depends on variations in
+    the underlying parameter points. This enables simulations to explore
+    the critical temperature's behavior across different conditions and
+    configurations.
+
+    It was proposed in \\"The Operational Domain Explorer: A Comprehensive
+    Framework to Unveil the Thermal Landscape of Silicon Dangling Bond
+    Logic Beyond Conventional Operability\\" by M. Walter, J. Drewniok, and
+    R. Wille in IEEE-NANO 2025
+    (https://ieeexplore.ieee.org/abstract/document/11113672).
+    """
+
+    @overload
+    def __init__(self) -> None:
+        """Default constructor."""
+
+    @overload
+    def __init__(self, dims: Sequence[sweep_parameter]) -> None:
+        """
+        Constructs a critical temperature domain with the given sweep dimensions.
+        """
+
+    def get_dimension(self, index: int) -> sweep_parameter:
+        """
+        Returns a specific dimension by index.
+
+        Args:
+            index: The index of the dimension to return.
+
+        Returns:
+            The dimension at the specified index.
+
+        Raises:
+            IndexError: if the index is out of range.
+        """
+
+    def get_number_of_dimensions(self) -> int:
+        """
+        Returns the number of dimensions to sweep over.
+
+        Returns:
+            The number of dimensions to sweep over.
+        """
+
+    def minimum_ct(self) -> float:
+        """
+        Finds the minimum critical temperature in the domain.
+
+        Returns:
+            The minimum critical temperature.
+        """
+
+    def maximum_ct(self) -> float:
+        """
+        Finds the maximum critical temperature in the domain.
+
+        Returns:
+            The maximum critical temperature.
+        """
+
+    def __getitem__(self, arg: parameter_point, /) -> tuple[operational_status, float]:
+        """
+        Returns the value stored for the given parameter point, raising a KeyError if it does not exist.
+        """
+
+    def __setitem__(self, arg0: parameter_point, arg1: tuple[operational_status, float], /) -> None:
+        """Sets the value stored for the given parameter point."""
+
+    def __contains__(self, arg: parameter_point, /) -> bool:
+        """Checks whether the given parameter point is contained in the domain."""
+
+    def __len__(self) -> int:
+        """Returns the number of parameter points stored in the domain."""
+
+    def __iter__(self) -> Iterator[parameter_point]:
+        """Returns an iterator over the parameter points stored in the domain."""
+
+    def keys(self) -> list[parameter_point]: ...
+    def values(self) -> list[tuple[operational_status, float]]: ...
+    def items(self) -> list[tuple[parameter_point, tuple[operational_status, float]]]: ...
 
 def critical_temperature_domain_grid_search(
     lyt: mnt.pyfiction.sidb.sidb_layout,

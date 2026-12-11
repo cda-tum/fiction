@@ -118,6 +118,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Data structures:
 
+  - **Breaking:** Include `sidb/simulation/logic/critical_temperature_domain.hpp` for `critical_temperature_domain` and
+    its functions. `parameter_point`, `sweep_parameter`, and the new `parameter_domain` live in `sidb::simulation`
+    in `domain.hpp`.
   - **Breaking:** Update C++ includes and qualified names for the new modules. For example,
     use `fiction::sidb::simulation::engines::quickexact` and `fiction::layouts::clocking::scheme`.
     The old include paths and names have no compatibility aliases.
