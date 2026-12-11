@@ -237,6 +237,9 @@ class qca_layout(mnt.pyfiction.layouts.cartesian_layout):
     def __eq__(self, arg: object, /) -> bool: ...
     @override
     def __ne__(self, arg: object, /) -> bool: ...
+
+    __hash__: None = None
+
     def get_tile_size_x(self) -> int:
         """
         Tile width in cells.

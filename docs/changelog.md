@@ -233,6 +233,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - BDL pairs, wires, and input iterators support equality comparisons with unrelated Python objects.
   - Concurrent BDL iterator calls yield distinct patterns on free-threaded CPython.
+  - Equal `sidb_defect` objects now hash alike. `lattice`, `bdl_wire`, `bdl_input_iterator`, and
+    the QCA, iNML, and molQCA layouts are now unhashable; key collections by their fields instead.
 
 ## v0.8.0 - 2026-09-02
 

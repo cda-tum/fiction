@@ -132,7 +132,9 @@ void register_cell_grid(nb::class_<Lyt, fiction::layouts::cartesian_layout>& cls
 
                 return stream.str();
             },
-            "Returns a string representation of the layout.", nb::call_guard<nb::gil_scoped_release>());
+            "Returns a string representation of the layout.", nb::call_guard<nb::gil_scoped_release>())
+        // Mutable layouts compare by value, so they must not be hashable.
+        .attr("__hash__") = nb::none();
 }
 /**
  * @brief Binds the tile-based clocking of a cell grid layout.

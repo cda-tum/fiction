@@ -203,7 +203,10 @@ Args:
              DOC(fiction_sidb_simulation_logic_bdl_input_iterator_get_current_input_index))
         .def(
             "get_layout", [](const bdl_input_iterator& self) -> const layout& { return *self; },
-            "Returns the layout that represents the current input state, equivalent to dereferencing the iterator.");
+            "Returns the layout that represents the current input state, equivalent to dereferencing the iterator.")
+        // The iterator compares equal to its integer position, which changes as it advances, so it must not be
+        // hashable.
+        .attr("__hash__") = nb::none();
 
     m.def(
         "generate_bdl_input_pattern_layouts",

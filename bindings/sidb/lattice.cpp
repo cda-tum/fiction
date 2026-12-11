@@ -110,8 +110,8 @@ void register_lattice(nb::module_& m)
         .def(nb::self != nb::self)
         // NOLINTEND(misc-redundant-expression)
         .def("__repr__", [](const fiction::sidb::lattice& lat) { return lat.name; })
-
-        ;
+        // Mutable lattices compare by value, so they must not be hashable.
+        .attr("__hash__") = nb::none();
 }
 
 }  // namespace pyfiction
