@@ -10,7 +10,11 @@
 
 from __future__ import annotations
 
+import base64
+import gzip
 import importlib
+import json
+import re
 from io import BytesIO
 from typing import TYPE_CHECKING
 from unittest.mock import patch
@@ -18,6 +22,7 @@ from unittest.mock import patch
 import pytest
 
 from mnt.fiction.cli.errors import CommandError
+from mnt.fiction.cli.opdom import normalize_options
 from mnt.fiction.cli.registry import REGISTRY
 from mnt.pyfiction.sidb.simulation.logic import operational_domain, operational_status, parameter_point, sweep_parameter
 
@@ -58,7 +63,7 @@ def options(*flags: str) -> argparse.Namespace:
     Returns:
         Parsed options.
     """
-    return REGISTRY["opdom"].parser.parse_args(["domain.csv", "--plot", "domain.png", *flags])
+    return normalize_options(REGISTRY["opdom"].parser.parse_args(["domain.csv", "--plot", "domain.png", *flags]))
 
 
 def test_static_sample_coordinates_and_axes(domain: operational_domain) -> None:
@@ -164,9 +169,14 @@ def test_interactive_samples_and_visibility(domain: operational_domain) -> None:
     assert figure.data[0].marker.size == 6
     assert figure.layout.showlegend is False
     assert figure.layout.title.text == "Domain"
+    xaxis, yaxis = figure.layout.xaxis, figure.layout.yaxis
     if domain.get_number_of_dimensions() == 3:
         assert list(figure.data[0].z) == [-0.32]
         assert figure.data[0].type == "scatter3d"
+        xaxis, yaxis = figure.layout.scene.xaxis, figure.layout.scene.yaxis
+        assert figure.layout.scene.zaxis.title.text == "μ<sup>\N{MINUS SIGN}</sup> [eV]"
+    assert xaxis.title.text == "λ<sub>TF</sub> [nm]"
+    assert yaxis.title.text == "ε<sub>r</sub>"
 
 
 def test_static_visibility_and_size(domain: operational_domain) -> None:
@@ -222,6 +232,8 @@ def test_target_and_nearest_failure(domain: operational_domain, *, has_failure: 
     (target,) = (line for line in axis.lines if line.get_marker() == "+")
     coordinates = getattr(target, "get_data_3d", target.get_data)()
     assert np.asarray(coordinates).T.tolist() == [list(args.target)]
+    assert target.get_color() == plotting.TARGET_COLOR
+    assert target.get_markeredgewidth() < 2
     connectors = [line for line in axis.lines if line is not target]
     assert len(connectors) == int(has_failure)
     if has_failure:
@@ -229,20 +241,32 @@ def test_target_and_nearest_failure(domain: operational_domain, *, has_failure: 
         coordinates = getattr(line, "get_data_3d", line.get_data)()
         assert np.asarray(coordinates).T.tolist() == [list(args.target), list(endpoint)]
         assert line.get_marker() == "o"
+        assert line.get_color() == target.get_color()
 
     figure = plotting.plotly_figure(domain, args)
     (target_trace,) = (trace for trace in figure.data if trace.marker.symbol == "cross")
     axes = ("x", "y", "z")[:dimensions]
     assert [getattr(target_trace, name)[0] for name in axes] == list(args.target)
+    assert target_trace.marker.color == plotting.TARGET_COLOR
+    assert target_trace.marker.line.color == "white"
+    assert target_trace.hovertemplate.startswith("<b>Target</b>")
+    assert target_trace.hovertemplate.endswith("<extra></extra>")
     lines = [trace for trace in figure.data if "lines" in trace.mode]
-    assert len(lines) == int(has_failure)
+    assert len(lines) == 2 * int(has_failure)
     if has_failure:
-        assert [list(getattr(lines[0], name)) for name in axes] == [
-            [start, end] for start, end in zip(args.target, endpoint, strict=True)
-        ]
-        assert "markers" in lines[0].mode
-        assert lines[0].showlegend is False
-        assert lines[0].name == "Nearest non-operational"
+        for line in lines:
+            assert [list(getattr(line, name)) for name in axes] == [
+                [start, end] for start, end in zip(args.target, endpoint, strict=True)
+            ]
+            assert line.hoverinfo == "skip"
+            assert line.showlegend is False
+        assert [line.line.color for line in lines] == ["white", plotting.TARGET_COLOR]
+        (failure_trace,) = (trace for trace in figure.data if trace.name == "Nearest non-operational")
+        assert [getattr(failure_trace, name)[0] for name in axes] == list(endpoint)
+        assert failure_trace.marker.color == target_trace.marker.color
+        assert failure_trace.marker.line.color == target_trace.marker.line.color
+        assert failure_trace.hovertemplate.startswith("<b>Nearest non-operational</b>")
+        assert failure_trace.hovertemplate.endswith("<extra></extra>")
     legend = axis.get_legend()
     assert legend is not None
     assert [label.get_text() for label in legend.get_texts()] == ["Operational", "Target"]
@@ -288,6 +312,73 @@ def test_opdom_plot_files(xor_gate: Shell, tmp_path: Path) -> None:
     html_data = html.read_bytes()
     assert b"Plotly.newPlot" in html_data
     assert b"<script src=" not in html_data
+
+
+def test_z_bounds_export_three_dimensions(resource: Callable[[str], str], tmp_path: Path) -> None:
+    """Z bounds alone enable the third axis in the dedicated command and both renderers."""
+    main = importlib.import_module("mnt.fiction.opdom").main
+    csv, png, svg, html = (tmp_path / f"domain.{suffix}" for suffix in ("csv", "png", "svg", "html"))
+    assert (
+        main([
+            resource("hex_21_inputsdbp_xor_v1.sqd"),
+            "--gate",
+            "xor",
+            "--x-min",
+            "5.6",
+            "--x-max",
+            "5.7",
+            "--y-min",
+            "5",
+            "--y-max",
+            "5",
+            "--z-min",
+            "-0.32",
+            "--z-max",
+            "-0.31",
+            "--z-step",
+            "0.01",
+            "--csv",
+            str(csv),
+            "--plot",
+            str(png),
+            "--plot",
+            str(svg),
+            "--plot",
+            str(html),
+        ])
+        == 0
+    )
+
+    assert csv.read_text(encoding="utf-8").splitlines()[0] == "epsilon_r,lambda_tf,mu_minus,operational status"
+    assert png.read_bytes().startswith(b"\x89PNG")
+    svg_data = svg.read_text(encoding="utf-8")
+    assert "μ" in svg_data
+    assert "<text" in svg_data
+    assert 'href="#DejaVuSans-' not in svg_data
+    html_data = html.read_text(encoding="utf-8")
+    payload = re.search(r'id="plot-data" type="application/octet-stream">([^<]+)', html_data)
+    assert payload is not None
+    figure = json.loads(gzip.decompress(base64.b64decode(payload[1])))
+    assert all(trace["type"] == "scatter3d" and "z" in trace for trace in figure["data"])
+    assert figure["layout"]["scene"]["zaxis"]["title"]["text"] == "μ<sup>\N{MINUS SIGN}</sup> [eV]"
+    plotly = importlib.import_module("plotly.offline")
+    assert html.stat().st_size < len(plotly.get_plotlyjs()) / 2
+
+
+def test_dense_svg_embeds_samples(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Dense SVGs rasterize only the markers and keep axes and labels as vectors."""
+    plotting = importlib.import_module("mnt.fiction.cli.opdom_plotting")
+    monkeypatch.setattr(plotting, "SVG_VECTOR_SAMPLE_LIMIT", 4)
+    domain = operational_domain([sweep_parameter.EPSILON_R, sweep_parameter.LAMBDA_TF])
+    for index in range(5):
+        domain[parameter_point([5 + index / 10, 5])] = operational_status.OPERATIONAL
+    args = options("--dpi", "72")
+    path = tmp_path / "dense.svg"
+    plotting.write_plot(domain, path, args)
+    svg = path.read_text(encoding="utf-8")
+    assert "<image" in svg
+    assert "<text" in svg
+    assert 'href="#DejaVuSans-' not in svg
 
 
 def test_entry_points_share_results_and_compute_once(

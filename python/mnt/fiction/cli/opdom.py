@@ -150,13 +150,21 @@ def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
             f"--{axis}-sweep",
             choices=list(SWEEPS),
             default=default[0] if axis != "z" else None,
-            help="the parameter",
+            help="the parameter"
+            if axis != "z"
+            else "the parameter (defaults to the remaining parameter with z bounds)",
         )
-        sweep.add_argument(f"--{axis}-min", type=finite_float, default=default[1], help="lower bound of the sweep")
-        sweep.add_argument(f"--{axis}-max", type=finite_float, default=default[2], help="upper bound of the sweep")
-        sweep.add_argument(
-            f"--{axis}-step", type=finite_float, default=DEFAULT_SWEEP_STEPS[default[0]], help="step between samples"
-        )
+        for bound, value, help_text in (
+            ("min", default[1], "lower bound of the sweep"),
+            ("max", default[2], "upper bound of the sweep"),
+            ("step", DEFAULT_SWEEP_STEPS[default[0]], "step between samples"),
+        ):
+            sweep.add_argument(
+                f"--{axis}-{bound}",
+                type=finite_float,
+                default=value if axis != "z" else None,
+                help=help_text if axis != "z" else f"{help_text} (default: {value:g})",
+            )
     simulation = parser.add_argument_group("simulation")
     engine_argument(simulation)
     simulation.add_argument("--threads", type=positive_int, help="worker threads; native default when omitted")
@@ -226,7 +234,7 @@ def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
 
 
 def normalize_options(args: argparse.Namespace) -> argparse.Namespace:
-    """Resolve legacy algorithm flags and Sketch into a copy of the requested options.
+    """Resolve algorithm, Sketch, and z sweep defaults into a copy of the requested options.
 
     Args:
         args: Parsed options owned by the caller.
@@ -249,6 +257,12 @@ def normalize_options(args: argparse.Namespace) -> argparse.Namespace:
         msg = f"--algorithm {normalized.algorithm} requires --samples N"
         raise CommandError(msg)
     normalized.sketch = args.sketch or args.strategy == "filter_only"
+    if args.z_sweep is None and any(value is not None for value in (args.z_min, args.z_max, args.z_step)):
+        normalized.z_sweep = next(name for name in SWEEPS if name not in {args.x_sweep, args.y_sweep})
+    default_parameter, default_min, default_max = DEFAULT_SWEEPS["z"]
+    normalized.z_min = default_min if args.z_min is None else args.z_min
+    normalized.z_max = default_max if args.z_max is None else args.z_max
+    normalized.z_step = DEFAULT_SWEEP_STEPS[default_parameter] if args.z_step is None else args.z_step
     return normalized
 
 

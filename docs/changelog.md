@@ -27,6 +27,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `fiction opdom` and shell `opdom` preview an operational domain and export CSV, static plots,
     or offline HTML. Use `--algorithm` to select the reconstruction and `--target` to measure the
     distance to a sampled failure. Plotting uses the optional `plot` extra.
+  - Specify a z range to export a 3D operational domain. Offline HTML plots use compressed data
+    and typeset axis labels, and dense SVG plots use a compact sample layer for faster viewing.
   - `fiction repl` starts the shell explicitly. Leading `--help` lists the available entry points.
 
 - Documentation:

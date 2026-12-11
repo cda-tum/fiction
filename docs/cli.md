@@ -430,11 +430,12 @@ including simulator calls and native parameters. `--quiet` keeps the map, summar
 
 The x and y axes sweep `epsilon_r` from 1 to 10 and `lambda_tf` from 1 to 10 in steps of 0.1 by default;
 `-x`, `-y`, and `-z` name the swept parameter of each axis (`epsilon_r`, `lambda_tf`, or `mu_minus`), and
-`--x-min`, `--x-max`, `--x-step` and their `y` and `z` counterparts set the ranges. The z axis is unused unless
-`-z` names a parameter; its default range is -0.5 to -0.1 in steps of 0.025, made for `mu_minus`. Every axis
-needs its own parameter; sweeping one on two axes would produce a degenerate domain and is refused. Changing an
-axis parameter does not change its range, so set the bounds and step to match. Steps must be positive, minima must
-not exceed maxima, and `epsilon_r` and `lambda_tf` minima must be positive.
+`--x-min`, `--x-max`, `--x-step` and their `y` and `z` counterparts set the ranges. The sweep is 2D by default.
+Set `-z` or any z range option to make it 3D. A z range option on its own selects the parameter unused by
+x and y. With the default x and y, this is `mu_minus`, whose default z range is -0.5 to -0.1 in steps of 0.025.
+Each axis must use a distinct parameter. Changing an axis parameter does not change its default range, so
+set the bounds and step to match. Steps must be positive, minima must not exceed maxima, and `epsilon_r`
+and `lambda_tf` minima must be positive.
 
 Grid search (`--algorithm grid_search`) evaluates every point by default. The `random_sampling`,
 `flood_fill`, and `contour_tracing` algorithms require `--samples N`. Use `--sketch` for filter-only
@@ -463,9 +464,12 @@ uv run --extra plot fiction opdom test/python/resources/siqad_or_gate.sqd --gate
 
 The 1.5 nm threshold keeps the two BDL inputs separate. The sweep finds 7 of 12 points operational.
 The target `(5, 3)` is operational, and its nearest sampled failure is `(6, 3)`.
-Repeat `--plot` for each output format. Use `--show` to open the plots after export. Each completed
-export stays on disk if another export or the viewer fails. Run `uv run fiction opdom --help` for
-sweep, simulator, and plot options.
+Repeat `--plot` for each output format. In a 3D sweep, PNG, SVG, and PDF show a fixed 3D view, and
+HTML lets you rotate it in a current browser without a network connection. Dense SVG plots embed
+the sample layer at 144 DPI by default (`--dpi` overrides this) and keep the axes and annotations as
+vector artwork. Use `--show` to
+open the plots after export. Each completed export stays on disk if another export or the viewer
+fails. Run `uv run fiction opdom --help` for sweep, simulator, and plot options.
 
 (sampled-fraction-and-target-distance)=
 
