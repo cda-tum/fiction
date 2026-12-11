@@ -753,11 +753,10 @@ def test_target_distance(xor_gate: Shell, target: list[str], status: str, distan
     assert metric["displacement"] == pytest.approx(delta)
     lines = [" ".join(line.split()) for line in xor_gate.stdout.splitlines()]
     dx = f"{delta[0]:+.6g}" if delta[0] else "±0"
-    assert lines[-4:] == [
+    assert lines[-3:] == [
         f"Target ({target[0]}, {target[1]}) [{status}]",
-        "Nearest non-operational (5.7, 5)",
-        f"Displacement (Δ) ({dx}, ±0 nm)",
-        f"Distance {distance:g}",
+        "Nearest non-op (5.7, 5)",
+        f"Δ = ({dx}, ±0 nm) d = {distance:g}",
     ]
 
 
@@ -769,7 +768,7 @@ def test_target_no_sampled_failure(xor_gate: Shell) -> None:
     assert metric["distance"] is None
     assert metric["nearest_non_operational"] is None
     lines = [" ".join(line.split()) for line in xor_gate.stdout.splitlines()]
-    assert lines[-2:] == ["Nearest non-operational None sampled", "Distance Unavailable"]
+    assert lines[-2:] == ["Nearest non-op None sampled", "d unavailable"]
 
 
 @pytest.mark.parametrize(("x", "offset"), [("5.6", 0.0), ("5.600000001", -1e-9)])
@@ -786,7 +785,7 @@ def test_target_decimal_grid_precision(xor_gate: Shell, x: str, offset: float) -
         assert metric["displacement"] == [0, 0, 0]
         assert metric["distance"] == 0
         lines = [" ".join(line.split()) for line in xor_gate.stdout.splitlines()]
-        assert lines[-2:] == ["Displacement (Δ) (±0, ±0 nm, ±0 eV)", "Distance 0"]
+        assert lines[-1] == "Δ = (±0, ±0 nm, ±0 eV) d = 0"
     else:
         assert metric["displacement"] == pytest.approx([offset, 0, 0], abs=1e-14)
         assert metric["distance"] == pytest.approx(abs(offset), abs=1e-14)
@@ -803,11 +802,7 @@ def test_target_report_with_windows_output_encoding(
         report = output.getvalue().decode("cp1252")
     assert result == 0
     lines = [" ".join(line.split()) for line in report.splitlines()]
-    assert lines[-3:] == [
-        "Nearest non-operational (5.7, 5)",
-        "Displacement (+0.1, +/-0 nm)",
-        "Distance 0.1",
-    ]
+    assert lines[-2:] == ["Nearest non-op (5.7, 5)", "delta = (+0.1, +/-0 nm) d = 0.1"]
 
 
 @pytest.mark.parametrize("target", ["--target 5", "--target 5.6 5 0", "--target 5.8 5", "-z mu_minus --target 5.6 5"])

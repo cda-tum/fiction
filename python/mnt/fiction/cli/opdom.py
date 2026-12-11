@@ -360,20 +360,19 @@ def _report_target(output: CommandOutput, domain: operational_domain, args: argp
     details.add_column()
     details.add_row("Target", Text.assemble(f"({target_text})  ", (f"[{status}]", "dim")))
     if nearest is None:
-        details.add_row("Nearest non-operational", "None sampled")
-        details.add_row("Distance", "Unavailable")
+        details.add_row("Nearest non-op", "None sampled")
+        metric = "d unavailable"
     else:
         endpoint = nearest.point.get_parameters()
         endpoint_text = ", ".join(f"{value:g}" for value in endpoint)
         unicode = not output.console.options.ascii_only
-        details.add_row("Nearest non-operational", f"({endpoint_text})")
-        details.add_row(
-            "Displacement (Δ)" if unicode else "Displacement",
-            target_displacement_text(domain, nearest, zero="±0" if unicode else "+/-0"),
-        )
-        details.add_row("Distance", f"{nearest.distance:.6g}")
+        details.add_row("Nearest non-op", f"({endpoint_text})")
+        delta = "Δ" if unicode else "delta"
+        displacement = target_displacement_text(domain, nearest, zero="±0" if unicode else "+/-0")
+        metric = f"{delta} = {displacement}\td = {nearest.distance:.6g}"
     output.console.print()
     output.console.print(details, highlight=False)
+    output.console.print(Text(metric))
     return {
         "point": list(args.target),
         "status": status,

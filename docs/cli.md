@@ -486,8 +486,8 @@ are operational or, for Sketch, potentially operational. The denominator include
 log report whether the target was sampled. Plots mark the target, show its signed displacement Δ to
 the nearest sampled failure, and report the Euclidean distance d in unscaled sweep coordinates.
 Target coordinates on the decimal sweep grid use the same floating-point values as the sweep.
-The terminal shows the target and its status, the nearest sampled failure, Δ, and the distance
-on separate rows. Zero displacement components appear as ±0.
+The terminal shows the target and its status, the nearest sampled failure, and a line with both Δ
+and d. Zero displacement components appear as ±0.
 An unsampled target can still have a measured distance. If the sweep found no failure, the log records
 a null distance. See the {ref}`worked API example <nearest-sampled-failure>` for the same measurement.
 
