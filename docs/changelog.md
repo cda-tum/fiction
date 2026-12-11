@@ -58,6 +58,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - A* prefers smaller remaining estimates when total costs tie, reducing search work on open grids.
     It may return a different route of the same cost.
   - A* uses fewer allocations to track discovered coordinates and reconstruct routes.
+  - Multithreaded graph-oriented layout design waits for its workers instead of polling them
+    with timed sleeps, which made it slower than the sequential search, especially on Windows.
 
 - Build system:
 
