@@ -95,9 +95,11 @@ new-contributor-template: "Many thanks to $AUTHOR_MENTION for their first contri
 no-new-contributor-template: "Many thanks to all contributors!"
 
 template: |
+  _See the [changelog](https://github.com/$OWNER/$REPOSITORY/blob/main/CHANGELOG.md) and the [upgrade guide](https://github.com/$OWNER/$REPOSITORY/blob/main/UPGRADING.md) for release notes and migration steps._
+
   ## 👀 What's Changed
 
-  **Full [CHANGELOG](https://fiction.readthedocs.io/en/latest/changelog.html)**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG
+  **Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG
 
   $NEW_CONTRIBUTORS
 

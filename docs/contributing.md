@@ -28,7 +28,7 @@ See {doc}`tooling` for the tools and their configuration.
 
 - Keep each PR focused. Put directly related cleanups in separate commits and dependency updates in their own PRs.
 - Test observable behavior. Add a regression test when existing coverage misses the defect.
-- Document user-facing changes and record them under [Unreleased](changelog.md#unreleased).
+- Document user-facing changes and [propose changelog entries](#release-documentation) in the PR description.
 - Run the affected tests and `prek run -a`. Start commits and PR titles with one [gitmoji](https://gitmoji.dev).
 - Follow the root [AGENTS.md](https://github.com/cda-tum/fiction/blob/main/AGENTS.md) and any instructions for the
   directories you edit.
@@ -190,6 +190,39 @@ as `` {cite:p}`fiction` ``. Keep algorithm and experiment links beside the citat
 
 Use [SpecAudit](https://github.com/cda-tum/fiction/blob/main/.agent/AUDITS.md) to check which contracts tests protect.
 Start with a bounded concern, trace the callers, and reproduce the behavior before recommending a change.
+
+## Release documentation
+
+### Proposing changes
+
+Describe user impact, limitations and migration steps in the PR description. Under **Proposed changelog entries**,
+start each standalone bullet with a gitmoji and an imperative verb.
+
+- 🐛 Preserve three-phase clocking when reading FGL layouts.
+
+Write `Associate with <PR link>` if another PR's entry covers the change. Omit the section if no entry is needed.
+Apply the project labels that describe the change. Release Drafter lists each PR under its first matching category.
+
+Maintainers edit the root {doc}`changelog <CHANGELOG>` and {doc}`upgrade guide <UPGRADING>` during release preparation
+or on explicit request. Keep only published versions in both files between releases.
+
+### Preparing release notes
+
+1. Compare the target commit with the last published tag. Check the Git history, merged PR descriptions and
+   release draft against the diff. Account for backports, reverts and changes released on other branches.
+   Fold fixes to unreleased features into their entries. Omit routine maintenance unless it affects users.
+2. Add a dated heading linked to the release tag in `CHANGELOG.md`. Group entries under Added, Changed,
+   Deprecated, Removed, Fixed or Security. Add subheadings such as Algorithms or CLI when they help navigation.
+   Keep each bullet short and self-contained. One PR can warrant several entries.
+3. Verify that each linked PR implements the change and that the release includes it. Check the PR author,
+   commit authors and `Co-authored-by` trailers against GitHub profiles. End each bullet with linked PR numbers
+   and the linked handles of all human contributors. Define the links at the end of the file.
+4. For migrations, add a linked version heading in `UPGRADING.md` and link to it from the changelog.
+   Explain replacements, changed defaults and how to check the result. Verify examples against both versions.
+   Preview both files on GitHub and in Sphinx.
+5. Check labels, including those on dependency PRs, and verify the proposed version. Release Drafter uses the
+   `major`, `minor` and `patch` labels and defaults to a patch increment. A maintainer verifies the release notes,
+   links and credits before accepting an AI-assisted draft.
 
 ## Publishing to PyPI
 
