@@ -15,11 +15,11 @@ with each reconstruction method. QuickExact evaluates the OR truth table with tw
 distance-encoded inputs, tolerated kinks, and $\mu^{-} = -0.32\,\mathrm{eV}$. Both $\epsilon_r$ and
 $\lambda_{\mathrm{TF}}$ range from 1 to 10 in steps of 0.1; the latter is measured in nm.
 Purple marks operational samples, gray marks non-operational samples, and blank areas contain no samples.
-Random sampling uses 500 draws; flood fill and contour tracing start from 500 random draws.
-These three methods can produce different samples on each run.
+Random and adaptive sampling use 500 samples; flood fill and contour tracing start from 500 random draws.
+These four methods can produce different samples on each run.
 
 Run this command from the checkout root to reproduce the grid-search plot. Use
-`--algorithm random_sampling`, `flood_fill`, or `contour_tracing` with `--samples 500` and a
+`--algorithm random_sampling`, `adaptive_sampling`, `flood_fill`, or `contour_tracing` with `--samples 500` and a
 distinct output filename for the other methods. See {ref}`opdom-plots` for preview-wheel usage.
 
 ```bash
@@ -39,6 +39,14 @@ Grid search evaluates every point in the grid.
 ```
 
 Random sampling evaluates isolated points across the grid.
+
+```{image} /_static/opdom_siqad_or_adaptive_sampling.png
+:alt: SiQAD OR gate adaptive sampling with samples concentrated in and around the operational region.
+```
+
+Adaptive sampling spends the same budget, but samples more densely around operational samples than
+uniform sampling does, while best-candidate selection keeps the samples apart. It outlines the shape of
+the operational region more sharply than random sampling without evaluating every point.
 
 ```{image} /_static/opdom_siqad_or_flood_fill.png
 :alt: SiQAD OR gate flood fill with samples covering the operational region.
@@ -205,8 +213,10 @@ int main()
 :members:
 ```
 
-Four strategies sample the parameter space. Grid search and random sampling place their samples
-independently and accept one or more sweep dimensions. Flood fill and contour tracing follow the
+Five strategies sample the parameter space. Grid search and random sampling place their samples
+independently. Adaptive sampling steers its samples towards operational points while spreading them
+out. These three accept one or more sweep dimensions. The critical temperature domain offers all five
+strategies. Flood fill and contour tracing follow the
 shape of the operational region and therefore need a neighborhood to expand over, which requires at
 least two dimensions. In two dimensions, contour tracing walks the boundary as a closed curve; in
 three or more, where the boundary is a surface, it collects the boundary instead.
@@ -218,7 +228,7 @@ non-operational points as operational. The sketch requires `REJECT_KINKS` and a 
 `LOGIC` dots, since the filtering steps enumerate the charge configurations of the canvas those
 dots define; without either, it is rejected with `std::invalid_argument`.
 
-The sketch combines with any of the four strategies, but pairs best with the exhaustive ones. Grid
+The sketch combines with any of the five strategies, but pairs best with the exhaustive ones. Grid
 search and random sampling place their samples independently of the result, so the sketch simply makes
 each of them cheaper. Flood fill and contour tracing instead follow the boundary of the _sketch_
 region rather than of the operational region. That is sound, since the former contains the latter, but
@@ -234,6 +244,10 @@ flood fill or contour tracing in three dimensions.
 ```
 
 ```{doxygenfunction} fiction::sidb::simulation::logic::operational_domain_random_sampling(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const std::size_t samples, const operational_domain_params& params = {}, operational_domain_stats* stats = nullptr)
+
+```
+
+```{doxygenfunction} fiction::sidb::simulation::logic::operational_domain_adaptive_sampling(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const std::size_t samples, const operational_domain_params& params = {}, operational_domain_stats* stats = nullptr)
 
 ```
 
@@ -253,6 +267,10 @@ flood fill or contour tracing in three dimensions.
 
 ```
 
+```{doxygenfunction} fiction::sidb::simulation::logic::critical_temperature_domain_adaptive_sampling(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const std::size_t samples, const operational_domain_params& params = {}, operational_domain_stats* stats = nullptr)
+
+```
+
 ```{doxygenfunction} fiction::sidb::simulation::logic::critical_temperature_domain_flood_fill(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const std::size_t samples, const operational_domain_params& params = {}, operational_domain_stats* stats = nullptr)
 
 ```
@@ -266,8 +284,9 @@ flood fill or contour tracing in three dimensions.
 :::{tab-item} Python
 :sync: python
 
-The same four strategies are available here. Grid search and random sampling accept one or more
-sweep dimensions; flood fill and contour tracing follow the shape of the operational region and
+The same five strategies are available here, for both the operational and the critical
+temperature domain. Grid search, random sampling, and adaptive sampling accept one or more sweep
+dimensions; flood fill and contour tracing follow the shape of the operational region and
 therefore need at least two. In two dimensions, contour tracing walks the boundary as a closed
 curve; in three or more, where the boundary is a surface, it collects the boundary instead.
 
@@ -303,6 +322,8 @@ C++ tab for why combining it with flood fill or contour tracing needs a much hig
 
 .. autofunction:: mnt.pyfiction.sidb.simulation.logic.operational_domain_random_sampling
 
+.. autofunction:: mnt.pyfiction.sidb.simulation.logic.operational_domain_adaptive_sampling
+
 .. autofunction:: mnt.pyfiction.sidb.simulation.logic.operational_domain_flood_fill
 
 .. autofunction:: mnt.pyfiction.sidb.simulation.logic.operational_domain_contour_tracing
@@ -310,6 +331,8 @@ C++ tab for why combining it with flood fill or contour tracing needs a much hig
 .. autofunction:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain_grid_search
 
 .. autofunction:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain_random_sampling
+
+.. autofunction:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain_adaptive_sampling
 
 .. autofunction:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain_flood_fill
 

@@ -1328,10 +1328,12 @@ TEST_CASE("Domain algorithms share one budget across parameter points", "[operat
 
     CHECK_THROWS_AS(operational_domain_grid_search(lyt, spec, params, &stats), utils::timeout_error);
     CHECK_THROWS_AS(operational_domain_random_sampling(lyt, spec, 0, params, &stats), utils::timeout_error);
+    CHECK_THROWS_AS(operational_domain_adaptive_sampling(lyt, spec, 0, params, &stats), utils::timeout_error);
     CHECK_THROWS_AS(operational_domain_flood_fill(lyt, spec, 0, params, &stats), utils::timeout_error);
     CHECK_THROWS_AS(operational_domain_contour_tracing(lyt, spec, 0, params, &stats), utils::timeout_error);
     CHECK_THROWS_AS(critical_temperature_domain_grid_search(lyt, spec, params, &stats), utils::timeout_error);
     CHECK_THROWS_AS(critical_temperature_domain_random_sampling(lyt, spec, 0, params, &stats), utils::timeout_error);
+    CHECK_THROWS_AS(critical_temperature_domain_adaptive_sampling(lyt, spec, 0, params, &stats), utils::timeout_error);
     CHECK_THROWS_AS(critical_temperature_domain_flood_fill(lyt, spec, 0, params, &stats), utils::timeout_error);
     CHECK_THROWS_AS(critical_temperature_domain_contour_tracing(lyt, spec, 0, params, &stats), utils::timeout_error);
 
@@ -2200,6 +2202,28 @@ TEST_CASE("Bestagon AND gate operational domain and temperature computation", "[
         CHECK(op_domain_stats.num_operational_parameter_combinations == 0);
         CHECK(op_domain_stats.num_non_operational_parameter_combinations <= 9);
     }
+    SECTION("adaptive_sampling")
+    {
+        const auto grid = critical_temperature_domain_grid_search(lyt, std::vector{create_and_tt()}, op_domain_params);
+
+        const auto op_domain = critical_temperature_domain_adaptive_sampling(lyt, std::vector{create_and_tt()}, 5,
+                                                                             op_domain_params, &op_domain_stats);
+
+        // the budget is spent on distinct grid points
+        CHECK(op_domain.size() == 5);
+        CHECK(op_domain_stats.num_evaluated_parameter_combinations == 5);
+
+        check_op_domain_params_and_operational_status(op_domain, op_domain_params, operational_status::OPERATIONAL);
+
+        // every sampled critical temperature matches grid search
+        op_domain.for_each(
+            [&grid](const auto& pp, const auto& value)
+            {
+                const auto expected = grid.contains(pp);
+                REQUIRE(expected.has_value());
+                CHECK_THAT(std::get<1>(value), Catch::Matchers::WithinAbs(std::get<1>(*expected), 1e-9));
+            });
+    }
     SECTION("flood_fill")
     {
         op_domain_params.sweep_dimensions = {
@@ -2352,10 +2376,12 @@ TEST_CASE("Operational-domain sweeps preserve distinct parameter identities", "[
     {
         CHECK_THROWS_AS(operational_domain_grid_search(lyt, spec, params), std::invalid_argument);
         CHECK_THROWS_AS(operational_domain_random_sampling(lyt, spec, 0, params), std::invalid_argument);
+        CHECK_THROWS_AS(operational_domain_adaptive_sampling(lyt, spec, 0, params), std::invalid_argument);
         CHECK_THROWS_AS(operational_domain_flood_fill(lyt, spec, 0, params), std::invalid_argument);
         CHECK_THROWS_AS(operational_domain_contour_tracing(lyt, spec, 0, params), std::invalid_argument);
         CHECK_THROWS_AS(critical_temperature_domain_grid_search(lyt, spec, params), std::invalid_argument);
         CHECK_THROWS_AS(critical_temperature_domain_random_sampling(lyt, spec, 0, params), std::invalid_argument);
+        CHECK_THROWS_AS(critical_temperature_domain_adaptive_sampling(lyt, spec, 0, params), std::invalid_argument);
         CHECK_THROWS_AS(critical_temperature_domain_flood_fill(lyt, spec, 0, params), std::invalid_argument);
         CHECK_THROWS_AS(critical_temperature_domain_contour_tracing(lyt, spec, 0, params), std::invalid_argument);
     }
@@ -2881,5 +2907,82 @@ TEST_CASE("Contour surface tracing propagates a worker's storage failure", "[ope
         sidb::simulation::logic::detail::operational_domain_impl<failing_surface_domain> impl{
             lyt, std::vector{create_and_tt()}, params, stats};
         CHECK_THROWS_AS(impl.contour_tracing(1), std::bad_alloc);
+    }
+}
+
+TEST_CASE("Adaptive sampling of the BDL wire operational domain", "[operational-domain]")
+{
+    const auto lat = blueprints::bdl_wire();
+
+    simulation_parameters sim_params{};
+    sim_params.base = 2;
+
+    // 16 x 16 grid with 80 operational points
+    operational_domain_params params{
+        .operational_params = {.sim_params = sim_params},
+        .sweep_dimensions   = {{.dimension = sweep_parameter::EPSILON_R, .min = 0.5, .max = 4.25, .step = 0.25},
+                               {.dimension = sweep_parameter::LAMBDA_TF, .min = 0.5, .max = 4.25, .step = 0.25}}};
+
+    const auto reference = operational_domain_grid_search(lat, std::vector{create_id_tt()}, params);
+    REQUIRE(reference.size() == 256);
+
+    operational_domain_stats stats{};
+
+    SECTION("samples exactly the budget of distinct grid points with correct statuses")
+    {
+        const auto op_domain =
+            operational_domain_adaptive_sampling(lat, std::vector{create_id_tt()}, 100, params, &stats);
+
+        CHECK(op_domain.size() == 100);
+        CHECK(stats.num_evaluated_parameter_combinations == 100);
+        CHECK(stats.num_total_parameter_points == 256);
+        CHECK(stats.num_operational_parameter_combinations + stats.num_non_operational_parameter_combinations == 100);
+
+        op_domain.for_each([&reference](const auto& pp, const auto& status)
+                           { CHECK(reference.contains(pp) == status); });
+    }
+    SECTION("samples denser in the operational domain than uniform sampling")
+    {
+        // uniform sampling hits 80 / 256 = 31 % operational points, i.e., 155 of 500 samples, with a standard
+        // deviation of about 10. The adaptive sampler hits about 220; 185 is three deviations above uniform
+        std::size_t operational{};
+        for (auto run = 0; run < 5; ++run)
+        {
+            static_cast<void>(
+                operational_domain_adaptive_sampling(lat, std::vector{create_id_tt()}, 100, params, &stats));
+            operational += stats.num_operational_parameter_combinations;
+        }
+        CHECK(operational > 185);
+    }
+    SECTION("a budget covering the grid reproduces grid search")
+    {
+        const auto op_domain = operational_domain_adaptive_sampling(
+            lat, std::vector{create_id_tt()}, std::numeric_limits<std::size_t>::max(), params, &stats);
+
+        CHECK(op_domain.size() == 256);
+        CHECK(stats.num_operational_parameter_combinations == 80);
+        op_domain.for_each([&reference](const auto& pp, const auto& status)
+                           { CHECK(reference.contains(pp) == status); });
+    }
+    SECTION("zero samples")
+    {
+        CHECK(operational_domain_adaptive_sampling(lat, std::vector{create_id_tt()}, 0, params, &stats).empty());
+        CHECK(stats.num_evaluated_parameter_combinations == 0);
+    }
+    SECTION("one and three dimensions")
+    {
+        params.sweep_dimensions.resize(1);
+        CHECK(operational_domain_adaptive_sampling(lat, std::vector{create_id_tt()}, 10, params).size() == 10);
+
+        params.sweep_dimensions = {{.dimension = sweep_parameter::EPSILON_R, .min = 0.5, .max = 4.25, .step = 0.25},
+                                   {.dimension = sweep_parameter::LAMBDA_TF, .min = 0.5, .max = 4.25, .step = 0.25},
+                                   {.dimension = sweep_parameter::MU_MINUS, .min = -0.35, .max = -0.29, .step = 0.01}};
+        CHECK(operational_domain_adaptive_sampling(lat, std::vector{create_id_tt()}, 50, params).size() == 50);
+    }
+    SECTION("invalid parameters")
+    {
+        params.sweep_dimensions.clear();
+        CHECK_THROWS_AS(operational_domain_adaptive_sampling(lat, std::vector{create_id_tt()}, 10, params),
+                        std::invalid_argument);
     }
 }

@@ -46,6 +46,7 @@ from mnt.pyfiction.sidb.simulation.logic import (
     operational_analysis_strategy,
     operational_condition,
     operational_domain,
+    operational_domain_adaptive_sampling,
     operational_domain_contour_tracing,
     operational_domain_flood_fill,
     operational_domain_grid_search,
@@ -126,7 +127,7 @@ def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
     algorithm = reconstruction.add_mutually_exclusive_group()
     algorithm.add_argument(
         "--algorithm",
-        choices=["grid_search", "random_sampling", "flood_fill", "contour_tracing"],
+        choices=["grid_search", "random_sampling", "adaptive_sampling", "flood_fill", "contour_tracing"],
         help="reconstruction method; grid_search by default; add --sketch for filters only",
     )
     reconstruction.add_argument(
@@ -238,11 +239,11 @@ def normalize_options(args: argparse.Namespace) -> argparse.Namespace:
         CommandError: The algorithm and sample count do not agree.
     """
     normalized = argparse.Namespace(**vars(args))
-    sampling_methods = ("random_sampling", "flood_fill", "contour_tracing")
+    sampling_methods = ("random_sampling", "adaptive_sampling", "flood_fill", "contour_tracing")
     if args.samples is not None and args.algorithm not in sampling_methods:
-        msg = "--samples requires --algorithm random_sampling, flood_fill, or contour_tracing"
+        msg = "--samples requires --algorithm random_sampling, adaptive_sampling, flood_fill, or contour_tracing"
         raise CommandError(msg)
-    legacy = next((name for name in sampling_methods if getattr(args, name) is not None), None)
+    legacy = next((name for name in sampling_methods if getattr(args, name, None) is not None), None)
     normalized.algorithm = args.algorithm or legacy or "grid_search"
     normalized.samples = getattr(args, legacy) if legacy else args.samples
     if normalized.algorithm in sampling_methods and normalized.samples is None:
@@ -422,6 +423,8 @@ def compute_domain(
     stats = operational_domain_stats()
     if args.algorithm == "random_sampling":
         domain = operational_domain_random_sampling(layout, spec, args.samples, stats=stats, **params)
+    elif args.algorithm == "adaptive_sampling":
+        domain = operational_domain_adaptive_sampling(layout, spec, args.samples, stats=stats, **params)
     elif args.algorithm == "flood_fill":
         domain = operational_domain_flood_fill(layout, spec, args.samples, stats=stats, **params)
     elif args.algorithm == "contour_tracing":
