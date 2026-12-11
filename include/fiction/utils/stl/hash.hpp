@@ -10,14 +10,13 @@
 
 /**
  * @file
- * @brief Order-independent hash combination and hashes for common STL containers.
+ * @brief Hash combination and explicit hashes for standard container keys.
  * @author Marcel Walter (marcelwa)
  * @author Willem Lambooy (wlambooy)
  */
 
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <functional>
@@ -28,117 +27,79 @@ namespace fiction::utils::stl
 {
 
 /**
- * A recursive `hash_combine` implementation from
- * https://stackoverflow.com/questions/2590677/how-do-i-combine-hash-values-in-c0x
- *
- * Overrides the passed seed.
- *
- * @tparam T Type to hash.
- * @tparam Rest Parameter pack.
- * @param seed Hashing seed. This value is overridden with the hash value.
- * @param v Value to hash next.
- * @param rest Remaining values to hash.
+ * @brief Hashes a key with its standard hash or a specialization for composite keys.
+ * @tparam T Key type.
+ */
+template <typename T>
+struct hash
+{
+    /** @brief Returns the standard hash of the key. */
+    std::size_t operator()(const T& key) const noexcept(noexcept(std::hash<T>{}(key)))
+    {
+        return std::hash<T>{}(key);
+    }
+};
+
+/**
+ * Combines hash values into a seed in argument order.
+ * @tparam T First value type.
+ * @tparam Rest Remaining value types.
+ * @param seed Hash seed to update.
+ * @param value First value.
+ * @param rest Remaining values.
  */
 template <typename T, typename... Rest>
-void hash_combine(std::size_t& seed, const T& v, const Rest&... rest)
+void hash_combine(std::size_t& seed, const T& value,
+                  const Rest&... rest) noexcept(noexcept(hash<T>{}(value)) && (noexcept(hash<Rest>{}(rest)) && ...))
 {
-    seed ^= std::hash<T>{}(v) + 0x9e3779b9 + (seed << 6u) + (seed >> 2u);
+    seed ^= hash<T>{}(value) + 0x9e3779b9 + (seed << 6u) + (seed >> 2u);
     (hash_combine(seed, rest), ...);
 }
 
-}  // namespace fiction::utils::stl
-namespace std
+namespace detail
 {
+/** @brief Hashes elements in iteration order. @tparam Range Ordered container type. */
+template <typename Range>
+struct range_hash
+{
+    /** @brief Returns the combined hash of the elements in the container. */
+    std::size_t operator()(const Range& values) const
+        noexcept(noexcept(hash<typename Range::value_type>{}(*values.begin())))
+    {
+        std::size_t seed{0};
+        for (const auto& value : values)
+        {
+            hash_combine(seed, value);
+        }
+        return seed;
+    }
+};
+}  // namespace detail
 
-/**
- * Provides a hash implementation for `std::array<T, N>`.
- *
- * @tparam T Object type in `std::array`.
- * @tparam N Size of the array.
- */
+/** @brief Hashes an array in element order. @tparam T Element type. @tparam N Array size. */
 template <typename T, std::size_t N>
-struct hash<std::array<T, N>>
+struct hash<std::array<T, N>> : detail::range_hash<std::array<T, N>>
+{};
+/** @brief Hashes an ordered set. @tparam T Element type. @tparam Compare Ordering. @tparam Alloc Allocator. */
+template <typename T, typename Compare, typename Alloc>
+struct hash<std::set<T, Compare, Alloc>> : detail::range_hash<std::set<T, Compare, Alloc>>
+{};
+/** @brief Hashes a multiset in order. @tparam T Element type. @tparam Compare Ordering. @tparam Alloc Allocator. */
+template <typename T, typename Compare, typename Alloc>
+struct hash<std::multiset<T, Compare, Alloc>> : detail::range_hash<std::multiset<T, Compare, Alloc>>
+{};
+/** @brief Hashes the two elements of a pair in order. @tparam First First type. @tparam Second Second type. */
+template <typename First, typename Second>
+struct hash<std::pair<First, Second>>
 {
-    /**
-     * Computes the hash value of a given `std::array`.
-     *
-     * @param a Array to hash.
-     * @return Hash value of `a`.
-     */
-    std::size_t operator()(const std::array<T, N>& a) const noexcept
+    /** @brief Returns the combined hash of the first and second elements. */
+    std::size_t operator()(const std::pair<First, Second>& key) const
+        noexcept(noexcept(hash_combine(std::declval<std::size_t&>(), key.first, key.second)))
     {
-        std::size_t h = 0;
-        std::ranges::for_each(a, [&h](const auto& e) { fiction::utils::stl::hash_combine(h, e); });
-
-        return h;
-    }
-};
-/**
- * Provides a hash implementation for `std::set<T>`.
- *
- * @tparam T Object type in `std::set`.
- */
-template <typename T>
-struct hash<std::set<T>>
-{
-    /**
-     * Computes the hash value of a given `std::set`.
-     *
-     * @param s Set to hash.
-     * @return Hash value of `s`.
-     */
-    std::size_t operator()(const std::set<T>& s) const noexcept
-    {
-        std::size_t h = 0;
-        std::ranges::for_each(s, [&h](const auto& e) { fiction::utils::stl::hash_combine(h, e); });
-
-        return h;
-    }
-};
-/**
- * Provides a hash implementation for `std::multiset<T>`.
- *
- * @tparam T Object type in `std::multiset`.
- */
-template <typename T>
-struct hash<std::multiset<T>>
-{
-    /**
-     * Computes the hash value of a given `std::multiset`.
-     *
-     * @param s Multiset to hash.
-     * @return Hash value of `s`.
-     */
-    std::size_t operator()(const std::multiset<T>& s) const noexcept
-    {
-        std::size_t h = 0;
-        std::ranges::for_each(s, [&h](const auto& e) { fiction::utils::stl::hash_combine(h, e); });
-
-        return h;
-    }
-};
-/**
- * Provides a hash implementation for `std::pair<T1, T2>`.
- *
- * @tparam T1 First object type in `std::pair`.
- * @tparam T2 Second object type in `std::pair`.
- */
-template <typename T1, typename T2>
-struct hash<std::pair<T1, T2>>
-{
-    /**
-     * @brief Computes the hash value of a given `std::pair`.
-     *
-     * @param p Pair to hash.
-     * @return Hash value of `p`.
-     */
-    std::size_t operator()(const std::pair<T1, T2>& p) const noexcept
-    {
-        std::size_t h = 0;
-        fiction::utils::stl::hash_combine(h, p.first, p.second);
-
-        return h;
+        std::size_t seed{0};
+        hash_combine(seed, key.first, key.second);
+        return seed;
     }
 };
 
-}  // namespace std
+}  // namespace fiction::utils::stl
