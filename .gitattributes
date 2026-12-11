@@ -12,3 +12,60 @@ vendors/* linguist-detectable=false
 vendors/combinations/* linguist-detectable=false
 vendors/graph-coloring/* linguist-detectable=false
 vendors/undirected_graph/* linguist-detectable=false
+
+# CI selects jobs from attributes on both sides of the pull request's changes.
+[attr]ci-native run-cpp-tests run-cpp-linter run-codeql run-python-linter run-docstrings run-python-tests run-packaging run-docker
+[attr]ci-python run-python-linter run-python-tests run-packaging
+
+include/fiction/** ci-native
+cmake/** ci-native
+experiments/** run-cpp-tests run-cpp-linter run-codeql
+test/** run-cpp-tests run-cpp-linter run-codeql
+test/python/** !run-cpp-tests !run-cpp-linter run-python-tests run-packaging
+bindings/** run-codeql ci-python run-docker
+bindings/**/*.cpp run-cpp-linter
+bindings/**/*.hpp run-cpp-linter
+python/** ci-python run-docker
+*.py run-codeql run-python-linter run-packaging
+*.pyi run-python-linter
+
+CMakeLists.txt ci-native
+CMakePresets.json run-cpp-tests run-cpp-linter run-codeql run-docstrings run-python-tests run-packaging run-docker
+pyproject.toml ci-python run-docker
+uv.lock ci-python
+noxfile.py ci-python
+.clang-tidy run-cpp-linter
+.codecov.yml run-cpp-tests run-python-tests
+.pre-commit-config.yaml run-python-linter
+Dockerfile run-docker
+.dockerignore run-docker
+docs/_static/tabs.js run-python-linter
+test/docs/test_tabs.mjs run-python-linter
+
+# The generated header has its own comparison job. The stub check also consumes it.
+bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp !run-cpp-linter !run-codeql !run-python-tests !run-packaging !run-docker run-docstrings
+bindings/include/pyfiction/documentation.hpp !run-cpp-linter
+.github/scripts/mkdoc_compile_flags.py run-docstrings
+
+.github/workflows/** run-workflows
+.github/workflows/cpp-tests-ubuntu.yml run-cpp-tests
+.github/workflows/cpp-tests-macos.yml run-cpp-tests
+.github/workflows/cpp-tests-windows.yml run-cpp-tests
+.github/workflows/cpp-package.yml run-cpp-tests
+.github/workflows/cpp-experiments.yml run-cpp-tests
+.github/workflows/cpp-coverage.yml run-cpp-tests
+.github/workflows/cpp-linter.yml run-cpp-linter
+.github/workflows/codeql.yml run-codeql
+.github/codeql-config.yml run-codeql
+.github/workflows/python-linter.yml run-python-linter
+.github/workflows/docstrings.yml run-docstrings
+.github/workflows/python-tests.yml run-python-tests
+.github/workflows/python-coverage.yml run-python-tests
+.github/workflows/packaging-sdist.yml run-packaging
+.github/workflows/packaging-wheels.yml run-packaging
+.github/workflows/docker.yml run-docker
+.github/workflows/cd.yml run-packaging run-docker
+.github/workflows/ci.yml ci-native
+.github/workflows/change-detection.yml ci-native
+.gitattributes ci-native run-workflows
+.github/scripts/select_ci_jobs.sh ci-native run-workflows

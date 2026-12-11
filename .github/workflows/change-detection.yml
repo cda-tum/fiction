@@ -58,270 +58,32 @@ jobs:
     permissions:
       contents: read # required to check out the repository
     outputs:
-      run-cpp-tests: ${{ steps.cpp-tests-changes.outputs.run-cpp-tests || false }}
-      run-cpp-linter: ${{ steps.cpp-linter-changes.outputs.run-cpp-linter || false }}
-      run-codeql: ${{ steps.codeql-changes.outputs.run-codeql || false }}
-      run-python-linter: ${{ steps.python-linter-changes.outputs.run-python-linter || false }}
-      run-docstrings: ${{ steps.docstrings-changes.outputs.run-docstrings || false }}
-      run-python-tests: ${{ steps.python-tests-changes.outputs.run-python-tests || false }}
-      run-packaging: ${{ steps.packaging-changes.outputs.run-packaging || false }}
-      run-docker: ${{ steps.docker-changes.outputs.run-docker || false }}
-      run-workflows: ${{ steps.workflows-changes.outputs.run-workflows || false }}
+      run-cpp-tests: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-cpp-tests == 'true' }}
+      run-cpp-linter: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-cpp-linter == 'true' }}
+      run-codeql: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-codeql == 'true' }}
+      run-python-linter: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-python-linter == 'true' }}
+      run-docstrings: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-docstrings == 'true' }}
+      run-python-tests: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-python-tests == 'true' }}
+      run-packaging: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-packaging == 'true' }}
+      run-docker: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-docker == 'true' }}
+      run-workflows: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-workflows == 'true' }}
 
     steps:
-      - name: Clone Repository
+      - name: Check out the pull request merge commit and its parents
+        if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
+          sparse-checkout: |
+            .github/scripts
+            test/ci
           persist-credentials: false
 
-      # The generated docstring header is excluded everywhere it could appear. A
-      # regeneration rewrites its 25k lines, and a pull request that carries one must not
-      # drag the whole fleet along behind it. `run-docstrings` below watches it instead.
-
-      - name: Get the changed files relevant for the C++ tests
+      - name: Test CI path selection
         if: github.event_name == 'pull_request'
-        id: changed-cpp-testable-files
-        uses: Ana06/get-changed-files@25f79e676e7ea1868813e21465014798211fad8c # v2.3.0
-        with:
-          filter: |
-            include/fiction/**
-            test/**
-            !test/python/**
-            experiments/**
-            cmake/**
-            include/CMakeLists.txt
-            vendors/CMakeLists.txt
-            CMakeLists.txt
-            CMakePresets.json
-            .codecov.yml
-            .github/workflows/ci.yml
-            .github/workflows/change-detection.yml
-            .github/workflows/cpp-tests-ubuntu.yml
-            .github/workflows/cpp-tests-macos.yml
-            .github/workflows/cpp-tests-windows.yml
-            .github/workflows/cpp-package.yml
-            .github/workflows/cpp-experiments.yml
-            .github/workflows/cpp-coverage.yml
-            !bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp
-      - name: Set a flag for running the C++ tests
-        if: >-
-          github.event_name != 'pull_request'
-          || steps.changed-cpp-testable-files.outputs.all != ''
-        id: cpp-tests-changes
-        run: echo "run-cpp-tests=true" >> "${GITHUB_OUTPUT}"
+        run: python3 test/ci/test_change_detection.py
 
-      # The `lint` preset additionally configures the Python bindings, the benchmarks, and
-      # the experiments, so Clang-Tidy watches a wider tree than the test matrix does.
-      - name: Get the changed files relevant for Clang-Tidy
+      - name: Select jobs for changes to the base tree
         if: github.event_name == 'pull_request'
-        id: changed-cpp-linter-files
-        uses: Ana06/get-changed-files@25f79e676e7ea1868813e21465014798211fad8c # v2.3.0
-        with:
-          filter: |
-            include/fiction/**
-            test/**
-            !test/python/**
-            bindings/**/*.cpp
-            bindings/**/*.hpp
-            bindings/**/CMakeLists.txt
-            experiments/**
-            cmake/**
-            CMakeLists.txt
-            CMakePresets.json
-            .clang-tidy
-            .github/workflows/ci.yml
-            .github/workflows/change-detection.yml
-            .github/workflows/cpp-linter.yml
-            !bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp
-            !bindings/include/pyfiction/documentation.hpp
-      - name: Set a flag for running Clang-Tidy
-        if: >-
-          github.event_name != 'pull_request'
-          || steps.changed-cpp-linter-files.outputs.all != ''
-        id: cpp-linter-changes
-        run: echo "run-cpp-linter=true" >> "${GITHUB_OUTPUT}"
-
-      - name: Get the changed files relevant for CodeQL
-        if: github.event_name == 'pull_request'
-        id: changed-codeql-files
-        uses: Ana06/get-changed-files@25f79e676e7ea1868813e21465014798211fad8c # v2.3.0
-        with:
-          filter: |
-            include/fiction/**
-            test/**
-            bindings/**
-            experiments/**
-            cmake/**
-            CMakeLists.txt
-            CMakePresets.json
-            **/*.py
-            .github/codeql-config.yml
-            .github/workflows/ci.yml
-            .github/workflows/change-detection.yml
-            .github/workflows/codeql.yml
-            !bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp
-      - name: Set a flag for running CodeQL
-        if: >-
-          github.event_name != 'pull_request'
-          || steps.changed-codeql-files.outputs.all != ''
-        id: codeql-changes
-        run: echo "run-codeql=true" >> "${GITHUB_OUTPUT}"
-
-      # The stub check rebuilds the extension, so the filter covers everything it is compiled from.
-      - name: Get the changed files relevant for the Python linter
-        if: github.event_name == 'pull_request'
-        id: changed-python-linter-files
-        uses: Ana06/get-changed-files@25f79e676e7ea1868813e21465014798211fad8c # v2.3.0
-        with:
-          filter: |
-            **/*.py
-            **/*.pyi
-            docs/_static/tabs.js
-            test/docs/test_tabs.mjs
-            python/**
-            bindings/**
-            include/fiction/**
-            cmake/**
-            CMakeLists.txt
-            pyproject.toml
-            uv.lock
-            .pre-commit-config.yaml
-            .github/workflows/ci.yml
-            .github/workflows/change-detection.yml
-            .github/workflows/python-linter.yml
-      - name: Set a flag for running the Python linter
-        if: >-
-          github.event_name != 'pull_request'
-          || steps.changed-python-linter-files.outputs.all != ''
-        id: python-linter-changes
-        run: echo "run-python-linter=true" >> "${GITHUB_OUTPUT}"
-
-      # The header is generated from `include/fiction/**` alone, but *how* it is parsed
-      # decides what comes out: the flag script, the preset the compile database comes from,
-      # and the dependencies whose headers have to resolve. The generated header is in the
-      # filter too, so a hand-edit of it is caught by the job it tries to bypass.
-      - name: Get the changed files relevant for the docstring header
-        if: github.event_name == 'pull_request'
-        id: changed-docstrings-files
-        uses: Ana06/get-changed-files@25f79e676e7ea1868813e21465014798211fad8c # v2.3.0
-        with:
-          filter: |
-            include/fiction/**
-            bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp
-            cmake/**
-            CMakeLists.txt
-            CMakePresets.json
-            .github/scripts/mkdoc_compile_flags.py
-            .github/workflows/ci.yml
-            .github/workflows/change-detection.yml
-            .github/workflows/docstrings.yml
-      - name: Set a flag for checking the docstring header
-        if: >-
-          github.event_name != 'pull_request'
-          || steps.changed-docstrings-files.outputs.all != ''
-        id: docstrings-changes
-        run: echo "run-docstrings=true" >> "${GITHUB_OUTPUT}"
-
-      # The job builds the extension from source, so the filter covers everything it is compiled
-      # from, not just what shapes the package.
-      - name: Get the changed files relevant for the Python tests
-        if: github.event_name == 'pull_request'
-        id: changed-python-tests-files
-        uses: Ana06/get-changed-files@25f79e676e7ea1868813e21465014798211fad8c # v2.3.0
-        with:
-          filter: |
-            bindings/**
-            python/**
-            test/python/**
-            include/fiction/**
-            cmake/**
-            CMakeLists.txt
-            CMakePresets.json
-            noxfile.py
-            pyproject.toml
-            uv.lock
-            .github/workflows/ci.yml
-            .github/workflows/change-detection.yml
-            .github/workflows/python-tests.yml
-            .github/workflows/python-coverage.yml
-            .codecov.yml
-            !bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp
-      - name: Set a flag for running the Python tests
-        if: >-
-          github.event_name != 'pull_request'
-          || steps.changed-python-tests-files.outputs.all != ''
-        id: python-tests-changes
-        run: echo "run-python-tests=true" >> "${GITHUB_OUTPUT}"
-
-      # `[tool.cibuildwheel] test-command` runs pytest against every wheel it builds, so this
-      # filter has the same reach as `run-python-tests` above.
-      - name: Get the changed files relevant for packaging
-        if: github.event_name == 'pull_request'
-        id: changed-packaging-files
-        uses: Ana06/get-changed-files@25f79e676e7ea1868813e21465014798211fad8c # v2.3.0
-        with:
-          filter: |
-            bindings/**
-            python/**
-            test/python/**
-            include/fiction/**
-            cmake/**
-            CMakeLists.txt
-            CMakePresets.json
-            noxfile.py
-            pyproject.toml
-            uv.lock
-            **/*.py
-            .github/workflows/ci.yml
-            .github/workflows/cd.yml
-            .github/workflows/change-detection.yml
-            .github/workflows/packaging-sdist.yml
-            .github/workflows/packaging-wheels.yml
-            !bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp
-      - name: Set a flag for running the packaging and Python test jobs
-        if: >-
-          github.event_name != 'pull_request'
-          || steps.changed-packaging-files.outputs.all != ''
-        id: packaging-changes
-        run: echo "run-packaging=true" >> "${GITHUB_OUTPUT}"
-
-      - name: Get the changed files relevant for the Docker image
-        if: github.event_name == 'pull_request'
-        id: changed-docker-files
-        uses: Ana06/get-changed-files@25f79e676e7ea1868813e21465014798211fad8c # v2.3.0
-        with:
-          filter: |
-            Dockerfile
-            .dockerignore
-            include/fiction/**
-            bindings/**
-            python/**
-            pyproject.toml
-            cmake/**
-            CMakeLists.txt
-            CMakePresets.json
-            .github/workflows/ci.yml
-            .github/workflows/cd.yml
-            .github/workflows/change-detection.yml
-            .github/workflows/docker.yml
-            !bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp
-      - name: Set a flag for building the Docker image
-        if: >-
-          github.event_name != 'pull_request'
-          || steps.changed-docker-files.outputs.all != ''
-        id: docker-changes
-        run: echo "run-docker=true" >> "${GITHUB_OUTPUT}"
-
-      - name: Get the changed workflow definitions
-        if: github.event_name == 'pull_request'
-        id: changed-workflow-files
-        uses: Ana06/get-changed-files@25f79e676e7ea1868813e21465014798211fad8c # v2.3.0
-        with:
-          filter: |
-            .github/workflows/**
-      - name: Set a flag for auditing the workflow definitions
-        if: >-
-          github.event_name != 'pull_request'
-          || steps.changed-workflow-files.outputs.all != ''
-        id: workflows-changes
-        run: echo "run-workflows=true" >> "${GITHUB_OUTPUT}"
+        id: select
+        run: bash .github/scripts/select_ci_jobs.sh HEAD^1 HEAD >> "${GITHUB_OUTPUT}"
