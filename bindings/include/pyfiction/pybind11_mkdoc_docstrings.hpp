@@ -17605,6 +17605,12 @@ static const char *mkd_doc_fiction_sidb_simulation_analysis_critical_temperature
 R"doc(Energy difference between the ground state and the first (erroneous)
 excited state (unit: meV).)doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_analysis_critical_temperature_stats_num_simulator_invocations =
+R"doc(Number of physical simulations performed. Gate-based simulation
+performs one per input pattern and stops early once the critical
+temperature is known to be 0 K; non-gate-based simulation performs
+one.)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_analysis_critical_temperature_stats_num_valid_lyt = R"doc(Number of physically valid charge configurations.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_analysis_critical_temperature_stats_report =
@@ -18156,9 +18162,9 @@ Returns:
 Raises:
     ValueError: if a sweep range has non-finite or reversed bounds, a
                 non-positive or non-finite step, more points than the
-                storage range permits, colliding
-                `logic::parameter_point` identities, or the engine is
-                not QuickExact, EXGS, or QuickSim.
+                storage range permits, colliding `parameter_point`
+                identities, or the engine is not QuickExact, EXGS, or
+                QuickSim.
 
 )doc";
 
@@ -19030,6 +19036,19 @@ static const char *mkd_doc_fiction_sidb_simulation_detail_energy_calculation = R
 static const char *mkd_doc_fiction_sidb_simulation_detail_energy_calculation_KEEP_OLD_ENERGY_VALUE = R"doc(Keep the stored energy.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_detail_energy_calculation_UPDATE_ENERGY = R"doc(Recompute the energy.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_detail_parameter_value_identity =
+R"doc(Returns the identity of a parameter value. Finite values within the
+integer grid use cells of width `ERROR_MARGIN`; values outside the
+grid compare exactly, and all NaNs share one identity.
+
+Args:
+    value: Parameter value.
+
+Returns:
+    Grid cell, exact value, or NaN identity.
+
+)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_detail_simulation_state =
 R"doc(The mutable working set of the SiDB simulators over one
@@ -23173,22 +23192,14 @@ R. Wille in IEEE-NANO 2025
 (https://ieeexplore.ieee.org/abstract/document/11113672).)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_critical_temperature_domain_adaptive_sampling =
-R"doc( Computes a partial critical temperature domain of the given SiDB
- layout by adaptive random sampling. The critical temperature domain
- consists of all parameter combinations for which the layout is
- logically operational, along with the critical temperature for each
- specific parameter point.
-
- The samples are chosen exactly as in
- `operational_domain_adaptive_sampling`: up to `samples` distinct grid
- points, denser in and around the operational domain than uniform
- random sampling with the same budget. The critical temperature is
- computed for each operational sample. For each sample, the algorithm
- performs one operational check on the layout, where each operational
- check consists of up to
-$2^n $ exact ground state simulations, where
-
-$n $ is the number of inputs of the layout.
+R"doc(Computes a partial critical temperature domain of the given SiDB
+layout like `operational_domain_adaptive_sampling`, i.e., by adaptive
+random sampling that is denser in and around the operational domain
+than uniform random sampling with the same budget. The critical
+temperature domain consists of all parameter combinations for which
+the layout is logically operational, along with the critical
+temperature of each operational point. Computing the critical
+temperature of an operational point requires further simulations.
 
 Args:
     lyt: Layout to compute the critical temperature domain for.
@@ -23202,53 +23213,24 @@ Returns:
     The (partial) critical temperature domain of the layout.
 
 Raises:
-    ValueError: if the given sweep parameters are invalid, or if the
-                operational domain sketch is requested without
-                rejecting kinks or on a layout without `LOGIC` dots.
-                At least one sweep dimension is required.
-
-)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_critical_temperature_domain_add_dimension =
-R"doc(Adds a dimension to sweep over. The first dimension is the x
-dimension, the second dimension is the y dimension, etc.
-
-Args:
-    param: The dimension to add.
+    ValueError: if the given sweep parameters, `confidence_level`, or
+                `max_temperature` are invalid, or if the operational
+                domain sketch (`FILTER_ONLY`) is requested. At least
+                one sweep dimension is required.
 
 )doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_critical_temperature_domain_contour_tracing =
-R"doc(Computes the critical temperature domain of the given SiDB layout. The
+R"doc(Computes the critical temperature domain of the given SiDB layout like
+`operational_domain_contour_tracing`, i.e., by tracing the contours of
+the operational domain from randomly sampled operational points. The
 critical temperature domain consists of all parameter combinations for
 which the layout is logically operational, along with the critical
-temperature for each specific parameter point.
-
-This algorithm first uses random sampling to find a set of operational
-point within the parameter range. From there, it traverses outwards to
-find the edge of the operational area and performs Moore neighborhood
-contour tracing to explore the contour of the operational domain. This
-is repeated for all initially sampled points that do not lie within a
-contour. The algorithm is guaranteed to determine the contours of all
-operational "islands" if the initial random sampling found at least
-one operational point within them. Thereby, this algorithm works for
-disconnected operational domains. The critical temperature is computed
-for each operational point.
-
-It performs up to `samples` uniformly-distributed random samples,
-stopping when every grid point has been collected. For each discovered
-operational island, it performs another number of samples equal to the
-distance to an edge of each operational area. Finally, it performs up
-to 8 samples for each contour point (however, the actual number is
-usually lower). For each sample, the algorithm performs one
-operational check on the layout, where each operational check consists
-of up to :math:`2^n` exact ground state simulations, where :math:`n`
-is the number of inputs of the layout. Each exact ground state
-simulation has exponential complexity in of itself. Therefore, the
-algorithm is only feasible for small layouts with few inputs.
+temperature of each operational point. Computing the critical
+temperature of an operational point requires further simulations.
 
 Args:
-    lyt: Layout to compute the operational domain for.
+    lyt: Layout to compute the critical temperature domain for.
     spec: Expected Boolean function of the layout given as a multi-
           output truth table.
     samples: Number of samples to perform.
@@ -23259,56 +23241,26 @@ Returns:
     The critical temperature domain of the layout.
 
 Raises:
-    ValueError: if the given sweep parameters are invalid, or if the
-                operational domain sketch is requested without
-                rejecting kinks or on a layout without `LOGIC` dots.
-                Flood fill and contour tracing additionally require at
-                least two sweep dimensions; grid search and random
-                sampling require at least one.
+    ValueError: if the given sweep parameters, `confidence_level`, or
+                `max_temperature` are invalid, or if the operational
+                domain sketch (`FILTER_ONLY`) is requested. Flood fill
+                and contour tracing additionally require at least two
+                sweep dimensions; grid search and random sampling
+                require at least one.
 
 )doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_critical_temperature_domain_critical_temperature_domain = R"doc(Default constructor.)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_critical_temperature_domain_critical_temperature_domain_2 =
-R"doc(Standard constructor.
-
-Args:
-    dims: Dimensions.
-
-)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_critical_temperature_domain_dimensions =
-R"doc(The dimensions to sweep over, ordered by priority. The first dimension
-is the x dimension, the second dimension is the y dimension, etc.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_critical_temperature_domain_flood_fill =
-R"doc(Computes the critical temperature domain of the given SiDB layout. The
-critical temperature domain consists of all parameter combinations for
-which the layout is logically operational, along with the critical
-temperature for each specific parameter point.
-
-This algorithm first uses random sampling to find several operational
-points within the parameter range. From there, it employs the "flood
-fill" algorithm to explore the operational domain. The algorithm is
-guaranteed to determine all operational "islands" in their entirety if
-the initial random sampling found at least one operational point
-within them. Thereby, this algorithm works for disconnected
-operational domains.
-
-It performs up to `samples` uniformly-distributed random samples,
-stopping when every grid point has been collected. From there, it
-performs another number of samples equal to the number of points
-within the operational domain plus the first non-operational point in
-each direction. For each sample, the algorithm performs one
-operational check on the layout, where each operational check consists
-of up to :math:`2^n` exact ground state simulations, where :math:`n`
-is the number of inputs of the layout. Each exact ground state
-simulation has exponential complexity in of itself. Therefore, the
-algorithm is only feasible for small layouts with few inputs.
+R"doc(Computes the critical temperature domain of the given SiDB layout like
+`operational_domain_flood_fill`, i.e., by flood fill from randomly
+sampled operational points. The critical temperature domain consists
+of all parameter combinations for which the layout is logically
+operational, along with the critical temperature of each operational
+point. Computing the critical temperature of an operational point
+requires further simulations.
 
 Args:
-    lyt: Layout to compute the operational domain for.
+    lyt: Layout to compute the critical temperature domain for.
     spec: Expected Boolean function of the layout given as a multi-
           output truth table.
     samples: Number of samples to perform.
@@ -23319,59 +23271,28 @@ Returns:
     The critical temperature domain of the layout.
 
 Raises:
-    ValueError: if the given sweep parameters are invalid, or if the
-                operational domain sketch is requested without
-                rejecting kinks or on a layout without `LOGIC` dots.
-                Flood fill and contour tracing additionally require at
-                least two sweep dimensions; grid search and random
-                sampling require at least one.
-
-)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_critical_temperature_domain_get_dimension =
-R"doc(Returns a specific dimension by index.
-
-Args:
-    index: The index of the dimension to return.
-
-Returns:
-    The dimension at the specified index.
-
-Raises:
-    IndexError: if the index is out of range.
-
-)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_critical_temperature_domain_get_number_of_dimensions =
-R"doc(Returns the number of dimensions to sweep over.
-
-Returns:
-    The number of dimensions to sweep over.
+    ValueError: if the given sweep parameters, `confidence_level`, or
+                `max_temperature` are invalid, or if the operational
+                domain sketch (`FILTER_ONLY`) is requested. Flood fill
+                and contour tracing additionally require at least two
+                sweep dimensions; grid search and random sampling
+                require at least one.
 
 )doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_critical_temperature_domain_grid_search =
-R"doc(Computes the critical temperature domain of the given SiDB layout. The
-critical temperature domain consists of all parameter combinations for
-which the layout is logically operational, along with the critical
-temperature for each specific parameter point.
-
-This algorithm uses a grid search to find the operational domain. The
-grid search is performed by exhaustively sweeping all sweep
-dimensions. Since grid search is exhaustive, the algorithm is
-guaranteed to find the operational domain, if it exists within the
-parameter range. However, the algorithm performs one operational check
-per parameter combination, i.e., the product of the step counts of all
-sweep dimensions, where each operational check consists of up to
-:math:`2^n` exact ground state simulations, where :math:`n` is the
-number of inputs of the layout. Each exact ground state simulation has
-exponential complexity in of itself. Therefore, the algorithm is only
-feasible for small layouts with few inputs.
+R"doc(Computes the critical temperature domain of the given SiDB layout like
+`operational_domain_grid_search`, i.e., by exhaustively sweeping all
+sweep dimensions. The critical temperature domain consists of all
+parameter combinations for which the layout is logically operational,
+along with the critical temperature of each operational point.
+Computing the critical temperature of an operational point requires
+further simulations.
 
 Args:
-    lyt: Layout to compute the operational domain for.
-    spec: Expected vector of truth tables of the layout. Each truth
-          table represents an output of the Boolean function.
+    lyt: Layout to compute the critical temperature domain for.
+    spec: Expected Boolean function of the layout given as a multi-
+          output truth table.
     params: Operational domain computation parameters.
     stats: Operational domain computation statistics.
 
@@ -23379,10 +23300,10 @@ Returns:
     The critical temperature domain of the layout.
 
 Raises:
-    ValueError: if the given sweep parameters are invalid, or if the
-                operational domain sketch is requested without
-                rejecting kinks or on a layout without `LOGIC` dots.
-                At least one sweep dimension is required.
+    ValueError: if the given sweep parameters, `confidence_level`, or
+                `max_temperature` are invalid, or if the operational
+                domain sketch (`FILTER_ONLY`) is requested. At least
+                one sweep dimension is required.
 
 )doc";
 
@@ -23403,23 +23324,16 @@ Returns:
 )doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_critical_temperature_domain_random_sampling =
-R"doc(Computes the critical temperature domain of the given SiDB layout. The
-critical temperature domain consists of all parameter combinations for
-which the layout is logically operational, along with the critical
-temperature for each specific parameter point.
-
-This algorithm uses random sampling to find a part of the operational
-domain that might not be complete. It performs up to `samples`
-uniformly-distributed random samples, stopping when every grid point
-has been collected. For each sample, the algorithm performs one
-operational check on the layout, where each operational check consists
-of up to :math:`2^n` exact ground state simulations, where :math:`n`
-is the number of inputs of the layout. Each exact ground state
-simulation has exponential complexity in of itself. Therefore, the
-algorithm is only feasible for small layouts with few inputs.
+R"doc(Computes a partial critical temperature domain of the given SiDB
+layout like `operational_domain_random_sampling`, i.e., by uniformly-
+distributed random sampling. The critical temperature domain consists
+of all parameter combinations for which the layout is logically
+operational, along with the critical temperature of each operational
+point. Computing the critical temperature of an operational point
+requires further simulations.
 
 Args:
-    lyt: Layout to compute the operational domain for.
+    lyt: Layout to compute the critical temperature domain for.
     spec: Expected Boolean function of the layout given as a multi-
           output truth table.
     samples: Number of samples to perform.
@@ -23430,10 +23344,10 @@ Returns:
     The critical temperature domain of the layout.
 
 Raises:
-    ValueError: if the given sweep parameters are invalid, or if the
-                operational domain sketch is requested without
-                rejecting kinks or on a layout without `LOGIC` dots.
-                At least one sweep dimension is required.
+    ValueError: if the given sweep parameters, `confidence_level`, or
+                `max_temperature` are invalid, or if the operational
+                domain sketch (`FILTER_ONLY`) is requested. At least
+                one sweep dimension is required.
 
 )doc";
 
@@ -23503,6 +23417,38 @@ Template Args:
 
 Returns:
     Parameters with a validated shared deadline.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_compute_domain =
+R"doc(Validates the parameters, runs one domain algorithm, and reports its
+statistics. The statistics are written to `stats` only if the
+algorithm completes.
+
+Args:
+    lyt: Layout to compute the domain for.
+    spec: Expected Boolean function of the layout given as a multi-
+          output truth table.
+    params: Operational domain computation parameters.
+    stats: Operational domain computation statistics. May be
+           `nullptr`.
+    run: The algorithm to run.
+    validation_args: Minimum number of sweep dimensions and algorithm
+                     name, forwarded to
+                     `validate_operational_domain_params`.
+
+Template Args:
+    OpDomain: Domain type to compute.
+    Run: Callable that runs the algorithm on an
+         `operational_domain_impl<OpDomain>` and returns its domain.
+    ValidationArgs: Types of the additional arguments to
+                    `validate_operational_domain_params`.
+
+Returns:
+    The domain computed by `run`.
+
+Raises:
+    ValueError: if the parameters are invalid.
 
 )doc";
 
@@ -23583,6 +23529,91 @@ Returns:
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_detect_bdl_wires_impl_lat = R"doc(The layout's lattice.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_detect_bdl_wires_impl_params = R"doc(Parameters.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample =
+R"doc(One sampled parameter point, as handed to
+`domain_sample_traits::evaluate`.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample_input_bdl_wires = R"doc(Input BDL wires of the layout.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample_input_pattern_layouts = R"doc(The layout with each input pattern applied, in input pattern order.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample_operational_params =
+R"doc(Operational parameters, with the simulation parameters set to the
+parameter point.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample_output_bdl_pairs = R"doc(Output BDL pairs of the layout.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample_output_bdl_wires = R"doc(Output BDL wires of the layout.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample_params = R"doc(Parameters of the domain computation.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample_spec =
+R"doc(Expected Boolean function of the layout given as a multi-output truth
+table.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample_status = R"doc(Operational status of the layout at the parameter point.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample_traits =
+R"doc(Stores the critical temperature of each operational parameter point,
+and 0 K for each non-operational one.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample_traits_2 =
+R"doc(Defines what a domain type requires of the parameters and stores for
+each sampled parameter point. The domain algorithms are shared by all
+domain types and differ only in this. The primary template stores the
+operational status alone. A domain type that stores more, such as
+`critical_temperature_domain`, specializes it.
+
+Template Args:
+    OpDomain: Domain type to compute.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample_traits_evaluate =
+R"doc(Computes the critical temperature of an operational parameter point.
+
+Args:
+    sample: The sampled parameter point.
+    num_simulator_invocations: Incremented by the number of physical
+                               simulations performed.
+
+Returns:
+    The operational status and the critical temperature in K, which is
+    0 K for a non-operational point.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample_traits_evaluate_2 =
+R"doc(Computes the values stored for a sampled parameter point.
+
+Args:
+    sample: The sampled parameter point.
+    num_simulator_invocations: Incremented by the number of physical
+                               simulations performed. The primary
+                               template performs none.
+
+Returns:
+    The values to store for the parameter point.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample_traits_validate =
+R"doc(Validates the critical temperature parameters and rejects the
+operational domain sketch.
+
+Args:
+    params: Parameters of the domain computation.
+
+Raises:
+    ValueError: if the sketch is requested, or `confidence_level` or
+                `max_temperature` are invalid.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_domain_sample_traits_validate_2 =
+R"doc(Validates the parameters that `validate_operational_domain_params`
+does not cover. The primary template requires nothing more.
+
+)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_is_operational_impl =
 R"doc(Implementation of the operational check. It applies every input
@@ -24080,6 +24111,11 @@ Returns:
 
 )doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_operational_domain_impl_generator =
+R"doc(Random number generator for all sample selection, seeded from
+`operational_domain_params::seed`. Only the calling thread draws from
+it.)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_operational_domain_impl_grid_search =
 R"doc(Performs a grid search over the specified parameter ranges with the
 specified step sizes. The grid search evaluates the product of the
@@ -24507,19 +24543,6 @@ Args:
 
 Returns:
     All patterns that are operational.
-
-)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_detail_parameter_value_identity =
-R"doc(Returns the identity of a parameter value. Finite values within the
-integer grid use cells of width `ERROR_MARGIN`; values outside the
-grid compare exactly, and all NaNs share one identity.
-
-Args:
-    value: Parameter value.
-
-Returns:
-    Grid cell, exact value, or NaN identity.
 
 )doc";
 
@@ -24987,15 +25010,6 @@ Raises:
 
 )doc";
 
-static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_add_dimension =
-R"doc(Adds a dimension to sweep over. The first dimension is the x
-dimension, the second dimension is the y dimension, etc.
-
-Args:
-    dim: The dimension to add.
-
-)doc";
-
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_contour_tracing =
 R"doc(Computes the operational domain of the given SiDB layout. The
 operational domain is the set of all parameter combinations for which
@@ -25005,14 +25019,14 @@ the layout are assumed to be in the same order as the inputs of the
 truth table.
 
 This algorithm first uses random sampling to find a set of operational
-point within the parameter range. From there, it traverses outwards to
-find the edge of the operational area and performs Moore neighborhood
-contour tracing to explore the contour of the operational domain. This
-is repeated for all initially sampled points that do not lie within a
-contour. The algorithm is guaranteed to determine the contours of all
-operational "islands" if the initial random sampling found at least
-one operational point within them. Thereby, this algorithm works for
-disconnected operational domains.
+points within the parameter range. From there, it traverses outwards
+to find the edge of the operational area and performs Moore
+neighborhood contour tracing to explore the contour of the operational
+domain. This is repeated for all initially sampled points that do not
+lie within a contour. The algorithm is guaranteed to determine the
+contours of all operational "islands" if the initial random sampling
+found at least one operational point within them. Thereby, this
+algorithm works for disconnected operational domains.
 
 It performs up to `samples` uniformly-distributed random samples,
 stopping when every grid point has been collected. For each discovered
@@ -25023,7 +25037,7 @@ usually lower). For each sample, the algorithm performs one
 operational check on the layout, where each operational check consists
 of up to :math:`2^n` exact ground state simulations, where :math:`n`
 is the number of inputs of the layout. Each exact ground state
-simulation has exponential complexity in of itself. Therefore, the
+simulation has exponential complexity in and of itself. Therefore, the
 algorithm is only feasible for small layouts with few inputs.
 
 Args:
@@ -25046,10 +25060,6 @@ Raises:
                 sampling require at least one.
 
 )doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_dimensions =
-R"doc(The dimensions to sweep over. The first dimension is the x dimension,
-the second dimension is the y dimension, etc.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_flood_fill =
 R"doc(Computes the operational domain of the given SiDB layout. The
@@ -25075,7 +25085,7 @@ each direction. For each sample, the algorithm performs one
 operational check on the layout, where each operational check consists
 of up to :math:`2^n` exact ground state simulations, where :math:`n`
 is the number of inputs of the layout. Each exact ground state
-simulation has exponential complexity in of itself. Therefore, the
+simulation has exponential complexity in and of itself. Therefore, the
 algorithm is only feasible for small layouts with few inputs.
 
 This flavor of operational domain computation was proposed in
@@ -25104,28 +25114,6 @@ Raises:
 
 )doc";
 
-static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_get_dimension =
-R"doc(Returns a specific dimension by index.
-
-Args:
-    index: The index of the dimension to return.
-
-Returns:
-    The dimension at the specified index.
-
-Raises:
-    IndexError: if the index is out of range.
-
-)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_get_number_of_dimensions =
-R"doc(Returns the number of dimensions to sweep over.
-
-Returns:
-    The number of dimensions to sweep over.
-
-)doc";
-
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_grid_search =
 R"doc(Computes the operational domain of the given SiDB layout. The
 operational domain is the set of all parameter combinations for which
@@ -25143,8 +25131,8 @@ per parameter combination, i.e., the product of the step counts of all
 sweep dimensions, where each operational check consists of up to
 :math:`2^n` exact ground state simulations, where :math:`n` is the
 number of inputs of the layout. Each exact ground state simulation has
-exponential complexity in of itself. Therefore, the algorithm is only
-feasible for small layouts with few inputs.
+exponential complexity in and of itself. Therefore, the algorithm is
+only feasible for small layouts with few inputs.
 
 Args:
     lyt: Layout to compute the operational domain for.
@@ -25186,19 +25174,25 @@ Raises:
 
 )doc";
 
-static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_operational_domain = R"doc(Default constructor.)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_operational_domain_2 =
-R"doc(Standard constructor.
-
-Args:
-    dims: Dimensions.
-
-)doc";
-
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_params =
 R"doc(Parameters for the operational domain computation. The parameters are
 used across the different operational domain computation algorithms.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_params_confidence_level =
+R"doc(Confidence level of the critical temperature computed at each
+operational point.
+
+Only the critical temperature domain functions use it. See
+`critical_temperature_params::confidence_level`. Must lie strictly
+between 0 and 1.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_params_max_temperature =
+R"doc(Maximum temperature in K up to which the critical temperature is
+computed at each operational point.
+
+Only the critical temperature domain functions use it. See
+`critical_temperature_params::max_temperature`. Must be nonnegative
+and fit the centikelvin iteration range.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_params_number_of_threads =
 R"doc(Number of worker threads to distribute the parameter points over.
@@ -25224,6 +25218,16 @@ R"doc(Operational parameters. Their timeout bounds the entire domain
 calculation across all parameter points and workers. Finite budgets
 reject ClusterComplete and throw `utils::timeout_error` on expiration.)doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_params_seed =
+R"doc(Seed of the random number generator that selects samples. Generated
+randomly if not specified.
+
+Within one build, a fixed seed reproduces the samples drawn by random
+sampling, adaptive sampling, flood fill, and contour tracing, and
+thereby their resulting domains and statistics. Grid search evaluates
+every point regardless of the seed. Timeouts and deadlines can still
+end a run at a different point.)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_params_sweep_dimensions =
 R"doc(Dimensions to sweep over together with their value ranges, ordered by
 priority.
@@ -25247,7 +25251,7 @@ has been collected. For each sample, the algorithm performs one
 operational check on the layout, where each operational check consists
 of up to :math:`2^n` exact ground state simulations, where :math:`n`
 is the number of inputs of the layout. Each exact ground state
-simulation has exponential complexity in of itself. Therefore, the
+simulation has exponential complexity in and of itself. Therefore, the
 algorithm is only feasible for small layouts with few inputs.
 
 Args:
@@ -25340,7 +25344,9 @@ operational.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_stats_num_operational_parameter_combinations = R"doc(Number of parameter combinations, for which the layout is operational.)doc";
 
-static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_stats_num_simulator_invocations = R"doc(Number of simulator invocations.)doc";
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_stats_num_simulator_invocations =
+R"doc(Number of simulator invocations, including the simulations of the
+critical temperature domain functions.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_stats_num_total_parameter_points = R"doc(Total number of parameter points in the parameter space.)doc";
 
@@ -25407,74 +25413,6 @@ static const char *mkd_doc_fiction_sidb_simulation_logic_operational_status_NON_
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_status_OPERATIONAL = R"doc(The layout is operational.)doc";
 
-static const char *mkd_doc_fiction_sidb_simulation_logic_parameter_point = R"doc(The parameter point holds one parameter value per sweep dimension.)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_parameter_point_get_parameters =
-R"doc(Returns the parameter values for each dimension.
-
-Returns:
-    The parameter values for each dimension.
-
-)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_parameter_point_operator_eq =
-R"doc(Equality operator. Finite values within the integer grid use cells of
-width `ERROR_MARGIN`. Values outside the grid compare exactly, and all
-NaN values compare equal.
-
-Args:
-    other: Other parameter point to compare with.
-
-Returns:
-    `true` iff the parameter points are equal.
-
-)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_parameter_point_parameter_point = R"doc(Default constructor.)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_parameter_point_parameter_point_2 =
-R"doc(Standard constructor.
-
-Args:
-    values: Parameter values for each dimension.
-
-)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_parameter_point_parameters = R"doc(Parameter values for each dimension.)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_parameter_point_quantize =
-R"doc(Maps a parameter value onto the grid of `ERROR_MARGIN`-wide cells used
-by equality and hashing for values whose cell indices fit in
-`int64_t`.
-
-Comparing parameter values with a tolerance, as in `std::fabs(lhs -
-rhs) < constants::ERROR_MARGIN`, does not yield an equivalence
-relation: it is not transitive, and two values that compare equal can
-still fall on opposite sides of a cell boundary and therefore hash
-differently. That breaks the invariant every hash-based container
-relies on, namely that equal keys hash equally. Deciding both on the
-same quantized value restores it.
-
-Args:
-    value: Parameter value to quantize.
-
-Returns:
-    The index of the cell `value` falls into.
-
-Raises:
-    IndexError: If the value is non-finite or its cell index does not
-                fit in `int64_t`.
-
-)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_sweep_parameter = R"doc(Possible sweep parameters for the operational domain computation.)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_sweep_parameter_EPSILON_R = R"doc(The relative permittivity of the dielectric material.)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_sweep_parameter_LAMBDA_TF = R"doc(The Thomas-Fermi screening length.)doc";
-
-static const char *mkd_doc_fiction_sidb_simulation_logic_sweep_parameter_MU_MINUS = R"doc(The energy transition level.)doc";
-
 static const char *mkd_doc_fiction_sidb_simulation_logic_verify_logic_match =
 R"doc(Checks whether a given charge distribution of a layout implements the
 expected output for an input pattern: the output BDL pairs have to
@@ -25500,6 +25438,120 @@ Raises:
                 differ.
     IndexError: if `input_pattern` exceeds the specification or a
                 lattice basis index is invalid.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_parameter_domain =
+R"doc(A domain over the parameter points of a sweep. It stores the swept
+dimensions in addition to the values of the generic
+`sidb::simulation::domain`. `logic::operational_domain` and
+`logic::critical_temperature_domain` derive from it.
+
+Template Args:
+    MappedTypes: Value types stored for each parameter point.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_parameter_domain_add_dimension =
+R"doc(Adds a dimension to sweep over. The first dimension is the x
+dimension, the second dimension is the y dimension, etc.
+
+Args:
+    dim: The dimension to add.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_parameter_domain_dimensions =
+R"doc(The dimensions to sweep over, ordered by priority. The first dimension
+is the x dimension, the second dimension is the y dimension, etc.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_parameter_domain_get_dimension =
+R"doc(Returns a specific dimension by index.
+
+Args:
+    index: The index of the dimension to return.
+
+Returns:
+    The dimension at the specified index.
+
+Raises:
+    IndexError: if the index is out of range.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_parameter_domain_get_number_of_dimensions =
+R"doc(Returns the number of dimensions to sweep over.
+
+Returns:
+    The number of dimensions to sweep over.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_parameter_domain_parameter_domain = R"doc(Default constructor.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_parameter_domain_parameter_domain_2 =
+R"doc(Standard constructor.
+
+Args:
+    dims: Dimensions.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_parameter_point = R"doc(The parameter point holds one parameter value per sweep dimension.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_parameter_point_get_parameters =
+R"doc(Returns the parameter values for each dimension.
+
+Returns:
+    The parameter values for each dimension.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_parameter_point_operator_eq =
+R"doc(Equality operator. Finite values within the integer grid use cells of
+width `ERROR_MARGIN`. Values outside the grid compare exactly, and all
+NaN values compare equal.
+
+Args:
+    other: Other parameter point to compare with.
+
+Returns:
+    `true` iff the parameter points are equal.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_parameter_point_parameter_point = R"doc(Default constructor.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_parameter_point_parameter_point_2 =
+R"doc(Standard constructor.
+
+Args:
+    values: Parameter values for each dimension.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_parameter_point_parameters = R"doc(Parameter values for each dimension.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_parameter_point_quantize =
+R"doc(Maps a parameter value onto the grid of `ERROR_MARGIN`-wide cells used
+by equality and hashing for values whose cell indices fit in
+`int64_t`.
+
+Comparing parameter values with a tolerance, as in `std::fabs(lhs -
+rhs) < constants::ERROR_MARGIN`, does not yield an equivalence
+relation: it is not transitive, and two values that compare equal can
+still fall on opposite sides of a cell boundary and therefore hash
+differently. That breaks the invariant every hash-based container
+relies on, namely that equal keys hash equally. Deciding both on the
+same quantized value restores it.
+
+Args:
+    value: Parameter value to quantize.
+
+Returns:
+    The index of the cell `value` falls into.
+
+Raises:
+    IndexError: If the value is non-finite or its cell index does not
+                fit in `int64_t`.
 
 )doc";
 
@@ -25961,6 +26013,14 @@ static const char *mkd_doc_fiction_sidb_simulation_result_simulation_runtime =
 R"doc(Total simulation runtime in seconds.
 
 Defaults to zero seconds.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_sweep_parameter = R"doc(Possible sweep parameters for the operational domain computation.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_sweep_parameter_EPSILON_R = R"doc(The relative permittivity of the dielectric material.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_sweep_parameter_LAMBDA_TF = R"doc(The Thomas-Fermi screening length.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_sweep_parameter_MU_MINUS = R"doc(The energy transition level.)doc";
 
 static const char *mkd_doc_fiction_sidb_site_at_row =
 R"doc(The site at a given column and single-SiDB row, the inverse of

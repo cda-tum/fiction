@@ -148,7 +148,12 @@ class critical_temperature_stats:
 
     @property
     def num_simulator_invocations(self) -> int:
-        """Number of physical simulations performed."""
+        """
+        Number of physical simulations performed. Gate-based simulation
+        performs one per input pattern and stops early once the critical
+        temperature is known to be 0 K; non-gate-based simulation performs
+        one.
+        """
 
 @overload
 def critical_temperature_gate_based(

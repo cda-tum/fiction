@@ -338,7 +338,7 @@ void register_critical_temperature(nb::module_& m)
             DOC(fiction_sidb_simulation_analysis_critical_temperature_stats_energy_between_ground_state_and_first_erroneous))
         .def_ro("num_simulator_invocations",
                 &fiction::sidb::simulation::analysis::critical_temperature_stats::num_simulator_invocations,
-                "Number of physical simulations performed.")
+                DOC(fiction_sidb_simulation_analysis_critical_temperature_stats_num_simulator_invocations))
 
         ;
 

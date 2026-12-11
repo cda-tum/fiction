@@ -48,15 +48,15 @@ void register_domain(nb::module_& m)
 {
     // Keep the GIL for domain lookups and Python conversion; native domain scans release it.
     nb::class_<fiction::sidb::simulation::parameter_point>(m, "parameter_point",
-                                                           DOC(fiction_sidb_simulation_logic_parameter_point))
-        .def(nb::init<>(), DOC(fiction_sidb_simulation_logic_parameter_point_parameter_point))
+                                                           DOC(fiction_sidb_simulation_parameter_point))
+        .def(nb::init<>(), DOC(fiction_sidb_simulation_parameter_point_parameter_point))
         .def(nb::init<const std::vector<double>>(), nb::arg("values"),
-             DOC(fiction_sidb_simulation_logic_parameter_point_parameter_point_2))
+             DOC(fiction_sidb_simulation_parameter_point_parameter_point_2))
         .def("get_parameters", &fiction::sidb::simulation::parameter_point::get_parameters,
-             DOC(fiction_sidb_simulation_logic_parameter_point_get_parameters))
+             DOC(fiction_sidb_simulation_parameter_point_get_parameters))
 
         // NOLINTBEGIN(misc-redundant-expression)
-        .def(nb::self == nb::self, nb::arg("other"), DOC(fiction_sidb_simulation_logic_parameter_point_operator_eq))
+        .def(nb::self == nb::self, nb::arg("other"), DOC(fiction_sidb_simulation_parameter_point_operator_eq))
         // C++20 derives `operator!=` from `operator==`, so inequality needs an explicit binding docstring.
         .def(nb::self != nb::self, nb::arg("other"),
              "Inequality operator. Returns the negation of equality.\n\n"
@@ -88,13 +88,13 @@ void register_domain(nb::module_& m)
         ;
 
     nb::enum_<fiction::sidb::simulation::sweep_parameter>(m, "sweep_parameter",
-                                                          DOC(fiction_sidb_simulation_logic_sweep_parameter))
+                                                          DOC(fiction_sidb_simulation_sweep_parameter))
         .value("EPSILON_R", fiction::sidb::simulation::sweep_parameter::EPSILON_R,
-               DOC(fiction_sidb_simulation_logic_sweep_parameter_EPSILON_R))
+               DOC(fiction_sidb_simulation_sweep_parameter_EPSILON_R))
         .value("LAMBDA_TF", fiction::sidb::simulation::sweep_parameter::LAMBDA_TF,
-               DOC(fiction_sidb_simulation_logic_sweep_parameter_LAMBDA_TF))
+               DOC(fiction_sidb_simulation_sweep_parameter_LAMBDA_TF))
         .value("MU_MINUS", fiction::sidb::simulation::sweep_parameter::MU_MINUS,
-               DOC(fiction_sidb_simulation_logic_sweep_parameter_MU_MINUS))
+               DOC(fiction_sidb_simulation_sweep_parameter_MU_MINUS))
 
         ;
 }

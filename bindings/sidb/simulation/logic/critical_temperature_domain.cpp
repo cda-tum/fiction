@@ -102,14 +102,14 @@ void register_critical_temperature_domain(nb::module_& m)
 {
     nb::class_<fiction::sidb::simulation::logic::critical_temperature_domain> ct_domain{
         m, "critical_temperature_domain", DOC(fiction_sidb_simulation_logic_critical_temperature_domain)};
-    ct_domain.def(nb::init<>(), "Default constructor.")
+    ct_domain.def(nb::init<>(), DOC(fiction_sidb_simulation_parameter_domain_parameter_domain))
         .def(nb::init<const std::vector<fiction::sidb::simulation::sweep_parameter>>(), nb::arg("dims"),
-             "Constructs a critical temperature domain with the given sweep dimensions.")
+             DOC(fiction_sidb_simulation_parameter_domain_parameter_domain_2))
         .def("get_dimension", &fiction::sidb::simulation::logic::critical_temperature_domain::get_dimension,
-             nb::arg("index"), DOC(fiction_sidb_simulation_logic_critical_temperature_domain_get_dimension))
+             nb::arg("index"), DOC(fiction_sidb_simulation_parameter_domain_get_dimension))
         .def("get_number_of_dimensions",
              &fiction::sidb::simulation::logic::critical_temperature_domain::get_number_of_dimensions,
-             DOC(fiction_sidb_simulation_logic_critical_temperature_domain_get_number_of_dimensions))
+             DOC(fiction_sidb_simulation_parameter_domain_get_number_of_dimensions))
         .def("minimum_ct", &fiction::sidb::simulation::logic::critical_temperature_domain::minimum_ct,
              nb::call_guard<nb::gil_scoped_release>(),
              DOC(fiction_sidb_simulation_logic_critical_temperature_domain_minimum_ct))

@@ -139,16 +139,16 @@ void register_operational_domain(nb::module_& m)
 
     nb::class_<fiction::sidb::simulation::logic::operational_domain> op_domain{
         m, "operational_domain", DOC(fiction_sidb_simulation_logic_operational_domain)};
-    op_domain.def(nb::init<>(), DOC(fiction_sidb_simulation_logic_operational_domain_operational_domain))
+    op_domain.def(nb::init<>(), DOC(fiction_sidb_simulation_parameter_domain_parameter_domain))
         .def(nb::init<const std::vector<fiction::sidb::simulation::sweep_parameter>>(), nb::arg("dims"),
-             DOC(fiction_sidb_simulation_logic_operational_domain_operational_domain_2))
+             DOC(fiction_sidb_simulation_parameter_domain_parameter_domain_2))
         .def("add_dimension", &fiction::sidb::simulation::logic::operational_domain::add_dimension, nb::arg("dim"),
-             DOC(fiction_sidb_simulation_logic_operational_domain_add_dimension))
+             DOC(fiction_sidb_simulation_parameter_domain_add_dimension))
         .def("get_dimension", &fiction::sidb::simulation::logic::operational_domain::get_dimension, nb::arg("index"),
-             DOC(fiction_sidb_simulation_logic_operational_domain_get_dimension))
+             DOC(fiction_sidb_simulation_parameter_domain_get_dimension))
         .def("get_number_of_dimensions",
              &fiction::sidb::simulation::logic::operational_domain::get_number_of_dimensions,
-             DOC(fiction_sidb_simulation_logic_operational_domain_get_number_of_dimensions))
+             DOC(fiction_sidb_simulation_parameter_domain_get_number_of_dimensions))
         .def(
             "sample_status_grid",
             [](const fiction::sidb::simulation::logic::operational_domain& self, const std::vector<double>& x,

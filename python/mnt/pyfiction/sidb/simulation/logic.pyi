@@ -1170,7 +1170,10 @@ class operational_domain_stats:
 
     @property
     def num_simulator_invocations(self) -> int:
-        """Number of simulator invocations."""
+        """
+        Number of simulator invocations, including the simulations of the
+        critical temperature domain functions.
+        """
 
     @property
     def num_evaluated_parameter_combinations(self) -> int:
@@ -1465,7 +1468,10 @@ class critical_temperature_domain:
     @overload
     def __init__(self, dims: Sequence[mnt.pyfiction.sidb.simulation.sweep_parameter]) -> None:
         """
-        Constructs a critical temperature domain with the given sweep dimensions.
+        Standard constructor.
+
+        Args:
+            dims: Dimensions.
         """
 
     def get_dimension(self, index: int) -> mnt.pyfiction.sidb.simulation.sweep_parameter:
