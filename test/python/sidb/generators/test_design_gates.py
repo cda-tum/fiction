@@ -125,13 +125,15 @@ def test_nor_gate_111(nor_gate_skeleton: sidb_layout) -> None:
     designed_gates = design_sidb_gates(layout, [create_nor_tt()], **options)
     assert len(designed_gates) == 14
 
-    options["op_condition"] = operational_condition.REJECT_KINKS
-    designed_gates = design_sidb_gates(layout, [create_nor_tt()], **options)
-    assert len(designed_gates) == 1
-
+    # pruning alone keeps fewer candidates than the exhaustive design finds operational
     options["design_mode"] = design_sidb_gates_mode.PRUNING_ONLY
     designed_gate_candidates = design_sidb_gates(layout, [create_nor_tt()], **options)
     assert len(designed_gate_candidates) == 1
+
+    options["design_mode"] = design_sidb_gates_mode.AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER
+    options["op_condition"] = operational_condition.REJECT_KINKS
+    designed_gates = design_sidb_gates(layout, [create_nor_tt()], **options)
+    assert len(designed_gates) == 1
 
 
 @pytest.mark.parametrize(
