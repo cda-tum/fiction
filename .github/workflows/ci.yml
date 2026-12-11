@@ -213,8 +213,8 @@ jobs:
     if: fromJSON(needs.change-detection.outputs.run-packaging)
     uses: $/.github/workflows/packaging-sdist.yml
 
-  # `[tool.cibuildwheel] test-command` runs the suite against the built wheel on every
-  # interpreter, which is where the abi3 wheel meets one newer than it compiled against.
+  # `[tool.cibuildwheel] test-command` runs the suite against the repaired wheels on CPython
+  # 3.11, on 3.15, where the abi3 wheel meets the newest interpreter, and on free-threaded 3.15.
   packaging-wheels:
     name: 🐍 Packaging
     permissions:

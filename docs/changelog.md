@@ -84,6 +84,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Linux ARM64 wheel tests reuse source-built dependencies across CI runs.
   - Wheel jobs build with uv directly.
   - CI collects Python line coverage with `sys.monitoring` on supported interpreters.
+  - Wheel jobs test the stable ABI wheel on CPython 3.11 and 3.15 only. Nox sessions cover 3.12 to 3.14.
 
 - Data structures:
 

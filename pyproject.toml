@@ -201,9 +201,10 @@ cache-keys = [
 docs = { requires-python = ">=3.12" }
 
 [tool.cibuildwheel]
-# CPython 3.11 builds the ordinary ABI3 wheel. Newer ordinary interpreters reuse it for testing.
-# Free-threaded CPython 3.15 builds and tests a separate ABI3T wheel.
-build = "cp31[1-5]-* cp315t-*"
+# CPython 3.11 builds the ordinary ABI3 wheel, and CPython 3.15 tests it on the newest interpreter.
+# `nox -s tests` covers 3.12 to 3.14 with the same ABI3 extension built from source, so the wheel
+# jobs skip them. Free-threaded CPython 3.15 builds and tests a separate ABI3T wheel.
+build = "cp311-* cp315-* cp315t-*"
 # nanobind-backend publishes no musllinux wheels.
 skip = "*-musllinux*"
 archs = "auto64"
