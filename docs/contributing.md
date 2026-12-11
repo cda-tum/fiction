@@ -1,15 +1,18 @@
 # Contributing
 
 Use [GitHub issues][issues] to report problems or propose changes. Use [pull requests][pulls] to submit fixes,
-features, and documentation.
+features, and documentation. See {doc}`support` for help and the
+[code of conduct](https://github.com/cda-tum/.github/blob/main/CODE_OF_CONDUCT.md)
+for community standards.
 
 (types-of-contributions)=
 
 ## Types of contributions
 
-- When reporting a bug, include what you expected, what happened, and the smallest example that reproduces it.
-- For a feature request, describe the use case and coordinate substantial changes in the issue before starting.
-- To find work, look for issues labeled `good first issue`, `help wanted`, or `documentation`.
+- Report a bug with the [bug report form], a minimal reproducer, and the expected and actual results.
+- Propose a feature with the [feature request form]. Describe the use case and discuss substantial changes before starting.
+- For a first contribution, look for issues labeled `good first issue` or `help wanted`. Documentation fixes,
+  reproducing bugs, and answering questions in [Discussions][discussions] are also welcome.
 
 (first-contributions)=
 
@@ -36,6 +39,25 @@ Keep the copyright block managed by `license-tools` at the start of each C++ sou
 a Doxygen block that gives the file's purpose and lists human contributors in order. Use full names and GitHub
 handles and keep existing attribution. The docstring generator manages the generated header.
 
+```cpp
+/**
+ * @file
+ * @brief SMT-based exact placement and routing of FCN gate-level layouts.
+ * @author Full Name (handle)
+ */
+```
+
+## Running C++ tests
+
+Build with a {ref}`test preset <building-tests>` and run CTest with the same preset. This command runs the Debug tests.
+
+```console
+$ ctest --preset debug --output-on-failure
+```
+
+Use `-R <pattern>` to run a subset and confirm that the intended tests ran. Use a preset that enables Z3
+or ALGLIB if the tests need them.
+
 (cpp-static-analysis)=
 
 ## C++ static analysis
@@ -49,6 +71,27 @@ $ uvx nox -s cpp_lint
 The session checks staged C++ changes or the last commit. Pass `-- --diff-base origin/main` to check a branch
 or `-- --all` to check every eligible file.
 
+## Writing Catch2 tests
+
+Use the smallest inputs that exercise the contract. Extend an existing workflow when it observes the behavior
+clearly. Keep separate cases for boundaries, invalid inputs, and failure recovery when they protect distinct behavior.
+
+### Choose the test structure
+
+Use sections for independent operations that need fresh shared setup. Use generators for independent inputs
+that share a contract, and template tests for types that exercise different supported paths.
+
+### Choose the assertion
+
+Use `REQUIRE` for prerequisites, `CHECK` for independent observations, and an exception matcher when the exception
+type is part of the contract. Compare complete results when order or membership matters.
+
+### Examples and verification
+
+Use case names and diagnostics that identify the failing input. See the
+[gate-layout tests](https://github.com/cda-tum/fiction/blob/main/test/layouts/test_gate_layout.cpp)
+and the [Catch2 guide](https://catch2-temp.readthedocs.io/en/latest/tutorial.html) for examples.
+
 (selecting-python-tests)=
 
 ## Selecting Python tests
@@ -61,17 +104,16 @@ $ uv run pytest -m simulation
 
 Run `uvx nox -s tests` for the full Python suite. Use `uv run pytest --markers` to list markers.
 
-## Writing Catch2 tests
+## Python coverage
 
-Use the smallest inputs that exercise the contract. Extend an existing workflow when it observes the behavior
-clearly. Keep separate cases for boundaries, invalid inputs, and failure recovery when they protect distinct behavior.
+Run the Python suite with coverage after developer setup.
 
-Use `REQUIRE` for prerequisites and `CHECK` for independent observations. Use sections for operations with
-fresh shared setup and generators for independent cases that share a contract. Assert complete results when order
-or membership matters, and include enough context to identify a failing case.
+```console
+$ uv run pytest --cov --cov-config=pyproject.toml --cov-report=term-missing
+```
 
-See the [gate-layout tests](https://github.com/cda-tum/fiction/blob/main/test/layouts/test_gate_layout.cpp)
-and the [Catch2 guide](https://catch2-temp.readthedocs.io/en/latest/tutorial.html) for examples.
+The Python report measures Python source, including subprocesses. The C++ report measures library headers through
+the C++ tests. On Codecov, check the `python` or `cpp` flag that reported the drop.
 
 ## Pull request workflow
 
@@ -86,6 +128,7 @@ and the [Catch2 guide](https://catch2-temp.readthedocs.io/en/latest/tutorial.htm
 The change detection job selects CI jobs by changed paths. When `🐍 Docstrings` reports a stale header, replace it
 with the `pyfiction-docstrings` artifact for the latest source changes. The
 [binding developer guide](https://github.com/cda-tum/fiction/tree/main/bindings) identifies the header.
+Open the `🚨 Clang-Tidy` job summary for inline diagnostic locations and the Codecov report for uncovered lines.
 
 (code-review)=
 
@@ -116,13 +159,14 @@ An automated CodeRabbit review does not itself make the PR AI-assisted.
 
 The MyST Markdown sources live in `docs/`. Install Doxygen and the {ref}`native dependencies for the development CLI
 <development-cli>`.
-Use the documentation session to build the Python package, execute examples, and render HTML.
+Use the documentation session to build the Python package, execute examples, and render HTML in `docs/_build/html`.
 
 ```console
 $ uvx nox --non-interactive -s docs
 ```
 
-Run `uvx nox -s docs` for a live preview. Write executable Python examples as top-level
+Run `uvx nox -s docs` for a live preview or add `-- -b linkcheck` to the command above to verify links.
+Write executable Python examples as top-level
 `{code-cell} ipython3` blocks with the setup, output, and assertions readers need. Use the {doc}`Getting Started notebook
 <getting_started>` and the {ref}`PLANE fixture setup <plane>` as examples.
 
@@ -145,9 +189,9 @@ Start with a bounded concern, trace the callers, and reproduce the behavior befo
 ## Publishing to PyPI
 
 Publishing a GitHub release triggers the [CD workflow](https://github.com/cda-tum/fiction/blob/main/.github/workflows/cd.yml).
-The `publish-to-pypi` job uses the `pypi` environment and
-[trusted publishing](https://docs.pypi.org/trusted-publishers/using-a-publisher/) for `cda-tum/fiction` and `cd.yml`.
-Verify the distributions and attestations on [PyPI](https://pypi.org/project/mnt.pyfiction/) after the job succeeds.
+Configure [trusted publishing](https://docs.pypi.org/trusted-publishers/using-a-publisher/) for owner `cda-tum`,
+repository `fiction`, workflow filename `cd.yml`, and environment `pypi`. A manual run builds the distributions for verification. After publishing a release,
+verify the distributions and attestations on [PyPI](https://pypi.org/project/mnt.pyfiction/).
 
 This guide draws on the contribution guides from [Matplotlib](https://matplotlib.org/stable/devel/coding_guide.html),
 [Creative Commons](https://opensource.creativecommons.org/contributing-code/pr-guidelines/),
@@ -155,3 +199,6 @@ This guide draws on the contribution guides from [Matplotlib](https://matplotlib
 
 [issues]: https://github.com/cda-tum/fiction/issues
 [pulls]: https://github.com/cda-tum/fiction/pulls
+[bug report form]: https://github.com/cda-tum/fiction/issues/new?template=bug-report.yml
+[feature request form]: https://github.com/cda-tum/fiction/issues/new?template=feature-request.yml
+[discussions]: https://github.com/cda-tum/fiction/discussions

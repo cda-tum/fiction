@@ -116,6 +116,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     and use the `release` preset for C++ builds.
   - README badges show overall CI status and platform and Python compatibility in both themes.
   - Getting Started and Contributing focus on common workflows. Setup instructions live in the project guides.
+  - The support guide explains where to ask for help and how to identify the version in bug reports.
 
 - I/O:
 
