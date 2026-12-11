@@ -58,6 +58,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - A* prefers smaller remaining estimates when total costs tie, reducing search work on open grids.
     It may return a different route of the same cost.
   - A* uses fewer allocations to track discovered coordinates and reconstruct routes.
+  - Multithreaded graph-oriented layout design waits for its workers instead of polling them
+    with timed sleeps, which made it slower than the sequential search, especially on Windows.
 
 - Build system:
 
@@ -84,6 +86,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Linux ARM64 wheel tests reuse source-built dependencies across CI runs.
   - Wheel jobs build with uv directly.
   - CI collects Python line coverage with `sys.monitoring` on supported interpreters.
+  - MSVC Debug test builds in CI skip the precompiled header so ccache can reuse their objects.
   - The CI workflow removes five jobs used only to generate README badges.
 
 - Data structures:
@@ -211,6 +214,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Build system:
 
   - Installed CMake packages now link ALGLIB for ClusterComplete consumers.
+
+- Continuous integration:
+
+  - Windows Arm64 C++ builds use native ccache and keep the shared compiler cache enabled.
 
 - Data structures:
 

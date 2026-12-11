@@ -63,7 +63,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -981,37 +980,15 @@ class graph_oriented_layout_design_impl
                                    }));
                 }
 
-                // check the futures for the result - poll for readiness to support return_first
-                while (true)
+                // every exit path waits for all workers of the round anyway, so collect their results in order
+                // instead of polling for the first one; a timed sleep lasts a full scheduler tick on Windows, and
+                // each round only expands one vertex per search space graph
+                for (auto& f : futures_pool)
                 {
-                    bool all_done = true;
-                    for (auto& f : futures_pool)
+                    if (auto r = f.get())
                     {
-                        if (f.valid())
-                        {
-                            if (f.wait_for(std::chrono::milliseconds{0}) == std::future_status::ready)
-                            {
-                                if (auto r = f.get())
-                                {
-                                    return r;
-                                }
-                            }
-                            else
-                            {
-                                all_done = false;
-                            }
-                        }
+                        return r;
                     }
-                    if (all_done)
-                    {
-                        break;
-                    }
-                    // adaptive sleep: shorter sleep when more futures are active
-                    const auto active_futures = std::count_if(futures_pool.cbegin(), futures_pool.cend(),
-                                                              [](const auto& f) { return f.valid(); });
-                    const auto sleep_duration =
-                        active_futures > 4 ? std::chrono::microseconds(100) : std::chrono::milliseconds(1);
-                    std::this_thread::sleep_for(sleep_duration);
                 }
             }
             else
