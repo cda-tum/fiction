@@ -191,7 +191,7 @@ class generate_edge_intersection_graph_impl
     /**
      * The routing objectives.
      */
-    const std::vector<routing_objective> objectives;
+    const std::vector<routing_objective>& objectives;
     /**
      * Parameters.
      */
@@ -368,12 +368,12 @@ edge_intersection_graph generate_edge_intersection_graph(const layouts::gate_lay
 
     detail::generate_edge_intersection_graph_impl<layouts::gate_layout<Geometry>> p{lyt, objectives, ps, st};
 
-    /** @brief Completed intersection graph retained while statistics are copied. */
+    /** @brief Completed intersection graph retained while statistics are transferred to the caller. */
     auto result = p.run();
 
     if (pst)
     {
-        *pst = st;
+        *pst = std::move(st);
     }
 
     return result;
