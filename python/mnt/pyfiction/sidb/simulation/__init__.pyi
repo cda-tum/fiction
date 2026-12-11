@@ -10,6 +10,7 @@
 
 import datetime as dt
 import enum
+import sys
 from collections.abc import Mapping, Sequence
 from typing import overload
 
@@ -20,6 +21,11 @@ from mnt.pyfiction.sidb.simulation import defects as defects
 from mnt.pyfiction.sidb.simulation import engines as engines
 from mnt.pyfiction.sidb.simulation import io as io
 from mnt.pyfiction.sidb.simulation import logic as logic
+
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
 
 class sidb_simulation_engine(enum.Enum):
     """Selector for the available SiDB simulation engines."""
@@ -499,3 +505,71 @@ def check_simulation_results_for_equivalence(result1: sidb_simulation_result, re
     Returns:
         `true` iff both results hold the same charge distributions.
     """
+
+class parameter_point:
+    """The parameter point holds one parameter value per sweep dimension."""
+
+    @overload
+    def __init__(self) -> None:
+        """Default constructor."""
+
+    @overload
+    def __init__(self, values: Sequence[float]) -> None:
+        """
+        Standard constructor.
+
+        Args:
+            values: Parameter values for each dimension.
+        """
+
+    def get_parameters(self) -> list[float]:
+        """
+        Returns the parameter values for each dimension.
+
+        Returns:
+            The parameter values for each dimension.
+        """
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        """
+        Equality operator. Finite values within the integer grid use cells of
+        width `ERROR_MARGIN`. Values outside the grid compare exactly, and all
+        NaN values compare equal.
+
+        Args:
+            other: Other parameter point to compare with.
+
+        Returns:
+            `true` iff the parameter points are equal.
+        """
+
+    @override
+    def __ne__(self, other: object) -> bool:
+        """
+        Inequality operator. Returns the negation of equality.
+
+        :param other: Other parameter point to compare with.
+        :return: ``True`` iff the parameter points are not equal.
+        """
+
+    @override
+    def __hash__(self) -> int:
+        """Returns a hash value of the parameter point."""
+
+    def __getitem__(self, arg: int, /) -> float:
+        """
+        Returns the value of the parameter at the given index. Raises `IndexError` if the index is out of range.
+        """
+
+class sweep_parameter(enum.Enum):
+    """Possible sweep parameters for the operational domain computation."""
+
+    EPSILON_R = 0
+    """The relative permittivity of the dielectric material."""
+
+    LAMBDA_TF = 1
+    """The Thomas-Fermi screening length."""
+
+    MU_MINUS = 2
+    """The energy transition level."""

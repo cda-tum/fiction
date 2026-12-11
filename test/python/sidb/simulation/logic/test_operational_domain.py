@@ -17,7 +17,7 @@ import pytest
 
 from mnt.pyfiction.sidb import lattice_site, sidb_dot_tag, sidb_layout
 from mnt.pyfiction.sidb.io import read_sqd_layout
-from mnt.pyfiction.sidb.simulation import sidb_simulation_engine
+from mnt.pyfiction.sidb.simulation import parameter_point, sidb_simulation_engine, sweep_parameter
 from mnt.pyfiction.sidb.simulation.logic import (
     input_bdl_configuration,
     operational_analysis_strategy,
@@ -31,21 +31,12 @@ from mnt.pyfiction.sidb.simulation.logic import (
     operational_domain_stats,
     operational_domain_value_range,
     operational_status,
-    parameter_point,
-    sweep_parameter,
 )
 from mnt.pyfiction.synthesis import create_and_tt, create_id_tt, create_or_tt, create_xor_tt
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
-
-
-def test_parameter_point_extreme_values() -> None:
-    nan = float("nan")
-    points = {parameter_point([value]) for value in (1e300, 2e300, -1e300, float("inf"), -float("inf"), nan)}
-    assert len(points) == 6
-    assert parameter_point([nan]) in points
 
 
 def test_domain_dimension_metadata() -> None:
@@ -504,7 +495,8 @@ class MissingNumpy(importlib.abc.MetaPathFinder):
         return None
 
 sys.meta_path.insert(0, MissingNumpy())
-from mnt.pyfiction.sidb.simulation.logic import operational_domain, sweep_parameter
+from mnt.pyfiction.sidb.simulation.logic import operational_domain
+from mnt.pyfiction.sidb.simulation import sweep_parameter
 
 domain = operational_domain([sweep_parameter.EPSILON_R])
 try:

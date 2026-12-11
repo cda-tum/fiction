@@ -80,8 +80,7 @@ void register_domain_keys(nb::class_<Domain>& cls)
                 const nb::object py_keys = nb::cast(keys);
                 return nb::iter(py_keys);
             },
-            nb::sig(
-                "def __iter__(self) -> collections.abc.Iterator[mnt.pyfiction.sidb.simulation.logic.parameter_point]"),
+            nb::sig("def __iter__(self) -> collections.abc.Iterator[mnt.pyfiction.sidb.simulation.parameter_point]"),
             "Returns an iterator over the parameter points stored in the domain.")
         .def(
             "keys",

@@ -547,9 +547,7 @@ class physically_valid_parameters_domain:
     def __init__(self) -> None:
         """Default constructor."""
 
-    def get_excited_state_number_for_parameter(
-        self, pp: mnt.pyfiction.sidb.simulation.logic.parameter_point
-    ) -> int: ...
+    def get_excited_state_number_for_parameter(self, pp: mnt.pyfiction.sidb.simulation.parameter_point) -> int: ...
 
 def physically_valid_parameters(
     lyt: mnt.pyfiction.sidb.sidb_layout,

@@ -12,19 +12,13 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from mnt.pyfiction.sidb.simulation import io, logic
+from mnt.pyfiction.sidb.simulation import io, logic, parameter_point, sweep_parameter
 from mnt.pyfiction.sidb.simulation.io import (
     sample_writing_mode,
     write_critical_temperature_domain_to_string,
     write_operational_domain_to_string,
 )
-from mnt.pyfiction.sidb.simulation.logic import (
-    critical_temperature_domain,
-    operational_domain,
-    operational_status,
-    parameter_point,
-    sweep_parameter,
-)
+from mnt.pyfiction.sidb.simulation.logic import critical_temperature_domain, operational_domain, operational_status
 
 if TYPE_CHECKING:
     from pathlib import Path

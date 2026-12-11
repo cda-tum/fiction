@@ -24,7 +24,6 @@
 #include <fiction/technology/sidb/simulation/logic/is_operational.hpp>
 #include <fiction/technology/sidb/simulation/logic/operational_domain.hpp>
 
-#include <fmt/format.h>
 #include <kitty/dynamic_truth_table.hpp>
 
 #include <algorithm>
@@ -39,7 +38,6 @@
 
 #include <nanobind/nanobind.h>
 #include <nanobind/ndarray.h>
-#include <nanobind/operators.h>
 #include <nanobind/stl/array.h>          // NOLINT(misc-include-cleaner)
 #include <nanobind/stl/chrono.h>         // NOLINT(misc-include-cleaner)
 #include <nanobind/stl/function.h>       // NOLINT(misc-include-cleaner)
@@ -129,58 +127,6 @@ inline void register_operational_domain_functions(nb::module_& m)
  */
 void register_operational_domain(nb::module_& m)
 {
-    // Keep the GIL for domain lookups and Python conversion; native domain scans release it.
-    nb::class_<fiction::sidb::simulation::parameter_point>(m, "parameter_point",
-                                                           DOC(fiction_sidb_simulation_logic_parameter_point))
-        .def(nb::init<>(), DOC(fiction_sidb_simulation_logic_parameter_point_parameter_point))
-        .def(nb::init<const std::vector<double>>(), nb::arg("values"),
-             DOC(fiction_sidb_simulation_logic_parameter_point_parameter_point_2))
-        .def("get_parameters", &fiction::sidb::simulation::parameter_point::get_parameters,
-             DOC(fiction_sidb_simulation_logic_parameter_point_get_parameters))
-
-        // NOLINTBEGIN(misc-redundant-expression)
-        .def(nb::self == nb::self, nb::arg("other"), DOC(fiction_sidb_simulation_logic_parameter_point_operator_eq))
-        // C++20 derives `operator!=` from `operator==`, so inequality needs an explicit binding docstring.
-        .def(nb::self != nb::self, nb::arg("other"),
-             "Inequality operator. Returns the negation of equality.\n\n"
-             ":param other: Other parameter point to compare with.\n"
-             ":return: ``True`` iff the parameter points are not equal.")
-        // NOLINTEND(misc-redundant-expression)
-
-        .def(
-            "__hash__", [](const fiction::sidb::simulation::parameter_point& self)
-            { return std::hash<fiction::sidb::simulation::parameter_point>{}(self); },
-            "Returns a hash value of the parameter point.")
-        .def(
-            "__str__", [](const fiction::sidb::simulation::parameter_point& self)
-            { return fmt::format("{}", self.get_parameters()); },
-            "Returns a string representation of the parameter point.")
-        .def(
-            "__getitem__",
-            [](const fiction::sidb::simulation::parameter_point& self, const std::size_t index)
-            {
-                const auto& parameters = self.get_parameters();
-                if (index >= parameters.size())
-                {
-                    throw nb::index_error("parameter index out of range");
-                }
-                return parameters[index];
-            },
-            "Returns the value of the parameter at the given index. Raises `IndexError` if the index is out of range.")
-
-        ;
-
-    nb::enum_<fiction::sidb::simulation::sweep_parameter>(m, "sweep_parameter",
-                                                          DOC(fiction_sidb_simulation_logic_sweep_parameter))
-        .value("EPSILON_R", fiction::sidb::simulation::sweep_parameter::EPSILON_R,
-               DOC(fiction_sidb_simulation_logic_sweep_parameter_EPSILON_R))
-        .value("LAMBDA_TF", fiction::sidb::simulation::sweep_parameter::LAMBDA_TF,
-               DOC(fiction_sidb_simulation_logic_sweep_parameter_LAMBDA_TF))
-        .value("MU_MINUS", fiction::sidb::simulation::sweep_parameter::MU_MINUS,
-               DOC(fiction_sidb_simulation_logic_sweep_parameter_MU_MINUS))
-
-        ;
-
     using fiction::sidb::simulation::logic::nearest_non_operational_sample;
     nb::class_<nearest_non_operational_sample>(m, "nearest_non_operational_sample",
                                                DOC(fiction_sidb_simulation_logic_nearest_non_operational_sample))

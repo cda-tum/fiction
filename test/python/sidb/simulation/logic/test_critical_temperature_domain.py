@@ -17,7 +17,7 @@ import pytest
 
 from mnt.pyfiction.sidb import sidb_layout
 from mnt.pyfiction.sidb.io import read_sqd_layout
-from mnt.pyfiction.sidb.simulation import sidb_simulation_engine
+from mnt.pyfiction.sidb.simulation import parameter_point, sidb_simulation_engine, sweep_parameter
 from mnt.pyfiction.sidb.simulation.logic import (
     critical_temperature_domain,
     critical_temperature_domain_adaptive_sampling,
@@ -31,8 +31,6 @@ from mnt.pyfiction.sidb.simulation.logic import (
     operational_domain_stats,
     operational_domain_value_range,
     operational_status,
-    parameter_point,
-    sweep_parameter,
 )
 from mnt.pyfiction.synthesis import create_id_tt, create_or_tt, create_xor_tt
 

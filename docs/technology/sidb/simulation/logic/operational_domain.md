@@ -92,9 +92,8 @@ from mnt.pyfiction.sidb.simulation.logic import (
     operational_domain_grid_search,
     operational_domain_value_range,
     operational_status,
-    parameter_point,
-    sweep_parameter,
 )
+from mnt.pyfiction.sidb.simulation import parameter_point, sweep_parameter
 from mnt.pyfiction.synthesis import create_or_tt
 
 gate = read_sqd_layout("test/python/resources/siqad_or_gate.sqd")
@@ -144,12 +143,12 @@ int main()
         .operational_params = {.sim_params = sidb::model::simulation_parameters{2},
                                .input_bdl_iterator_params = {.bdl_wire_params = {.threshold_bdl_interdistance = 1.5}},
                                .timeout = 5'000},
-        .sweep_dimensions = {{logic::sweep_parameter::EPSILON_R, 5, 7, 1},
-                             {logic::sweep_parameter::LAMBDA_TF, 3, 6, 1}},
+        .sweep_dimensions = {{sidb::simulation::sweep_parameter::EPSILON_R, 5, 7, 1},
+                             {sidb::simulation::sweep_parameter::LAMBDA_TF, 3, 6, 1}},
         .number_of_threads = 1};
     logic::operational_domain_stats stats{};
     const auto domain = logic::operational_domain_grid_search(gate, {fiction::synthesis::create_or_tt()}, params, &stats);
-    const logic::parameter_point target{{5, 3}};
+    const sidb::simulation::parameter_point target{{5, 3}};
     const auto failure = domain.nearest_non_operational(target);
     assert(domain.size() == 12 && stats.num_operational_parameter_combinations == 7);
     assert((failure && failure->point.get_parameters() == std::vector<double>{6, 3}));
@@ -268,12 +267,6 @@ call raises `ValueError`. The sketch pairs best with grid search and random samp
 C++ tab for why combining it with flood fill or contour tracing needs a much higher sample count.
 
 ```{eval-rst}
-.. autoclass:: mnt.pyfiction.sidb.simulation.logic.sweep_parameter
-   :members:
-
-.. autoclass:: mnt.pyfiction.sidb.simulation.logic.parameter_point
-   :members:
-
 .. autoclass:: mnt.pyfiction.sidb.simulation.logic.operational_domain
    :members:
 
