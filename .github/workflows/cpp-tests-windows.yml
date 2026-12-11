@@ -66,6 +66,16 @@ jobs:
           & $clangCl --version
           Add-Content -LiteralPath $env:GITHUB_ENV -Value "COMPILER=$clangCl"
 
+      - name: Install ccache on Windows Arm64
+        if: runner.arch == 'ARM64'
+        run: |
+          # ccache-action's Windows installer needs unzip, which this runner lacks.
+          $zip = "$env:RUNNER_TEMP\ccache.zip"
+          Invoke-WebRequest https://github.com/ccache/ccache/releases/download/v4.14.4/ccache-4.14.4-windows-aarch64.zip -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne 'e69a95ddc9772eb14dda60fd1e0cbb7b4b16f8a92f130654139f7f3edebc2b15') { throw 'ccache SHA-256 mismatch' }
+          Expand-Archive $zip $env:RUNNER_TEMP
+          Add-Content $env:GITHUB_PATH "$env:RUNNER_TEMP\ccache-4.14.4-windows-aarch64"
+
       - name: Setup ccache
         uses: hendrikmuhs/ccache-action@5ebbd400eff9e74630f759d94ddd7b6c26299639 # v1.2
         with:
