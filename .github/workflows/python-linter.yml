@@ -42,6 +42,7 @@ jobs:
           # overwrite caches neither can use.
           key: "ubuntu-26.04-python-linter"
           save: ${{ github.ref == 'refs/heads/main' }}
+          evict-old-files: job
           max-size: 10G
 
       # The stubs cover the Z3-only bindings, so the build needs Z3.

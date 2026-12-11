@@ -50,6 +50,7 @@ jobs:
           # overwrite caches neither can use.
           key: "${{ inputs.runs-on }}-python-tests"
           save: ${{ github.ref == 'refs/heads/main' }}
+          evict-old-files: job
           max-size: 10G
 
       # MSBuild ignores CMAKE_<LANG>_COMPILER_LAUNCHER, so scikit-build-core's default Visual
