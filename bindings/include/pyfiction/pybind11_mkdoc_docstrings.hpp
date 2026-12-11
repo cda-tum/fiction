@@ -23935,6 +23935,29 @@ Template Args:
     OpDomain: Domain that stores operational statuses or critical
               temperatures.)doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_operational_domain_impl_adaptive_sampling =
+R"doc(Samples up to `samples` distinct grid points, concentrating them
+around operational samples while keeping them spread out. The first
+fifth of the budget is a Latin hypercube design over the whole grid.
+The rest is drawn in rounds, each from a defensive mixture: with
+probability 0.1, a uniform grid point; otherwise, a Gaussian step
+around an operational sample. The parent is chosen with probability
+inversely proportional to the number of samples within one bandwidth
+of it, and the per-dimension bandwidth follows Scott's rule for the
+operational samples, floored at one grid step. Each new point is the
+best of eight such candidates under Mitchell's criterion, i.e., the
+one farthest from all samples taken so far. Distances use coordinates
+normalized to `[0, 1]` per dimension. Every round is evaluated in
+parallel before the next one is drawn.
+
+Args:
+    samples: Maximum number of distinct grid points to evaluate.
+
+Returns:
+    The (partial) operational domain of the layout.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_operational_domain_impl_canvas_lyt = R"doc(This layout consists of the canvas dots of the layout.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_operational_domain_impl_contour_tracing =
@@ -24867,6 +24890,66 @@ defined as the set of all parameter combinations for which the layout
 is operational. Different techniques for performing these sweep are
 implemented.)doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_adaptive_sampling =
+R"doc(Computes a partial operational domain of the given SiDB layout by
+adaptive random sampling. The operational domain is the set of all
+parameter combinations for which the layout is logically operational.
+The input BDL pairs of the layout are assumed to be in the same order
+as the inputs of the truth table.
+
+Like `operational_domain_random_sampling`, this algorithm evaluates up
+to `samples` distinct grid points, stopping when every grid point has
+been evaluated. Unlike it, the samples are not uniformly distributed.
+The algorithm spends the first fifth of the budget on a Latin
+hypercube design to cover the whole parameter range. It then draws the
+remaining samples in rounds, each evaluated in parallel:
+
+- With probability 0.1, a candidate is a uniform grid point. This
+  defensive mixture keeps exploring the whole range so that
+  operational islands missed by the initial design can still be found.
+- Otherwise, a candidate is a Gaussian step around an operational
+  sample. The per-dimension bandwidth follows Scott's rule for the
+  operational samples and is at least one grid step. The parent sample
+  is chosen with probability inversely proportional to the number of
+  samples within one bandwidth of it, so well-sampled parts of the
+  operational domain receive fewer new samples.
+- Of eight candidates, the one farthest from all previous samples is
+  evaluated (Mitchell's best-candidate algorithm). This yields a blue-
+  noise distribution that avoids clustering samples on top of each
+  other and pushes new samples towards the less explored border of the
+  operational domain.
+
+Distances are measured in coordinates normalized to `[0, 1]` per sweep
+dimension. The result is random and contains both operational and non-
+operational samples. The samples are denser in and around the
+operational domain than uniform random sampling with the same budget,
+which outlines its shape more sharply. Use
+`operational_domain_grid_search` when every grid point is needed.
+
+For each sample, the algorithm performs one operational check on the
+layout, where each operational check consists of up to :math:`2^n`
+exact ground state simulations, where :math:`n` is the number of
+inputs of the layout.
+
+Args:
+    lyt: Layout to compute the operational domain for.
+    spec: Expected Boolean function of the layout given as a multi-
+          output truth table.
+    samples: Maximum number of distinct grid points to evaluate.
+    params: Operational domain computation parameters.
+    stats: Operational domain computation statistics.
+
+Returns:
+    The (partial) operational domain of the layout.
+
+Raises:
+    ValueError: if the given sweep parameters are invalid, or if the
+                operational domain sketch is requested without
+                rejecting kinks or on a layout without `LOGIC` dots.
+                At least one sweep dimension is required.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_add_dimension =
 R"doc(Adds a dimension to sweep over. The first dimension is the x
 dimension, the second dimension is the y dimension, etc.
@@ -25092,7 +25175,8 @@ free for other work.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_params_on_progress =
 R"doc(Callback that receives the number of evaluated parameter points. The
-total is known for grid search and random sampling only.)doc";
+total is known for grid search, random sampling, and adaptive sampling
+only.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_params_on_worker_progress =
 R"doc(Reports logical worker activity with a fixed worker count for each
