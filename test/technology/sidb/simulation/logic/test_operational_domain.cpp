@@ -2214,6 +2214,31 @@ TEST_CASE("Bestagon AND gate operational domain and temperature computation", "[
                     CHECK(std::get<1>(value) > std::get<1>(*expected));
                 });
         }
+        SECTION("the operational domain sketch is rejected")
+        {
+            // the sketch's preconditions hold, so only the critical temperature domain functions reject it
+            const auto and_gate = blueprints::bestagon_and_gate();
+            REQUIRE(and_gate.num_dots_with_tag(dot_tag::LOGIC) > 0);
+
+            auto sketch_params                            = op_domain_params;
+            sketch_params.operational_params.op_condition = is_operational_params::operational_condition::REJECT_KINKS;
+            sketch_params.operational_params.strategy_to_analyze_operational_status =
+                is_operational_params::operational_analysis_strategy::FILTER_ONLY;
+
+            CHECK_NOTHROW(operational_domain_grid_search(and_gate, std::vector{create_and_tt()}, sketch_params));
+
+            const std::vector spec{create_and_tt()};
+            CHECK_THROWS_AS(critical_temperature_domain_grid_search(and_gate, spec, sketch_params),
+                            std::invalid_argument);
+            CHECK_THROWS_AS(critical_temperature_domain_random_sampling(and_gate, spec, 5, sketch_params),
+                            std::invalid_argument);
+            CHECK_THROWS_AS(critical_temperature_domain_adaptive_sampling(and_gate, spec, 5, sketch_params),
+                            std::invalid_argument);
+            CHECK_THROWS_AS(critical_temperature_domain_flood_fill(and_gate, spec, 5, sketch_params),
+                            std::invalid_argument);
+            CHECK_THROWS_AS(critical_temperature_domain_contour_tracing(and_gate, spec, 5, sketch_params),
+                            std::invalid_argument);
+        }
         SECTION("invalid values are rejected before any simulation")
         {
             for (const auto confidence_level : {0.0, 1.0, -0.5, std::numeric_limits<double>::quiet_NaN()})

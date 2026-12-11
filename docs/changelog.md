@@ -64,6 +64,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - The critical temperature domain functions reject the operational domain sketch (`FILTER_ONLY`) with
+    `std::invalid_argument` in C++ and `ValueError` in Python. Its critical temperature step simulated every point
+    the filters accepted, so the sketch saved nothing and stored wrongly accepted points as operational at 0 K. Use
+    `FILTER_THEN_SIMULATION` instead.
   - `num_simulator_invocations` of the critical temperature domain functions now includes the simulations of the
     critical temperature computation, so it is higher than before for domains with operational points.
   - With non-linear clocking, exact physical design now rules out routing cycles with one constraint

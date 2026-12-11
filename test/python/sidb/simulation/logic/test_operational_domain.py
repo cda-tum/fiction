@@ -367,6 +367,33 @@ def test_critical_temperature_domain_parameters(resources_dir: Path) -> None:
             critical_temperature_domain_grid_search(lyt, [create_xor_tt()], **invalid, **options)
 
 
+def test_critical_temperature_domain_rejects_sketch(wire_with_canvas: sidb_layout) -> None:
+    """The critical temperature domain functions reject the operational domain sketch."""
+    options: dict[str, Any] = {
+        "sim_engine": sidb_simulation_engine.QUICKEXACT,
+        "base": 2,
+        "op_condition": operational_condition.REJECT_KINKS,
+        "strategy_to_analyze_operational_status": operational_analysis_strategy.FILTER_ONLY,
+        "sweep_dimensions": [
+            operational_domain_value_range(sweep_parameter.EPSILON_R, 5.5, 5.6, 0.1),
+            operational_domain_value_range(sweep_parameter.LAMBDA_TF, 5.0, 5.1, 0.1),
+        ],
+    }
+    # the sketch's preconditions hold, so only the critical temperature domain functions reject it
+    operational_domain_grid_search(wire_with_canvas, [create_id_tt()], **options)
+
+    with pytest.raises(ValueError, match="FILTER_ONLY"):
+        critical_temperature_domain_grid_search(wire_with_canvas, [create_id_tt()], **options)
+    for search in (
+        critical_temperature_domain_random_sampling,
+        critical_temperature_domain_adaptive_sampling,
+        critical_temperature_domain_flood_fill,
+        critical_temperature_domain_contour_tracing,
+    ):
+        with pytest.raises(ValueError, match="FILTER_ONLY"):
+            search(wire_with_canvas, [create_id_tt()], 5, **options)
+
+
 def test_critical_temperature_domain_xor_gate_100_lattice(resources_dir: Path) -> None:
     """Critical-temperature searches agree on every evaluated XOR parameter point."""
     lyt = read_sqd_layout(str(resources_dir / "hex_21_inputsdbp_xor_v1.sqd"))

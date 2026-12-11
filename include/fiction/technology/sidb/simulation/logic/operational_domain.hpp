@@ -2724,6 +2724,14 @@ template <typename OpDomain, typename Run, typename... ValidationArgs>
 
     if constexpr (std::is_same_v<OpDomain, critical_temperature_domain>)
     {
+        // the critical temperature step simulates every point the filters accept, so the sketch would neither save
+        // simulations nor stay consistent: a point the filters accept wrongly would be stored as operational at 0 K
+        if (params.operational_params.strategy_to_analyze_operational_status ==
+            is_operational_params::operational_analysis_strategy::FILTER_ONLY)
+        {
+            throw std::invalid_argument("The critical temperature domain cannot be computed with the operational "
+                                        "domain sketch ('FILTER_ONLY')");
+        }
         if (std::isnan(params.confidence_level) || params.confidence_level <= 0 || params.confidence_level >= 1)
         {
             throw std::invalid_argument("confidence_level must be strictly between 0 and 1");
@@ -2951,8 +2959,7 @@ operational_domain_contour_tracing(const layout& lyt, const std::vector<kitty::d
  * @param stats Operational domain computation statistics.
  * @return The critical temperature domain of the layout.
  * @throws std::invalid_argument if the given sweep parameters, `confidence_level`, or `max_temperature` are invalid,
- * or if the operational domain sketch
- * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
+ * or if the operational domain sketch (`FILTER_ONLY`) is requested. At least one sweep
  * dimension is required.
  */
 [[nodiscard]] inline critical_temperature_domain
@@ -2976,8 +2983,7 @@ critical_temperature_domain_grid_search(const layout& lyt, const std::vector<kit
  * @param stats Operational domain computation statistics.
  * @return The critical temperature domain of the layout.
  * @throws std::invalid_argument if the given sweep parameters, `confidence_level`, or `max_temperature` are invalid,
- * or if the operational domain sketch
- * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
+ * or if the operational domain sketch (`FILTER_ONLY`) is requested. At least one sweep
  * dimension is required.
  */
 [[nodiscard]] inline critical_temperature_domain
@@ -3002,8 +3008,7 @@ critical_temperature_domain_random_sampling(const layout& lyt, const std::vector
  * @param stats Operational domain computation statistics.
  * @return The (partial) critical temperature domain of the layout.
  * @throws std::invalid_argument if the given sweep parameters, `confidence_level`, or `max_temperature` are invalid,
- * or if the operational domain sketch
- * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
+ * or if the operational domain sketch (`FILTER_ONLY`) is requested. At least one sweep
  * dimension is required.
  */
 [[nodiscard]] inline critical_temperature_domain
@@ -3027,8 +3032,7 @@ critical_temperature_domain_adaptive_sampling(const layout& lyt, const std::vect
  * @param stats Operational domain computation statistics.
  * @return The critical temperature domain of the layout.
  * @throws std::invalid_argument if the given sweep parameters, `confidence_level`, or `max_temperature` are invalid,
- * or if the operational domain sketch
- * is requested without rejecting kinks or on a layout without `LOGIC` dots. Flood fill and contour
+ * or if the operational domain sketch (`FILTER_ONLY`) is requested. Flood fill and contour
  * tracing additionally require at least two sweep dimensions; grid search and random sampling require
  * at least one.
  */
@@ -3055,8 +3059,7 @@ critical_temperature_domain_flood_fill(const layout& lyt, const std::vector<kitt
  * @param stats Operational domain computation statistics.
  * @return The critical temperature domain of the layout.
  * @throws std::invalid_argument if the given sweep parameters, `confidence_level`, or `max_temperature` are invalid,
- * or if the operational domain sketch
- * is requested without rejecting kinks or on a layout without `LOGIC` dots. Flood fill and contour
+ * or if the operational domain sketch (`FILTER_ONLY`) is requested. Flood fill and contour
  * tracing additionally require at least two sweep dimensions; grid search and random sampling require
  * at least one.
  */
