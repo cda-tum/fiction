@@ -165,4 +165,9 @@ def print_domain_preview(
     if sampled < stats.num_total_parameter_points:
         chart.append(f"\n{sampled:,}/{stats.num_total_parameter_points:,} grid points sampled")
     chart.append(f"\nComputed in {stats.time_total.total_seconds():.3g} s")
+    if three_dimensional:
+        note = "\nTerminal images are available for 2D sweeps."
+        if not args.plot:
+            note += " Use --plot FILE for a 3D view."
+        chart.append(note, style="dim")
     console.print(chart)

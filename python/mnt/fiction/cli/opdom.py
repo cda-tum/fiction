@@ -18,9 +18,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from rich.progress import BarColumn, Progress, TextColumn, TimeElapsedColumn
+from rich.table import Table
+from rich.text import Text
 
 from mnt.fiction.cli.errors import CommandError
-from mnt.fiction.cli.opdom_plotting import plot_arguments, target_metric_text, write_plot
+from mnt.fiction.cli.opdom_plotting import plot_arguments, target_displacement_text, write_plot
 from mnt.fiction.cli.opdom_preview import print_domain_preview
 from mnt.fiction.cli.output import CommandOutput, open_viewer
 from mnt.fiction.cli.parsing import finite_float, integer, positive_float, positive_int
@@ -352,12 +354,26 @@ def _report_target(output: CommandOutput, domain: operational_domain, args: argp
     nearest = domain.nearest_non_operational(target)
     args.nearest_failure = nearest
     target_text = ", ".join(f"{value:g}" for value in args.target)
-    summary = f"Target ({target_text}): {status}"
-    endpoint = nearest.point.get_parameters() if nearest is not None else None
-    if endpoint is not None:
-        summary += " -> nearest non-operational (" + ", ".join(f"{value:g}" for value in endpoint) + ")"
-    metric = target_metric_text(domain, nearest, displacement_label="delta")
-    output.console.print(f"{summary}\n{metric}", markup=False, highlight=False)
+    endpoint = None
+    details = Table.grid(padding=(0, 2))
+    details.add_column(style="bold")
+    details.add_column()
+    details.add_row("Target", Text.assemble(f"({target_text})  ", (f"[{status}]", "dim")))
+    if nearest is None:
+        details.add_row("Nearest non-operational", "None sampled")
+        details.add_row("Distance", "Unavailable")
+    else:
+        endpoint = nearest.point.get_parameters()
+        endpoint_text = ", ".join(f"{value:g}" for value in endpoint)
+        unicode = not output.console.options.ascii_only
+        details.add_row("Nearest non-operational", f"({endpoint_text})")
+        details.add_row(
+            "Displacement (Δ)" if unicode else "Displacement",
+            target_displacement_text(domain, nearest, zero="±0" if unicode else "+/-0"),
+        )
+        details.add_row("Distance", f"{nearest.distance:.6g}")
+    output.console.print()
+    output.console.print(details, highlight=False)
     return {
         "point": list(args.target),
         "status": status,
@@ -632,6 +648,9 @@ def _sweep_dimensions(args: argparse.Namespace) -> list[operational_domain_value
         CommandError: An axis is repeated or has invalid bounds.
     """
     axes = ("x", "y", "z") if args.z_sweep else ("x", "y")
+    if args.azimuth is not None and not args.z_sweep:
+        msg = "--azimuth requires a 3D sweep"
+        raise CommandError(msg)
     if args.target is not None and len(args.target) != len(axes):
         msg = f"--target requires {len(axes)} coordinates in sweep axis order ({', '.join(axes)})"
         raise CommandError(msg)

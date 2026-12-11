@@ -466,8 +466,9 @@ The 1.5 nm threshold keeps the two BDL inputs separate. The sweep finds 7 of 12 
 The target `(5, 3)` is operational, and its nearest sampled failure is `(6, 3)`.
 Repeat `--plot` for each output format. In 3D plots, only operational samples are drawn. They use
 the Operational Domain Explorer's purple and red shading based on y and z coordinates. Use
-`--operational-color` to specify a solid color. Drag the 3D plot in an HTML export to rotate it
-without a network connection. PNG, SVG, and PDF show a fixed 3D view.
+`--operational-color` to specify a solid color. Set `--azimuth DEGREES` to choose the initial view
+around the z axis, measured from positive x toward positive y. Drag the 3D plot in an HTML export
+to rotate it without a network connection. PNG, SVG, and PDF show a fixed 3D view.
 
 Dense SVG plots embed the sample layer at 144 DPI by default (`--dpi` overrides this) and keep
 the axes and annotations as vector artwork. Use `--show` to open the plots after export.
@@ -485,6 +486,8 @@ are operational or, for Sketch, potentially operational. The denominator include
 log report whether the target was sampled. Plots mark the target, show its signed displacement Δ to
 the nearest sampled failure, and report the Euclidean distance d in unscaled sweep coordinates.
 Target coordinates on the decimal sweep grid use the same floating-point values as the sweep.
+The terminal shows the target and its status, the nearest sampled failure, Δ, and the distance
+on separate rows. Zero displacement components appear as ±0.
 An unsampled target can still have a measured distance. If the sweep found no failure, the log records
 a null distance. See the {ref}`worked API example <nearest-sampled-failure>` for the same measurement.
 

@@ -261,6 +261,7 @@ def test_three_dimensional_sweep_prints_summary(xor_gate: Shell) -> None:
     assert "Operational domain (3D)" in xor_gate.stdout
     assert "4/8 sampled points operational (50.0%)" in xor_gate.stdout
     assert "Computed in" in xor_gate.stdout
+    assert "Use --plot FILE for a 3D view." in xor_gate.stdout
     assert " | " not in xor_gate.stdout
 
 
@@ -320,6 +321,7 @@ def test_shared_workflow_preserves_options(shell: Shell, wire_with_canvas: sidb_
         "--x-min 0",
         "--expression c",
         "--show",
+        "--azimuth 45",
         "--bdl-pair-min 2 --bdl-pair-max 1",
         "--sketch --condition tolerate_kinks",
         "--sketch --strategy simulation_only",
@@ -749,8 +751,14 @@ def test_target_distance(xor_gate: Shell, target: list[str], status: str, distan
     assert metric["nearest_non_operational"] == pytest.approx([5.7, 5])
     assert metric["distance"] == pytest.approx(distance)
     assert metric["displacement"] == pytest.approx(delta)
-    assert "nearest non-operational (5.7, 5)" in xor_gate.stdout
-    assert f"delta = ({metric['displacement'][0]:+.6g}, +0 nm)   d = {metric['distance']:.6g}" in xor_gate.stdout
+    lines = [" ".join(line.split()) for line in xor_gate.stdout.splitlines()]
+    dx = f"{delta[0]:+.6g}" if delta[0] else "±0"
+    assert lines[-4:] == [
+        f"Target ({target[0]}, {target[1]}) [{status}]",
+        "Nearest non-operational (5.7, 5)",
+        f"Displacement (Δ) ({dx}, ±0 nm)",
+        f"Distance {distance:g}",
+    ]
 
 
 def test_target_no_sampled_failure(xor_gate: Shell) -> None:
@@ -760,7 +768,8 @@ def test_target_no_sampled_failure(xor_gate: Shell) -> None:
     assert metric["status"] == "operational"
     assert metric["distance"] is None
     assert metric["nearest_non_operational"] is None
-    assert "d unavailable (no non-operational samples)" in xor_gate.stdout
+    lines = [" ".join(line.split()) for line in xor_gate.stdout.splitlines()]
+    assert lines[-2:] == ["Nearest non-operational None sampled", "Distance Unavailable"]
 
 
 @pytest.mark.parametrize(("x", "offset"), [("5.6", 0.0), ("5.600000001", -1e-9)])
@@ -776,7 +785,8 @@ def test_target_decimal_grid_precision(xor_gate: Shell, x: str, offset: float) -
     if offset == 0:
         assert metric["displacement"] == [0, 0, 0]
         assert metric["distance"] == 0
-        assert "delta = (+0, +0 nm, +0 eV)   d = 0" in xor_gate.stdout
+        lines = [" ".join(line.split()) for line in xor_gate.stdout.splitlines()]
+        assert lines[-2:] == ["Displacement (Δ) (±0, ±0 nm, ±0 eV)", "Distance 0"]
     else:
         assert metric["displacement"] == pytest.approx([offset, 0, 0], abs=1e-14)
         assert metric["distance"] == pytest.approx(abs(offset), abs=1e-14)
@@ -792,8 +802,12 @@ def test_target_report_with_windows_output_encoding(
         result = main([resource("hex_21_inputsdbp_xor_v1.sqd"), "--gate", "xor", *SMALL_SWEEP, "--target", "5.6", "5"])
         report = output.getvalue().decode("cp1252")
     assert result == 0
-    assert "nearest non-operational (5.7, 5)" in report
-    assert "d = 0.1" in report
+    lines = [" ".join(line.split()) for line in report.splitlines()]
+    assert lines[-3:] == [
+        "Nearest non-operational (5.7, 5)",
+        "Displacement (+0.1, +/-0 nm)",
+        "Distance 0.1",
+    ]
 
 
 @pytest.mark.parametrize("target", ["--target 5", "--target 5.6 5 0", "--target 5.8 5", "-z mu_minus --target 5.6 5"])

@@ -74,7 +74,7 @@ def options(*flags: str) -> argparse.Namespace:
 
 def test_static_sample_coordinates_and_axes(domain: operational_domain) -> None:
     """Static plots preserve point coordinates and selected axis order."""
-    figure = plotting.matplotlib_figure(domain, options())
+    figure = plotting.matplotlib_figure(domain, options("--azimuth", "-90"))
     axis = figure.axes[0]
     assert "lambda" in axis.get_xlabel().lower()
     assert "epsilon" in axis.get_ylabel().lower()
@@ -92,6 +92,7 @@ def test_static_sample_coordinates_and_axes(domain: operational_domain) -> None:
         assert len(axis.collections) == 1
         assert isinstance(axis, Axes3D)
         assert "mu" in axis.get_zlabel().lower()
+        assert axis.azim % 360 == 270
 
 
 def test_sample_layer_order_and_step_sizes(domain: operational_domain) -> None:
@@ -334,7 +335,7 @@ def test_opdom_plot_files(xor_gate: Shell, tmp_path: Path) -> None:
 def test_z_bounds_export_three_dimensions(resource: Callable[[str], str], tmp_path: Path) -> None:
     """Z bounds alone enable the third axis in the dedicated command and both renderers."""
     csv, png, svg, html = (tmp_path / f"domain.{suffix}" for suffix in ("csv", "png", "svg", "html"))
-    sweep = "--x-min 5.6 --x-max 5.7 --y-min 5 --y-max 5 --z-min -0.32 --z-max -0.31 --z-step 0.01"
+    sweep = "--x-min 5.6 --x-max 5.7 --y-min 5 --y-max 5 --z-min -0.32 --z-max -0.31 --z-step 0.01 --azimuth 90"
     outputs = ["--csv", str(csv), "--plot", str(png), "--plot", str(svg), "--plot", str(html)]
     assert main([resource("hex_21_inputsdbp_xor_v1.sqd"), "--gate", "xor", *sweep.split(), *outputs]) == 0
 
@@ -353,8 +354,10 @@ def test_z_bounds_export_three_dimensions(resource: Callable[[str], str], tmp_pa
     figure = json.loads(gzip.decompress(base64.b64decode(payload[1])))
     assert [trace["name"] for trace in figure["data"]] == ["Operational"]
     assert all(trace["type"] == "scatter3d" and "z" in trace for trace in figure["data"])
-    assert figure["layout"]["scene"]["dragmode"] == "orbit"
-    assert figure["layout"]["scene"]["zaxis"]["title"]["text"] == "μ<sup>\N{MINUS SIGN}</sup> [eV]"
+    scene = figure["layout"]["scene"]
+    assert scene["dragmode"] == "orbit"
+    assert scene["camera"]["eye"] == pytest.approx({"x": 0, "y": 1.25 * 2**0.5})
+    assert scene["zaxis"]["title"]["text"] == "μ<sup>\N{MINUS SIGN}</sup> [eV]"
     plotly = pytest.importorskip("plotly.offline")
     assert html.stat().st_size < len(plotly.get_plotlyjs()) / 2
 

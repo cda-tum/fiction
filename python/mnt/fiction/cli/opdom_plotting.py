@@ -13,13 +13,14 @@ from __future__ import annotations
 import base64
 import gzip
 from functools import cache
+from math import cos, radians, sin, sqrt
 from pathlib import Path
 from statistics import geometric_mean
 from typing import TYPE_CHECKING, cast
 
 from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.output import atomic_output
-from mnt.fiction.cli.parsing import positive_float, positive_int
+from mnt.fiction.cli.parsing import finite_float, positive_float, positive_int
 from mnt.fiction.cli.simulation import DEFAULT_SWEEP_STEPS
 from mnt.pyfiction.sidb.simulation.logic import parameter_point, sweep_parameter
 
@@ -94,6 +95,7 @@ def plot_arguments(parser: Parser, files: argparse._ArgumentGroup) -> None:
     title.add_argument("--title", help="custom plot title")
     plot.add_argument("--operational-color", help="use a solid color for operational markers")
     plot.add_argument("--non-operational-color", default="#BFBFBF", help="non-operational marker color")
+    plot.add_argument("--azimuth", type=finite_float, metavar="DEGREES", help="initial 3D view angle from +x toward +y")
     plot.add_argument(
         "--operational-size",
         type=positive_float,
@@ -318,25 +320,35 @@ def _plot_target(domain: operational_domain, args: argparse.Namespace) -> neares
     return domain.nearest_non_operational(parameter_point(args.target))
 
 
-def target_metric_text(
-    domain: operational_domain, nearest: nearest_non_operational_sample | None, *, displacement_label: str = "Δ"
+def target_displacement_text(
+    domain: operational_domain, nearest: nearest_non_operational_sample, *, zero: str = "±0"
 ) -> str:
-    """Format the signed displacement in sweep-axis order and its Euclidean norm.
+    """Format the signed displacement in sweep-axis order.
 
     Args:
         domain: Supplies the sweep-axis order and units.
-        nearest: The measured failure, if one was sampled.
-        displacement_label: Label to print before the displacement vector.
+        nearest: The measured failure.
+        zero: Sign notation for an exactly zero component.
 
     Returns:
-        The measurement shared by the terminal and plot captions.
+        The vector with per-axis units.
+    """
+    components = ", ".join(
+        f"{format(value, '+.6g') if value else zero}{LABELS[domain.get_dimension(i)][2]}"
+        for i, value in enumerate(nearest.displacement)
+    )
+    return f"({components})"
+
+
+def _target_metric_text(domain: operational_domain, nearest: nearest_non_operational_sample | None) -> str:
+    """Format the plot caption.
+
+    Returns:
+        The signed displacement and its Euclidean norm, or an unavailable message.
     """
     if nearest is None:
         return "d unavailable (no non-operational samples)"
-    components = ", ".join(
-        f"{value:+.6g}{LABELS[domain.get_dimension(i)][2]}" for i, value in enumerate(nearest.displacement)
-    )
-    return f"{displacement_label} = ({components})   d = {nearest.distance:.6g}"
+    return f"Δ = {target_displacement_text(domain, nearest)}   d = {nearest.distance:.6g}"
 
 
 def _title(args: argparse.Namespace) -> str:
@@ -373,11 +385,12 @@ def matplotlib_figure(domain: operational_domain, args: argparse.Namespace, *, s
     dimensions = domain.get_number_of_dimensions()
     dpi = args.dpi or (DEFAULT_SVG_DPI if svg else DEFAULT_STATIC_DPI)
     figure = Figure(figsize=(args.width, args.height), dpi=dpi, layout="constrained")
-    axis = (
-        figure.add_subplot(projection="3d", computed_zorder=False)
-        if dimensions == DIMENSIONS_3D
-        else figure.add_subplot()
-    )
+    if dimensions == DIMENSIONS_3D:
+        axis = figure.add_subplot(projection="3d", computed_zorder=False)
+        if args.azimuth is not None:
+            axis.view_init(azim=args.azimuth % 360)
+    else:
+        axis = figure.add_subplot()
     series, annotation = _plot_samples(domain, args)
     rasterize = svg and sum(len(points) for _, _, _, points in series) > SVG_VECTOR_SAMPLE_LIMIT
     for rank, (label, color, size, points) in enumerate(series):
@@ -392,7 +405,7 @@ def matplotlib_figure(domain: operational_domain, args: argparse.Namespace, *, s
     metric = ""
     if target := args.target:
         nearest = _plot_target(domain, args)
-        metric = target_metric_text(domain, nearest)
+        metric = _target_metric_text(domain, nearest)
         if nearest is not None:
             failure = nearest.point.get_parameters()
             axis.plot(
@@ -481,7 +494,7 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
     metric = ""
     if target := args.target:
         nearest = _plot_target(domain, args)
-        metric = target_metric_text(domain, nearest)
+        metric = _target_metric_text(domain, nearest)
         if nearest is not None:
             failure = nearest.point.get_parameters()
             segment = dict(zip(axis_names, zip(target, failure, strict=True), strict=True))
@@ -556,6 +569,10 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
         height=max(10, round(args.height * 96)),
         **({"scene": {**axes, "dragmode": "orbit"}} if dimensions == DIMENSIONS_3D else axes),
     )
+    if dimensions == DIMENSIONS_3D and args.azimuth is not None:
+        angle = radians(args.azimuth % 360)
+        radius = 1.25 * sqrt(2)
+        figure.update_scenes(camera_eye={"x": radius * cos(angle), "y": radius * sin(angle)})
     return figure
 
 
