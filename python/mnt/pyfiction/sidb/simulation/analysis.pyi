@@ -146,6 +146,15 @@ class critical_temperature_stats:
         excited state (unit: meV).
         """
 
+    @property
+    def num_simulator_invocations(self) -> int:
+        """
+        Number of physical simulations performed. Gate-based simulation
+        performs one per input pattern and stops early once the critical
+        temperature is known to be 0 K; non-gate-based simulation performs
+        one.
+        """
+
 @overload
 def critical_temperature_gate_based(
     lyt: mnt.pyfiction.sidb.sidb_layout,
@@ -543,9 +552,7 @@ class physically_valid_parameters_domain:
     def __init__(self) -> None:
         """Default constructor."""
 
-    def get_excited_state_number_for_parameter(
-        self, pp: mnt.pyfiction.sidb.simulation.logic.parameter_point
-    ) -> int: ...
+    def get_excited_state_number_for_parameter(self, pp: mnt.pyfiction.sidb.simulation.parameter_point) -> int: ...
 
 def physically_valid_parameters(
     lyt: mnt.pyfiction.sidb.sidb_layout,

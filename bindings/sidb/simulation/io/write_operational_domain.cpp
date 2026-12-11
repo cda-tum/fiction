@@ -18,6 +18,7 @@
 #include "pyfiction/documentation.hpp"
 
 #include <fiction/technology/sidb/simulation/io/write_operational_domain.hpp>
+#include <fiction/technology/sidb/simulation/logic/critical_temperature_domain.hpp>
 #include <fiction/technology/sidb/simulation/logic/operational_domain.hpp>
 
 #include <sstream>

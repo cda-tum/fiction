@@ -18,7 +18,7 @@ from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.output import atomic_output
 from mnt.fiction.cli.parsing import positive_float, positive_int
 from mnt.fiction.cli.simulation import DEFAULT_SWEEP_STEPS
-from mnt.pyfiction.sidb.simulation.logic import parameter_point, sweep_parameter
+from mnt.pyfiction.sidb.simulation import parameter_point, sweep_parameter
 
 if TYPE_CHECKING:
     import argparse

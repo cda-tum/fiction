@@ -21,7 +21,6 @@
 #include "fiction/technology/sidb/charge_distribution.hpp"
 #include "fiction/technology/sidb/layout.hpp"
 #include "fiction/technology/sidb/model/simulation_parameters.hpp"
-#include "fiction/technology/sidb/simulation/analysis/critical_temperature.hpp"
 #include "fiction/technology/sidb/simulation/analysis/energy_distribution.hpp"
 #include "fiction/technology/sidb/simulation/domain.hpp"
 #include "fiction/technology/sidb/simulation/engine.hpp"
@@ -45,7 +44,6 @@
 #include <mockturtle/utils/stopwatch.hpp>
 #include <phmap.h>  // IWYU pragma: keep, defines the container behind the parallel_flat_hash_set_m alias
 #include <phmap_fwd_decl.h>
-#include <phmap_utils.h>
 
 #include <algorithm>
 #include <array>
@@ -78,150 +76,6 @@
 namespace fiction::sidb::simulation::logic
 {
 
-namespace detail
-{
-/**
- * Returns the identity of a parameter value. Finite values within the integer grid use cells of width `ERROR_MARGIN`;
- * values outside the grid compare exactly, and all NaNs share one identity.
- *
- * @param value Parameter value.
- * @return Grid cell, exact value, or NaN identity.
- */
-[[nodiscard]] inline std::variant<int64_t, double, std::monostate> parameter_value_identity(const double value) noexcept
-{
-    if (std::isnan(value))
-    {
-        return std::monostate{};
-    }
-    const auto scaled = value / fiction::utils::math::ERROR_MARGIN;
-    if (scaled >= -0x1p63 && scaled < 0x1p63)
-    {
-        return static_cast<int64_t>(std::llround(scaled));
-    }
-    return value;
-}
-}  // namespace detail
-
-/**
- * The parameter point holds one parameter value per sweep dimension.
- */
-struct parameter_point
-{
-    /**
-     * Default constructor.
-     */
-    parameter_point() = default;
-    /**
-     * Standard constructor.
-     *
-     * @param values Parameter values for each dimension.
-     */
-    explicit parameter_point(std::vector<double> values) : parameters{std::move(values)} {}
-    // The variant holds only non-throwing scalar alternatives; its comparison lacks a noexcept declaration.
-    /**
-     * Equality operator. Finite values within the integer grid use cells of width `ERROR_MARGIN`. Values outside the
-     * grid compare exactly, and all NaN values compare equal.
-     *
-     * @param other Other parameter point to compare with.
-     * @return `true` iff the parameter points are equal.
-     */
-    [[nodiscard]] bool operator==(const parameter_point& other) const noexcept  // NOLINT(bugprone-exception-escape)
-    {
-        return std::ranges::equal(
-            parameters, other.parameters, [](const auto lhs, const auto rhs)
-            { return detail::parameter_value_identity(lhs) == detail::parameter_value_identity(rhs); });
-    }
-    /**
-     * Maps a parameter value onto the grid of `ERROR_MARGIN`-wide cells used by equality and hashing for values whose
-     * cell indices fit in `int64_t`.
-     *
-     * Comparing parameter values with a tolerance, as in `std::fabs(lhs - rhs) < constants::ERROR_MARGIN`, does not
-     * yield an equivalence relation: it is not transitive, and two values that compare equal can still fall on
-     * opposite sides of a cell boundary and therefore hash differently. That breaks the invariant every hash-based
-     * container relies on, namely that equal keys hash equally. Deciding both on the same quantized value restores it.
-     *
-     * @param value Parameter value to quantize.
-     * @return The index of the cell `value` falls into.
-     * @throws std::out_of_range If the value is non-finite or its cell index does not fit in `int64_t`.
-     */
-    [[nodiscard]] static int64_t quantize(const double value)
-    {
-        const auto key = detail::parameter_value_identity(value);
-        if (const auto* cell = std::get_if<int64_t>(&key); cell != nullptr)
-        {
-            return *cell;
-        }
-        throw std::out_of_range{"parameter value is outside the quantization grid"};
-    }
-    /**
-     * Returns the parameter values for each dimension.
-     *
-     * @return The parameter values for each dimension.
-     */
-    [[nodiscard]] const std::vector<double>& get_parameters() const noexcept
-    {
-        return parameters;
-    }
-
-  private:
-    /**
-     * Parameter values for each dimension.
-     */
-    std::vector<double> parameters;
-};
-
-}  // namespace fiction::sidb::simulation::logic
-
-namespace std
-{
-
-/**
- * @brief Hashes parameter points by their equality identities.
- */
-template <>
-struct hash<fiction::sidb::simulation::logic::parameter_point>
-{
-    /**
-     * @brief Mixes parameter value identities across the hash bits for partitioned processing.
-     *
-     * @param pp Parameter point to hash.
-     * @return Hash of the parameter value identities.
-     */
-    [[nodiscard]] size_t operator()(const fiction::sidb::simulation::logic::parameter_point& pp) const noexcept
-    {
-        size_t hash_value = 0;
-        for (const auto& parameter : pp.get_parameters())
-        {
-            fiction::utils::stl::hash_combine(
-                hash_value, fiction::sidb::simulation::logic::detail::parameter_value_identity(parameter));
-        }
-
-        return phmap::phmap_mix<sizeof(size_t)>{}(hash_value);
-    }
-};
-
-}  // namespace std
-
-namespace fiction::sidb::simulation::logic
-{
-/**
- * Possible sweep parameters for the operational domain computation.
- */
-enum class sweep_parameter : uint8_t
-{
-    /**
-     * The relative permittivity of the dielectric material.
-     */
-    EPSILON_R,
-    /**
-     * The Thomas-Fermi screening length.
-     */
-    LAMBDA_TF,
-    /**
-     * The energy transition level.
-     */
-    MU_MINUS
-};
 /**
  * A sampled non-operational point and its offset from a query target.
  */
@@ -246,50 +100,10 @@ struct nearest_non_operational_sample
  * is then defined as the set of all parameter combinations for which the layout is operational. Different techniques
  * for performing these sweep are implemented.
  */
-class operational_domain : public sidb::simulation::domain<parameter_point, operational_status>
+class operational_domain : public parameter_domain<operational_status>
 {
   public:
-    /**
-     * Default constructor.
-     */
-    operational_domain() = default;
-    /**
-     * Standard constructor.
-     *
-     * @param dims Dimensions.
-     */
-    explicit operational_domain(const std::vector<sweep_parameter>& dims) : dimensions(dims) {}
-    /**
-     * Adds a dimension to sweep over. The first dimension is the x dimension, the second dimension is the y dimension,
-     * etc.
-     *
-     * @param dim The dimension to add.
-     */
-    void add_dimension(const sweep_parameter& dim)
-    {
-        dimensions.push_back(dim);
-    }
-    /**
-     * Returns a specific dimension by index.
-     *
-     * @param index The index of the dimension to return.
-     * @return The dimension at the specified index.
-     * @throws std::out_of_range if the index is out of range.
-     */
-    [[nodiscard]] const sweep_parameter& get_dimension(const std::size_t index) const
-    {
-        return dimensions.at(index);
-    }
-    /**
-     * Returns the number of dimensions to sweep over.
-     *
-     * @return The number of dimensions to sweep over.
-     */
-    [[nodiscard]]
-    std::size_t get_number_of_dimensions() const noexcept
-    {
-        return dimensions.size();
-    }
+    using parameter_domain::parameter_domain;
     /**
      * Looks up a rectangular slice of sampled statuses without interpolating or simulating new points.
      *
@@ -305,7 +119,7 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
     sample_status_grid(const std::vector<double>& x, const std::vector<double>& y,
                        const std::vector<double>& fixed_coordinates = {}) const
     {
-        if (dimensions.size() < 2 || fixed_coordinates.size() != dimensions.size() - 2)
+        if (get_number_of_dimensions() < 2 || fixed_coordinates.size() != get_number_of_dimensions() - 2)
         {
             throw std::invalid_argument{"expected two sweep axes and one coordinate per remaining sweep dimension"};
         }
@@ -341,7 +155,7 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
     [[nodiscard]] std::optional<nearest_non_operational_sample>
     nearest_non_operational(const parameter_point& target) const
     {
-        const auto validate = [count = dimensions.size()](const std::vector<double>& coordinates)
+        const auto validate = [count = get_number_of_dimensions()](const std::vector<double>& coordinates)
         {
             if (coordinates.size() != count ||
                 !std::ranges::all_of(coordinates, [](const double value) { return std::isfinite(value); }))
@@ -396,117 +210,7 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
         }
         return nearest;
     }
-
-  private:
-    /**
-     * The dimensions to sweep over. The first dimension is the x dimension, the second dimension is the y dimension,
-     * etc.
-     */
-    std::vector<sweep_parameter> dimensions;
 };
-/**
- * The `critical_temperature_domain` class collects the critical temperature and the operational status for a range of
- * different physical parameters of a given SiDB layout. It allows for the evaluation of how the critical temperature
- * depends on variations in the underlying parameter points. This enables simulations to explore the critical
- * temperature's behavior across different conditions and configurations.
- *
- * It was proposed in \"The Operational Domain Explorer: A Comprehensive Framework to Unveil the Thermal Landscape of
- * Silicon Dangling Bond Logic Beyond Conventional Operability\" by M. Walter, J. Drewniok, and R. Wille in IEEE-NANO
- * 2025 (https://ieeexplore.ieee.org/abstract/document/11113672).
- */
-class critical_temperature_domain : public sidb::simulation::domain<parameter_point, operational_status, double>
-{
-  public:
-    /**
-     * Default constructor.
-     */
-    critical_temperature_domain() = default;
-    /**
-     * Standard constructor.
-     *
-     * @param dims Dimensions.
-     */
-    explicit critical_temperature_domain(const std::vector<sweep_parameter>& dims) : dimensions(dims) {}
-    /**
-     * Adds a dimension to sweep over. The first dimension is the x dimension, the second dimension is the y dimension,
-     * etc.
-     *
-     * @param param The dimension to add.
-     */
-    void add_dimension(const sweep_parameter& param)
-    {
-        dimensions.push_back(param);
-    }
-    /**
-     * Returns a specific dimension by index.
-     *
-     * @param index The index of the dimension to return.
-     * @return The dimension at the specified index.
-     * @throws std::out_of_range if the index is out of range.
-     */
-    [[nodiscard]] const sweep_parameter& get_dimension(const std::size_t index) const
-    {
-        return dimensions.at(index);
-    }
-    /**
-     * Returns the number of dimensions to sweep over.
-     *
-     * @return The number of dimensions to sweep over.
-     */
-    [[nodiscard]]
-    std::size_t get_number_of_dimensions() const noexcept
-    {
-        return dimensions.size();
-    }
-    /**
-     * Finds the minimum critical temperature in the domain.
-     *
-     * @return The minimum critical temperature.
-     */
-    [[nodiscard]] double minimum_ct() const
-    {
-        double min_ct = std::numeric_limits<double>::infinity();
-
-        this->for_each(
-            [&min_ct](const auto&, const auto& op_value)
-            {
-                if (std::get<0>(op_value) == operational_status::OPERATIONAL)
-                {
-                    min_ct = std::min(min_ct, std::get<1>(op_value));
-                }
-            });
-
-        return min_ct;
-    }
-    /**
-     * Finds the maximum critical temperature in the domain.
-     *
-     * @return The maximum critical temperature.
-     */
-    [[nodiscard]] double maximum_ct() const
-    {
-        double max_ct = 0.0;
-
-        this->for_each(
-            [&max_ct](const auto&, const auto& op_value)
-            {
-                if (std::get<0>(op_value) == operational_status::OPERATIONAL)
-                {
-                    max_ct = std::max(max_ct, std::get<1>(op_value));
-                }
-            });
-
-        return max_ct;
-    }
-
-  private:
-    /**
-     * The dimensions to sweep over, ordered by priority. The first dimension is the x dimension, the second dimension
-     * is the y dimension, etc.
-     */
-    std::vector<sweep_parameter> dimensions;
-};
-
 /**
  * A range of values for a dimension sweep. The range is defined by a minimum value, a maximum value and a step size.
  * Generated coordinates must occupy distinct `parameter_point` identity cells, whose width is
@@ -580,6 +284,20 @@ struct operational_domain_params
      * regardless of the seed. Timeouts and deadlines can still end a run at a different point.
      */
     std::optional<uint64_t> seed = std::nullopt;
+    /**
+     * @brief Confidence level of the critical temperature computed at each operational point.
+     *
+     * Only the critical temperature domain functions use it. See `critical_temperature_params::confidence_level`.
+     * Must lie strictly between 0 and 1.
+     */
+    double confidence_level{0.99};
+    /**
+     * @brief Maximum temperature in K up to which the critical temperature is computed at each operational point.
+     *
+     * Only the critical temperature domain functions use it. See `critical_temperature_params::max_temperature`.
+     * Must be nonnegative and fit the centikelvin iteration range.
+     */
+    double max_temperature{400};
 };
 /**
  * Statistics for the operational domain computation. The statistics are used across the different operational domain
@@ -592,7 +310,7 @@ struct operational_domain_stats
      */
     mockturtle::stopwatch<>::duration time_total{0};
     /**
-     * Number of simulator invocations.
+     * Number of simulator invocations, including the simulations of the critical temperature domain functions.
      */
     std::size_t num_simulator_invocations{0};
     /**
@@ -691,6 +409,74 @@ inline void validate_operational_domain_params(const layout& lyt, const operatio
         static_cast<void>(num_sweep_steps(range));
     }
 }
+
+/**
+ * One sampled parameter point, as handed to `domain_sample_traits::evaluate`.
+ */
+struct domain_sample
+{
+    /**
+     * Operational status of the layout at the parameter point.
+     */
+    operational_status status;
+    /**
+     * Operational parameters, with the simulation parameters set to the parameter point.
+     */
+    const is_operational_params& operational_params;
+    /**
+     * Parameters of the domain computation.
+     */
+    const operational_domain_params& params;
+    /**
+     * The layout with each input pattern applied, in input pattern order.
+     */
+    const std::vector<layout>& input_pattern_layouts;
+    /**
+     * Expected Boolean function of the layout given as a multi-output truth table.
+     */
+    const std::vector<kitty::dynamic_truth_table>& spec;
+    /**
+     * Output BDL pairs of the layout.
+     */
+    const std::vector<bdl_pair>& output_bdl_pairs;
+    /**
+     * Input BDL wires of the layout.
+     */
+    const std::vector<bdl_wire>& input_bdl_wires;
+    /**
+     * Output BDL wires of the layout.
+     */
+    const std::vector<bdl_wire>& output_bdl_wires;
+};
+/**
+ * Defines what a domain type requires of the parameters and stores for each sampled parameter point. The domain
+ * algorithms are shared by all domain types and differ only in this. The primary template stores the operational
+ * status alone. A domain type that stores more, such as `critical_temperature_domain`, specializes it.
+ *
+ * @tparam OpDomain Domain type to compute.
+ */
+template <typename OpDomain>
+struct domain_sample_traits
+{
+    /**
+     * Validates the parameters that `validate_operational_domain_params` does not cover. The primary template requires
+     * nothing more.
+     */
+    static void validate(const operational_domain_params& /*params*/) noexcept {}
+    /**
+     * Computes the values stored for a sampled parameter point.
+     *
+     * @param sample The sampled parameter point.
+     * @param num_simulator_invocations Incremented by the number of physical simulations performed. The primary
+     * template performs none.
+     * @return The values to store for the parameter point.
+     */
+    [[nodiscard]] static std::tuple<operational_status>
+    evaluate(const domain_sample& sample, [[maybe_unused]] std::size_t& num_simulator_invocations) noexcept
+    {
+        return std::make_tuple(sample.status);
+    }
+};
 
 /**
  * @brief Evaluates SiDB operation or critical temperature across a parameter domain.
@@ -1628,6 +1414,7 @@ class operational_domain_impl
      */
     [[nodiscard]] sidb::simulation::domain<parameter_point, uint64_t>
     grid_search_for_physically_valid_parameters(const charge_distribution& cd)
+        requires std::is_same_v<OpDomain, operational_domain>
     {
         utils::check_deadline(params.operational_params.deadline);
         sidb::simulation::domain<parameter_point, uint64_t> suitable_params_domain{};
@@ -1690,85 +1477,82 @@ class operational_domain_impl
             [&sim_params, &cd, this, &suitable_params_domain](const auto& param_point, const auto& status)
             {
                 utils::check_deadline(params.operational_params.deadline);
-                if constexpr (std::is_same_v<OpDomain, operational_domain>)
+                if (std::get<0>(status) == operational_status::NON_OPERATIONAL)
                 {
-                    if (std::get<0>(status) == operational_status::NON_OPERATIONAL)
-                    {
-                        return;
-                    }
+                    return;
+                }
 
-                    for (auto d = 0u; d < num_dimensions; ++d)
-                    {
-                        set_dimension_value(sim_params, param_point.get_parameters().at(d), d);
-                    }
+                for (auto d = 0u; d < num_dimensions; ++d)
+                {
+                    set_dimension_value(sim_params, param_point.get_parameters().at(d), d);
+                }
 
-                    auto sim_results = result{};
+                auto sim_results = result{};
 
-                    if (params.operational_params.sim_engine == engine::QUICKEXACT)
-                    {
-                        // perform an exact ground state simulation
-                        sim_results = sidb::simulation::engines::quickexact(
-                            sidb_layout,
-                            sidb::simulation::engines::quickexact_params{
-                                .sim_params = sim_params,
-                                .base_number_detection =
-                                    sidb::simulation::engines::quickexact_params::automatic_base_number_detection::OFF,
-                                .deadline = params.operational_params.deadline});
-                    }
-                    else if (params.operational_params.sim_engine == engine::EXGS)
-                    {
-                        // perform an exhaustive ground state simulation
-                        sim_results = sidb::simulation::engines::exhaustive_ground_state_simulation(
-                            sidb_layout, sim_params, {}, params.operational_params.deadline);
-                    }
-                    else if (params.operational_params.sim_engine == engine::QUICKSIM)
-                    {
-                        // perform a heuristic simulation
-                        const sidb::simulation::engines::quicksim_params qs_params{
-                            .sim_params      = sim_params,
-                            .iteration_steps = 500,
-                            .alpha           = 0.6,
-                            .deadline        = params.operational_params.deadline};
+                if (params.operational_params.sim_engine == engine::QUICKEXACT)
+                {
+                    // perform an exact ground state simulation
+                    sim_results = sidb::simulation::engines::quickexact(
+                        sidb_layout,
+                        sidb::simulation::engines::quickexact_params{
+                            .sim_params = sim_params,
+                            .base_number_detection =
+                                sidb::simulation::engines::quickexact_params::automatic_base_number_detection::OFF,
+                            .deadline = params.operational_params.deadline});
+                }
+                else if (params.operational_params.sim_engine == engine::EXGS)
+                {
+                    // perform an exhaustive ground state simulation
+                    sim_results = sidb::simulation::engines::exhaustive_ground_state_simulation(
+                        sidb_layout, sim_params, {}, params.operational_params.deadline);
+                }
+                else if (params.operational_params.sim_engine == engine::QUICKSIM)
+                {
+                    // perform a heuristic simulation
+                    const sidb::simulation::engines::quicksim_params qs_params{.sim_params      = sim_params,
+                                                                               .iteration_steps = 500,
+                                                                               .alpha           = 0.6,
+                                                                               .deadline =
+                                                                                   params.operational_params.deadline};
 
-                        if (const auto qs_result = sidb::simulation::engines::quicksim(sidb_layout, qs_params);
-                            qs_result.has_value())
-                        {
-                            sim_results = qs_result.value();
-                        }
-                        else
-                        {
-                            return;
-                        }
+                    if (const auto qs_result = sidb::simulation::engines::quicksim(sidb_layout, qs_params);
+                        qs_result.has_value())
+                    {
+                        sim_results = qs_result.value();
                     }
                     else
                     {
-                        assert(false && "unsupported simulation engine");
+                        return;
                     }
+                }
+                else
+                {
+                    assert(false && "unsupported simulation engine");
+                }
 
-                    const auto energy_dist =
-                        sidb::simulation::analysis::calculate_energy_distribution(sim_results.charge_distributions);
+                const auto energy_dist =
+                    sidb::simulation::analysis::calculate_energy_distribution(sim_results.charge_distributions);
 
-                    const auto layout_energy = potential_landscape{sidb_layout, sim_params}.energy(cd);
+                const auto layout_energy = potential_landscape{sidb_layout, sim_params}.energy(cd);
 
-                    // The excited-state number counts lower energy levels, not charge configurations.
-                    uint64_t excited_state_number{};
-                    bool     layout_energy_found{};
-                    energy_dist.for_each(
-                        [&](const double energy, const auto&)
-                        {
-                            if (std::abs(energy - layout_energy) < utils::math::ERROR_MARGIN)
-                            {
-                                layout_energy_found = true;
-                            }
-                            else if (energy < layout_energy)
-                            {
-                                ++excited_state_number;
-                            }
-                        });
-                    if (layout_energy_found)
+                // The excited-state number counts lower energy levels, not charge configurations.
+                uint64_t excited_state_number{};
+                bool     layout_energy_found{};
+                energy_dist.for_each(
+                    [&](const double energy, const auto&)
                     {
-                        suitable_params_domain.add_value(param_point, std::make_tuple(excited_state_number));
-                    }
+                        if (std::abs(energy - layout_energy) < utils::math::ERROR_MARGIN)
+                        {
+                            layout_energy_found = true;
+                        }
+                        else if (energy < layout_energy)
+                        {
+                            ++excited_state_number;
+                        }
+                    });
+                if (layout_energy_found)
+                {
+                    suitable_params_domain.add_value(param_point, std::make_tuple(excited_state_number));
                 }
             });
 
@@ -1830,8 +1614,8 @@ class operational_domain_impl
                 /** @brief Coordinate generated for this sweep step. */
                 const auto value =
                     params.sweep_dimensions.at(d).min + (static_cast<double>(i) * params.sweep_dimensions.at(d).step);
-                if (!values.at(d).empty() &&
-                    parameter_value_identity(values.at(d).back()) == parameter_value_identity(value))
+                if (!values.at(d).empty() && sidb::simulation::detail::parameter_value_identity(values.at(d).back()) ==
+                                                 sidb::simulation::detail::parameter_value_identity(value))
                 {
                     throw std::invalid_argument(
                         "Sweep coordinates must occupy distinct parameter-point identity cells");
@@ -2088,37 +1872,6 @@ class operational_domain_impl
             return std::get<0>(*op_value);
         }
 
-        const auto operational = [this, &param_point](const std::optional<double>& ct_value = std::nullopt)
-        {
-            if constexpr (std::is_same_v<OpDomain, critical_temperature_domain>)
-            {
-                if (ct_value.has_value())
-                {
-                    op_domain.add_value(param_point, std::tuple{operational_status::OPERATIONAL, ct_value.value()});
-                }
-            }
-            else
-            {
-                op_domain.add_value(param_point, std::make_tuple(operational_status::OPERATIONAL));
-            }
-
-            return operational_status::OPERATIONAL;
-        };
-
-        const auto non_operational = [this, &param_point]()
-        {
-            if constexpr (std::is_same_v<OpDomain, critical_temperature_domain>)
-            {
-                op_domain.add_value(param_point, std::tuple{operational_status::NON_OPERATIONAL, 0.0});
-            }
-            else
-            {
-                op_domain.add_value(param_point, std::make_tuple(operational_status::NON_OPERATIONAL));
-            }
-
-            return operational_status::NON_OPERATIONAL;
-        };
-
         ++num_evaluated_parameter_combinations;
         progress.advance();
 
@@ -2138,27 +1891,22 @@ class operational_domain_impl
 
         num_simulator_invocations += sim_calls;
 
-        if (status == operational_status::NON_OPERATIONAL)
-        {
-            return non_operational();
-        }
+        // the input pattern layouts and the BDL detection results do not depend on the swept parameters, so the ones
+        // generated once in the constructor are handed to every sample point instead of being re-derived there
+        std::size_t sample_sim_calls{0};
+        op_domain.add_value(param_point, domain_sample_traits<OpDomain>::evaluate(
+                                             domain_sample{.status                = status,
+                                                           .operational_params    = op_params_set_dimension_values,
+                                                           .params                = params,
+                                                           .input_pattern_layouts = input_pattern_layouts,
+                                                           .spec                  = truth_table,
+                                                           .output_bdl_pairs      = output_bdl_pairs,
+                                                           .input_bdl_wires       = input_bdl_wires,
+                                                           .output_bdl_wires      = output_bdl_wires},
+                                             sample_sim_calls));
+        num_simulator_invocations += sample_sim_calls;
 
-        if constexpr (std::is_same_v<OpDomain, critical_temperature_domain>)
-        {
-            // the input pattern layouts and the BDL detection results do not depend on the swept parameters, so the
-            // ones generated once in the constructor are handed to every sample point instead of being re-derived here
-            const auto ct = sidb::simulation::analysis::critical_temperature_gate_based(
-                input_pattern_layouts, truth_table,
-                sidb::simulation::analysis::critical_temperature_params{.operational_params =
-                                                                            op_params_set_dimension_values},
-                output_bdl_pairs, input_bdl_wires, output_bdl_wires);
-
-            return operational(ct);
-        }
-        else
-        {
-            return operational();
-        }
+        return status;
     }
     /**
      * This function checks if the given charge distribution surface (CDS) is physically valid for the parameter point
@@ -2741,6 +2489,47 @@ class operational_domain_impl
     }
 };
 
+/**
+ * Validates the parameters, runs one domain algorithm, and reports its statistics. The statistics are written to
+ * `stats` only if the algorithm completes.
+ *
+ * @tparam OpDomain Domain type to compute.
+ * @tparam Run Callable that runs the algorithm on an `operational_domain_impl<OpDomain>` and returns its domain.
+ * @param lyt Layout to compute the domain for.
+ * @param spec Expected Boolean function of the layout given as a multi-output truth table.
+ * @param params Operational domain computation parameters.
+ * @param stats Operational domain computation statistics. May be `nullptr`.
+ * @param run The algorithm to run.
+ * @param min_sweep_dimensions Minimum number of sweep dimensions the algorithm requires, forwarded to
+ * `validate_operational_domain_params`.
+ * @param algorithm_name Name of the algorithm, forwarded to `validate_operational_domain_params`.
+ * @return The domain computed by `run`.
+ * @throws std::invalid_argument if the parameters are invalid.
+ */
+template <typename OpDomain, typename Run>
+[[nodiscard]] OpDomain compute_domain(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
+                                      const operational_domain_params& params, operational_domain_stats* stats,
+                                      const Run& run, const std::size_t min_sweep_dimensions = 1,
+                                      const std::string_view algorithm_name = "The operational domain")
+{
+    // this may throw an `std::invalid_argument` exception
+    validate_operational_domain_params(lyt, params, min_sweep_dimensions, algorithm_name);
+
+    domain_sample_traits<OpDomain>::validate(params);
+
+    operational_domain_stats          st{};
+    operational_domain_impl<OpDomain> p{lyt, spec, params, st};
+
+    auto result = run(p);
+
+    if (stats != nullptr)
+    {
+        *stats = st;
+    }
+
+    return result;
+}
+
 }  // namespace detail
 
 /**
@@ -2755,7 +2544,7 @@ class operational_domain_impl
  * operational check per parameter combination, i.e., the product of the step counts of all sweep dimensions, where
  * each operational check consists of up to \f$2^n\f$ exact ground
  * state simulations, where \f$n\f$ is the number of inputs of the layout. Each exact ground state simulation has
- * exponential complexity in of itself. Therefore, the algorithm is only feasible for small layouts with few inputs.
+ * exponential complexity in and of itself. Therefore, the algorithm is only feasible for small layouts with few inputs.
  *
  * @param lyt Layout to compute the operational domain for.
  * @param spec Expected Boolean functions, one dynamic truth table per output.
@@ -2770,20 +2559,8 @@ class operational_domain_impl
 operational_domain_grid_search(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
                                const operational_domain_params& params = {}, operational_domain_stats* stats = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params);
-
-    operational_domain_stats                                                              st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<operational_domain> p{lyt, spec, params, st};
-
-    const auto result = p.grid_search();
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<operational_domain>(lyt, spec, params, stats,
+                                                      [](auto& impl) { return impl.grid_search(); });
 }
 /**
  * Computes the operational domain of the given SiDB layout. The operational domain is the set of all
@@ -2795,8 +2572,8 @@ operational_domain_grid_search(const layout& lyt, const std::vector<kitty::dynam
  * up to `samples` uniformly-distributed random samples, stopping when every grid point has been collected. For each
  * sample, the algorithm performs one operational check on the layout, where each operational check consists of up to
  * \f$2^n\f$ exact ground state simulations, where \f$n\f$ is the number of inputs of the layout. Each exact ground
- * state simulation has exponential complexity in of itself. Therefore, the algorithm is only feasible for small layouts
- * with few inputs.
+ * state simulation has exponential complexity in and of itself. Therefore, the algorithm is only feasible for small
+ * layouts with few inputs.
  *
  * @param lyt Layout to compute the operational domain for.
  * @param spec Expected Boolean function of the layout given as a multi-output truth table.
@@ -2813,20 +2590,8 @@ operational_domain_random_sampling(const layout& lyt, const std::vector<kitty::d
                                    const std::size_t samples, const operational_domain_params& params = {},
                                    operational_domain_stats* stats = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params);
-
-    operational_domain_stats                                                              st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<operational_domain> p{lyt, spec, params, st};
-
-    const auto result = p.random_sampling(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<operational_domain>(lyt, spec, params, stats,
+                                                      [samples](auto& impl) { return impl.random_sampling(samples); });
 }
 /**
  * Computes a partial operational domain of the given SiDB layout by adaptive random sampling. The operational domain
@@ -2871,20 +2636,8 @@ operational_domain_adaptive_sampling(const layout& lyt, const std::vector<kitty:
                                      const std::size_t samples, const operational_domain_params& params = {},
                                      operational_domain_stats* stats = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params);
-
-    operational_domain_stats                                                              st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<operational_domain> p{lyt, spec, params, st};
-
-    const auto result = p.adaptive_sampling(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<operational_domain>(lyt, spec, params, stats, [samples](auto& impl)
+                                                      { return impl.adaptive_sampling(samples); });
 }
 /**
  * Computes the operational domain of the given SiDB layout. The operational domain is the set of all
@@ -2901,7 +2654,7 @@ operational_domain_adaptive_sampling(const layout& lyt, const std::vector<kitty:
  * From there, it performs another number of samples equal to the number of points within the operational domain plus
  * the first non-operational point in each direction. For each sample, the algorithm performs one operational check on
  * the layout, where each operational check consists of up to \f$2^n\f$ exact ground state simulations, where \f$n\f$ is
- * the number of inputs of the layout. Each exact ground state simulation has exponential complexity in of itself.
+ * the number of inputs of the layout. Each exact ground state simulation has exponential complexity in and of itself.
  * Therefore, the algorithm is only feasible for small layouts with few inputs.
  *
  * This flavor of operational domain computation was proposed in \"Reducing the Complexity of Operational Domain
@@ -2924,20 +2677,9 @@ operational_domain_flood_fill(const layout& lyt, const std::vector<kitty::dynami
                               const std::size_t samples, const operational_domain_params& params = {},
                               operational_domain_stats* stats = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params, 2, "Flood fill");
-
-    operational_domain_stats                                                              st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<operational_domain> p{lyt, spec, params, st};
-
-    const auto result = p.flood_fill(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<operational_domain>(
+        lyt, spec, params, stats, [samples](auto& impl) { return impl.flood_fill(samples); }, std::size_t{2},
+        "Flood fill");
 }
 /**
  * Computes the operational domain of the given SiDB layout. The operational domain is the set of all
@@ -2945,7 +2687,7 @@ operational_domain_flood_fill(const layout& lyt, const std::vector<kitty::dynami
  * implementing the given truth table. The input BDL pairs of the layout are assumed to be in the same order as the
  * inputs of the truth table.
  *
- * This algorithm first uses random sampling to find a set of operational point within the parameter range. From there,
+ * This algorithm first uses random sampling to find a set of operational points within the parameter range. From there,
  * it traverses outwards to find the edge of the operational area and performs Moore neighborhood contour tracing to
  * explore the contour of the operational domain. This is repeated for all initially sampled points that do not lie
  * within a contour. The algorithm is guaranteed to determine the contours of all operational "islands" if the initial
@@ -2957,8 +2699,8 @@ operational_domain_flood_fill(const layout& lyt, const std::vector<kitty::dynami
  * each operational area. Finally, it performs up to 8 samples for each contour point (however, the actual number is
  * usually lower). For each sample, the algorithm performs one operational check on the layout, where each operational
  * check consists of up to \f$2^n\f$ exact ground state simulations, where \f$n\f$ is the number of inputs of the
- * layout. Each exact ground state simulation has exponential complexity in of itself. Therefore, the algorithm is only
- * feasible for small layouts with few inputs.
+ * layout. Each exact ground state simulation has exponential complexity in and of itself. Therefore, the algorithm is
+ * only feasible for small layouts with few inputs.
  *
  * @param lyt Layout to compute the operational domain for.
  * @param spec Expected Boolean function of the layout given as a multi-output truth table.
@@ -2976,250 +2718,10 @@ operational_domain_contour_tracing(const layout& lyt, const std::vector<kitty::d
                                    const std::size_t samples, const operational_domain_params& params = {},
                                    operational_domain_stats* stats = nullptr)
 {
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params, 2, "Contour tracing");
-
-    operational_domain_stats                                                              st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<operational_domain> p{lyt, spec, params, st};
-    const auto result = p.contour_tracing(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
+    return detail::compute_domain<operational_domain>(
+        lyt, spec, params, stats, [samples](auto& impl) { return impl.contour_tracing(samples); }, std::size_t{2},
+        "Contour tracing");
 }
-/**
- * Computes the critical temperature domain of the given SiDB layout. The critical temperature domain
- * consists of all parameter combinations for which the layout is logically operational, along with the critical
- * temperature for each specific parameter point.
- *
- * This algorithm uses a grid search to find the operational domain. The grid search is performed by exhaustively
- * sweeping all sweep dimensions. Since grid search is exhaustive, the algorithm is guaranteed
- * to find the operational domain, if it exists within the parameter range. However, the algorithm performs one
- * operational check per parameter combination, i.e., the product of the step counts of all sweep dimensions, where
- * each operational check consists of up to \f$2^n\f$ exact ground
- * state simulations, where \f$n\f$ is the number of inputs of the layout. Each exact ground state simulation has
- * exponential complexity in of itself. Therefore, the algorithm is only feasible for small layouts with few inputs.
- *
- * @param lyt Layout to compute the operational domain for.
- * @param spec Expected vector of truth tables of the layout. Each truth table represents an output of the Boolean
- * function.
- * @param params Operational domain computation parameters.
- * @param stats Operational domain computation statistics.
- * @return The critical temperature domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
- * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
- * dimension is required.
- */
-[[nodiscard]] inline critical_temperature_domain
-critical_temperature_domain_grid_search(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
-                                        const operational_domain_params& params = {},
-                                        operational_domain_stats*        stats  = nullptr)
-{
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params);
-
-    operational_domain_stats                                                                       st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<critical_temperature_domain> p{lyt, spec, params,
-                                                                                                     st};
-
-    const auto result = p.grid_search();
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
-}
-/**
- * Computes the critical temperature domain of the given SiDB layout. The critical temperature domain
- * consists of all parameter combinations for which the layout is logically operational, along with the critical
- * temperature for each specific parameter point.
- *
- * This algorithm uses random sampling to find a part of the operational domain that might not be complete. It performs
- * up to `samples` uniformly-distributed random samples, stopping when every grid point has been collected. For each
- * sample, the algorithm performs one operational check on the layout, where each operational check consists of up to
- * \f$2^n\f$ exact ground state simulations, where \f$n\f$ is the number of inputs of the layout. Each exact ground
- * state simulation has exponential complexity in of itself. Therefore, the algorithm is only feasible for small layouts
- * with few inputs.
- *
- * @param lyt Layout to compute the operational domain for.
- * @param spec Expected Boolean function of the layout given as a multi-output truth table.
- * @param samples Number of samples to perform.
- * @param params Operational domain computation parameters.
- * @param stats Operational domain computation statistics.
- * @return The critical temperature domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
- * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
- * dimension is required.
- */
-[[nodiscard]] inline critical_temperature_domain
-critical_temperature_domain_random_sampling(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
-                                            const std::size_t samples, const operational_domain_params& params = {},
-                                            operational_domain_stats* stats = nullptr)
-{
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params);
-
-    operational_domain_stats                                                                       st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<critical_temperature_domain> p{lyt, spec, params,
-                                                                                                     st};
-
-    const auto result = p.random_sampling(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
-}
-/**
- * Computes a partial critical temperature domain of the given SiDB layout by adaptive random sampling. The critical
- * temperature domain consists of all parameter combinations for which the layout is logically operational, along with
- * the critical temperature for each specific parameter point.
- *
- * The samples are chosen exactly as in `operational_domain_adaptive_sampling`: up to `samples` distinct grid points,
- * denser in and around the operational domain than uniform random sampling with the same budget. The critical
- * temperature is computed for each operational sample. For each sample, the algorithm performs one operational check
- * on the layout, where each operational check consists of up to $2^n$ exact ground state simulations, where
- * $n$ is the number of inputs of the layout.
- *
- * @param lyt Layout to compute the critical temperature domain for.
- * @param spec Expected Boolean function of the layout given as a multi-output truth table.
- * @param samples Maximum number of distinct grid points to evaluate.
- * @param params Operational domain computation parameters.
- * @param stats Operational domain computation statistics.
- * @return The (partial) critical temperature domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
- * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
- * dimension is required.
- */
-[[nodiscard]] inline critical_temperature_domain
-critical_temperature_domain_adaptive_sampling(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
-                                              const std::size_t samples, const operational_domain_params& params = {},
-                                              operational_domain_stats* stats = nullptr)
-{
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params);
-
-    operational_domain_stats                                                                       st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<critical_temperature_domain> p{lyt, spec, params,
-                                                                                                     st};
-
-    const auto result = p.adaptive_sampling(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
-}
-/**
- * Computes the critical temperature domain of the given SiDB layout. The critical temperature domain
- * consists of all parameter combinations for which the layout is logically operational, along with the critical
- * temperature for each specific parameter point.
- *
- * This algorithm first uses random sampling to find several operational points within the parameter range. From there,
- * it employs the "flood fill" algorithm to explore the operational domain. The algorithm is guaranteed to determine all
- * operational "islands" in their entirety if the initial random sampling found at least one operational point within
- * them. Thereby, this algorithm works for disconnected operational domains.
- *
- * It performs up to `samples` uniformly-distributed random samples, stopping when every grid point has been collected.
- * From there, it performs another number of samples equal to the number of points within the operational domain plus
- * the first non-operational point in each direction. For each sample, the algorithm performs one operational check on
- * the layout, where each operational check consists of up to \f$2^n\f$ exact ground state simulations, where \f$n\f$ is
- * the number of inputs of the layout. Each exact ground state simulation has exponential complexity in of itself.
- * Therefore, the algorithm is only feasible for small layouts with few inputs.
- *
- * @param lyt Layout to compute the operational domain for.
- * @param spec Expected Boolean function of the layout given as a multi-output truth table.
- * @param samples Number of samples to perform.
- * @param params Operational domain computation parameters.
- * @param stats Operational domain computation statistics.
- * @return The critical temperature domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
- * is requested without rejecting kinks or on a layout without `LOGIC` dots. Flood fill and contour
- * tracing additionally require at least two sweep dimensions; grid search and random sampling require
- * at least one.
- */
-[[nodiscard]] inline critical_temperature_domain
-critical_temperature_domain_flood_fill(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
-                                       const std::size_t samples, const operational_domain_params& params = {},
-                                       operational_domain_stats* stats = nullptr)
-{
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params, 2, "Flood fill");
-
-    operational_domain_stats                                                                       st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<critical_temperature_domain> p{lyt, spec, params,
-                                                                                                     st};
-
-    const auto result = p.flood_fill(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
-}
-/**
- * Computes the critical temperature domain of the given SiDB layout. The critical temperature domain
- * consists of all parameter combinations for which the layout is logically operational, along with the critical
- * temperature for each specific parameter point.
- *
- * This algorithm first uses random sampling to find a set of operational point within the parameter range. From there,
- * it traverses outwards to find the edge of the operational area and performs Moore neighborhood contour tracing to
- * explore the contour of the operational domain. This is repeated for all initially sampled points that do not lie
- * within a contour. The algorithm is guaranteed to determine the contours of all operational "islands" if the initial
- * random sampling found at least one operational point within them. Thereby, this algorithm works for disconnected
- * operational domains. The critical temperature is computed for each operational point.
- *
- * It performs up to `samples` uniformly-distributed random samples, stopping when every grid point has been collected.
- * For each discovered operational island, it performs another number of samples equal to the distance to an edge of
- * each operational area. Finally, it performs up to 8 samples for each contour point (however, the actual number is
- * usually lower). For each sample, the algorithm performs one operational check on the layout, where each operational
- * check consists of up to \f$2^n\f$ exact ground state simulations, where \f$n\f$ is the number of inputs of the
- * layout. Each exact ground state simulation has exponential complexity in of itself. Therefore, the algorithm is only
- * feasible for small layouts with few inputs.
- *
- * @param lyt Layout to compute the operational domain for.
- * @param spec Expected Boolean function of the layout given as a multi-output truth table.
- * @param samples Number of samples to perform.
- * @param params Operational domain computation parameters.
- * @param stats Operational domain computation statistics.
- * @return The critical temperature domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
- * is requested without rejecting kinks or on a layout without `LOGIC` dots. Flood fill and contour
- * tracing additionally require at least two sweep dimensions; grid search and random sampling require
- * at least one.
- */
-[[nodiscard]] inline critical_temperature_domain
-critical_temperature_domain_contour_tracing(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
-                                            const std::size_t samples, const operational_domain_params& params = {},
-                                            operational_domain_stats* stats = nullptr)
-{
-    // this may throw an `std::invalid_argument` exception
-    detail::validate_operational_domain_params(lyt, params, 2, "Contour tracing");
-
-    operational_domain_stats                                                                       st{};
-    fiction::sidb::simulation::logic::detail::operational_domain_impl<critical_temperature_domain> p{lyt, spec, params,
-                                                                                                     st};
-    const auto result = p.contour_tracing(samples);
-
-    if (stats != nullptr)
-    {
-        *stats = st;
-    }
-
-    return result;
-}
-
 }  // namespace fiction::sidb::simulation::logic
 
 // Sphinx cannot parse designated initializers. Keep this directive outside the binding docstring.

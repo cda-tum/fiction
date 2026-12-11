@@ -44,11 +44,8 @@ The zero budget exercises the timeout handler independently of machine speed.
 :tags: [remove-cell]
 :name: timed-search
 from mnt.pyfiction.sidb import lattice_site, sidb_dot_tag, sidb_layout
-from mnt.pyfiction.sidb.simulation.logic import (
-    operational_domain_grid_search,
-    operational_domain_value_range,
-    sweep_parameter,
-)
+from mnt.pyfiction.sidb.simulation.logic import operational_domain_grid_search, operational_domain_value_range
+from mnt.pyfiction.sidb.simulation import sweep_parameter
 from mnt.pyfiction.synthesis import create_id_tt
 
 layout = sidb_layout()
@@ -87,7 +84,7 @@ last `place` call. Replace the domain search and CSV output with the block below
 const std::vector spec{fiction::synthesis::create_id_tt()};
 logic::operational_domain_params params{
     .operational_params = {.sim_params = fiction::sidb::model::simulation_parameters{2}, .timeout = 5'000},
-    .sweep_dimensions = {{logic::sweep_parameter::EPSILON_R, 5.5, 5.6, 0.1}}};
+    .sweep_dimensions = {{sidb::simulation::sweep_parameter::EPSILON_R, 5.5, 5.6, 0.1}}};
 const auto domain = logic::operational_domain_grid_search(wire, spec, params);
 assert(domain.size() == 2);
 

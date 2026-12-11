@@ -92,9 +92,8 @@ from mnt.pyfiction.sidb.simulation.logic import (
     operational_domain_grid_search,
     operational_domain_value_range,
     operational_status,
-    parameter_point,
-    sweep_parameter,
 )
+from mnt.pyfiction.sidb.simulation import parameter_point, sweep_parameter
 from mnt.pyfiction.synthesis import create_or_tt
 
 gate = read_sqd_layout("test/python/resources/siqad_or_gate.sqd")
@@ -144,12 +143,12 @@ int main()
         .operational_params = {.sim_params = sidb::model::simulation_parameters{2},
                                .input_bdl_iterator_params = {.bdl_wire_params = {.threshold_bdl_interdistance = 1.5}},
                                .timeout = 5'000},
-        .sweep_dimensions = {{logic::sweep_parameter::EPSILON_R, 5, 7, 1},
-                             {logic::sweep_parameter::LAMBDA_TF, 3, 6, 1}},
+        .sweep_dimensions = {{sidb::simulation::sweep_parameter::EPSILON_R, 5, 7, 1},
+                             {sidb::simulation::sweep_parameter::LAMBDA_TF, 3, 6, 1}},
         .number_of_threads = 1};
     logic::operational_domain_stats stats{};
     const auto domain = logic::operational_domain_grid_search(gate, {fiction::synthesis::create_or_tt()}, params, &stats);
-    const logic::parameter_point target{{5, 3}};
+    const sidb::simulation::parameter_point target{{5, 3}};
     const auto failure = domain.nearest_non_operational(target);
     assert(domain.size() == 12 && stats.num_operational_parameter_combinations == 7);
     assert((failure && failure->point.get_parameters() == std::vector<double>{6, 3}));
@@ -182,23 +181,14 @@ int main()
 
 **Header:** `fiction/technology/sidb/simulation/logic/operational_domain.hpp`
 
-```{doxygenstruct} fiction::sidb::simulation::logic::parameter_point
-:members:
-```
-
-```{doxygenenum} fiction::sidb::simulation::logic::sweep_parameter
-
-```
+The parameter points, sweep parameters, and the `parameter_domain` base class are documented with the
+{doc}`simulation domain <../domain>`.
 
 ```{doxygenclass} fiction::sidb::simulation::logic::operational_domain
 :members:
 ```
 
 ```{doxygenstruct} fiction::sidb::simulation::logic::nearest_non_operational_sample
-:members:
-```
-
-```{doxygenclass} fiction::sidb::simulation::logic::critical_temperature_domain
 :members:
 ```
 
@@ -216,9 +206,8 @@ int main()
 
 Five strategies sample the parameter space. Grid search and random sampling place their samples
 independently. Adaptive sampling steers its samples towards operational points while spreading them
-out. These three accept one or more sweep dimensions. The critical temperature domain offers all five
-strategies. Flood fill and contour tracing follow the
-shape of the operational region and therefore need a neighborhood to expand over, which requires at
+out. These three accept one or more sweep dimensions. The {ref}`critical temperature domain <ct-domain>` offers
+all five strategies as well. Flood fill and contour tracing follow the shape of the operational region and therefore need a neighborhood to expand over, which requires at
 least two dimensions. In two dimensions, contour tracing walks the boundary as a closed curve; in
 three or more, where the boundary is a surface, it collects the boundary instead.
 
@@ -260,33 +249,13 @@ flood fill or contour tracing in three dimensions.
 
 ```
 
-```{doxygenfunction} fiction::sidb::simulation::logic::critical_temperature_domain_grid_search(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const operational_domain_params& params = {}, operational_domain_stats* stats = nullptr)
-
-```
-
-```{doxygenfunction} fiction::sidb::simulation::logic::critical_temperature_domain_random_sampling(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const std::size_t samples, const operational_domain_params& params = {}, operational_domain_stats* stats = nullptr)
-
-```
-
-```{doxygenfunction} fiction::sidb::simulation::logic::critical_temperature_domain_adaptive_sampling(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const std::size_t samples, const operational_domain_params& params = {}, operational_domain_stats* stats = nullptr)
-
-```
-
-```{doxygenfunction} fiction::sidb::simulation::logic::critical_temperature_domain_flood_fill(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const std::size_t samples, const operational_domain_params& params = {}, operational_domain_stats* stats = nullptr)
-
-```
-
-```{doxygenfunction} fiction::sidb::simulation::logic::critical_temperature_domain_contour_tracing(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const std::size_t samples, const operational_domain_params& params = {}, operational_domain_stats* stats = nullptr)
-
-```
-
 :::
 
 :::{tab-item} Python
 :sync: python
 
-The same five strategies are available here, for both the operational and the critical
-temperature domain. Grid search, random sampling, and adaptive sampling accept one or more sweep
+The same five strategies are available here, for both the operational and the
+{ref}`critical temperature domain <ct-domain>`. Grid search, random sampling, and adaptive sampling accept one or more sweep
 dimensions; flood fill and contour tracing follow the shape of the operational region and
 therefore need at least two. In two dimensions, contour tracing walks the boundary as a closed
 curve; in three or more, where the boundary is a surface, it collects the boundary instead.
@@ -298,19 +267,10 @@ call raises `ValueError`. The sketch pairs best with grid search and random samp
 C++ tab for why combining it with flood fill or contour tracing needs a much higher sample count.
 
 ```{eval-rst}
-.. autoclass:: mnt.pyfiction.sidb.simulation.logic.sweep_parameter
-   :members:
-
-.. autoclass:: mnt.pyfiction.sidb.simulation.logic.parameter_point
-   :members:
-
 .. autoclass:: mnt.pyfiction.sidb.simulation.logic.operational_domain
    :members:
 
 .. autoclass:: mnt.pyfiction.sidb.simulation.logic.nearest_non_operational_sample
-   :members:
-
-.. autoclass:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain
    :members:
 
 .. autoclass:: mnt.pyfiction.sidb.simulation.logic.operational_domain_value_range
@@ -329,15 +289,6 @@ C++ tab for why combining it with flood fill or contour tracing needs a much hig
 
 .. autofunction:: mnt.pyfiction.sidb.simulation.logic.operational_domain_contour_tracing
 
-.. autofunction:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain_grid_search
-
-.. autofunction:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain_random_sampling
-
-.. autofunction:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain_adaptive_sampling
-
-.. autofunction:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain_flood_fill
-
-.. autofunction:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain_contour_tracing
 ```
 
 :::

@@ -19,8 +19,8 @@ from mnt.pyfiction.sidb.simulation.logic import (
     operational_domain_grid_search,
     operational_domain_value_range,
     operational_status,
-    sweep_parameter,
 )
+from mnt.pyfiction.sidb.simulation import sweep_parameter
 from mnt.pyfiction.synthesis import create_id_tt
 
 wire = sidb_layout()
@@ -66,7 +66,7 @@ int main()
     place(sidb::dot_tag::OUTPUT, {12, 14});
     const logic::operational_domain_params params{
         .operational_params = {.sim_params = sidb::model::simulation_parameters{2}, .timeout = 5'000},
-        .sweep_dimensions = {{logic::sweep_parameter::EPSILON_R, 5.5, 5.6, 0.1}}};
+        .sweep_dimensions = {{sidb::simulation::sweep_parameter::EPSILON_R, 5.5, 5.6, 0.1}}};
     const auto domain = logic::operational_domain_grid_search(wire, {fiction::synthesis::create_id_tt()}, params);
     assert(domain.size() == 2);
     sidb::simulation::io::write_operational_domain(domain, std::cout);

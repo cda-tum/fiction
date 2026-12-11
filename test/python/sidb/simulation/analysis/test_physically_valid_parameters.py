@@ -18,7 +18,7 @@ import pytest
 from mnt.pyfiction.sidb import charge_distribution, lattice, lattice_site, sidb_dot_tag, sidb_layout
 from mnt.pyfiction.sidb.io import read_sqd_layout
 from mnt.pyfiction.sidb.model import sidb_charge_state
-from mnt.pyfiction.sidb.simulation import sidb_simulation_engine
+from mnt.pyfiction.sidb.simulation import parameter_point, sidb_simulation_engine, sweep_parameter
 from mnt.pyfiction.sidb.simulation.analysis import physically_valid_parameters
 from mnt.pyfiction.sidb.simulation.engines import quickexact
 from mnt.pyfiction.sidb.simulation.logic import (
@@ -26,8 +26,6 @@ from mnt.pyfiction.sidb.simulation.logic import (
     operational_analysis_strategy,
     operational_condition,
     operational_domain_value_range,
-    parameter_point,
-    sweep_parameter,
 )
 
 if TYPE_CHECKING:
@@ -161,7 +159,8 @@ def test_progress_callback_completes() -> None:
                 import time
                 from mnt.pyfiction.sidb import charge_distribution, lattice_site, sidb_dot_tag, sidb_layout
                 from mnt.pyfiction.sidb.simulation.analysis import physically_valid_parameters
-                from mnt.pyfiction.sidb.simulation.logic import operational_domain_value_range, sweep_parameter
+                from mnt.pyfiction.sidb.simulation.logic import operational_domain_value_range
+                from mnt.pyfiction.sidb.simulation import sweep_parameter
 
                 layout = sidb_layout()
                 layout.assign_sidb(lattice_site(0, 0), sidb_dot_tag.NORMAL)

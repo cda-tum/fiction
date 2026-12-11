@@ -17,6 +17,7 @@ import pytest
 
 from mnt.pyfiction.sidb import charge_distribution
 from mnt.pyfiction.sidb.io import read_sqd_layout
+from mnt.pyfiction.sidb.simulation import parameter_point
 from mnt.pyfiction.sidb.simulation.analysis import (
     critical_temperature_gate_based,
     critical_temperature_non_gate_based,
@@ -40,7 +41,6 @@ from mnt.pyfiction.sidb.simulation.logic import (
     operational_domain_ratio,
     operational_domain_stats,
     operational_input_patterns,
-    parameter_point,
 )
 from mnt.pyfiction.synthesis import create_and_tt
 
