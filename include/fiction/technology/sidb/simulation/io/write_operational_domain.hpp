@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "fiction/technology/sidb/simulation/domain.hpp"
 #include "fiction/technology/sidb/simulation/logic/critical_temperature_domain.hpp"
 #include "fiction/technology/sidb/simulation/logic/is_operational.hpp"
 #include "fiction/technology/sidb/simulation/logic/operational_domain.hpp"

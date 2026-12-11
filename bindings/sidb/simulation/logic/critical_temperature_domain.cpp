@@ -19,9 +19,9 @@
 #include "pyfiction/documentation.hpp"
 #include "pyfiction/parameter_domain.hpp"
 
+#include <fiction/technology/sidb/simulation/domain.hpp>
 #include <fiction/technology/sidb/simulation/logic/critical_temperature_domain.hpp>
 #include <fiction/technology/sidb/simulation/logic/is_operational.hpp>
-#include <fiction/technology/sidb/simulation/logic/operational_domain.hpp>
 
 #include <cstddef>
 #include <tuple>
@@ -34,8 +34,6 @@
 #include <nanobind/stl/pair.h>      // NOLINT(misc-include-cleaner)
 #include <nanobind/stl/tuple.h>     // NOLINT(misc-include-cleaner)
 #include <nanobind/stl/vector.h>    // NOLINT(misc-include-cleaner)
-
-namespace nb = nanobind;
 
 namespace pyfiction
 {

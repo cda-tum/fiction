@@ -43,6 +43,7 @@
 #include <barrier>
 #include <chrono>
 #include <cstddef>
+#include <functional>
 #include <future>
 #include <limits>
 #include <new>

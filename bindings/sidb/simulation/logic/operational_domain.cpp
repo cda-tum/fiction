@@ -17,14 +17,11 @@
  */
 
 #include "pyfiction/documentation.hpp"
-#include "pyfiction/operational_parameters.hpp"
 #include "pyfiction/parameter_domain.hpp"
 
-#include <fiction/technology/sidb/layout.hpp>
+#include <fiction/technology/sidb/simulation/domain.hpp>
 #include <fiction/technology/sidb/simulation/logic/is_operational.hpp>
 #include <fiction/technology/sidb/simulation/logic/operational_domain.hpp>
-
-#include <kitty/dynamic_truth_table.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -53,11 +50,6 @@
 #include <nanobind/stl/unordered_set.h>  // NOLINT(misc-include-cleaner)
 #include <nanobind/stl/vector.h>         // NOLINT(misc-include-cleaner)
 #include <pyerrors.h>
-
-/**
- * @brief Namespace alias for nanobind.
- */
-namespace nb = nanobind;
 
 namespace pyfiction
 {

@@ -26,7 +26,6 @@
 
 #include <kitty/dynamic_truth_table.hpp>
 
-#include <cstddef>
 #include <optional>
 #include <vector>
 

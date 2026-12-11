@@ -39,7 +39,6 @@
 #include <limits>
 #include <optional>
 #include <stdexcept>
-#include <tuple>
 #include <vector>
 
 using namespace fiction;

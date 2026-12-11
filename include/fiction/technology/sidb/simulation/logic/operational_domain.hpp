@@ -44,7 +44,6 @@
 #include <mockturtle/utils/stopwatch.hpp>
 #include <phmap.h>  // IWYU pragma: keep, defines the container behind the parallel_flat_hash_set_m alias
 #include <phmap_fwd_decl.h>
-#include <phmap_utils.h>
 
 #include <algorithm>
 #include <array>
@@ -2496,24 +2495,25 @@ class operational_domain_impl
  *
  * @tparam OpDomain Domain type to compute.
  * @tparam Run Callable that runs the algorithm on an `operational_domain_impl<OpDomain>` and returns its domain.
- * @tparam ValidationArgs Types of the additional arguments to `validate_operational_domain_params`.
  * @param lyt Layout to compute the domain for.
  * @param spec Expected Boolean function of the layout given as a multi-output truth table.
  * @param params Operational domain computation parameters.
  * @param stats Operational domain computation statistics. May be `nullptr`.
  * @param run The algorithm to run.
- * @param validation_args Minimum number of sweep dimensions and algorithm name, forwarded to
+ * @param min_sweep_dimensions Minimum number of sweep dimensions the algorithm requires, forwarded to
  * `validate_operational_domain_params`.
+ * @param algorithm_name Name of the algorithm, forwarded to `validate_operational_domain_params`.
  * @return The domain computed by `run`.
  * @throws std::invalid_argument if the parameters are invalid.
  */
-template <typename OpDomain, typename Run, typename... ValidationArgs>
+template <typename OpDomain, typename Run>
 [[nodiscard]] OpDomain compute_domain(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
                                       const operational_domain_params& params, operational_domain_stats* stats,
-                                      const Run& run, const ValidationArgs&... validation_args)
+                                      const Run& run, const std::size_t min_sweep_dimensions = 1,
+                                      const std::string_view algorithm_name = "The operational domain")
 {
     // this may throw an `std::invalid_argument` exception
-    validate_operational_domain_params(lyt, params, validation_args...);
+    validate_operational_domain_params(lyt, params, min_sweep_dimensions, algorithm_name);
 
     domain_sample_traits<OpDomain>::validate(params);
 
