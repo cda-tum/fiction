@@ -205,6 +205,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - Installed CMake packages now link ALGLIB for ClusterComplete consumers.
 
+- Continuous integration:
+
+  - Windows Arm64 C++ builds use native ccache and keep the shared compiler cache enabled.
+
 - Data structures:
 
   - QCA synchronization assignments apply to the same clock zone on every layer.
