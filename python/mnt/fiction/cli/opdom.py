@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -217,7 +218,7 @@ def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
         "--preview",
         choices=("auto", "text", "kitty", "sixel"),
         default="auto",
-        help="terminal preview format (default: detect inline graphics, otherwise text)",
+        help="2D terminal preview format (default: detect inline graphics, otherwise text)",
     )
     if standalone:
         terminal.add_argument(
@@ -336,7 +337,13 @@ def _report_target(output: CommandOutput, domain: operational_domain, args: argp
     Returns:
         Target status, failure coordinates, signed displacement, and distance for the statistics log.
     """
-    target = parameter_point(args.target)
+    coordinates = []
+    for axis, value in zip("xyz", args.target, strict=False):
+        low, step = getattr(args, f"{axis}_min"), getattr(args, f"{axis}_step")
+        # Match the generated coordinate when the requested decimal lies on the sweep grid.
+        index = (Fraction(str(value)) - Fraction(str(low))) / Fraction(str(step))
+        coordinates.append(low + index.numerator * step if index.denominator == 1 else value)
+    target = parameter_point(coordinates)
     status = "unsampled"
     if target in domain:
         status = "non-operational"

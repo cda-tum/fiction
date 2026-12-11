@@ -255,13 +255,13 @@ def test_sparse_sketch_preview(xor_gate: Shell) -> None:
     assert "1/4 grid points sampled" in xor_gate.stdout
 
 
-def test_preview_shows_one_z_slice(xor_gate: Shell) -> None:
-    """The lower central z plane of an even sweep has the same map as a 2D sweep at that value."""
+def test_three_dimensional_sweep_prints_summary(xor_gate: Shell) -> None:
+    """A 3D sweep reports the full domain without drawing a 2D slice."""
     xor_gate.ok("opdom -z mu_minus --z-min -0.32 --z-max -0.31 --z-step 0.01 " + " ".join(SMALL_SWEEP))
-    assert "mu_minus [eV] = -0.32" in xor_gate.stdout
-    assert "5.1 | ####" in xor_gate.stdout
-    assert "5 | ##.." in xor_gate.stdout
-    assert "4/8 sampled points operational" in xor_gate.stdout
+    assert "Operational domain (3D)" in xor_gate.stdout
+    assert "4/8 sampled points operational (50.0%)" in xor_gate.stdout
+    assert "Computed in" in xor_gate.stdout
+    assert " | " not in xor_gate.stdout
 
 
 def test_preview_fits_square_sweep(xor_gate: Shell) -> None:
@@ -761,6 +761,25 @@ def test_target_no_sampled_failure(xor_gate: Shell) -> None:
     assert metric["distance"] is None
     assert metric["nearest_non_operational"] is None
     assert "d unavailable (no non-operational samples)" in xor_gate.stdout
+
+
+@pytest.mark.parametrize(("x", "offset"), [("5.6", 0.0), ("5.600000001", -1e-9)])
+def test_target_decimal_grid_precision(xor_gate: Shell, x: str, offset: float) -> None:
+    """Agree with decimal grid points and retain real offsets even at sub-grid distances."""
+    xor_gate.ok(
+        "opdom --x-min 5.4 --x-max 5.7 --x-step .1 --y-min 5 --y-max 5 "
+        f"--z-min -0.32 --z-max -0.26 --z-step .02 --target {x} 5 -0.28"
+    )
+    metric = xor_gate.session.log[-1]["result"]["target"]
+    assert metric["status"] == "non-operational"
+    assert metric["nearest_non_operational"] == pytest.approx([5.6, 5, -0.28])
+    if offset == 0:
+        assert metric["displacement"] == [0, 0, 0]
+        assert metric["distance"] == 0
+        assert "delta = (+0, +0 nm, +0 eV)   d = 0" in xor_gate.stdout
+    else:
+        assert metric["displacement"] == pytest.approx([offset, 0, 0], abs=1e-14)
+        assert metric["distance"] == pytest.approx(abs(offset), abs=1e-14)
 
 
 def test_target_report_with_windows_output_encoding(

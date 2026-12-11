@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Terminal heatmap of the samples in an operational domain."""
+"""Terminal heatmaps and summaries of operational domains."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from rich.text import Text
 
 from mnt.fiction.cli.opdom_graphics import bitmap_sequence, cell_pixels, graphics_protocol
-from mnt.fiction.cli.opdom_plotting import LABELS
+from mnt.fiction.cli.opdom_plotting import DIMENSIONS_3D, LABELS
 
 if TYPE_CHECKING:
     import argparse
@@ -50,7 +50,6 @@ def _sample_raster(
     height: int,
     nx: int,
     ny: int,
-    z: list[float],
 ) -> list[bytes]:
     """Look up the nearest sweep point at each display pixel, leaving unvisited points empty.
 
@@ -66,7 +65,7 @@ def _sample_raster(
 
     xs = coordinates(width, nx, args.x_min, args.x_step)
     ys = coordinates(height, ny, args.y_min, args.y_step)
-    return domain.sample_status_grid(xs, ys[::-1], z)
+    return domain.sample_status_grid(xs, ys[::-1])
 
 
 def _preview_size(console: Console, protocol: str, margin: int, nx: int, ny: int, aspect: float) -> tuple[int, int]:
@@ -93,20 +92,15 @@ def _preview_size(console: Console, protocol: str, margin: int, nx: int, ny: int
     return max(1, round(max_height * aspect)), max_height
 
 
-def print_domain_preview(
-    output: CommandOutput, domain: operational_domain, stats: operational_domain_stats, args: argparse.Namespace
-) -> None:
-    """Draw a nearest-neighbor view of the physical sweep and summarize all computed samples."""
-    console = output.console
-    positive = "potentially operational" if args.sketch else "operational"
-    title = "Operational domain sketch" if args.sketch else "Operational domain"
-    labels = [LABELS[domain.get_dimension(i)][1] for i in range(domain.get_number_of_dimensions())]
-    z = []
-    if args.z_sweep:
-        nz, _ = _axis_extent(args.z_min, args.z_max, args.z_step)
-        z.append(args.z_min + ((nz - 1) // 2) * args.z_step)
-        title += f" (slice at {labels[2]} = {z[0]:g})"
+def _draw_domain_map(
+    console: Console, domain: operational_domain, args: argparse.Namespace, positive: str, *, heatmap: bool
+) -> Text:
+    """Draw the 2D heatmap or write an inline bitmap.
 
+    Returns:
+        The text map or its axis labels, followed by the legend.
+    """
+    x_label, y_label = (LABELS[domain.get_dimension(index)][1] for index in range(2))
     nx, x_max = _axis_extent(args.x_min, args.x_max, args.x_step)
     ny, y_max = _axis_extent(args.y_min, args.y_max, args.y_step)
     top, bottom = f"{y_max:g}", f"{args.y_min:g}"
@@ -115,14 +109,13 @@ def print_domain_preview(
     x_span = x_max - args.x_min if nx > 1 else args.x_step
     y_span = y_max - args.y_min if ny > 1 else args.y_step
     width, height = _preview_size(console, protocol, margin, nx, ny, x_span / y_span)
-    raster = _sample_raster(domain, args, width, height, nx, ny, z)
-    heatmap = console.is_terminal and not console.options.ascii_only
+    raster = _sample_raster(domain, args, width, height, nx, ny)
     symbols = "·░█" if heatmap else "?.#"
     positive_color = "#fbbf24" if args.sketch else "#a78bfa"
     styles = ("dim", "dim", positive_color) if heatmap else ("", "", "")
-    console.print(Text(title, style="bold" if heatmap else ""))
     if protocol == "text":
-        y_label = f"{labels[1]} ({bottom} to {top})" if height == 1 else labels[1]
+        if height == 1:
+            y_label = f"{y_label} ({bottom} to {top})"
         chart = Text(y_label + "\n")
         for index, row in enumerate(raster):
             tick = top if index == 0 else bottom if index == height - 1 else ""
@@ -136,24 +129,39 @@ def print_domain_preview(
         chart.append(" " * (margin + 3))
     else:
         palette = (bytes.fromhex("202124"), bytes.fromhex("bfbfbf"), bytes.fromhex(positive_color[1:]))
-        console.print(Text(f"{labels[1]}  {top} (top) to {bottom} (bottom)"))
+        console.print(Text(f"{y_label}  {top} (top) to {bottom} (bottom)"))
         console.file.write(bitmap_sequence(raster, palette, protocol) + "\n")
         console.file.flush()
         chart = Text()
         symbols = "███"
         styles = tuple("#" + rgb.hex() for rgb in palette)
-    chart.append(f"{labels[0]} ({args.x_min:g} to {x_max:g})\n")
+    chart.append(f"{x_label} ({args.x_min:g} to {x_max:g})\n")
     used = {pixel for row in raster for pixel in row}
     legend = [(2, positive), (1, "non-operational"), (0, "unsampled")]
     entries = [Text.assemble((symbols[i], styles[i]), f" {label}") for i, label in legend if i in used]
     chart.append(Text("   ").join(entries))
+    return chart
 
+
+def print_domain_preview(
+    output: CommandOutput, domain: operational_domain, stats: operational_domain_stats, args: argparse.Namespace
+) -> None:
+    """Draw the map for a 2D sweep and summarize the full domain."""
+    console = output.console
+    heatmap = console.is_terminal and not console.options.ascii_only
+    positive = "potentially operational" if args.sketch else "operational"
+    title = "Operational domain sketch" if args.sketch else "Operational domain"
+    three_dimensional = domain.get_number_of_dimensions() == DIMENSIONS_3D
+    console.print(Text(f"{title} (3D)" if three_dimensional else title, style="bold" if heatmap else ""))
+
+    chart = Text()
+    if not three_dimensional:
+        chart = _draw_domain_map(console, domain, args, positive, heatmap=heatmap)
+        chart.append("\n\n")
     sampled = len(domain)
     count = stats.num_operational_parameter_combinations
     share = f" ({count / sampled:.1%})" if sampled else ""
-    chart.append(f"\n\n{count:,}/{sampled:,} sampled points {positive}{share}", style="bold" if heatmap else "")
-    if z:
-        chart.append(" across all slices")
+    chart.append(f"{count:,}/{sampled:,} sampled points {positive}{share}", style="bold" if heatmap else "")
     if sampled < stats.num_total_parameter_points:
         chart.append(f"\n{sampled:,}/{stats.num_total_parameter_points:,} grid points sampled")
     chart.append(f"\nComputed in {stats.time_total.total_seconds():.3g} s")

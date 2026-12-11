@@ -416,15 +416,15 @@ The operational domain is the set of parameter points at which a gate implements
 `opdom` previews it for the active SiDB layout. Add a filename to save the domain as CSV. The input BDL pairs of the layout are
 assumed to be in the order of the truth table's inputs.
 
-The preview preserves the aspect ratio of the sweep and distinguishes operational, non-operational,
-and unsampled points. Use CSV to inspect individual samples on a fine grid. For a 3D sweep, the
-preview shows the central z plane (the lower one for an even count), and statistics cover all planes.
+The 2D terminal preview preserves the aspect ratio of the sweep and distinguishes operational,
+non-operational, and unsampled points. For a 3D sweep, the terminal shows the full-domain summary.
+Use `--plot FILE` for a 3D view or CSV to inspect individual samples.
 
 `--preview auto` uses Kitty graphics or SIXEL in supported terminals and text elsewhere, including
 when output is redirected. Set `--preview text`, `--preview kitty`, or `--preview sixel` to choose
 a format explicitly.
 
-Below the map, the command reports the operational fraction of sampled points and computation time.
+The command reports the operational fraction of sampled points and computation time.
 Partial sweeps also show how many grid points were sampled. Use `--log FILE` for full statistics,
 including simulator calls and native parameters. `--quiet` keeps the map, summary, and errors.
 
@@ -484,6 +484,7 @@ are operational or, for Sketch, potentially operational. The denominator include
 `--target X Y [Z]` takes one coordinate per active axis within the sweep bounds. The terminal and JSON
 log report whether the target was sampled. Plots mark the target, show its signed displacement Δ to
 the nearest sampled failure, and report the Euclidean distance d in unscaled sweep coordinates.
+Target coordinates on the decimal sweep grid use the same floating-point values as the sweep.
 An unsampled target can still have a measured distance. If the sweep found no failure, the log records
 a null distance. See the {ref}`worked API example <nearest-sampled-failure>` for the same measurement.
 
