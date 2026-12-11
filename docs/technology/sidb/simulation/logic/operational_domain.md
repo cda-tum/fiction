@@ -215,8 +215,8 @@ int main()
 
 Five strategies sample the parameter space. Grid search and random sampling place their samples
 independently. Adaptive sampling steers its samples towards operational points while spreading them
-out. These three accept one or more sweep dimensions. The critical temperature domain offers all strategies
-except adaptive sampling. Flood fill and contour tracing follow the
+out. These three accept one or more sweep dimensions. The critical temperature domain offers all five
+strategies. Flood fill and contour tracing follow the
 shape of the operational region and therefore need a neighborhood to expand over, which requires at
 least two dimensions. In two dimensions, contour tracing walks the boundary as a closed curve; in
 three or more, where the boundary is a surface, it collects the boundary instead.
@@ -267,6 +267,10 @@ flood fill or contour tracing in three dimensions.
 
 ```
 
+```{doxygenfunction} fiction::sidb::simulation::logic::critical_temperature_domain_adaptive_sampling(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const std::size_t samples, const operational_domain_params& params = {}, operational_domain_stats* stats = nullptr)
+
+```
+
 ```{doxygenfunction} fiction::sidb::simulation::logic::critical_temperature_domain_flood_fill(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const std::size_t samples, const operational_domain_params& params = {}, operational_domain_stats* stats = nullptr)
 
 ```
@@ -280,8 +284,8 @@ flood fill or contour tracing in three dimensions.
 :::{tab-item} Python
 :sync: python
 
-The same five strategies are available here; the critical temperature domain offers all except
-adaptive sampling. Grid search, random sampling, and adaptive sampling accept one or more sweep
+The same five strategies are available here, for both the operational and the critical
+temperature domain. Grid search, random sampling, and adaptive sampling accept one or more sweep
 dimensions; flood fill and contour tracing follow the shape of the operational region and
 therefore need at least two. In two dimensions, contour tracing walks the boundary as a closed
 curve; in three or more, where the boundary is a surface, it collects the boundary instead.
@@ -327,6 +331,8 @@ C++ tab for why combining it with flood fill or contour tracing needs a much hig
 .. autofunction:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain_grid_search
 
 .. autofunction:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain_random_sampling
+
+.. autofunction:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain_adaptive_sampling
 
 .. autofunction:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain_flood_fill
 

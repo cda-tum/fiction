@@ -3066,6 +3066,48 @@ critical_temperature_domain_random_sampling(const layout& lyt, const std::vector
     return result;
 }
 /**
+ * Computes a partial critical temperature domain of the given SiDB layout by adaptive random sampling. The critical
+ * temperature domain consists of all parameter combinations for which the layout is logically operational, along with
+ * the critical temperature for each specific parameter point.
+ *
+ * The samples are chosen exactly as in `operational_domain_adaptive_sampling`: up to `samples` distinct grid points,
+ * denser in and around the operational domain than uniform random sampling with the same budget. The critical
+ * temperature is computed for each operational sample. For each sample, the algorithm performs one operational check
+ * on the layout, where each operational check consists of up to $2^n$ exact ground state simulations, where
+ * $n$ is the number of inputs of the layout.
+ *
+ * @param lyt Layout to compute the critical temperature domain for.
+ * @param spec Expected Boolean function of the layout given as a multi-output truth table.
+ * @param samples Maximum number of distinct grid points to evaluate.
+ * @param params Operational domain computation parameters.
+ * @param stats Operational domain computation statistics.
+ * @return The (partial) critical temperature domain of the layout.
+ * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
+ * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
+ * dimension is required.
+ */
+[[nodiscard]] inline critical_temperature_domain
+critical_temperature_domain_adaptive_sampling(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
+                                              const std::size_t samples, const operational_domain_params& params = {},
+                                              operational_domain_stats* stats = nullptr)
+{
+    // this may throw an `std::invalid_argument` exception
+    detail::validate_operational_domain_params(lyt, params);
+
+    operational_domain_stats                                                                       st{};
+    fiction::sidb::simulation::logic::detail::operational_domain_impl<critical_temperature_domain> p{lyt, spec, params,
+                                                                                                     st};
+
+    const auto result = p.adaptive_sampling(samples);
+
+    if (stats != nullptr)
+    {
+        *stats = st;
+    }
+
+    return result;
+}
+/**
  * Computes the critical temperature domain of the given SiDB layout. The critical temperature domain
  * consists of all parameter combinations for which the layout is logically operational, along with the critical
  * temperature for each specific parameter point.

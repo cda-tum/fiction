@@ -1333,6 +1333,7 @@ TEST_CASE("Domain algorithms share one budget across parameter points", "[operat
     CHECK_THROWS_AS(operational_domain_contour_tracing(lyt, spec, 0, params, &stats), utils::timeout_error);
     CHECK_THROWS_AS(critical_temperature_domain_grid_search(lyt, spec, params, &stats), utils::timeout_error);
     CHECK_THROWS_AS(critical_temperature_domain_random_sampling(lyt, spec, 0, params, &stats), utils::timeout_error);
+    CHECK_THROWS_AS(critical_temperature_domain_adaptive_sampling(lyt, spec, 0, params, &stats), utils::timeout_error);
     CHECK_THROWS_AS(critical_temperature_domain_flood_fill(lyt, spec, 0, params, &stats), utils::timeout_error);
     CHECK_THROWS_AS(critical_temperature_domain_contour_tracing(lyt, spec, 0, params, &stats), utils::timeout_error);
 
@@ -2201,6 +2202,28 @@ TEST_CASE("Bestagon AND gate operational domain and temperature computation", "[
         CHECK(op_domain_stats.num_operational_parameter_combinations == 0);
         CHECK(op_domain_stats.num_non_operational_parameter_combinations <= 9);
     }
+    SECTION("adaptive_sampling")
+    {
+        const auto grid = critical_temperature_domain_grid_search(lyt, std::vector{create_and_tt()}, op_domain_params);
+
+        const auto op_domain = critical_temperature_domain_adaptive_sampling(lyt, std::vector{create_and_tt()}, 5,
+                                                                             op_domain_params, &op_domain_stats);
+
+        // the budget is spent on distinct grid points
+        CHECK(op_domain.size() == 5);
+        CHECK(op_domain_stats.num_evaluated_parameter_combinations == 5);
+
+        check_op_domain_params_and_operational_status(op_domain, op_domain_params, operational_status::OPERATIONAL);
+
+        // every sampled critical temperature matches grid search
+        op_domain.for_each(
+            [&grid](const auto& pp, const auto& value)
+            {
+                const auto expected = grid.contains(pp);
+                REQUIRE(expected.has_value());
+                CHECK_THAT(std::get<1>(value), Catch::Matchers::WithinAbs(std::get<1>(*expected), 1e-9));
+            });
+    }
     SECTION("flood_fill")
     {
         op_domain_params.sweep_dimensions = {
@@ -2353,10 +2376,12 @@ TEST_CASE("Operational-domain sweeps preserve distinct parameter identities", "[
     {
         CHECK_THROWS_AS(operational_domain_grid_search(lyt, spec, params), std::invalid_argument);
         CHECK_THROWS_AS(operational_domain_random_sampling(lyt, spec, 0, params), std::invalid_argument);
+        CHECK_THROWS_AS(operational_domain_adaptive_sampling(lyt, spec, 0, params), std::invalid_argument);
         CHECK_THROWS_AS(operational_domain_flood_fill(lyt, spec, 0, params), std::invalid_argument);
         CHECK_THROWS_AS(operational_domain_contour_tracing(lyt, spec, 0, params), std::invalid_argument);
         CHECK_THROWS_AS(critical_temperature_domain_grid_search(lyt, spec, params), std::invalid_argument);
         CHECK_THROWS_AS(critical_temperature_domain_random_sampling(lyt, spec, 0, params), std::invalid_argument);
+        CHECK_THROWS_AS(critical_temperature_domain_adaptive_sampling(lyt, spec, 0, params), std::invalid_argument);
         CHECK_THROWS_AS(critical_temperature_domain_flood_fill(lyt, spec, 0, params), std::invalid_argument);
         CHECK_THROWS_AS(critical_temperature_domain_contour_tracing(lyt, spec, 0, params), std::invalid_argument);
     }

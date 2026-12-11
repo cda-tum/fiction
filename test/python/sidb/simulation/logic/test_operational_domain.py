@@ -20,6 +20,7 @@ from mnt.pyfiction.sidb.io import read_sqd_layout
 from mnt.pyfiction.sidb.simulation import sidb_simulation_engine
 from mnt.pyfiction.sidb.simulation.logic import (
     critical_temperature_domain,
+    critical_temperature_domain_adaptive_sampling,
     critical_temperature_domain_contour_tracing,
     critical_temperature_domain_flood_fill,
     critical_temperature_domain_grid_search,
@@ -348,6 +349,10 @@ def test_critical_temperature_domain_xor_gate_100_lattice(resources_dir: Path) -
     assert ct_domain_random[parameter_point([5.6, 5.0])][1] > 30
     assert stats_random_sampling.num_operational_parameter_combinations > 0
 
+    ct_domain_adaptive = critical_temperature_domain_adaptive_sampling(lyt, [create_xor_tt()], 1000, **options)
+    assert ct_domain_adaptive[parameter_point([5.6, 5.0])][0] == operational_status.OPERATIONAL
+    assert ct_domain_adaptive[parameter_point([5.6, 5.0])][1] > 30
+
 
 def test_operational_domain_and_gate_111_lattice(resources_dir: Path) -> None:
     lyt = read_sqd_layout(str(resources_dir / "AND_mu_032_111_surface.sqd"))
@@ -628,9 +633,11 @@ def test_invalid_sweep_ranges(ranges: list[tuple[float, float, float]]) -> None:
     "search",
     [
         operational_domain_random_sampling,
+        operational_domain_adaptive_sampling,
         operational_domain_flood_fill,
         operational_domain_contour_tracing,
         critical_temperature_domain_random_sampling,
+        critical_temperature_domain_adaptive_sampling,
         critical_temperature_domain_flood_fill,
         critical_temperature_domain_contour_tracing,
     ],

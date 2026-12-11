@@ -1680,6 +1680,59 @@ def critical_temperature_domain_random_sampling(
         strategy_to_analyze_operational_status: Operational-status analysis strategy.
     """
 
+def critical_temperature_domain_adaptive_sampling(
+    lyt: mnt.pyfiction.sidb.sidb_layout,
+    spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table],
+    samples: int,
+    *,
+    timeout: int = ...,
+    base: int = 3,
+    mu_minus: float = -0.32,
+    epsilon_r: float = 5.6,
+    lambda_tf: float = 5.0,
+    sim_engine: mnt.pyfiction.sidb.simulation.sidb_simulation_engine = ...,
+    threshold_bdl_interdistance: float = 2.0,
+    minimum_distance: float = 0.75,
+    maximum_distance: float = 1.5,
+    input_bdl_config: input_bdl_configuration = ...,
+    op_condition: operational_condition = ...,
+    strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
+    sweep_dimensions: Sequence[operational_domain_value_range] | None = None,
+    number_of_threads: int | None = None,
+    on_progress: Callable[[str, int, int], None] | None = None,
+    on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    stats: operational_domain_stats | None = None,
+) -> critical_temperature_domain:
+    """
+    Compute a partial critical-temperature domain by adaptive random sampling.
+    Samples are chosen as in operational_domain_adaptive_sampling: denser around
+    operational samples than uniform sampling with the same budget. Evaluates up to
+    `samples` distinct grid points and computes the critical temperature of each
+    operational one.
+    The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
+    Confidence uses the native critical-temperature default of 0.99.
+    Raises ValueError for invalid sweep dimensions, bounds, or steps.
+
+    Args:
+        timeout: Execution budget in milliseconds.
+        base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
+        mu_minus: Negative-charge transition energy in eV.
+        epsilon_r: Relative permittivity (dimensionless).
+        lambda_tf: Thomas-Fermi screening distance in nm.
+        threshold_bdl_interdistance: Maximum separation between BDL pairs in one wire in nm.
+        minimum_distance: Minimum SiDB separation for a BDL pair in nm.
+        maximum_distance: Maximum SiDB separation for a BDL pair in nm.
+        input_bdl_config: Input encoding: perturber absence or perturber distance.
+        sweep_dimensions: Ordered parameter ranges; None sweeps relative permittivity and screening distance with the native ranges.
+        number_of_threads: Number of workers; None uses the native default.
+        on_progress: Callback receiving (task, completed, total); None disables progress reporting.
+        on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+        stats: Statistics object filled by the algorithm; None discards statistics.
+        sim_engine: SiDB simulation engine used for operational analysis.
+        op_condition: Require the selected operational condition for every input pattern.
+        strategy_to_analyze_operational_status: Operational-status analysis strategy.
+    """
+
 def critical_temperature_domain_flood_fill(
     lyt: mnt.pyfiction.sidb.sidb_layout,
     spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table],
