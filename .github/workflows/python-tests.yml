@@ -50,8 +50,6 @@ jobs:
           # overwrite caches neither can use.
           key: "${{ inputs.runs-on }}-python-tests"
           save: ${{ github.ref == 'refs/heads/main' }}
-          # Keep only the objects this job used, so the saved cache does not accumulate
-          # every earlier revision's objects until it reaches `max-size`.
           evict-old-files: job
           max-size: 10G
 
