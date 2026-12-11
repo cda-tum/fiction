@@ -672,6 +672,73 @@ inline void validate_operational_domain_params(const layout& lyt, const operatio
 }
 
 /**
+ * One sampled parameter point, as handed to `domain_sample_traits::evaluate`.
+ */
+struct domain_sample
+{
+    /**
+     * Operational status of the layout at the parameter point.
+     */
+    operational_status status;
+    /**
+     * Operational parameters, with the simulation parameters set to the parameter point.
+     */
+    const is_operational_params& operational_params;
+    /**
+     * Parameters of the domain computation.
+     */
+    const operational_domain_params& params;
+    /**
+     * The layout with each input pattern applied, in input pattern order.
+     */
+    const std::vector<layout>& input_pattern_layouts;
+    /**
+     * Expected Boolean function of the layout given as a multi-output truth table.
+     */
+    const std::vector<kitty::dynamic_truth_table>& spec;
+    /**
+     * Output BDL pairs of the layout.
+     */
+    const std::vector<bdl_pair>& output_bdl_pairs;
+    /**
+     * Input BDL wires of the layout.
+     */
+    const std::vector<bdl_wire>& input_bdl_wires;
+    /**
+     * Output BDL wires of the layout.
+     */
+    const std::vector<bdl_wire>& output_bdl_wires;
+};
+/**
+ * Defines what a domain type requires of the parameters and stores for each sampled parameter point. The domain
+ * algorithms are shared by all domain types and differ only in this. The primary template stores the operational
+ * status alone. A domain type that stores more, such as `critical_temperature_domain`, specializes it.
+ *
+ * @tparam OpDomain Domain type to compute.
+ */
+template <typename OpDomain>
+struct domain_sample_traits
+{
+    /**
+     * Validates the parameters that `validate_operational_domain_params` does not cover. The primary template requires
+     * nothing more.
+     */
+    static void validate(const operational_domain_params& /*params*/) noexcept {}
+    /**
+     * Computes the values stored for a sampled parameter point.
+     *
+     * @param sample The sampled parameter point.
+     * @param num_simulator_invocations Incremented by the number of physical simulations performed.
+     * @return The values to store for the parameter point.
+     */
+    [[nodiscard]] static std::tuple<operational_status> evaluate(const domain_sample& sample,
+                                                                 std::size_t& /*num_simulator_invocations*/) noexcept
+    {
+        return std::make_tuple(sample.status);
+    }
+};
+
+/**
  * @brief Evaluates SiDB operation or critical temperature across a parameter domain.
  *
  * @tparam OpDomain Domain that stores operational statuses or critical temperatures.
@@ -2084,35 +2151,20 @@ class operational_domain_impl
 
         num_simulator_invocations += sim_calls;
 
-        if constexpr (std::is_same_v<OpDomain, critical_temperature_domain>)
-        {
-            // non-operational points are stored with a critical temperature of 0 K
-            double ct{0.0};
-
-            if (status == operational_status::OPERATIONAL)
-            {
-                // the input pattern layouts and the BDL detection results do not depend on the swept parameters, so
-                // the ones generated once in the constructor are handed to every sample point instead of being
-                // re-derived here
-                sidb::simulation::analysis::critical_temperature_stats ct_stats{};
-
-                ct = sidb::simulation::analysis::critical_temperature_gate_based(
-                    input_pattern_layouts, truth_table,
-                    sidb::simulation::analysis::critical_temperature_params{.operational_params =
-                                                                                op_params_set_dimension_values,
-                                                                            .confidence_level = params.confidence_level,
-                                                                            .max_temperature  = params.max_temperature},
-                    output_bdl_pairs, input_bdl_wires, output_bdl_wires, &ct_stats);
-
-                num_simulator_invocations += ct_stats.num_simulator_invocations;
-            }
-
-            op_domain.add_value(param_point, std::make_tuple(status, ct));
-        }
-        else
-        {
-            op_domain.add_value(param_point, std::make_tuple(status));
-        }
+        // the input pattern layouts and the BDL detection results do not depend on the swept parameters, so the ones
+        // generated once in the constructor are handed to every sample point instead of being re-derived there
+        std::size_t sample_sim_calls{0};
+        op_domain.add_value(param_point, domain_sample_traits<OpDomain>::evaluate(
+                                             domain_sample{.status                = status,
+                                                           .operational_params    = op_params_set_dimension_values,
+                                                           .params                = params,
+                                                           .input_pattern_layouts = input_pattern_layouts,
+                                                           .spec                  = truth_table,
+                                                           .output_bdl_pairs      = output_bdl_pairs,
+                                                           .input_bdl_wires       = input_bdl_wires,
+                                                           .output_bdl_wires      = output_bdl_wires},
+                                             sample_sim_calls));
+        num_simulator_invocations += sample_sim_calls;
 
         return status;
     }
@@ -2722,25 +2774,7 @@ template <typename OpDomain, typename Run, typename... ValidationArgs>
     // this may throw an `std::invalid_argument` exception
     validate_operational_domain_params(lyt, params, validation_args...);
 
-    if constexpr (std::is_same_v<OpDomain, critical_temperature_domain>)
-    {
-        // the critical temperature step simulates every point the filters accept, so the sketch would neither save
-        // simulations nor stay consistent: a point the filters accept wrongly would be stored as operational at 0 K
-        if (params.operational_params.strategy_to_analyze_operational_status ==
-            is_operational_params::operational_analysis_strategy::FILTER_ONLY)
-        {
-            throw std::invalid_argument("The critical temperature domain cannot be computed with the operational "
-                                        "domain sketch ('FILTER_ONLY')");
-        }
-        if (std::isnan(params.confidence_level) || params.confidence_level <= 0 || params.confidence_level >= 1)
-        {
-            throw std::invalid_argument("confidence_level must be strictly between 0 and 1");
-        }
-        // the critical temperature computation validates its temperature range when the first operational point is
-        // found; checking it here rejects it before any simulation
-        static_cast<void>(sidb::simulation::analysis::detail::checked_parameters(
-            sidb::simulation::analysis::critical_temperature_params{.max_temperature = params.max_temperature}));
-    }
+    domain_sample_traits<OpDomain>::validate(params);
 
     operational_domain_stats          st{};
     operational_domain_impl<OpDomain> p{lyt, spec, params, st};
@@ -2947,6 +2981,72 @@ operational_domain_contour_tracing(const layout& lyt, const std::vector<kitty::d
         lyt, spec, params, stats, [samples](auto& impl) { return impl.contour_tracing(samples); }, std::size_t{2},
         "Contour tracing");
 }
+namespace detail
+{
+
+/**
+ * Stores the critical temperature of each operational parameter point, and 0 K for each non-operational one.
+ */
+template <>
+struct domain_sample_traits<critical_temperature_domain>
+{
+    /**
+     * Validates the critical temperature parameters and rejects the operational domain sketch.
+     *
+     * @param params Parameters of the domain computation.
+     * @throws std::invalid_argument if the sketch is requested, or `confidence_level` or `max_temperature` are invalid.
+     */
+    static void validate(const operational_domain_params& params)
+    {
+        // the critical temperature step simulates every point the filters accept, so the sketch would neither save
+        // simulations nor stay consistent: a point the filters accept wrongly would be stored as operational at 0 K
+        if (params.operational_params.strategy_to_analyze_operational_status ==
+            is_operational_params::operational_analysis_strategy::FILTER_ONLY)
+        {
+            throw std::invalid_argument("The critical temperature domain cannot be computed with the operational "
+                                        "domain sketch ('FILTER_ONLY')");
+        }
+        if (std::isnan(params.confidence_level) || params.confidence_level <= 0 || params.confidence_level >= 1)
+        {
+            throw std::invalid_argument("confidence_level must be strictly between 0 and 1");
+        }
+        // the critical temperature computation validates its temperature range when the first operational point is
+        // found; checking it here rejects it before any simulation
+        static_cast<void>(sidb::simulation::analysis::detail::checked_parameters(
+            sidb::simulation::analysis::critical_temperature_params{.max_temperature = params.max_temperature}));
+    }
+    /**
+     * Computes the critical temperature of an operational parameter point.
+     *
+     * @param sample The sampled parameter point.
+     * @param num_simulator_invocations Incremented by the number of physical simulations performed.
+     * @return The operational status and the critical temperature in K, which is 0 K for a non-operational point.
+     */
+    [[nodiscard]] static std::tuple<operational_status, double> evaluate(const domain_sample& sample,
+                                                                         std::size_t&         num_simulator_invocations)
+    {
+        if (sample.status != operational_status::OPERATIONAL)
+        {
+            return std::make_tuple(sample.status, 0.0);
+        }
+
+        sidb::simulation::analysis::critical_temperature_stats ct_stats{};
+
+        const auto ct = sidb::simulation::analysis::critical_temperature_gate_based(
+            sample.input_pattern_layouts, sample.spec,
+            sidb::simulation::analysis::critical_temperature_params{.operational_params = sample.operational_params,
+                                                                    .confidence_level = sample.params.confidence_level,
+                                                                    .max_temperature  = sample.params.max_temperature},
+            sample.output_bdl_pairs, sample.input_bdl_wires, sample.output_bdl_wires, &ct_stats);
+
+        num_simulator_invocations += ct_stats.num_simulator_invocations;
+
+        return std::make_tuple(sample.status, ct);
+    }
+};
+
+}  // namespace detail
+
 /**
  * Computes the critical temperature domain of the given SiDB layout like `operational_domain_grid_search`, i.e., by
  * exhaustively sweeping all sweep dimensions. The critical temperature domain consists of all parameter combinations
