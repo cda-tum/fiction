@@ -37,20 +37,20 @@ build that exits. Read the Docs uses the same session for pull request previews.
   publications do not imply that their methods are implemented in the library.
 - Run `prek run bibtex-tidy --all-files` after changing the bibliography.
 
-## The changelog
+## Release documentation
 
-`docs/changelog.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
-Every user-facing change adds a bullet to the `Unreleased` section under `Added`,
-`Changed`, `Fixed`, or `Removed`, matching the existing category order and bullet style.
+Ordinary PRs describe user impact, limitations, and migration steps in the PR
+body. Under "Proposed changelog entries", start each standalone bullet with a
+gitmoji and an imperative verb. Use `Associate with <PR link>` for a follow-up
+or omit the section if no entry is needed.
 
-Use one or two sentences. Aim for 90 characters and keep each entry at 350 or
-fewer. Say what changed and what users need to do. Keep implementation rationale
-in the code or pull request. A typical entry reads "`hexagonalization` now rejects
-empty layouts."
+Maintainers edit [CHANGELOG.md](../CHANGELOG.md) and [UPGRADING.md](../UPGRADING.md)
+during release preparation or on explicit request. Keep only published versions
+between releases. The uppercase pages here only include the root files. Use
+GitHub Markdown in both files and check links in the rendered Sphinx pages.
 
-Every entry is grouped under a category bullet — `Algorithms`, `Build system`, `CLI`,
-`Code quality`, `Continuous integration`, `Data structures`, `Dependencies`,
-`Documentation`, `Experiments`, `Gate libraries`, `I/O`, `Python bindings`, `Tooling` —
-with the actual entries as nested sub-bullets. Do not add flat top-level bullets. Order
-the categories alphabetically within each of `Added`, `Changed`, `Fixed`, and `Removed`,
-as listed above.
+Follow the [release checklist](contributing.md#release-documentation). Compare
+the target with the last published release, account for backports, and fold
+refinements into the feature that ships. Check each PR against the included
+diff. Verify human authors and co-authors against the PR, commits, and trailers.
+End entries with links to the source PRs and all contributing human authors.

@@ -48,8 +48,13 @@ than one file.
   the fix. Mechanical and prose-only changes need behavioral tests only if they
   change a testable contract.
 - When public behavior changes, document its scope, defaults, limits, failure
-  modes, and how to check it. Record user-facing changes in
-  [Unreleased](docs/changelog.md#unreleased) using the [changelog rules](docs/AGENTS.md#the-changelog).
+  modes, and how to check it. In ordinary PRs, describe user impact and migration
+  steps in the PR body. Propose a standalone bullet with a gitmoji and an
+  imperative verb for each noteworthy change. Compare with the last published
+  release. Edit [CHANGELOG.md](CHANGELOG.md) and [UPGRADING.md](UPGRADING.md)
+  only for release preparation or on explicit request. Follow the
+  [release documentation rules](docs/AGENTS.md#release-documentation) to verify
+  source PRs and credit all contributing human authors.
 - Remove debug output and scaffolding before handoff. Use a check-specific
   `NOLINT(check-name)` only when necessary, with a comment explaining the reason.
 
@@ -70,7 +75,7 @@ than one file.
 - Use short, direct sentences and established terms such as SiDB, defect, gate
   library, and operational domain. Match the project's capitalization. Comments,
   docs, and docstrings describe current behavior and constraints. The changelog
-  records what changed and what users need to do.
+  summarizes published changes. The upgrade guide explains how to migrate.
 
 ## Verification and handoff
 

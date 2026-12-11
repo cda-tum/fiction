@@ -67,13 +67,15 @@ reviews:
         Reproduction code for published papers. Do not suggest refactors, modernization,
         generalization, naming changes, or performance improvements. Report only
         correctness problems and compilation breakage.
-    - path: "docs/changelog.md"
+    - path: "CHANGELOG.md"
       instructions: >-
-        Entries are one or two sentences, target 90 characters and at most 350, grouped
-        under a category bullet with the entries as nested sub-bullets. Flag entries that
-        exceed this: per-file enumerations of a refactor, approaches that were tried and
-        reverted, lists of individual linter findings, and narration of the order in which
-        work happened all belong in the pull request or a code comment, not here.
+        Check published entries against the linked PRs and contributing human
+        authors. Each standalone bullet starts with a gitmoji and an imperative
+        verb. Ordinary PRs propose entries in the PR body.
+    - path: "UPGRADING.md"
+      instructions: >-
+        Check migration steps against the previous and target releases. Keep
+        pending migrations in PR descriptions until release preparation.
     - path: "docs/**"
       instructions: >-
         MyST Markdown built by Sphinx, with Doxygen directives for the C++ API. A new
