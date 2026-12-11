@@ -78,7 +78,7 @@ Set up a checkout using {doc}`getting_started`. Use `uv tool install --upgrade p
   where possible; follow the
   [testing priorities](#writing-catch2-tests).
 - Document new features. Describe user-facing changes and required migrations in
-  the PR description. Record user-facing changes under [Unreleased](changelog.md#unreleased).
+  the PR description. Follow the [release documentation guidelines](#release-documentation).
 - Document your code thoroughly and ensure it is readable.
 - Keep your code clean by removing debug statements, leftover comments, and
   unrelated code.
@@ -165,6 +165,50 @@ The `🔍 Change` job uses the changed paths to select CI jobs. For example, edi
 - If `🐍 Docstrings` reports a stale header, download the `pyfiction-docstrings` artifact from the run for your latest source changes. Use it to replace `bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp` and commit the header. Never edit it by hand.
 - For C++ lint findings, open the `🚨 Clang-Tidy` job summary. On PRs from branches in this repository, the linter also updates a comment on the PR.
 - If a Codecov project or patch status reports a coverage drop, inspect the uncovered lines. A failure in a coverage _job_ can also come from building the code, running tests, or uploading the report.
+
+## Release Documentation
+
+### Proposing changes
+
+Describe user impact, limitations, and migration steps in the PR body. Under
+**Proposed changelog entries**, write one standalone bullet per noteworthy
+change. Start with a gitmoji and an imperative verb.
+
+- 🐛 Preserve three-phase clocking when reading FGL layouts.
+
+Write `Associate with <PR link>` when another PR's entry should cover the change.
+Remove the section if no entry is needed. Apply the appropriate project labels
+for Release Drafter.
+
+Maintainers update the root {doc}`changelog <CHANGELOG>` and
+{doc}`upgrade guide <UPGRADING>` during release preparation or on explicit
+request. Keep only published releases in these files between releases.
+
+### Preparing release notes
+
+1. Compare the target commit with the last published tag. Check the Git history,
+   merged PR descriptions, and Release Drafter draft against the actual diff.
+   Account for backports, reverts, and changes already released on other branches.
+   Fold fixes to never-released features into the feature entry. Omit routine
+   CI, formatting, tests, and internal maintenance unless they affect users.
+2. Add a dated heading linked to the release tag in `CHANGELOG.md`. Group changes
+   under Added, Changed, Deprecated, Removed, Fixed, or Security. Use workflow
+   headings such as Algorithms, CLI, or Python bindings when they help navigation.
+   Keep each bullet short and self-contained. One PR can warrant several entries.
+3. Verify that each linked PR implements the stated change and that the release
+   contains it. Check the PR author, commit authors, and `Co-authored-by` trailers
+   against GitHub profiles. Credit every contributing human, excluding bots and
+   AI tools. End each bullet with linked PR numbers and linked contributor handles.
+   Define the links at the bottom of the file.
+4. For migrations, add a linked version heading in `UPGRADING.md` and link to it
+   from the changelog. Explain replacements, changed defaults, and how to check
+   the result. Verify examples against both versions. Preview both files on
+   GitHub and in Sphinx.
+5. Check the draft for missing labels and verify the proposed version before
+   publishing. Release Drafter uses `major`, `minor`, and `patch` labels and
+   defaults to a patch increment. Review dependency PR labels for their impact
+   on _fiction_. A maintainer verifies the release notes, links, and credits
+   before accepting an AI-assisted draft.
 
 (selecting-python-tests)=
 

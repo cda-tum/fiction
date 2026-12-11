@@ -2,7 +2,7 @@
 
 Please include a summary of the change and, if applicable, which issue is fixed.
 Please also include relevant motivation and context.
-List any dependencies that are required for this change.
+Describe user impact, limitations, migration steps, and any new dependencies.
 
 <!---
 Replace `(issue)` with the issue number fixed by this pull request.
@@ -10,6 +10,15 @@ If this PR does not fix an issue, please remove the line.
 -->
 
 Fixes #(issue)
+
+## Proposed changelog entries
+
+<!---
+Write one standalone bullet per noteworthy change.
+Start each bullet with a dash, a gitmoji, and an imperative verb.
+Use "Associate with <PR link>" when another PR's entry should cover the change.
+Remove this section if no entry is needed.
+-->
 
 ## Checklist
 
@@ -20,7 +29,6 @@ This checklist serves as a reminder of a couple of things that ensure your pull 
 - [ ] The pull request only contains commits that are focused and relevant to this change.
 - [ ] I have added appropriate tests that cover the new/changed functionality.
 - [ ] I have updated the documentation to reflect these changes.
-- [ ] I have added a changelog entry for any user-facing changes.
 - [ ] I have created/adjusted the Python bindings for any new or updated functionality.
 - [ ] The changes follow the project's style guidelines and introduce no new warnings.
 - [ ] The changes are fully tested and pass the CI checks.
