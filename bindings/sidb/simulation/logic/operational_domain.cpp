@@ -355,7 +355,7 @@ Args:
         R"doc(Compute the operational domain by adaptive random sampling that concentrates samples around operational points.
 A Latin hypercube design covers the range first. Later samples are Gaussian steps around operational samples,
 mixed with 10 % uniform draws, and each is the best of eight candidates by distance to all previous samples, so
-well-sampled regions are not sampled again. Evaluates up to `samples` distinct grid points.
+well-sampled regions receive fewer new samples. Evaluates up to `samples` distinct grid points.
 The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
 Raises ValueError for invalid sweep dimensions, bounds, or steps.
 

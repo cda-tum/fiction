@@ -975,7 +975,8 @@ class operational_domain_impl
             }
 
             // inverse local sample density: crowded parents are picked less often
-            // ponytail: O(parents * samples) scan per round, use a k-d tree if budgets grow to ~1e5
+            // ponytail: linear scans here and in the best-candidate step make the run O(samples^2) in distance
+            // computations, negligible next to simulation; use a k-d tree if budgets grow to ~1e5
             std::vector<double> weights{};
             weights.reserve(parents.size());
             for (const auto p : parents)

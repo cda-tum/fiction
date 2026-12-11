@@ -44,9 +44,9 @@ Random sampling evaluates isolated points across the grid.
 :alt: SiQAD OR gate adaptive sampling with samples concentrated in and around the operational region.
 ```
 
-Adaptive sampling spends the same budget, but places most samples in and around the operational region,
-spread out so that no area is sampled twice as densely as it needs to be. It outlines the shape of the
-operational region more sharply than random sampling without evaluating every point.
+Adaptive sampling spends the same budget, but samples more densely around operational samples than
+uniform sampling does, while best-candidate selection keeps the samples apart. It outlines the shape of
+the operational region more sharply than random sampling without evaluating every point.
 
 ```{image} /_static/opdom_siqad_or_flood_fill.png
 :alt: SiQAD OR gate flood fill with samples covering the operational region.

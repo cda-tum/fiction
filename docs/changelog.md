@@ -11,8 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Algorithms:
 
   - `operational_domain_adaptive_sampling` reconstructs an operational domain from a fixed sample budget in
-    C++ and Python. It concentrates samples in and around the operational region without sampling any area
-    twice as densely as needed. Select it in `fiction opdom` with `--algorithm adaptive_sampling --samples N`.
+    C++ and Python. It samples more densely around operational samples than uniform sampling and keeps samples
+    apart. Select it in `fiction opdom` with `--algorithm adaptive_sampling --samples N`.
   - Query a computed operational domain with `nearest_non_operational` in C++ or Python to
     get the closest sampled failure, its signed offset from a target, and its Euclidean distance.
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
