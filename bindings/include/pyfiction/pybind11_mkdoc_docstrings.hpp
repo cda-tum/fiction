@@ -362,6 +362,53 @@ Returns:
 
 )doc";
 
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates = R"doc(Static cell templates and port colors for one technology.)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates_input_color = R"doc(Primary input fill without the leading #.)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates_one = R"doc(Detailed constant-1 cell.)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates_output_color = R"doc(Primary output fill without the leading #.)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates_port_or_constant =
+R"doc(Selects the template and fill for a port or constant cell.
+
+Args:
+    type: Cell type at the given position.
+    c: Cell position for error reporting.
+    simplified: Whether to omit cell details.
+
+Template Args:
+    CellType: QCA or molQCA cell type.
+    Coordinate: Cell coordinate type.
+
+Returns:
+    Static SVG template and fill color.
+
+Raises:
+    unsupported_cell_type_exception: If the cell is neither a port nor
+                                     a constant.
+
+)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates_regular = R"doc(Detailed cell body for inputs and outputs.)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates_simple = R"doc(Cell body without details.)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates_zero = R"doc(Detailed constant-0 cell.)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_write_document =
+R"doc(Writes a grid of cells or tiles with a margin on each side.
+
+Args:
+    os: Output stream.
+    width: Number of columns.
+    height: Number of rows.
+    distance: Distance between adjacent cells or tiles.
+    content: Rendered cells or tiles.
+
+)doc";
+
 static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl = R"doc(Writes an FCN layout in QLL format.)doc";
 
 static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_bb = R"doc()doc";
@@ -6568,15 +6615,17 @@ output stream.
 )doc";
 
 static const char *mkd_doc_fiction_mol_qca_io_detail_write_mol_qca_layout_svg_impl_generate_description_color =
-R"doc(Generates and returns a pair of strings representing the description
-and color of the given cell.
+R"doc(Selects the SVG template and fill for an occupied cell.
 
 Args:
-    c: The cell for which to generate the description and color.
+    c: Cell position.
 
 Returns:
-    A pair of strings representing the description and color of the
-    given cell `c`.
+    Views of the static template and fill color.
+
+Raises:
+    fcn::io::unsupported_cell_type_exception: If the cell type has no
+                                              SVG representation.
 
 )doc";
 
@@ -14356,13 +14405,17 @@ and column painting order.
 )doc";
 
 static const char *mkd_doc_fiction_qca_io_detail_write_qca_layout_svg_impl_generate_description_color =
-R"doc(Selects the static SVG description and color of the given cell.
+R"doc(Selects the SVG template and fill for an occupied cell.
 
 Args:
-    c: The cell for which to generate the description and color.
+    c: Cell position.
 
 Returns:
-    Views of the static description and color of the given cell `c`.
+    Views of the static template and fill color.
+
+Raises:
+    fcn::io::unsupported_cell_type_exception: If the cell type has no
+                                              SVG representation.
 
 )doc";
 
