@@ -87,6 +87,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Wheel jobs build with uv directly.
   - CI collects Python line coverage with `sys.monitoring` on supported interpreters.
   - MSVC Debug test builds in CI skip the precompiled header so ccache can reuse their objects.
+  - The CI workflow removes five jobs used only to generate README badges.
 
 - Data structures:
 
@@ -112,7 +113,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     installation options. See {doc}`support` to report a problem and {doc}`contributing` to make a change.
   - The Python guides run as IPython notebooks during documentation builds.
     Worked examples show a routing detour, a handled timeout, and an SQD round trip that preserves dot positions and tags.
-  - Python setup and development instructions now use uv for dependencies, scripts, and tools.
+  - Python setup and development instructions use uv for dependencies, scripts, and tools.
+    Examples let uv select the Python version.
+  - README quick-start commands install Python bindings from PyPI, launch the development CLI,
+    and use the `release` preset for C++ builds.
+  - README badges show overall CI status and platform and Python compatibility in both themes.
+  - Getting Started and Contributing focus on common workflows. The build guide covers optional
+    dependencies, CMake settings, profiling, and benchmarks.
+  - The support guide explains where to ask for help and how to identify the version in bug reports.
 
 - I/O:
 
