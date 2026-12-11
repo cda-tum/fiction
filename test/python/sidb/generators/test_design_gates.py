@@ -105,47 +105,33 @@ def test_siqad_and_gate_skeleton_100() -> None:
 
 
 def test_nor_gate_111(nor_gate_skeleton: sidb_layout) -> None:
+    """The operational condition and the pruning-only mode reach the C++ gate designer.
+
+    The C++ suite checks the counts on the taller `(10, 11, 0)` to `(14, 17, 0)` canvas, which takes
+    several times longer to enumerate.
+    """
     layout = nor_gate_skeleton
     options: dict[str, Any] = {
         "base": 2,
         "mu_minus": -0.32,
         "design_mode": design_sidb_gates_mode.AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER,
         "termination_cond": termination_condition.ALL_COMBINATIONS_ENUMERATED,
-        "canvas": (lattice_site(10, 11, 0), lattice_site(14, 17, 0)),
+        "canvas": (lattice_site(10, 13, 0), lattice_site(14, 17, 0)),
         "number_of_canvas_sidbs": 3,
         "sim_engine": sidb_simulation_engine.QUICKEXACT,
-        "op_condition": operational_condition.REJECT_KINKS,
+        "op_condition": operational_condition.TOLERATE_KINKS,
     }
-
-    designed_gates = design_sidb_gates(layout, [create_nor_tt()], **options)
-    assert len(designed_gates) == 44
-
-    options["design_mode"] = design_sidb_gates_mode.PRUNING_ONLY
-    designed_gate_candidates = design_sidb_gates(layout, [create_nor_tt()], **options)
-    assert len(designed_gate_candidates) == 44
-
-    # tolerate kink states
-    options["design_mode"] = design_sidb_gates_mode.AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER
-    options["op_condition"] = operational_condition.TOLERATE_KINKS
-    designed_gates = design_sidb_gates(layout, [create_nor_tt()], **options)
-    assert len(designed_gates) == 175
-
-
-def test_nor_gate_111_small_canvas(nor_gate_skeleton: sidb_layout) -> None:
-    layout = nor_gate_skeleton
-    options: dict[str, Any] = {
-        "base": 2,
-        "mu_minus": -0.32,
-        "design_mode": design_sidb_gates_mode.AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER,
-        "termination_cond": termination_condition.ALL_COMBINATIONS_ENUMERATED,
-    }
-
-    options["canvas"] = (lattice_site(10, 13, 0), lattice_site(14, 17, 0))
-    options["number_of_canvas_sidbs"] = 3
-    options["sim_engine"] = sidb_simulation_engine.QUICKEXACT
 
     designed_gates = design_sidb_gates(layout, [create_nor_tt()], **options)
     assert len(designed_gates) == 14
+
+    options["op_condition"] = operational_condition.REJECT_KINKS
+    designed_gates = design_sidb_gates(layout, [create_nor_tt()], **options)
+    assert len(designed_gates) == 1
+
+    options["design_mode"] = design_sidb_gates_mode.PRUNING_ONLY
+    designed_gate_candidates = design_sidb_gates(layout, [create_nor_tt()], **options)
+    assert len(designed_gate_candidates) == 1
 
 
 @pytest.mark.parametrize(

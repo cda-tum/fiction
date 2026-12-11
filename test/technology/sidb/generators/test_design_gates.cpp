@@ -736,6 +736,28 @@ TEST_CASE("Design NOR Bestagon shaped gate on H-Si 111", "[design-sidb-gates]")
             CHECK(gate.num_dots() == lyt.num_dots() + 3);
         }
     }
+
+    SECTION("Exhaustive Generation and pruning on the taller canvas")
+    {
+        design_gates_params params{
+            .operational_params =
+                is_operational_params{.sim_params   = simulation_parameters{2, -0.32},
+                                      .sim_engine   = engine::QUICKEXACT,
+                                      .op_condition = is_operational_params::operational_condition::REJECT_KINKS},
+            .design_mode            = design_gates_params::design_gates_mode::AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER,
+            .canvas                 = {{10, 11, 0}, {14, 17, 0}},
+            .number_of_canvas_sidbs = 3,
+            .termination_cond       = design_gates_params::termination_condition::ALL_COMBINATIONS_ENUMERATED};
+
+        CHECK(design_gates(lyt, std::vector<kitty::dynamic_truth_table>{create_nor_tt()}, params).size() == 44);
+
+        params.design_mode = design_gates_params::design_gates_mode::PRUNING_ONLY;
+        CHECK(design_gates(lyt, std::vector<kitty::dynamic_truth_table>{create_nor_tt()}, params).size() == 44);
+
+        params.design_mode = design_gates_params::design_gates_mode::AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER;
+        params.operational_params.op_condition = is_operational_params::operational_condition::TOLERATE_KINKS;
+        CHECK(design_gates(lyt, std::vector<kitty::dynamic_truth_table>{create_nor_tt()}, params).size() == 175);
+    }
 #endif
 
     SECTION("Exhaustive Generation, QuickCell")
