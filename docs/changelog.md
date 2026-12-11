@@ -207,6 +207,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     Recheck pattern results from earlier releases if simulations returned no states.
   - SiDB ground-state comparisons preserve distinct charge distributions beyond the 64-bit
     charge-index range.
+  - SiDB result equivalence now rejects charge distributions with non-finite energies.
   - SiDB energy labeling counts each matching charge distribution once when rejecting kinks,
     and time-to-solution estimates include failed QuickSim attempts.
   - `energy_distribution::degeneracy` returns the number of states at an energy. Recheck analyses
