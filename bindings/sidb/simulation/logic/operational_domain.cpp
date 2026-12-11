@@ -86,6 +86,54 @@ struct numpy_buffers
 };
 
 /**
+ * @brief Registers the key lookups that the operational domain and the critical temperature domain share.
+ *
+ * @tparam Domain Domain type.
+ * @param cls The class binding of the domain.
+ */
+template <typename Domain>
+void register_domain_keys(nb::class_<Domain>& cls)
+{
+    using fiction::sidb::simulation::logic::parameter_point;
+
+    cls.def(
+           "__contains__",
+           [](const Domain& self, const parameter_point& key) { return self.contains(key).has_value(); },
+           "Checks whether the given parameter point is contained in the domain.")
+        .def(
+            "__len__", [](const Domain& self) { return self.size(); },
+            "Returns the number of parameter points stored in the domain.")
+        .def(
+            "__iter__",
+            [](const Domain& self)
+            {
+                std::vector<parameter_point> keys{};
+                {
+                    const nb::gil_scoped_release release{};
+                    keys.reserve(self.size());
+                    self.for_each([&keys](const auto& key, const auto&) { keys.push_back(key); });
+                }
+
+                // Keep the GIL: casting keys and creating the iterator call the Python API.
+                const nb::object py_keys = nb::cast(keys);
+                return nb::iter(py_keys);
+            },
+            nb::sig(
+                "def __iter__(self) -> collections.abc.Iterator[mnt.pyfiction.sidb.simulation.logic.parameter_point]"),
+            "Returns an iterator over the parameter points stored in the domain.")
+        .def(
+            "keys",
+            [](const Domain& self)
+            {
+                std::vector<parameter_point> keys{};
+                keys.reserve(self.size());
+                self.for_each([&keys](const auto& key, const auto&) { keys.push_back(key); });
+                return keys;
+            },
+            nb::call_guard<nb::gil_scoped_release>());
+}
+
+/**
  * @brief Seed parameter of a domain algorithm. Expanding it over the `Samples` pack of
  * `register_domain_algorithm` yields one seed parameter for the sampling algorithms and none for grid search.
  */
@@ -379,9 +427,9 @@ void register_operational_domain(nb::module_& m)
 
         ;
 
-    nb::class_<fiction::sidb::simulation::logic::critical_temperature_domain>(
-        m, "critical_temperature_domain", DOC(fiction_sidb_simulation_logic_critical_temperature_domain))
-        .def(nb::init<>(), "Default constructor.")
+    nb::class_<fiction::sidb::simulation::logic::critical_temperature_domain> ct_domain{
+        m, "critical_temperature_domain", DOC(fiction_sidb_simulation_logic_critical_temperature_domain)};
+    ct_domain.def(nb::init<>(), "Default constructor.")
         .def(nb::init<const std::vector<fiction::sidb::simulation::logic::sweep_parameter>>(), nb::arg("dims"),
              "Constructs a critical temperature domain with the given sweep dimensions.")
         .def("get_dimension", &fiction::sidb::simulation::logic::critical_temperature_domain::get_dimension,
@@ -416,43 +464,11 @@ void register_operational_domain(nb::module_& m)
                const fiction::sidb::simulation::logic::parameter_point&                        key,
                const std::tuple<fiction::sidb::simulation::logic::operational_status, double>& value)
             { self.add_value(key, value); },
-            "Sets the value stored for the given parameter point.")
-        .def(
-            "__contains__",
-            [](const fiction::sidb::simulation::logic::critical_temperature_domain& self,
-               const fiction::sidb::simulation::logic::parameter_point& key) { return self.contains(key).has_value(); },
-            "Checks whether the given parameter point is contained in the domain.")
-        .def(
-            "__len__", [](const fiction::sidb::simulation::logic::critical_temperature_domain& self)
-            { return self.size(); }, "Returns the number of parameter points stored in the domain.")
-        .def(
-            "__iter__",
-            [](const fiction::sidb::simulation::logic::critical_temperature_domain& self)
-            {
-                std::vector<fiction::sidb::simulation::logic::parameter_point> keys{};
-                {
-                    const nb::gil_scoped_release release{};
-                    keys.reserve(self.size());
-                    self.for_each([&keys](const auto& key, const auto&) { keys.push_back(key); });
-                }
+            "Sets the value stored for the given parameter point.");
 
-                // Keep the GIL: casting keys and creating the iterator call the Python API.
-                const nb::object py_keys = nb::cast(keys);
-                return nb::iter(py_keys);
-            },
-            nb::sig(
-                "def __iter__(self) -> collections.abc.Iterator[mnt.pyfiction.sidb.simulation.logic.parameter_point]"),
-            "Returns an iterator over the parameter points stored in the domain.")
-        .def(
-            "keys",
-            [](const fiction::sidb::simulation::logic::critical_temperature_domain& self)
-            {
-                std::vector<fiction::sidb::simulation::logic::parameter_point> keys{};
-                keys.reserve(self.size());
-                self.for_each([&keys](const auto& key, const auto&) { keys.push_back(key); });
-                return keys;
-            },
-            nb::call_guard<nb::gil_scoped_release>())
+    detail::register_domain_keys(ct_domain);
+
+    ct_domain
         .def(
             "values",
             [](const fiction::sidb::simulation::logic::critical_temperature_domain& self)
@@ -488,9 +504,9 @@ void register_operational_domain(nb::module_& m)
         .def_ro("distance", &nearest_non_operational_sample::distance,
                 DOC(fiction_sidb_simulation_logic_nearest_non_operational_sample_distance));
 
-    nb::class_<fiction::sidb::simulation::logic::operational_domain>(
-        m, "operational_domain", DOC(fiction_sidb_simulation_logic_operational_domain))
-        .def(nb::init<>(), DOC(fiction_sidb_simulation_logic_operational_domain_operational_domain))
+    nb::class_<fiction::sidb::simulation::logic::operational_domain> op_domain{
+        m, "operational_domain", DOC(fiction_sidb_simulation_logic_operational_domain)};
+    op_domain.def(nb::init<>(), DOC(fiction_sidb_simulation_logic_operational_domain_operational_domain))
         .def(nb::init<const std::vector<fiction::sidb::simulation::logic::sweep_parameter>>(), nb::arg("dims"),
              DOC(fiction_sidb_simulation_logic_operational_domain_operational_domain_2))
         .def("add_dimension", &fiction::sidb::simulation::logic::operational_domain::add_dimension, nb::arg("dim"),
@@ -552,43 +568,11 @@ void register_operational_domain(nb::module_& m)
             [](fiction::sidb::simulation::logic::operational_domain&       self,
                const fiction::sidb::simulation::logic::parameter_point&    key,
                const fiction::sidb::simulation::logic::operational_status& value) { self.add_value(key, {value}); },
-            "Sets the operational status stored for the given parameter point.")
-        .def(
-            "__contains__",
-            [](const fiction::sidb::simulation::logic::operational_domain& self,
-               const fiction::sidb::simulation::logic::parameter_point& key) { return self.contains(key).has_value(); },
-            "Checks whether the given parameter point is contained in the domain.")
-        .def(
-            "__len__", [](const fiction::sidb::simulation::logic::operational_domain& self) { return self.size(); },
-            "Returns the number of parameter points stored in the domain.")
-        .def(
-            "__iter__",
-            [](const fiction::sidb::simulation::logic::operational_domain& self)
-            {
-                std::vector<fiction::sidb::simulation::logic::parameter_point> keys{};
-                {
-                    const nb::gil_scoped_release release{};
-                    keys.reserve(self.size());
-                    self.for_each([&keys](const auto& key, const auto&) { keys.push_back(key); });
-                }
+            "Sets the operational status stored for the given parameter point.");
 
-                // Keep the GIL: casting keys and creating the iterator call the Python API.
-                const nb::object py_keys = nb::cast(keys);
-                return nb::iter(py_keys);
-            },
-            nb::sig(
-                "def __iter__(self) -> collections.abc.Iterator[mnt.pyfiction.sidb.simulation.logic.parameter_point]"),
-            "Returns an iterator over the parameter points stored in the domain.")
-        .def(
-            "keys",
-            [](const fiction::sidb::simulation::logic::operational_domain& self)
-            {
-                std::vector<fiction::sidb::simulation::logic::parameter_point> keys{};
-                keys.reserve(self.size());
-                self.for_each([&keys](const auto& key, const auto&) { keys.push_back(key); });
-                return keys;
-            },
-            nb::call_guard<nb::gil_scoped_release>())
+    detail::register_domain_keys(op_domain);
+
+    op_domain
         .def(
             "values",
             [](const fiction::sidb::simulation::logic::operational_domain& self)
