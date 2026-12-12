@@ -35,6 +35,7 @@
 #include <optional>
 #include <random>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 
 namespace fiction::layouts
@@ -99,6 +100,17 @@ template <typename Lyt>
 [[nodiscard]] uint8_t num_adjacent_coordinates(const Lyt&                                       lyt,
                                                const fiction::layouts::layout_base::coordinate& c) noexcept
 {
+    /** @brief Geometry that supplies the built-in adjacency range. */
+    using geometry = std::conditional_t<std::derived_from<Lyt, hexagonal_layout>, hexagonal_layout, cartesian_layout>;
+    if constexpr (requires {
+                      { &Lyt::adjacent_coordinates } -> std::same_as<decltype(&geometry::adjacent_coordinates)>;
+                  })
+    {
+        uint8_t count{0};
+        static_cast<const geometry&>(lyt).foreach_adjacent_coordinate(c, [&count](const auto&) { ++count; });
+        return count;
+    }
+
     return static_cast<uint8_t>(lyt.adjacent_coordinates(c).size());
 }
 
