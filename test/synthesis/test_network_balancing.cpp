@@ -61,6 +61,12 @@ TEMPLATE_TEST_CASE("Complex network balancing", "[network-balancing]", mockturtl
     check_eq(source, balanced);
 }
 
+TEST_CASE("Network balancing preserves complemented gate inputs", "[network-balancing]")
+{
+    const auto source = blueprints::unbalanced_and_inv_network<mockturtle::aig_network>();
+    check_eq(source, network_balancing<mockturtle::aig_network>(source));
+}
+
 TEST_CASE("Balance a network without primary outputs", "[network-balancing]")
 {
     technology_network ntk{};

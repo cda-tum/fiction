@@ -181,6 +181,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - Network balancing and fanout substitution preserve complemented gate inputs. Complemented
+    outputs respect fanout limits when the destination network supports buffer nodes.
   - Choosing zero entities from any number of positions yields one empty combination.
     Asking for more entities than positions still yields no combinations.
   - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.

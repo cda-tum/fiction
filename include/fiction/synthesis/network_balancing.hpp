@@ -114,7 +114,8 @@ class network_balancing_impl
                                                child = networks::buffer_chain(balanced, child, level_diff);
                                            }
 
-                                           children.push_back(child);
+                                           children.push_back(ntk_topo.is_complemented(f) ? balanced.create_not(child) :
+                                                                                            child);
                                        });
 
                 // clone the node with new children according to its depth
