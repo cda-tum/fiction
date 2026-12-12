@@ -130,6 +130,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     dependencies, CMake settings, profiling, and benchmarks.
   - The support guide explains where to ask for help and how to identify the version in bug reports.
 
+- Experiments:
+
+  - The build guide and command help explain benchmark selection for `plane` and `planarization`.
+
 - I/O:
 
   - **Breaking:** FGL writers emit version 2 with size counts, interface order, and numbered
