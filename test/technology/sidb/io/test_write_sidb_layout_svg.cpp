@@ -505,15 +505,15 @@ TEST_CASE("SiDB SVG viewport encloses custom lattice projections", "[write-sidb-
     sidb::lattice surface{};
     SECTION("rotated")
     {
-        surface = {"rotated", {0, 10}, {-20, 0}, {{{0, 0}, {-10, 0}}}};
+        surface = {.name = "rotated", .a1 = {0, 10}, .a2 = {-20, 0}, .basis = {{{0, 0}, {-10, 0}}}};
     }
     SECTION("oblique")
     {
-        surface = {"oblique", {10, 0}, {-10, 10}, {{{0, 0}, {0, 5}}}};
+        surface = {.name = "oblique", .a1 = {10, 0}, .a2 = {-10, 10}, .basis = {{{0, 0}, {0, 5}}}};
     }
     SECTION("basis outside the unit cell")
     {
-        surface = {"shifted basis", {10, 0}, {0, 10}, {{{0, 0}, {100, 5}}}};
+        surface = {.name = "shifted basis", .a1 = {10, 0}, .a2 = {0, 10}, .basis = {{{0, 0}, {100, 5}}}};
     }
 
     layout lyt{surface};
@@ -547,11 +547,11 @@ TEST_CASE("SiDB SVG viewport encloses custom lattice projections", "[write-sidb-
         const auto* const group = root->FirstChildElement("g");
         REQUIRE(group != nullptr);
         REQUIRE(group->FirstChildElement("use") != nullptr);
-        for (auto* marker = group->FirstChildElement("use"); marker != nullptr;
-             marker       = marker->NextSiblingElement("use"))
+        for (const auto* marker = group->FirstChildElement("use"); marker != nullptr;
+             marker             = marker->NextSiblingElement("use"))
         {
             const auto radius = marker->Attribute("xlink:href", "#sidb_color") != nullptr ?
-                                    ps.sidb_size + ps.sidb_border_width / 2.0 :
+                                    ps.sidb_size + (ps.sidb_border_width / 2.0) :
                                     ps.lattice_point_size;
             const auto cx     = marker->DoubleAttribute("x");
             const auto cy     = marker->DoubleAttribute("y");

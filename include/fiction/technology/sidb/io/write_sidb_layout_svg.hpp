@@ -35,7 +35,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <utility>
 
 namespace fiction::sidb::io
@@ -323,12 +322,12 @@ class sidb_layout_svg_writer
         const auto lattice_radius = ps.lattice_mode == write_sidb_layout_svg_params::sidb_lattice_mode::SHOW_LATTICE ?
                                         ps.lattice_point_size :
                                         0.0;
-        const auto sidb_radius    = lyt.num_dots() > 0 ? ps.sidb_size + ps.sidb_border_width / 2.0 : 0.0;
+        const auto sidb_radius    = lyt.num_dots() > 0 ? ps.sidb_size + (ps.sidb_border_width / 2.0) : 0.0;
         const auto radius_nm      = std::max(lattice_radius, sidb_radius) / 10.0;
         for (const auto z : {0, 1})
         {
-            const auto first_row = row_of(min_site) + (z != min_site.z);
-            const auto last_row  = row_of(max_site) - (z != max_site.z);
+            const auto first_row = row_of(min_site) + (z != min_site.z ? 1 : 0);
+            const auto last_row  = row_of(max_site) - (z != max_site.z ? 1 : 0);
             if (first_row <= last_row)
             {
                 for (const auto x : {min_site.x, max_site.x})

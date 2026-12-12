@@ -15701,10 +15701,23 @@ static const char *mkd_doc_fiction_sidb_io_detail_sidb_layout_svg_writer_lyt = R
 
 static const char *mkd_doc_fiction_sidb_io_detail_sidb_layout_svg_writer_os = R"doc(Output stream.)doc";
 
+static const char *mkd_doc_fiction_sidb_io_detail_sidb_layout_svg_writer_padded =
+R"doc(Translates a rendered site by one column and one unit cell inside the
+padded viewport.
+
+Args:
+    s: Layout site.
+
+Returns:
+    Padded site at which to draw the marker.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_io_detail_sidb_layout_svg_writer_ps = R"doc(Drawing parameters.)doc";
 
 static const char *mkd_doc_fiction_sidb_io_detail_sidb_layout_svg_writer_run =
-R"doc(Draws the lattice and SiDBs with padding around the bounding box.
+R"doc(Draws the lattice and SiDBs inside a padded viewport in physical
+coordinates, including custom reconstructions.
 
 Raises:
     IndexError: if padding exceeds the lattice-site coordinate range.
@@ -15728,6 +15741,22 @@ Args:
 Raises:
     ValueError: if the charge distribution sites differ from the
                 layout.
+
+)doc";
+
+static const char *mkd_doc_fiction_sidb_io_detail_sidb_layout_svg_writer_viewport =
+R"doc(Projects the padded layout bounds and marker footprints into the SVG
+coordinate system.
+
+Args:
+    min_site: North-western site of the layout bounding box.
+    max_site: South-eastern site of the layout bounding box.
+
+Returns:
+    SVG viewport origin, width, and height in ångström.
+
+Raises:
+    IndexError: if padding exceeds the lattice-site coordinate range.
 
 )doc";
 
