@@ -129,8 +129,7 @@ template <typename Lyt>
  * @throws std::overflow_error If the absolute cell is outside the signed 32-bit coordinate range.
  */
 template <uint16_t GateSizeX, uint16_t GateSizeY, typename Geometry>
-    requires(std::derived_from<Geometry, cartesian_layout> || std::derived_from<Geometry, shifted_cartesian_layout> ||
-             std::derived_from<Geometry, hexagonal_layout>)
+    requires(std::derived_from<Geometry, cartesian_layout> || std::derived_from<Geometry, hexagonal_layout>)
 [[nodiscard]] layout_base::coordinate
 relative_to_absolute_cell_position(const gate_layout<Geometry>&                     gate_lyt,
                                    const fiction::layouts::layout_base::coordinate& t,
@@ -145,19 +144,11 @@ relative_to_absolute_cell_position(const gate_layout<Geometry>&                 
     int64_t x = static_cast<int64_t>(t.x) * GateSizeX;
     int64_t y = static_cast<int64_t>(t.y) * GateSizeY;
 
-    if constexpr (std::derived_from<Geometry, fiction::layouts::shifted_cartesian_layout> ||
-                  (std::derived_from<Geometry, fiction::layouts::hexagonal_layout> &&
-                   !std::derived_from<Geometry, fiction::layouts::shifted_cartesian_layout>))
+    if constexpr (std::derived_from<Geometry, hexagonal_layout>)
     {
         // hexagons nest into each other, so their tiles are 3/4 as far apart perpendicular to the shift
-        constexpr auto step_x = (std::derived_from<Geometry, fiction::layouts::hexagonal_layout> &&
-                                 !std::derived_from<Geometry, fiction::layouts::shifted_cartesian_layout>) ?
-                                    GateSizeX * 3 / 4 :
-                                    GateSizeX;
-        constexpr auto step_y = (std::derived_from<Geometry, fiction::layouts::hexagonal_layout> &&
-                                 !std::derived_from<Geometry, fiction::layouts::shifted_cartesian_layout>) ?
-                                    GateSizeY * 3 / 4 :
-                                    GateSizeY;
+        constexpr auto step_x = std::derived_from<Geometry, shifted_cartesian_layout> ? GateSizeX : GateSizeX * 3 / 4;
+        constexpr auto step_y = std::derived_from<Geometry, shifted_cartesian_layout> ? GateSizeY : GateSizeY * 3 / 4;
 
         const auto a   = gate_lyt.get_arrangement();
         const auto odd = is_odd_arrangement(a);
