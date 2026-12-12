@@ -183,7 +183,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - Choosing zero entities from any number of positions yields one empty combination.
     Asking for more entities than positions still yields no combinations.
-  - SiDB time-to-solution now counts a heuristic run as successful only if the exact result has a ground state.
   - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
   - `exact` now returns without examining a layout when the minimum tile count exceeds the area limit, including
     counts above 65,535 and fixed-size searches with dedicated I/O tiles.
@@ -210,6 +209,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     charge-index range.
   - SiDB energy labeling counts each matching charge distribution once when rejecting kinks,
     and time-to-solution estimates include failed QuickSim attempts.
+  - SiDB time-to-solution now counts a heuristic run as successful only if the exact result has a ground state.
   - `energy_distribution::degeneracy` returns the number of states at an energy. Recheck analyses
     that used earlier degeneracy values.
   - SiDB energy distributions reject non-finite energies during calculation and manual insertion.

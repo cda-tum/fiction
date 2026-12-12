@@ -19084,6 +19084,21 @@ static const char *mkd_doc_fiction_sidb_simulation_detail_energy_calculation_KEE
 
 static const char *mkd_doc_fiction_sidb_simulation_detail_energy_calculation_UPDATE_ENERGY = R"doc(Recompute the energy.)doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_detail_matches_ground_states =
+R"doc(Compares a heuristic result with the distinct ground states of its
+reference simulation.
+
+Args:
+    heuristic_results: Result of a heuristic simulation of the
+                       reference layout.
+    exact: Distinct reference ground states.
+
+Returns:
+    `true` iff the heuristic found the same nonempty set of ground
+    states.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_detail_simulation_state =
 R"doc(The mutable working set of the SiDB simulators over one
 `potential_landscape`: the charge state of every SiDB, the local
@@ -22700,8 +22715,8 @@ Args:
     exact_results: Result of an exact simulation of the same layout.
 
 Returns:
-    `true` iff the exact result has charge distributions and both
-    results contain the same ground states.
+    `true` iff both results contain the same nonempty set of ground
+    states.
 
 )doc";
 
