@@ -41,6 +41,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -139,9 +140,10 @@ int main(const int argc, const char** argv)
 try
 {
     const std::span<const char*> args{argv, static_cast<std::size_t>(argc)};
+    const std::string_view       filter = args.size() > 1 ? args[1] : "";
 
-    if (args.size() > 3 || (args.size() == 3 && std::string{args[2]} != "xor") ||
-        (args.size() == 2 && (std::string{args[1]} == "--help" || std::string{args[1]} == "-h")))
+    if (args.size() > 3 || (args.size() == 3 && std::string_view{args[2]} != "xor") ||
+        (args.size() == 2 && (filter == "--help" || filter == "-h")))
     {
         fmt::print("Usage: plane [<filter> [xor]]\n"
                    "  <filter>      Runs only the benchmarks whose name contains the given text; \"\" runs all.\n"
@@ -151,8 +153,6 @@ try
         return args.size() == 2 ? EXIT_SUCCESS : EXIT_FAILURE;
     }
 
-    // an optional first argument restricts the run to benchmarks whose name contains it
-    const std::string filter = args.size() > 1 ? args[1] : "";
     // an optional second argument "xor" builds the crossing gates from XOR gates as in the paper's experiments
     const bool xor_gates = args.size() > 2;
 
@@ -176,7 +176,7 @@ try
 
     for (const auto& benchmark : benchmarks)
     {
-        if (!filter.empty() && benchmark.find(filter) == std::string::npos)
+        if (benchmark.find(filter) == std::string::npos)
         {
             continue;
         }
