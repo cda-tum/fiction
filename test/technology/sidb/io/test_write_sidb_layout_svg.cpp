@@ -29,6 +29,7 @@
 #include <fiction/technology/sidb/model/charge_state.hpp>
 
 #include <fmt/format.h>
+#include <tinyxml2.h>
 
 #include <cctype>
 #include <cstdint>
@@ -497,4 +498,67 @@ TEST_CASE("test_write_sidb_layout_svg rejects mismatched distribution sites", "[
     std::stringstream         os{};
     CHECK_THROWS_AS(write_sidb_layout_svg(lyt, cd, os), std::invalid_argument);
     CHECK(os.str().empty());
+}
+
+TEST_CASE("SiDB SVG viewport encloses custom lattice projections", "[write-sidb-layout-svg]")
+{
+    sidb::lattice surface{};
+    SECTION("rotated")
+    {
+        surface = {"rotated", {0, 10}, {-20, 0}, {{{0, 0}, {-10, 0}}}};
+    }
+    SECTION("oblique")
+    {
+        surface = {"oblique", {10, 0}, {-10, 10}, {{{0, 0}, {0, 5}}}};
+    }
+    SECTION("basis outside the unit cell")
+    {
+        surface = {"shifted basis", {10, 0}, {0, 10}, {{{0, 0}, {100, 5}}}};
+    }
+
+    layout lyt{surface};
+    for (const auto x : {-2, 2})
+    {
+        for (const auto y : {-2, 2})
+        {
+            lyt.assign_sidb({x, y, 0});
+            lyt.assign_sidb({x, y, 1});
+        }
+    }
+
+    for (const auto mode : {write_sidb_layout_svg_params::sidb_lattice_mode::SHOW_LATTICE,
+                            write_sidb_layout_svg_params::sidb_lattice_mode::HIDE_LATTICE})
+    {
+        const write_sidb_layout_svg_params ps{.lattice_mode = mode};
+        std::stringstream                  os{};
+        write_sidb_layout_svg(lyt, os, ps);
+
+        tinyxml2::XMLDocument svg{};
+        REQUIRE(svg.Parse(os.str().c_str()) == tinyxml2::XML_SUCCESS);
+        const auto* const root = svg.RootElement();
+        REQUIRE(root != nullptr);
+        REQUIRE(root->Attribute("viewBox") != nullptr);
+        std::istringstream viewport{root->Attribute("viewBox")};
+        double             x{}, y{}, width{}, height{};
+        REQUIRE(static_cast<bool>(viewport >> x >> y >> width >> height));
+        REQUIRE(width > 0.0);
+        REQUIRE(height > 0.0);
+
+        const auto* const group = root->FirstChildElement("g");
+        REQUIRE(group != nullptr);
+        REQUIRE(group->FirstChildElement("use") != nullptr);
+        for (auto* marker = group->FirstChildElement("use"); marker != nullptr;
+             marker       = marker->NextSiblingElement("use"))
+        {
+            const auto radius = marker->Attribute("xlink:href", "#sidb_color") != nullptr ?
+                                    ps.sidb_size + ps.sidb_border_width / 2.0 :
+                                    ps.lattice_point_size;
+            const auto cx     = marker->DoubleAttribute("x");
+            const auto cy     = marker->DoubleAttribute("y");
+            CHECK(cx - radius >= x - 1e-9);
+            CHECK(cy - radius >= y - 1e-9);
+            CHECK(cx + radius <= x + width + 1e-9);
+            CHECK(cy + radius <= y + height + 1e-9);
+        }
+    }
 }
