@@ -64,7 +64,7 @@ struct range_hash
 {
     /** @brief Returns the combined hash of the elements in the container. */
     std::size_t operator()(const Range& values) const
-        noexcept(noexcept(hash<typename Range::value_type>{}(*values.begin())))
+        noexcept(noexcept(hash_combine(std::declval<std::size_t&>(), *values.begin())))
     {
         std::size_t seed{0};
         for (const auto& value : values)

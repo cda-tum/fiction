@@ -28,7 +28,7 @@ using namespace fiction::utils::stl;
 TEST_CASE("Explicit hashers support nested standard container keys", "[hash]")
 {
     /** @brief Composite key covering all four supported container types. */
-    using key = std::pair<std::array<int, 2>, std::set<std::multiset<int>>>;
+    using key = std::pair<std::array<const int, 2>, std::set<std::multiset<int>>>;
     const key                                     first{{1, 2}, {{3, 3}, {4}}};
     const key                                     equal{{1, 2}, {{4}, {3, 3}}};
     const key                                     different{{1, 2}, {{3}, {4}}};
