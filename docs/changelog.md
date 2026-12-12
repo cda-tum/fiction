@@ -257,6 +257,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - FGL round trips preserve three-phase clocking and irregular clocks on crossing layers.
   - QLL and QCC preserve XML punctuation and whitespace in pin and component names.
+  - SiDB SVG viewports enclose rotated and oblique lattice reconstructions.
   - SQD import preserves custom lattice geometry and rejects fractional coordinates and invalid
     defect parameters.
   - Transactional writers replace existing files only after successful serialization and report
