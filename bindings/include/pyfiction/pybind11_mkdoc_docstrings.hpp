@@ -29311,25 +29311,23 @@ Returns:
 )doc";
 
 static const char *mkd_doc_fiction_utils_math_cartesian_combinations =
-R"doc(This function computes the Cartesian product of a list of vectors.
-Each vector in the input list represents a dimension, and the function
-produces all possible combinations where each combination consists of
-one element from each dimension vector.
+R"doc(Computes the Cartesian product of the dimensions in input order. The
+last dimension varies fastest.
 
 Args:
-    sets: The sets to compute the Cartesian product for. In this
-          implementation, a vector of vectors is utilized for
-          efficiency. Each inner vector represents one dimension. The
-          function generates combinations using one element from each
-          dimension vector.
+    sets: One vector of values per dimension.
 
 Template Args:
     VectorDataType: The type of elements in the vectors.
 
 Returns:
-    A vector of vectors, where each inner vector represents a
-    combination of elements, one from each dimension. The total number
-    of combinations is the product of the sizes of the input vectors.
+    One row for each choice of a value from every dimension. Zero
+    dimensions yield one empty row. An empty dimension yields zero
+    rows.
+
+Raises:
+    ValueError: If the result would exceed the vector's capacity.
+    MemoryError: If the result cannot be allocated.
 
 )doc";
 
