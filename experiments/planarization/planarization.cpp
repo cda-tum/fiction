@@ -46,6 +46,7 @@
 #include <exception>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <experiments.hpp>
@@ -206,8 +207,9 @@ int main(const int argc, const char** argv)
 try
 {
     const std::span<const char*> args{argv, static_cast<std::size_t>(argc)};
+    const std::string_view       filter = args.size() > 1 ? args[1] : "";
 
-    if (args.size() > 2 || (args.size() == 2 && (std::string{args[1]} == "--help" || std::string{args[1]} == "-h")))
+    if (args.size() > 2 || filter == "--help" || filter == "-h")
     {
         fmt::print("Usage: planarization [<filter>]\n"
                    "  <filter>      Runs only the benchmarks whose name contains the given text.\n"
@@ -215,9 +217,6 @@ try
 
         return args.size() > 2 ? EXIT_FAILURE : EXIT_SUCCESS;
     }
-
-    // an optional first argument restricts the run to benchmarks whose name contains it
-    const std::string filter = args.size() > 1 ? args[1] : "";
 
     if (filter.empty())
     {
@@ -264,16 +263,12 @@ try
     auto       benchmarks = fiction_experiments::all_benchmarks();
     const auto iwls93     = fiction_experiments::iwls93_benchmarks();
     benchmarks.insert(benchmarks.end(), iwls93.cbegin(), iwls93.cend());
+    std::erase_if(benchmarks, [&filter](const auto& name) { return name.find(filter) == std::string::npos; });
 
     uint32_t failures = 0;
 
     for (const auto& benchmark : benchmarks)
     {
-        if (!filter.empty() && benchmark.find(filter) == std::string::npos)
-        {
-            continue;
-        }
-
         fmt::print("[i] processing {}\n", benchmark);
 
         try
