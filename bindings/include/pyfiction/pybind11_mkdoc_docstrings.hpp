@@ -30033,6 +30033,12 @@ stdarray-with-a-constant-value
 
 )doc";
 
+static const char *mkd_doc_fiction_utils_stl_detail_range_hash =
+R"doc(Hashes elements in iteration order. @tparam Range Ordered container
+type.)doc";
+
+static const char *mkd_doc_fiction_utils_stl_detail_range_hash_operator_call = R"doc(Returns the combined hash of the elements in the container.)doc";
+
 static const char *mkd_doc_fiction_utils_stl_find_first_two_of =
 R"doc(A derivative of `std::find_first_of` that uses the example
 implementation given at
@@ -30069,23 +30075,28 @@ Returns:
 
 )doc";
 
-static const char *mkd_doc_fiction_utils_stl_hash_combine =
-R"doc(A recursive `hash_combine` implementation from
-https://stackoverflow.com/questions/2590677/how-do-i-combine-hash-
-values-in-c0x
-
-Overrides the passed seed.
-
-Args:
-    seed: Hashing seed. This value is overridden with the hash value.
-    v: Value to hash next.
-    rest: Remaining values to hash.
+static const char *mkd_doc_fiction_utils_stl_hash =
+R"doc(Hashes a key with its standard hash or a specialization for composite
+keys.
 
 Template Args:
-    T: Type to hash.
-    Rest: Parameter pack.
+    T: Key type.)doc";
+
+static const char *mkd_doc_fiction_utils_stl_hash_combine =
+R"doc(Combines hash values into a seed in argument order.
+
+Args:
+    seed: Hash seed to update.
+    value: First value.
+    rest: Remaining values.
+
+Template Args:
+    T: First value type.
+    Rest: Remaining value types.
 
 )doc";
+
+static const char *mkd_doc_fiction_utils_stl_hash_operator_call = R"doc(Returns the standard hash of the key.)doc";
 
 static const char *mkd_doc_fiction_utils_stl_safe_localtime =
 R"doc(Thread-safe version of `std::localtime`.
