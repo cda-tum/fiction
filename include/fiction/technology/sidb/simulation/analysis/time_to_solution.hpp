@@ -157,10 +157,11 @@ inline void time_to_solution_for_given_simulation_results(const result&         
 
     auto        total_runtime_heuristic = 0.0;
     std::size_t gs_count                = 0;
+    const auto  exact_ground_states     = results_exact.groundstates();
 
     for (const auto& heuristic : results_heuristic)
     {
-        if (is_ground_state(heuristic, results_exact))
+        if (simulation::detail::matches_ground_states(heuristic, exact_ground_states))
         {
             ++gs_count;
         }
