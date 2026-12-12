@@ -105,7 +105,12 @@ jobs:
           cmake -S . --preset ci-debug
           -DCMAKE_CXX_COMPILER="$env:COMPILER"
           -DCMAKE_C_COMPILER="$env:COMPILER"
+          -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="$PWD/test/cmake/check_alglib_linkage.cmake"
           $(if ($env:COMPILER -eq 'cl') { '-DFICTION_ENABLE_PCH=OFF' })
+
+      - name: Check that reconfiguring preserves library linkage
+        if: inputs.toolset == 'v143'
+        run: cmake -S . --preset ci-debug
 
       - name: Build (Debug)
         run: cmake --build --preset ci-debug

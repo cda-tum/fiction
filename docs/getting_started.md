@@ -143,6 +143,8 @@ Python environment it detects when the package includes compatible headers and a
 
 {ref}`ClusterComplete <clustercomplete>` uses [ALGLIB](https://www.alglib.net). CMake downloads and links it
 when a preset or `-DFICTION_ALGLIB=ON` enables it. For ALGLIB builds on Windows, use MSVC.
+ALGLIB builds as a static library. Other targets retain the parent project's
+`BUILD_SHARED_LIBS` setting across configurations.
 
 ### Noteworthy CMake options
 
