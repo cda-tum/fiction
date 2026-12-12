@@ -61,6 +61,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     construct candidate layouts in the pruning workers, reducing peak memory for large canvases.
     Both `pruning_total` and `time_total` now include enumeration and candidate construction.
   - Critical path and throughput analysis look up clock numbers only at path sources.
+  - `num_adjacent_coordinates` counts neighbors on built-in layouts without allocating a coordinate vector.
   - Cartesian 2DDWave exact design skips rectangles whose longest clocked path cannot hold the network's gate depth.
   - A* prefers smaller remaining estimates when total costs tie, reducing search work on open grids.
     It may return a different route of the same cost.
