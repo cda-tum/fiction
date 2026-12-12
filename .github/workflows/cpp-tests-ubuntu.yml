@@ -37,7 +37,7 @@ jobs:
       contents: read # required to check out the repository
 
     steps:
-      - name: Install libraries and the respective compiler
+      - name: Set up the C++ compiler
         env:
           COMPILER: ${{ inputs.compiler }}
           DEBIAN_FRONTEND: noninteractive
@@ -49,6 +49,9 @@ jobs:
         # a hung apt mirror used to sit here until GitHub's six-hour ceiling killed the job;
         # bound the wait instead, and retry the transient failures that bounding surfaces
         run: |
+          if command -v "$COMPILER" && "$COMPILER" -std=c++20 -x c++ -fsyntax-only - </dev/null; then
+            exit 0
+          fi
           timeout 10m sudo -E apt-get update -o Acquire::Retries=3
           timeout 10m sudo -E apt-get install -yq -o Acquire::Retries=3 "${COMPILER/clang++-/clang-}"
 
