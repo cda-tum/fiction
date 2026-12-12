@@ -217,7 +217,7 @@ repos:
   # `docs/conf.py` and its Sphinx extension
   # If ty applies a fix, rerun the hooks so Ruff formats and checks the updated code.
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v1.2.0
+    rev: v1.3.0
     hooks:
       - id: ty
         args: [--fix, --no-install-project, --group, docs]
