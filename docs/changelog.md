@@ -248,6 +248,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Python bindings:
 
   - BDL pairs, wires, and input iterators support equality comparisons with unrelated Python objects.
+  - Other `mnt` packages on separate Python paths are now importable alongside `mnt.pyfiction`.
   - Concurrent BDL iterator calls yield distinct patterns on free-threaded CPython.
   - Equal `sidb_defect` objects and QCA, iNML, and molQCA layouts now hash alike. `lattice`, `bdl_wire`,
     and `bdl_input_iterator` are now unhashable; key collections by their fields instead.

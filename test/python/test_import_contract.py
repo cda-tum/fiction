@@ -16,10 +16,14 @@ import shutil
 import subprocess
 import sys
 from fnmatch import fnmatchcase
+from typing import TYPE_CHECKING
 
 import pytest
 
 from mnt import pyfiction
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 SUBMODULES = [
     "fcn",
@@ -67,6 +71,19 @@ def test_required_optional_export(requirement: str, module: str, name: str) -> N
     if os.getenv(requirement) != "1":
         pytest.skip(f"{requirement} is not required")
     assert hasattr(importlib.import_module(module), name)
+
+
+def test_mnt_namespace_discovers_sibling(tmp_path: Path) -> None:
+    """A second MNT distribution can live on a different Python path."""
+    sibling = tmp_path / "mnt" / "sibling.py"
+    sibling.parent.mkdir()
+    sibling.touch()
+    subprocess.run(
+        [sys.executable, "-c", "import mnt.pyfiction, mnt.sibling"],
+        cwd=tmp_path,
+        check=True,
+        timeout=30,
+    )
 
 
 def test_root_exposes_only_submodules() -> None:
