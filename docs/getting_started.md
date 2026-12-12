@@ -277,6 +277,14 @@ $ cmake -S . --preset experiments
 $ cmake --build --preset experiments --target libfiction_demo
 ```
 
+The `plane` and `planarization` experiments start with 156 candidates in a standard checkout.
+The default benchmark mask selects 50 of the 51 registered names from trindade16, fontes18, ISCAS85, and EPFL.
+It omits `EPFL/multiplier`. Both experiments append the 106 shipped IWLS93 benchmarks.
+
+An optional, case-sensitive filter matches substrings of those names. For example, `ISCAS85/c17` selects one
+benchmark and `EPFL/multiplier` selects none. Omitting the filter or passing an empty string selects the full
+default set. Both experiments skip selected networks with more than 8,000 nodes after balancing.
+
 (building-code-benchmarks)=
 
 ### Building code benchmarks

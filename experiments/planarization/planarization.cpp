@@ -192,11 +192,11 @@ equivalence_result is_equivalent(const Spec& spec, const Impl& impl)
  * @return `EXIT_SUCCESS` if every benchmark was planarized and verified, `EXIT_FAILURE` otherwise.
  *
  * Command-line Options:
- *   <filter>      Runs only the benchmarks whose name contains the given text.
+ *   <filter>      Matches a substring of the default benchmark names. An empty filter matches the full set.
  *   --help, -h    Prints the usage and exits.
  *
  * Example Usage:
- *   To run all benchmarks:
+ *   To run the default benchmark set:
  *   ./planarization
  *
  *   To run the ISCAS85 benchmarks:
@@ -210,7 +210,8 @@ try
     if (args.size() > 2 || (args.size() == 2 && (std::string{args[1]} == "--help" || std::string{args[1]} == "-h")))
     {
         fmt::print("Usage: planarization [<filter>]\n"
-                   "  <filter>      Runs only the benchmarks whose name contains the given text.\n"
+                   "  <filter>      Match a substring of the default benchmark names (empty matches all).\n"
+                   "                The default set omits EPFL/multiplier.\n"
                    "  --help, -h    Prints this usage and exits.\n");
 
         return args.size() > 2 ? EXIT_FAILURE : EXIT_SUCCESS;
