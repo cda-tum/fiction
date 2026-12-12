@@ -17,8 +17,6 @@ from importlib import import_module
 from pathlib import Path
 from typing import cast
 
-from mkdoc_compile_flags import compile_flags
-
 
 def main() -> int:
     """Register the Clang concept cursor and Python exception names before extraction.
@@ -52,6 +50,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    from mkdoc_compile_flags import compile_flags
+
     sys.argv.extend(compile_flags(Path("build-pyfiction")))
     # mkdoc numbers repeated symbol names in input order.
     sys.argv.extend(

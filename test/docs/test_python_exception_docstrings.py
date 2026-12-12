@@ -33,7 +33,6 @@ import pytest
 def test_python_exception_docstrings(cpp_name: str, python_name: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Translate native exception names without changing unrelated names or prose."""
     script = Path(__file__).resolve().parents[2] / ".github/scripts/generate_docstrings.py"
-    monkeypatch.syspath_prepend(str(script.parent))
     spec = importlib.util.spec_from_file_location("generate_exception_docstrings", script)
     assert spec is not None
     assert spec.loader is not None
