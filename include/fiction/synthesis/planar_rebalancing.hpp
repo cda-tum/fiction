@@ -132,6 +132,36 @@ class planar_rebalancing_impl
         return ntk.is_buf(n) && fanout_ntk.fanout_size(n) == 1;
     }
     /**
+     * @brief Maps source nodes to signals in the destination network.
+     */
+    using signal_map = mockturtle::node_map<mockturtle::signal<Ntk>, Ntk>;
+    /**
+     * @brief Copies a gate with its input polarities, optionally bypassing a chain buffer.
+     * @param src Source network.
+     * @param dest Destination network.
+     * @param n Gate to copy.
+     * @param signals Destination signals of the source nodes.
+     * @param bypass_buffer Whether to return the chain buffer's input.
+     * @return Destination signal of the gate.
+     */
+    [[nodiscard]] static mockturtle::signal<Ntk> copy_gate(const Ntk& src, Ntk& dest, const mockturtle::node<Ntk> n,
+                                                           const signal_map& signals, const bool bypass_buffer = false)
+    {
+        std::vector<mockturtle::signal<Ntk>> children{};
+        children.reserve(src.fanin_size(n));
+        src.foreach_fanin(n,
+                          [&](const auto& f)
+                          {
+                              const auto child = signals[src.get_node(f)];
+                              children.push_back(src.is_complemented(f) ? dest.create_not(child) : child);
+                          });
+        if (src.is_buf(n))
+        {
+            return bypass_buffer ? children.front() : dest.create_buf(children.front());
+        }
+        return dest.clone_node(src, n, children);
+    }
+    /**
      * @brief Copies every node of the source network except chain buffers into `stripped`.
      *
      * A chain buffer maps to the signal of its fanin, so that its consumer connects to the node the buffer delayed.
@@ -139,24 +169,10 @@ class planar_rebalancing_impl
      * @param stripped Destination network; holds the copied primary inputs on entry.
      * @param old2new Map from source nodes to destination signals; completed here.
      */
-    void remove_buffer_chains(Ntk& stripped, mockturtle::node_map<mockturtle::signal<Ntk>, Ntk>& old2new) const
+    void remove_buffer_chains(Ntk& stripped, signal_map& old2new) const
     {
-        ntk.foreach_gate(
-            [this, &stripped, &old2new](const auto& n)
-            {
-                if (is_chain_buffer(n))
-                {
-                    old2new[n] = old2new[networks::fanins(ntk, n).fanin_nodes.front()];
-                    return;
-                }
-
-                std::vector<mockturtle::signal<Ntk>> children{};
-                children.reserve(ntk.fanin_size(n));
-                ntk.foreach_fanin(n, [this, &old2new, &children](const auto& f)
-                                  { children.push_back(old2new[ntk.get_node(f)]); });
-
-                old2new[n] = stripped.clone_node(ntk, n, children);
-            });
+        ntk.foreach_gate([this, &stripped, &old2new](const auto& n)
+                         { old2new[n] = copy_gate(ntk, stripped, n, old2new, is_chain_buffer(n)); });
 
         ntk.foreach_po(
             [this, &stripped, &old2new](const auto& po)
@@ -177,7 +193,7 @@ class planar_rebalancing_impl
      * @param stripped Stripped network; its ranks are recomputed.
      * @param old2new Map from source nodes to destination signals.
      */
-    void keep_input_order(Ntk& stripped, const mockturtle::node_map<mockturtle::signal<Ntk>, Ntk>& old2new) const
+    void keep_input_order(Ntk& stripped, const signal_map& old2new) const
     {
         stripped.update_ranks();
 
@@ -257,10 +273,6 @@ class planar_rebalancing_impl
      * @brief Consumers of every stripped node in rank order, derived from the source network, indexed by node.
      */
     using consumer_map = std::vector<std::vector<mockturtle::node<Ntk>>>;
-    /**
-     * @brief Map from stripped nodes to signals of the network under construction.
-     */
-    using signal_map = mockturtle::node_map<mockturtle::signal<Ntk>, Ntk>;
     /**
      * @brief Collects the consumers of every stripped node in the rank order of the source network.
      *
@@ -384,12 +396,7 @@ class planar_rebalancing_impl
 
             i += fanins;
 
-            std::vector<mockturtle::signal<Ntk>> children{};
-            children.reserve(stripped.fanin_size(target));
-            stripped.foreach_fanin(target, [&stripped, &new2bal, &children](const auto& f)
-                                   { children.push_back(new2bal[stripped.get_node(f)]); });
-
-            new2bal[target] = balanced.clone_node(stripped, target, children);
+            new2bal[target] = copy_gate(stripped, balanced, target, new2bal);
 
             append_out_edges(target, stripped, consumers, po_level, next);
 

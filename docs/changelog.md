@@ -198,6 +198,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     and model extraction can run past the deadline.
   - QuickExact includes previously omitted charge distributions at charge transitions. Rerun
     affected simulations and analyses that depend on their ground states or excited states.
+  - Network balancing, planar rebalancing, and fanout substitution preserve complemented gate inputs. Complemented
+    outputs respect fanout limits when the destination network supports buffer nodes.
   - Technology mapping preserves constant-one signals and respects the selected comparison gates.
     Rerun mapping if you used LT, GT, LE, or GE selectors in an earlier version.
   - `exact_with_blacklist` now allows gates and wires that match only part of a forbidden

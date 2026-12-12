@@ -26779,8 +26779,6 @@ static const char *mkd_doc_fiction_synthesis_detail_fanout_substitution_impl_rng
 
 static const char *mkd_doc_fiction_synthesis_detail_fanout_substitution_impl_run = R"doc(Returns a network with fanouts replaced by fanout trees.)doc";
 
-static const char *mkd_doc_fiction_synthesis_detail_get_po_levels = R"doc()doc";
-
 static const char *mkd_doc_fiction_synthesis_detail_hgraph_node =
 R"doc(One node of the H-graph used to compute the duplication order of a
 level.
@@ -27590,6 +27588,22 @@ Returns:
 
 )doc";
 
+static const char *mkd_doc_fiction_synthesis_detail_planar_rebalancing_impl_copy_gate =
+R"doc(Copies a gate with its input polarities, optionally bypassing a chain
+buffer.
+
+Args:
+    src: Source network.
+    dest: Destination network.
+    n: Gate to copy.
+    signals: Destination signals of the source nodes.
+    bypass_buffer: Whether to return the chain buffer's input.
+
+Returns:
+    Destination signal of the gate.
+
+)doc";
+
 static const char *mkd_doc_fiction_synthesis_detail_planar_rebalancing_impl_edge =
 R"doc(An edge of the stripped network while buffers are re-inserted along
 it.)doc";
@@ -28041,8 +28055,7 @@ Returns:
     `true` iff `ntk` is properly path-balanced with regard to `ps`.
 
 Raises:
-    MemoryError: If allocating depth information or output levels
-                 fails.
+    MemoryError: If allocating depth information fails.
 
 )doc";
 
