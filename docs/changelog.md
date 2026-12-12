@@ -184,6 +184,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Choosing zero entities from any number of positions yields one empty combination.
     Asking for more entities than positions still yields no combinations.
   - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
+  - `aspect_ratio_iterator` now supports C++20 forward iteration and `std::distance`.
+    Legacy algorithms see an input iterator because dereferencing returns an extent by value.
   - `exact` now returns without examining a layout when the minimum tile count exceeds the area limit, including
     counts above 65,535 and fixed-size searches with dedicated I/O tiles.
   - Exact placement with OPEN clocking now considers both orientations when the layout geometry,
