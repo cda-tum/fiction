@@ -10191,15 +10191,13 @@ Raises:
 static const char *mkd_doc_fiction_physical_design_detail_generate_edge_intersection_graph_impl_labeled_layout_coordinate_path = R"doc(A coordinate path with its graph vertex label.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_generate_edge_intersection_graph_impl_labeled_layout_coordinate_path_has_intersection_with =
-R"doc(Check whether this path shares an interior coordinate of the other
-path.
+R"doc(Check whether a shared coordinate is interior to either path.
 
 Args:
     other: The other path.
 
 Returns:
-    `true` iff this path contains an interior coordinate of the other
-    path.
+    `true` if the paths intersect beyond their shared endpoints.
 
 )doc";
 
@@ -12252,13 +12250,12 @@ static const char *mkd_doc_fiction_physical_design_generate_edge_intersection_gr
 R"doc(Creates an edge intersection graph of all paths that satisfy a given
 list of routing objectives. That is, this function generates an
 undirected graph whose nodes represent paths in the given layout and
-whose edges represent intersections of these paths. An intersection is
-understood as the non-disjunction of paths, i.e., they share at least
-one coordinate. To generate the paths for the routing objectives, all
-possible paths from source to target in the layout are enumerated
-while taking obstructions into consideration. The given layout must be
-clocked. An explicit zero path limit creates no candidate paths and
-counts each objective as unroutable without checking endpoint bounds.
+whose edges represent conflicts between them. Paths for one objective
+form a clique. With crossings disabled, paths for different objectives
+conflict when a shared coordinate is interior to either path. Path
+enumeration respects the layout's clocking scheme and obstructions. An
+explicit zero path limit creates no candidate paths and counts each
+objective as unroutable without checking endpoint bounds.
 
 Args:
     lyt: The layout to generate the edge intersection graph for.

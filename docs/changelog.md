@@ -45,6 +45,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - With non-linear clocking, exact physical design now rules out routing cycles with one constraint
     per possible connection.
+  - Gate-based SiDB occupation probabilities now evaluate each state's Boltzmann factor once per temperature.
   - **Breaking:** Convert inputs to `networks::named_technology_network` before physical design.
     For shifted Cartesian and hexagonal layouts, pass `layout_arrangement` to `exact` and `orthogonal`.
   - **Breaking:** A*, path enumeration, and Yen routing avoid occupied gates and wires by default.
@@ -183,7 +184,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - Choosing zero entities from any number of positions yields one empty combination.
     Asking for more entities than positions still yields no combinations.
+  - Routing conflict graphs now detect a shared interior tile in either objective order.
   - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
+  - `aspect_ratio_iterator` now supports C++20 forward iteration and `std::distance`.
+    Legacy algorithms see an input iterator because dereferencing returns an extent by value.
   - `exact` now returns without examining a layout when the minimum tile count exceeds the area limit, including
     counts above 65,535 and fixed-size searches with dedicated I/O tiles.
   - Exact placement with OPEN clocking now considers both orientations when the layout geometry,
@@ -207,6 +211,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     Recheck pattern results from earlier releases if simulations returned no states.
   - SiDB ground-state comparisons preserve distinct charge distributions beyond the 64-bit
     charge-index range.
+  - SiDB result equivalence now rejects charge distributions with non-finite energies.
   - SiDB energy labeling counts each matching charge distribution once when rejecting kinks,
     and time-to-solution estimates include failed QuickSim attempts.
   - `energy_distribution::degeneracy` returns the number of states at an energy. Recheck analyses

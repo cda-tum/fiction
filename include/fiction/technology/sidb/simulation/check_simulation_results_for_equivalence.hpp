@@ -24,7 +24,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstddef>
 
 namespace fiction::sidb::simulation
 {
@@ -60,19 +59,13 @@ namespace fiction::sidb::simulation
         }
     }
 
-    for (std::size_t i = 0; i < result1.charge_distributions.size(); ++i)
-    {
-        const auto& cd1 = result1.charge_distributions[i];
-        const auto& cd2 = result2.charge_distributions[i];
-
-        if (cd1.sites() != cd2.sites() || std::abs(cd1.energy() - cd2.energy()) > fiction::utils::math::ERROR_MARGIN ||
-            !cd1.same_charge_states(cd2))
-        {
-            return false;
-        }
-    }
-
-    return true;
+    return std::ranges::equal(result1.charge_distributions, result2.charge_distributions,
+                              [](const auto& cd1, const auto& cd2)
+                              {
+                                  return cd1.sites() == cd2.sites() &&
+                                         std::abs(cd1.energy() - cd2.energy()) <= utils::math::ERROR_MARGIN &&
+                                         cd1.same_charge_states(cd2);
+                              });
 }
 
 }  // namespace fiction::sidb::simulation
