@@ -30,16 +30,16 @@ namespace fiction::sidb::simulation
  *
  * @param heuristic_results Result of a heuristic simulation.
  * @param exact_results Result of an exact simulation of the same layout.
- * @return `true` iff the exact result has charge distributions and both results contain the same ground states.
+ * @return `true` iff both results contain the same nonempty set of ground states.
  */
 [[nodiscard]] inline bool is_ground_state(const result& heuristic_results, const result& exact_results) noexcept
 {
-    if (exact_results.charge_distributions.empty())
+    const auto exact = exact_results.groundstates();
+    if (exact.empty())
     {
         return false;
     }
 
-    const auto exact     = exact_results.groundstates();
     const auto heuristic = heuristic_results.groundstates();
 
     if (exact.size() != heuristic.size())
