@@ -455,7 +455,7 @@ def test_operational_domain_to_numpy() -> None:
     assert coordinates.shape == (2, 2)
     assert coordinates.dtype == np.float64
     assert operational.dtype == np.bool_
-    assert {(tuple(row.tolist()), bool(flag)) for row, flag in zip(coordinates, operational, strict=True)} == {
+    assert {(tuple(row), bool(flag)) for row, flag in zip(coordinates.tolist(), operational, strict=True)} == {
         ((5.0, 5.6), True),
         ((5.1, 5.7), False),
     }

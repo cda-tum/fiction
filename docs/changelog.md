@@ -46,6 +46,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Python bindings:
 
+  - `defect_influence_grid_search()` returns a defect influence domain in Python. Its
+    `to_numpy()` method exports lattice sites and influence flags.
+  - `critical_temperature_domain.to_numpy()` returns aligned coordinates, operational flags and
+    temperatures in kelvin for the sampled points.
   - `operational_domain.sample_status_grid()` looks up a rectangular slice of sampled statuses in
     one native call. The CLI uses it for the terminal preview.
   - `operational_domain.to_numpy()` returns sampled coordinates and operational flags as NumPy

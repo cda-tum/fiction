@@ -1534,6 +1534,20 @@ class critical_temperature_domain:
     def keys(self) -> list[mnt.pyfiction.sidb.simulation.parameter_point]: ...
     def values(self) -> list[tuple[operational_status, float]]: ...
     def items(self) -> list[tuple[mnt.pyfiction.sidb.simulation.parameter_point, tuple[operational_status, float]]]: ...
+    def to_numpy(
+        self,
+    ) -> tuple[
+        Annotated[NDArray[np.float64], {"shape": (None, None)}],
+        Annotated[NDArray[np.bool_], {"shape": (None,)}],
+        Annotated[NDArray[np.float64], {"shape": (None,)}],
+    ]:
+        """
+        Return three NumPy arrays in the same unspecified sample order. Coordinates are float64 with shape (points, dimensions) in sweep order. Operational flags are bool and stored temperatures in kelvin are float64, both with shape (points,). Use the flags to select operational temperatures. Unsampled points are omitted. The arrays outlive the domain.
+
+        Raises:
+            ImportError: NumPy is not installed or cannot be imported.
+            ValueError: A point does not match the domain dimension count.
+        """
 
 def critical_temperature_domain_grid_search(
     lyt: mnt.pyfiction.sidb.sidb_layout,

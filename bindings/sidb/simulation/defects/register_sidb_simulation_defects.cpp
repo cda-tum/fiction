@@ -25,6 +25,12 @@ namespace pyfiction
 {
 
 /**
+ * @brief Binds defect influence domains and grid search.
+ * @param m Python module.
+ */
+void register_defect_influence(nb::module_& m);
+
+/**
  * @brief Binds displacement robustness domain helpers.
  * @param m Python module.
  */
@@ -32,6 +38,7 @@ void register_displacement_robustness_domain(nb::module_& m);
 
 void register_sidb_simulation_defects(nb::module_& m)
 {
+    register_defect_influence(m);
     register_displacement_robustness_domain(m);
 }
 

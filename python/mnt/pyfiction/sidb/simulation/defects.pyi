@@ -12,11 +12,62 @@ import datetime as dt
 import enum
 from collections.abc import Callable, Sequence
 from collections.abc import Set as AbstractSet
+from typing import Annotated
+
+import numpy as np
+from numpy.typing import NDArray
 
 import mnt.pyfiction.sidb
+import mnt.pyfiction.sidb.model
 import mnt.pyfiction.sidb.simulation
 import mnt.pyfiction.sidb.simulation.logic
 import mnt.pyfiction.synthesis
+
+class defect_influence_status(enum.Enum):
+    """Whether a defect at a position influences the layout."""
+
+    INFLUENTIAL = 0
+    """The defect influences the layout."""
+
+    NON_INFLUENTIAL = 1
+    """The defect does not influence the layout."""
+
+class defect_influence_domain:
+    """
+    The influence of a defect on a layout for every evaluated defect
+    position.
+    """
+
+    def __init__(self) -> None:
+        """Create an empty domain."""
+
+    def __len__(self) -> int: ...
+    def __getitem__(self, site: mnt.pyfiction.sidb.lattice_site) -> defect_influence_status:
+        """
+        Return the site's influence status or raise KeyError for an unsampled site.
+        """
+
+    def __setitem__(self, site: mnt.pyfiction.sidb.lattice_site, status: defect_influence_status) -> None:
+        """Store a sampled lattice site and its influence status."""
+
+    def to_numpy(
+        self,
+    ) -> tuple[Annotated[NDArray[np.int32], {"shape": (None, None)}], Annotated[NDArray[np.bool_], {"shape": (None,)}]]:
+        """
+        Return sampled (x, y, z) lattice sites as an int32 array of shape (points, 3) and matching Boolean flags of shape (points,), True for influential sites. The third coordinate is the basis index. Sample order is unspecified. The arrays outlive the domain. Raises ImportError if NumPy is unavailable.
+        """
+
+def defect_influence_grid_search(
+    layout: mnt.pyfiction.sidb.sidb_layout,
+    defect: mnt.pyfiction.sidb.model.sidb_defect,
+    *,
+    spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table] | None = None,
+    additional_scanning_area: tuple[int, int] = (50, 6),
+    step_size: int = 1,
+) -> defect_influence_domain:
+    """
+    Scan a defect across a layout with the native simulation defaults. With a truth-table specification, flag positions where the gate fails it. Otherwise flag ground-state changes. The additional area extends each side by (columns, rows). Sample columns and rows divisible by step_size. Raises ValueError for negative margins, a zero step or an empty specification.
+    """
 
 class dimer_displacement_policy(enum.Enum):
     """Whether a displaced SiDB may leave its dimer."""
