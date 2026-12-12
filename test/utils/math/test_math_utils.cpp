@@ -40,12 +40,13 @@ using namespace fiction::utils::math;
 
 TEST_CASE("round_to_n_decimal_places should round an input number to n decimal places", "[round-to-n-decimal-places]")
 {
-    SECTION("int64_t")
+    SECTION("Integers retain every digit at any decimal precision")
     {
-        CHECK(round_to_n_decimal_places(-1LL, 0) == -1LL);
-        CHECK(round_to_n_decimal_places(-1LL, 10) == -1LL);
-        CHECK(round_to_n_decimal_places(1LL, 0) == 1LL);
-        CHECK(round_to_n_decimal_places(1LL, 10) == 1LL);
+        constexpr int64_t value{9'007'199'254'740'993};
+        CHECK(round_to_n_decimal_places(value, 0) == value);
+        CHECK(round_to_n_decimal_places(-value, 6) == -value);
+        constexpr auto max_value = std::numeric_limits<uint64_t>::max();
+        CHECK(round_to_n_decimal_places(max_value, max_value) == max_value);
     }
 
     SECTION("double")

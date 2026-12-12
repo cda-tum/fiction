@@ -182,6 +182,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - `round_to_n_decimal_places` now preserves the exact value of 64-bit integers.
   - Choosing zero entities from any number of positions yields one empty combination.
     Asking for more entities than positions still yields no combinations.
   - Routing conflict graphs now detect a shared interior tile in either objective order.

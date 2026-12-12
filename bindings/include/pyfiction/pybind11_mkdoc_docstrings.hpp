@@ -29705,7 +29705,10 @@ Precondition:
 )doc";
 
 static const char *mkd_doc_fiction_utils_math_round_to_n_decimal_places =
-R"doc(Rounds a number to a specified number of decimal places.
+R"doc(Rounds a number to a specified number of decimal places. Integral
+inputs retain their exact value for every precision. Floating-point
+inputs use double precision, and scaling by a power of ten can
+overflow.
 
 Args:
     number: The number to round.
