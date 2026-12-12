@@ -28,7 +28,7 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <functional>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -58,15 +58,6 @@ struct network_balancing_params
 namespace detail
 {
 
-template <typename Ntk>
-std::vector<uint32_t> get_po_levels(const Ntk& ntk)
-{
-    std::vector<uint32_t> po_levels{};
-    ntk.foreach_po([&ntk, &po_levels](const auto& po) { po_levels.emplace_back(ntk.level(ntk.get_node(po))); });
-
-    return po_levels;
-}
-
 /** @brief Balances network paths by inserting buffers. */
 template <typename NtkDest, typename NtkSrc>
 class network_balancing_impl
@@ -88,10 +79,7 @@ class network_balancing_impl
     NtkDest run()
     {
         // initialize a network copy
-        auto init = mockturtle::initialize_copy_network<NtkDest>(ntk_topo);
-
-        auto& balanced = init.first;
-        auto& old2new  = init.second;
+        auto [balanced, old2new] = mockturtle::initialize_copy_network<NtkDest>(ntk_topo);
 
         utils::progress_reporter progress{ps.on_progress, "balancing gates", ntk_topo.num_gates()};
         ntk_topo.foreach_gate(
@@ -123,21 +111,25 @@ class network_balancing_impl
                 progress.advance();
             });
 
-        // gather PO levels
-        const auto po_levels    = get_po_levels(ntk_depth);
-        const auto max_po_level = po_levels.empty() ? 0u : *std::ranges::max_element(po_levels);
+        uint32_t max_po_level = 0;
+        if (ps.unify_outputs)
+        {
+            ntk_topo.foreach_po([this, &max_po_level](const auto& po)
+                                { max_po_level = std::max(max_po_level, ntk_depth.level(ntk_topo.get_node(po))); });
+        }
 
         // add primary outputs to finalize the network
         ntk_topo.foreach_po(
-            [this, &old2new, &balanced, &po_levels, &max_po_level](const auto& po, auto i)
+            [this, &old2new, &balanced, max_po_level](const auto& po)
             {
-                const auto tgt_signal = old2new[ntk_topo.get_node(po)];
+                const auto driver     = ntk_topo.get_node(po);
+                const auto tgt_signal = old2new[driver];
 
                 auto tgt_po = ntk_topo.is_complemented(po) ? balanced.create_not(tgt_signal) : tgt_signal;
 
-                if (ps.unify_outputs && (ps.buffer_constant_outputs || !ntk_topo.is_constant(ntk_topo.get_node(po))))
+                if (ps.unify_outputs && (ps.buffer_constant_outputs || !ntk_topo.is_constant(driver)))
                 {
-                    tgt_po = networks::buffer_chain(balanced, tgt_po, max_po_level - po_levels[i]);
+                    tgt_po = networks::buffer_chain(balanced, tgt_po, max_po_level - ntk_depth.level(driver));
                 }
 
                 balanced.create_po(tgt_po);
@@ -197,25 +189,23 @@ class is_balanced_impl
                 return balanced;
             });
 
-        if (ps.unify_outputs)
+        if (balanced && ps.unify_outputs)
         {
-            // unbuffered constant outputs do not take part in the comparison
-            std::vector<uint32_t> po_levels{};
-            po_levels.reserve(ntk.num_pos());
+            std::optional<uint32_t> common_level{};
             ntk.foreach_po(
-                [this, &po_levels](const auto& po)
+                [this, &common_level](const auto& po)
                 {
                     if (const auto n = ntk.get_node(po); ps.buffer_constant_outputs || !ntk.is_constant(n))
                     {
-                        po_levels.push_back(ntk_depth.level(n));
+                        const auto level = ntk_depth.level(n);
+                        if (common_level && *common_level != level)
+                        {
+                            balanced = false;
+                        }
+                        common_level = level;
                     }
+                    return balanced;
                 });
-
-            // check whether POs with different depth levels exist
-            if (std::ranges::adjacent_find(po_levels, std::not_equal_to<>()) != po_levels.end())
-            {
-                balanced = false;
-            }
         }
 
         return balanced;
@@ -270,7 +260,7 @@ NtkDest network_balancing(const NtkSrc& ntk_src, network_balancing_params ps = {
  * @param ntk The logic network to check.
  * @param ps Parameters.
  * @return `true` iff `ntk` is properly path-balanced with regard to `ps`.
- * @throws std::bad_alloc If allocating depth information or output levels fails.
+ * @throws std::bad_alloc If allocating depth information fails.
  */
 template <typename Ntk>
     requires mockturtle::is_network_type_v<Ntk> && mockturtle::has_foreach_gate_v<Ntk> &&

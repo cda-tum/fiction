@@ -134,10 +134,7 @@ class fanout_substitution_impl
     NtkDest run()
     {
         // initialize a network copy
-        auto init = mockturtle::initialize_copy_network<NtkDest>(ntk_topo);
-
-        auto substituted = init.first;
-        auto old2new     = init.second;
+        auto [substituted, old2new] = mockturtle::initialize_copy_network<NtkDest>(ntk_topo);
 
         ntk_topo.foreach_pi([this, &substituted, &old2new](const auto& pi)
                             { generate_fanout_tree(substituted, pi, old2new); });
