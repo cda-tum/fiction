@@ -219,6 +219,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - SiDB result equivalence now rejects charge distributions with non-finite energies.
   - SiDB energy labeling counts each matching charge distribution once when rejecting kinks,
     and time-to-solution estimates include failed QuickSim attempts.
+  - SiDB time-to-solution now counts a heuristic run as successful only if the exact result has a ground state.
   - `energy_distribution::degeneracy` returns the number of states at an energy. Recheck analyses
     that used earlier degeneracy values.
   - SiDB energy distributions reject non-finite energies during calculation and manual insertion.
