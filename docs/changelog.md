@@ -252,6 +252,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Equal `sidb_defect` objects and QCA, iNML, and molQCA layouts now hash alike. `lattice`, `bdl_wire`,
     and `bdl_input_iterator` are now unhashable; key collections by their fields instead.
 
+- Tooling:
+
+  - Local docstring generation now preserves spaces in include paths, compiler definitions, and header names.
+
 ## v0.8.0 - 2026-09-02
 
 :::{epigraph}
