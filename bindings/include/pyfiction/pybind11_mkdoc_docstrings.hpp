@@ -488,7 +488,7 @@ static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_hea
 
 static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_layout = R"doc(Writes occupied cells within the half-open geometry.)doc";
 
-static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_pins = R"doc()doc";
+static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_pins = R"doc(Writes the names and positions of the input and output pins.)doc";
 
 static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_qll_layout_impl =
 R"doc(Creates a writer with optional serialization progress.
@@ -540,8 +540,8 @@ Template Args:
     Lyt: `qca::layout`, `mol_qca::layout`, or `inml::layout`.
 
 Raises:
-    ValueError: If an iNML input or output cell is not at its
-                designated horizontal border.
+    ValueError: If an iNML pin is outside its designated horizontal
+                border or a pin name contains invalid XML 1.0 text.
 
 )doc";
 
@@ -564,8 +564,8 @@ Template Args:
     Lyt: `qca::layout`, `mol_qca::layout`, or `inml::layout`.
 
 Raises:
-    ValueError: If an iNML input or output cell is not at its
-                designated horizontal border.
+    ValueError: If an iNML pin is outside its designated horizontal
+                border or a pin name contains invalid XML 1.0 text.
     RuntimeError: If creating, writing, closing, or replacing the
                   output file fails.
 
@@ -903,7 +903,7 @@ Raises:
 
 static const char *mkd_doc_fiction_inml_io_detail_write_qcc_layout_impl_write_components = R"doc()doc";
 
-static const char *mkd_doc_fiction_inml_io_detail_write_qcc_layout_impl_write_entity = R"doc()doc";
+static const char *mkd_doc_fiction_inml_io_detail_write_qcc_layout_impl_write_entity = R"doc(Writes the names and positions of the input and output pins.)doc";
 
 static const char *mkd_doc_fiction_inml_io_detail_write_qcc_layout_impl_write_header = R"doc(Writes format settings and layout extent as maximum indices.)doc";
 
@@ -932,8 +932,8 @@ Args:
     ps: Parameters.
 
 Raises:
-    ValueError: If an input or output cell is not at its designated
-                horizontal border.
+    ValueError: If a pin is outside its designated horizontal border
+                or a serialized name contains invalid XML 1.0 text.
 
 )doc";
 
@@ -951,8 +951,8 @@ Args:
     ps: Parameters.
 
 Raises:
-    ValueError: If an input or output cell is not at its designated
-                horizontal border.
+    ValueError: If a pin is outside its designated horizontal border
+                or a serialized name contains invalid XML 1.0 text.
     RuntimeError: If creating, writing, closing, or replacing the
                   output file fails.
 
@@ -29282,6 +29282,21 @@ See also:
 
 See also:
     https://www.rfc-editor.org/rfc/rfc3629#section-4
+
+)doc";
+
+static const char *mkd_doc_fiction_utils_io_detail_xml_attribute_value =
+R"doc(Encodes a UTF-8 string for a double-quoted XML attribute.
+
+Args:
+    value: Attribute value.
+
+Returns:
+    Encoded text that preserves the value after XML attribute
+    normalization.
+
+Raises:
+    ValueError: If the encoding or XML character is invalid.
 
 )doc";
 
