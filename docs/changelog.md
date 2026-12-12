@@ -184,6 +184,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - Choosing zero entities from any number of positions yields one empty combination.
     Asking for more entities than positions still yields no combinations.
+  - Routing conflict graphs now detect a shared interior tile in either objective order.
   - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
   - `aspect_ratio_iterator` now supports C++20 forward iteration and `std::distance`.
     Legacy algorithms see an input iterator because dereferencing returns an extent by value.
