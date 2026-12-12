@@ -225,6 +225,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Build system:
 
   - Installed CMake packages now link ALGLIB for ClusterComplete consumers.
+  - Enabling ALGLIB preserves the parent project's library type across CMake runs.
+    If an older build selected shared libraries unexpectedly, rerun its configure
+    command with `-U BUILD_SHARED_LIBS` to clear the cached choice.
 
 - CLI:
 
