@@ -43,8 +43,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - `cartesian_combinations` now builds only complete rows for SiDB parameter sweeps and
+    displacement searches. Products larger than the result vector can hold raise `std::length_error`.
   - With non-linear clocking, exact physical design now rules out routing cycles with one constraint
     per possible connection.
+  - Gate-based SiDB occupation probabilities now evaluate each state's Boltzmann factor once per temperature.
   - **Breaking:** Convert inputs to `networks::named_technology_network` before physical design.
     For shifted Cartesian and hexagonal layouts, pass `layout_arrangement` to `exact` and `orthogonal`.
   - **Breaking:** A*, path enumeration, and Yen routing avoid occupied gates and wires by default.
@@ -58,6 +61,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     construct candidate layouts in the pruning workers, reducing peak memory for large canvases.
     Both `pruning_total` and `time_total` now include enumeration and candidate construction.
   - Critical path and throughput analysis look up clock numbers only at path sources.
+  - `num_adjacent_coordinates` counts neighbors on built-in layouts without allocating a coordinate vector.
   - Cartesian 2DDWave exact design skips rectangles whose longest clocked path cannot hold the network's gate depth.
   - A* prefers smaller remaining estimates when total costs tie, reducing search work on open grids.
     It may return a different route of the same cost.
@@ -181,9 +185,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - `round_to_n_decimal_places` now preserves the exact value of 64-bit integers.
   - Choosing zero entities from any number of positions yields one empty combination.
     Asking for more entities than positions still yields no combinations.
+  - Routing conflict graphs now detect a shared interior tile in either objective order.
   - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
+  - `aspect_ratio_iterator` now supports C++20 forward iteration and `std::distance`.
+    Legacy algorithms see an input iterator because dereferencing returns an extent by value.
   - `exact` now returns without examining a layout when the minimum tile count exceeds the area limit, including
     counts above 65,535 and fixed-size searches with dedicated I/O tiles.
   - Exact placement with OPEN clocking now considers both orientations when the layout geometry,
@@ -193,6 +201,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     and model extraction can run past the deadline.
   - QuickExact includes previously omitted charge distributions at charge transitions. Rerun
     affected simulations and analyses that depend on their ground states or excited states.
+  - Network balancing, planar rebalancing, and fanout substitution preserve complemented gate inputs. Complemented
+    outputs respect fanout limits when the destination network supports buffer nodes.
   - Technology mapping preserves constant-one signals and respects the selected comparison gates.
     Rerun mapping if you used LT, GT, LE, or GE selectors in an earlier version.
   - `exact_with_blacklist` now allows gates and wires that match only part of a forbidden
@@ -207,8 +217,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     Recheck pattern results from earlier releases if simulations returned no states.
   - SiDB ground-state comparisons preserve distinct charge distributions beyond the 64-bit
     charge-index range.
+  - SiDB result equivalence now rejects charge distributions with non-finite energies.
   - SiDB energy labeling counts each matching charge distribution once when rejecting kinks,
     and time-to-solution estimates include failed QuickSim attempts.
+  - SiDB time-to-solution now counts a heuristic run as successful only if the exact result has a ground state.
   - `energy_distribution::degeneracy` returns the number of states at an energy. Recheck analyses
     that used earlier degeneracy values.
   - SiDB energy distributions reject non-finite energies during calculation and manual insertion.
@@ -219,6 +231,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Build system:
 
   - Installed CMake packages now link ALGLIB for ClusterComplete consumers.
+
+- CLI:
+
+  - Script decoding errors now report the line used by the command interpreter for all supported line breaks.
 
 - Continuous integration:
 
@@ -240,6 +256,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - I/O:
 
   - FGL round trips preserve three-phase clocking and irregular clocks on crossing layers.
+  - QLL and QCC preserve XML punctuation and whitespace in pin and component names.
   - SiDB SVG viewports enclose rotated and oblique lattice reconstructions.
   - SQD import preserves custom lattice geometry and rejects fractional coordinates and invalid
     defect parameters.
@@ -249,6 +266,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Python bindings:
 
   - BDL pairs, wires, and input iterators support equality comparisons with unrelated Python objects.
+  - Other `mnt` packages on separate Python paths are now importable alongside `mnt.pyfiction`.
   - Concurrent BDL iterator calls yield distinct patterns on free-threaded CPython.
   - Equal `sidb_defect` objects and QCA, iNML, and molQCA layouts now hash alike. `lattice`, `bdl_wire`,
     and `bdl_input_iterator` are now unhashable; key collections by their fields instead.

@@ -488,7 +488,7 @@ static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_hea
 
 static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_layout = R"doc(Writes occupied cells within the half-open geometry.)doc";
 
-static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_pins = R"doc()doc";
+static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_pins = R"doc(Writes the names and positions of the input and output pins.)doc";
 
 static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_qll_layout_impl =
 R"doc(Creates a writer with optional serialization progress.
@@ -540,8 +540,8 @@ Template Args:
     Lyt: `qca::layout`, `mol_qca::layout`, or `inml::layout`.
 
 Raises:
-    ValueError: If an iNML input or output cell is not at its
-                designated horizontal border.
+    ValueError: If an iNML pin is outside its designated horizontal
+                border or a pin name contains invalid XML 1.0 text.
 
 )doc";
 
@@ -564,8 +564,8 @@ Template Args:
     Lyt: `qca::layout`, `mol_qca::layout`, or `inml::layout`.
 
 Raises:
-    ValueError: If an iNML input or output cell is not at its
-                designated horizontal border.
+    ValueError: If an iNML pin is outside its designated horizontal
+                border or a pin name contains invalid XML 1.0 text.
     RuntimeError: If creating, writing, closing, or replacing the
                   output file fails.
 
@@ -903,7 +903,7 @@ Raises:
 
 static const char *mkd_doc_fiction_inml_io_detail_write_qcc_layout_impl_write_components = R"doc()doc";
 
-static const char *mkd_doc_fiction_inml_io_detail_write_qcc_layout_impl_write_entity = R"doc()doc";
+static const char *mkd_doc_fiction_inml_io_detail_write_qcc_layout_impl_write_entity = R"doc(Writes the names and positions of the input and output pins.)doc";
 
 static const char *mkd_doc_fiction_inml_io_detail_write_qcc_layout_impl_write_header = R"doc(Writes format settings and layout extent as maximum indices.)doc";
 
@@ -932,8 +932,8 @@ Args:
     ps: Parameters.
 
 Raises:
-    ValueError: If an input or output cell is not at its designated
-                horizontal border.
+    ValueError: If a pin is outside its designated horizontal border
+                or a serialized name contains invalid XML 1.0 text.
 
 )doc";
 
@@ -951,8 +951,8 @@ Args:
     ps: Parameters.
 
 Raises:
-    ValueError: If an input or output cell is not at its designated
-                horizontal border.
+    ValueError: If a pin is outside its designated horizontal border
+                or a serialized name contains invalid XML 1.0 text.
     RuntimeError: If creating, writing, closing, or replacing the
                   output file fails.
 
@@ -10191,15 +10191,13 @@ Raises:
 static const char *mkd_doc_fiction_physical_design_detail_generate_edge_intersection_graph_impl_labeled_layout_coordinate_path = R"doc(A coordinate path with its graph vertex label.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_generate_edge_intersection_graph_impl_labeled_layout_coordinate_path_has_intersection_with =
-R"doc(Check whether this path shares an interior coordinate of the other
-path.
+R"doc(Check whether a shared coordinate is interior to either path.
 
 Args:
     other: The other path.
 
 Returns:
-    `true` iff this path contains an interior coordinate of the other
-    path.
+    `true` if the paths intersect beyond their shared endpoints.
 
 )doc";
 
@@ -12252,13 +12250,12 @@ static const char *mkd_doc_fiction_physical_design_generate_edge_intersection_gr
 R"doc(Creates an edge intersection graph of all paths that satisfy a given
 list of routing objectives. That is, this function generates an
 undirected graph whose nodes represent paths in the given layout and
-whose edges represent intersections of these paths. An intersection is
-understood as the non-disjunction of paths, i.e., they share at least
-one coordinate. To generate the paths for the routing objectives, all
-possible paths from source to target in the layout are enumerated
-while taking obstructions into consideration. The given layout must be
-clocked. An explicit zero path limit creates no candidate paths and
-counts each objective as unroutable without checking endpoint bounds.
+whose edges represent conflicts between them. Paths for one objective
+form a clique. With crossings disabled, paths for different objectives
+conflict when a shared coordinate is interior to either path. Path
+enumeration respects the layout's clocking scheme and obstructions. An
+explicit zero path limit creates no candidate paths and counts each
+objective as unroutable without checking endpoint bounds.
 
 Args:
     lyt: The layout to generate the edge intersection graph for.
@@ -19113,6 +19110,21 @@ static const char *mkd_doc_fiction_sidb_simulation_detail_energy_calculation_KEE
 
 static const char *mkd_doc_fiction_sidb_simulation_detail_energy_calculation_UPDATE_ENERGY = R"doc(Recompute the energy.)doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_detail_matches_ground_states =
+R"doc(Compares a heuristic result with the distinct ground states of its
+reference simulation.
+
+Args:
+    heuristic_results: Result of a heuristic simulation of the
+                       reference layout.
+    exact: Distinct reference ground states.
+
+Returns:
+    `true` iff the heuristic found the same nonempty set of ground
+    states.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_detail_simulation_state =
 R"doc(The mutable working set of the SiDB simulators over one
 `potential_landscape`: the charge state of every SiDB, the local
@@ -22729,8 +22741,8 @@ Args:
     exact_results: Result of an exact simulation of the same layout.
 
 Returns:
-    `true` iff the exact result has charge distributions and both
-    results contain the same ground states.
+    `true` iff both results contain the same nonempty set of ground
+    states.
 
 )doc";
 
@@ -26811,8 +26823,6 @@ static const char *mkd_doc_fiction_synthesis_detail_fanout_substitution_impl_rng
 
 static const char *mkd_doc_fiction_synthesis_detail_fanout_substitution_impl_run = R"doc(Returns a network with fanouts replaced by fanout trees.)doc";
 
-static const char *mkd_doc_fiction_synthesis_detail_get_po_levels = R"doc()doc";
-
 static const char *mkd_doc_fiction_synthesis_detail_hgraph_node =
 R"doc(One node of the H-graph used to compute the duplication order of a
 level.
@@ -27622,6 +27632,22 @@ Returns:
 
 )doc";
 
+static const char *mkd_doc_fiction_synthesis_detail_planar_rebalancing_impl_copy_gate =
+R"doc(Copies a gate with its input polarities, optionally bypassing a chain
+buffer.
+
+Args:
+    src: Source network.
+    dest: Destination network.
+    n: Gate to copy.
+    signals: Destination signals of the source nodes.
+    bypass_buffer: Whether to return the chain buffer's input.
+
+Returns:
+    Destination signal of the gate.
+
+)doc";
+
 static const char *mkd_doc_fiction_synthesis_detail_planar_rebalancing_impl_edge =
 R"doc(An edge of the stripped network while buffers are re-inserted along
 it.)doc";
@@ -28073,8 +28099,7 @@ Returns:
     `true` iff `ntk` is properly path-balanced with regard to `ps`.
 
 Raises:
-    MemoryError: If allocating depth information or output levels
-                 fails.
+    MemoryError: If allocating depth information fails.
 
 )doc";
 
@@ -29304,6 +29329,21 @@ See also:
 
 )doc";
 
+static const char *mkd_doc_fiction_utils_io_detail_xml_attribute_value =
+R"doc(Encodes a UTF-8 string for a double-quoted XML attribute.
+
+Args:
+    value: Attribute value.
+
+Returns:
+    Encoded text that preserves the value after XML attribute
+    normalization.
+
+Raises:
+    ValueError: If the encoding or XML character is invalid.
+
+)doc";
+
 static const char *mkd_doc_fiction_utils_make_deadline =
 R"doc(Starts a millisecond budget without extending an enclosing deadline.
 
@@ -29330,25 +29370,23 @@ Returns:
 )doc";
 
 static const char *mkd_doc_fiction_utils_math_cartesian_combinations =
-R"doc(This function computes the Cartesian product of a list of vectors.
-Each vector in the input list represents a dimension, and the function
-produces all possible combinations where each combination consists of
-one element from each dimension vector.
+R"doc(Computes the Cartesian product of the dimensions in input order. The
+last dimension varies fastest.
 
 Args:
-    sets: The sets to compute the Cartesian product for. In this
-          implementation, a vector of vectors is utilized for
-          efficiency. Each inner vector represents one dimension. The
-          function generates combinations using one element from each
-          dimension vector.
+    sets: One vector of values per dimension.
 
 Template Args:
     VectorDataType: The type of elements in the vectors.
 
 Returns:
-    A vector of vectors, where each inner vector represents a
-    combination of elements, one from each dimension. The total number
-    of combinations is the product of the sizes of the input vectors.
+    One row for each choice of a value from every dimension. Zero
+    dimensions yield one empty row. An empty dimension yields zero
+    rows.
+
+Raises:
+    ValueError: If the result would exceed the vector's capacity.
+    MemoryError: If the result cannot be allocated.
 
 )doc";
 
@@ -29737,7 +29775,10 @@ Precondition:
 )doc";
 
 static const char *mkd_doc_fiction_utils_math_round_to_n_decimal_places =
-R"doc(Rounds a number to a specified number of decimal places.
+R"doc(Rounds a number to a specified number of decimal places. Integral
+inputs retain their exact value for every precision. Floating-point
+inputs use double precision, and scaling by a power of ten can
+overflow.
 
 Args:
     number: The number to round.

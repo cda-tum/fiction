@@ -31,6 +31,8 @@
 #include <fiction/utils/graph/mincross.hpp>
 
 #include <mockturtle/algorithms/cleanup.hpp>
+#include <mockturtle/algorithms/simulation.hpp>
+#include <mockturtle/networks/buffered.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -103,6 +105,20 @@ TEST_CASE("Buffer chains are removed and only the needed buffers are re-inserted
     // both chain buffers of x1 are gone, and the gate sits right above its inputs: no buffer is needed
     CHECK(count_chain_buffers(rebalanced) == 0);
     CHECK(rebalanced.size() == tec.size() - 2);
+}
+
+TEST_CASE("Planar rebalancing preserves complemented gate and buffer inputs", "[planar-rebalancing]")
+{
+    mockturtle::buffered_aig_network source{};
+    const auto                       a      = source.create_pi();
+    const auto                       b      = source.create_pi();
+    const auto                       shared = source.create_buf(!a);
+    const auto                       chain  = source.create_buf(!b);
+    source.create_po(source.create_and(chain, !shared));
+    source.create_po(shared);
+
+    const auto rebalanced = planar_rebalancing(mutable_rank_view{source});
+    CHECK(mockturtle::simulate_buffered<2>(rebalanced) == mockturtle::simulate_buffered<2>(source));
 }
 
 TEST_CASE("Primary inputs that are primary outputs", "[planar-rebalancing]")

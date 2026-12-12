@@ -71,7 +71,8 @@ Args:
     use_filename_as_component_name: Use the output filename as the component name inside the QCC file.
 
 Raises:
-    ValueError: An input or output cell is not at its designated horizontal border.
+    ValueError: A pin lies outside its designated horizontal border, or a component or pin name
+        contains invalid XML 1.0 text.
     RuntimeError: The file cannot be created, written, closed, or replaced.
 )doc");
 }

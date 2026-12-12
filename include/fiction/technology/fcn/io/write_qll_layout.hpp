@@ -23,6 +23,7 @@
 #include "fiction/technology/mol_qca/layout.hpp"
 #include "fiction/technology/qca/layout.hpp"
 #include "fiction/utils/atomic_write.hpp"
+#include "fiction/utils/io/xml_character.hpp"
 #include "fiction/utils/progress.hpp"
 #include "fiction/utils/version_info.hpp"
 
@@ -325,15 +326,18 @@ class write_qll_layout_impl
         os << qll::CLOSE_COMPONENTS;
     }
 
+    /** @brief Writes the names and positions of the input and output pins. */
     void write_pins()
     {
         for (const auto& pi : sorted_pi_list)
         {
-            os << fmt::format(qll::PIN, tech_name, lyt.get_cell_name(pi), 0, cell_id++, bb_x(pi), bb_y(pi), pi.z);
+            os << fmt::format(qll::PIN, tech_name, utils::io::detail::xml_attribute_value(lyt.get_cell_name(pi)), 0,
+                              cell_id++, bb_x(pi), bb_y(pi), pi.z);
         }
         for (const auto& po : sorted_po_list)
         {
-            os << fmt::format(qll::PIN, tech_name, lyt.get_cell_name(po), 1, cell_id++, bb_x(po), bb_y(po), po.z);
+            os << fmt::format(qll::PIN, tech_name, utils::io::detail::xml_attribute_value(lyt.get_cell_name(po)), 1,
+                              cell_id++, bb_x(po), bb_y(po), po.z);
         }
     }
 
@@ -473,7 +477,8 @@ concept qll_layout =
  * @param lyt The layout to be written.
  * @param os The output stream to write into.
  * @param on_progress Receives completed serialization work.
- * @throws std::invalid_argument If an iNML input or output cell is not at its designated horizontal border.
+ * @throws std::invalid_argument If an iNML pin is outside its designated horizontal border or a pin name contains
+ * invalid XML 1.0 text.
  */
 template <qll_layout Lyt>
 void write_qll_layout(const Lyt& lyt, std::ostream& os, utils::progress_callback on_progress = {})
@@ -494,7 +499,8 @@ void write_qll_layout(const Lyt& lyt, std::ostream& os, utils::progress_callback
  * @param lyt The layout to be written.
  * @param filename The file name to create and write into. Should preferably use the `.qll` extension.
  * @param on_progress Receives completed serialization work.
- * @throws std::invalid_argument If an iNML input or output cell is not at its designated horizontal border.
+ * @throws std::invalid_argument If an iNML pin is outside its designated horizontal border or a pin name contains
+ * invalid XML 1.0 text.
  * @throws std::ios_base::failure If creating, writing, closing, or replacing the output file fails.
  */
 template <qll_layout Lyt>

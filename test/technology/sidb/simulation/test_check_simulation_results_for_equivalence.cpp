@@ -16,7 +16,9 @@
  * @author Marcel Walter (marcelwa)
  */
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <fiction/technology/sidb/charge_distribution.hpp>
 #include <fiction/technology/sidb/lattice.hpp>
@@ -25,15 +27,41 @@
 #include <fiction/technology/sidb/simulation/check_simulation_results_for_equivalence.hpp>
 #include <fiction/technology/sidb/simulation/potential_landscape.hpp>
 #include <fiction/technology/sidb/simulation/result.hpp>
+#include <fiction/utils/math/math_utils.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string_view>
 
 using namespace fiction;
 using namespace fiction::sidb;
 using namespace fiction::sidb::model;
 using namespace fiction::sidb::simulation;
+
+TEST_CASE("Simulation equivalence requires energies within tolerance", "[equivalence-check-for-simulation-results]")
+{
+    using limits                           = std::numeric_limits<double>;
+    const auto [first, second, equivalent] = GENERATE(Catch::Generators::table<double, double, bool>(
+        {{0.0, utils::math::ERROR_MARGIN, true},
+         {0.0, std::nextafter(utils::math::ERROR_MARGIN, limits::infinity()), false},
+         {0.0, limits::quiet_NaN(), false},
+         {limits::quiet_NaN(), limits::quiet_NaN(), false},
+         {limits::infinity(), limits::infinity(), false},
+         {-limits::infinity(), -limits::infinity(), false}}));
+    CAPTURE(first, second);
+
+    layout lyt{};
+    lyt.assign_sidb(site_at_row(0, 0), dot_tag::NORMAL);
+    result left{};
+    left.lyt = lyt;
+    left.charge_distributions.emplace_back(lyt);
+    auto right = left;
+    left.charge_distributions.front().assign_energy(first);
+    right.charge_distributions.front().assign_energy(second);
+    CHECK(check_simulation_results_for_equivalence(left, right) == equivalent);
+}
 
 TEST_CASE("Simulation equivalence compares distributions and layout", "[equivalence-check-for-simulation-results]")
 {

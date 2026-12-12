@@ -31,6 +31,7 @@
 #include <fiction/technology/qca/layout.hpp>
 
 #include <fmt/format.h>
+#include <tinyxml2.h>
 
 #include <ios>
 #include <ostream>
@@ -43,6 +44,48 @@ using namespace fiction::fcn::io;
 using namespace fiction::inml;
 using namespace fiction::inml::io;
 using namespace fiction::qca;
+
+TEST_CASE("MagCAD XML preserves component and pin names", "[qll][qcc]")
+{
+    inml::layout lyt{{2, 1}};
+    lyt.set_layout_name("R&D layout");
+    lyt.assign_cell_type({0, 0}, magnet_type::INPUT);
+    lyt.assign_cell_name({0, 0}, "A<1>");
+    lyt.assign_cell_type({1, 0}, magnet_type::OUTPUT);
+    lyt.assign_cell_name({1, 0}, "Clock \"B\" &\tC");
+
+    std::ostringstream stream{};
+    const char*        pins_element{};
+    const char*        component_name{};
+    SECTION("QLL")
+    {
+        write_qll_layout(lyt, stream);
+        pins_element = "layout";
+    }
+    SECTION("QCC")
+    {
+        const auto from_filename = GENERATE(false, true);
+        write_qcc_layout(lyt, stream, {.use_filename_as_component_name = from_filename, .filename = "R&D gate.qcc"});
+        pins_element   = "entity";
+        component_name = from_filename ? "R&D gate" : "R&D layout";
+    }
+
+    tinyxml2::XMLDocument doc{};
+    REQUIRE(doc.Parse(stream.str().c_str()) == tinyxml2::XML_SUCCESS);
+    REQUIRE(doc.RootElement() != nullptr);
+    if (component_name != nullptr)
+    {
+        CHECK(doc.RootElement()->Attribute("name", component_name) != nullptr);
+    }
+    const auto* pins = doc.RootElement()->FirstChildElement(pins_element);
+    REQUIRE(pins != nullptr);
+    const auto* input = pins->FirstChildElement("pin");
+    REQUIRE(input != nullptr);
+    CHECK(input->Attribute("name", "A<1>") != nullptr);
+    const auto* output = input->NextSiblingElement("pin");
+    REQUIRE(output != nullptr);
+    CHECK(output->Attribute("name", "Clock \"B\" &\tC") != nullptr);
+}
 
 TEST_CASE("Write empty iNML layout", "[qll]")
 {
