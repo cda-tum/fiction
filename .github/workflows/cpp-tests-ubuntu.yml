@@ -37,7 +37,7 @@ jobs:
       contents: read # required to check out the repository
 
     steps:
-      - name: Install libraries and the respective compiler
+      - name: Set up the C++ compiler
         env:
           COMPILER: ${{ inputs.compiler }}
           DEBIAN_FRONTEND: noninteractive
@@ -48,7 +48,10 @@ jobs:
         #
         # a hung apt mirror used to sit here until GitHub's six-hour ceiling killed the job;
         # bound the wait instead, and retry the transient failures that bounding surfaces
-        run: |
+        run: &setup_compiler |
+          if command -v "$COMPILER" && "$COMPILER" -std=c++20 -x c++ -fsyntax-only - </dev/null; then
+            exit 0
+          fi
           timeout 10m sudo -E apt-get update -o Acquire::Retries=3
           timeout 10m sudo -E apt-get install -yq -o Acquire::Retries=3 "${COMPILER/clang++-/clang-}"
 
@@ -56,6 +59,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Test compiler package setup
+        env:
+          COMPILER: ${{ inputs.compiler }}
+          SETUP_COMPILER: *setup_compiler
+        run: bash test/ci/check_compiler_setup.sh
 
       - name: Setup ccache
         uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27

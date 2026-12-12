@@ -52,13 +52,16 @@ jobs:
             build-mode: none
 
     steps:
-      - name: Install libraries and the respective compiler
+      - name: Set up the C++ compiler
         if: matrix.language == 'cpp'
         env:
           DEBIAN_FRONTEND: noninteractive
         # a hung apt mirror used to sit here until GitHub's six-hour ceiling killed the job;
         # bound the wait instead, and retry the transient failures that bounding surfaces
         run: |
+          if command -v clang++-17 && clang++-17 -std=c++20 -x c++ -fsyntax-only - </dev/null; then
+            exit 0
+          fi
           timeout 10m sudo -E apt-get update -o Acquire::Retries=3
           timeout 10m sudo -E apt-get install -yq -o Acquire::Retries=3 clang-17
 

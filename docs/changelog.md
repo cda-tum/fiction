@@ -222,6 +222,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Continuous integration:
 
+  - Ubuntu C++ tests, experiments, and CodeQL now reuse the requested compiler when it is available.
   - Windows Arm64 C++ builds use native ccache and keep the shared compiler cache enabled.
 
 - Data structures:
