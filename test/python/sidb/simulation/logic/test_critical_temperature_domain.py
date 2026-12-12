@@ -39,6 +39,41 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+def test_temperature_domain_to_numpy() -> None:
+    """Coordinates, flags and stored kelvin values stay aligned and independent of the domain."""
+    np = pytest.importorskip("numpy")
+    domain = critical_temperature_domain([sweep_parameter.LAMBDA_TF, sweep_parameter.EPSILON_R])
+    coordinates, operational, kelvin = domain.to_numpy()
+    assert coordinates.shape == (0, 2)
+    assert operational.shape == kelvin.shape == (0,)
+
+    domain[parameter_point([5.0, 5.6])] = (operational_status.OPERATIONAL, 0.0)
+    domain[parameter_point([5.2, 5.7])] = (operational_status.NON_OPERATIONAL, 3.25)
+    domain[parameter_point([5.1, 5.8])] = (operational_status.OPERATIONAL, 42.125)
+    coordinates, operational, kelvin = domain.to_numpy()
+    del domain
+
+    assert coordinates.shape == (3, 2)
+    assert operational.shape == kelvin.shape == (3,)
+    assert coordinates.dtype == kelvin.dtype == np.float64
+    assert operational.dtype == np.bool_
+    assert sorted(
+        (row.tolist(), bool(flag), float(value))
+        for row, flag, value in zip(coordinates, operational, kelvin, strict=True)
+    ) == [([5.0, 5.6], True, 0.0), ([5.1, 5.8], True, 42.125), ([5.2, 5.7], False, 3.25)]
+    del coordinates, operational
+    assert sorted(kelvin.tolist()) == [0.0, 3.25, 42.125]
+
+
+def test_temperature_domain_to_numpy_rejects_mismatched_point() -> None:
+    """A stored point with a missing dimension cannot form a rectangular coordinate array."""
+    pytest.importorskip("numpy")
+    domain = critical_temperature_domain([sweep_parameter.LAMBDA_TF, sweep_parameter.EPSILON_R])
+    domain[parameter_point([5.0])] = (operational_status.OPERATIONAL, 1.0)
+    with pytest.raises(ValueError, match="point dimensions must match"):
+        domain.to_numpy()
+
+
 def test_domain_dimension_metadata() -> None:
     """Default domains have no axes; constructed domains retain their declared axis order."""
     domain = critical_temperature_domain()

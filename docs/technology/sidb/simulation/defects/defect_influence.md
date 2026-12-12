@@ -2,6 +2,12 @@
 
 # Defect Influence
 
+::::{tab-set}
+:sync-group: language
+
+:::{tab-item} C++
+:sync: cpp
+
 **Header:** `fiction/technology/sidb/simulation/defects/defect_influence.hpp`
 
 ```{doxygenstruct} fiction::sidb::simulation::defects::defect_influence_params
@@ -53,3 +59,26 @@
 ```{doxygenfunction} fiction::sidb::simulation::defects::calculate_defect_clearance
 
 ```
+
+:::
+
+:::{tab-item} Python
+:sync: python
+
+Use `sites, influential = domain.to_numpy()` to select the sampled lattice sites
+that affect the layout with `sites[influential]`. Each site retains the two lattice
+coordinates and the basis index. Unvisited sites have no row in either array.
+
+```{eval-rst}
+.. autoclass:: mnt.pyfiction.sidb.simulation.defects.defect_influence_status
+   :members:
+
+.. autoclass:: mnt.pyfiction.sidb.simulation.defects.defect_influence_domain
+   :members:
+
+.. autofunction:: mnt.pyfiction.sidb.simulation.defects.defect_influence_grid_search
+```
+
+:::
+
+::::

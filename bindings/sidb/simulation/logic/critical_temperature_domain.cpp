@@ -17,6 +17,7 @@
  */
 
 #include "pyfiction/documentation.hpp"
+#include "pyfiction/domain_numpy.hpp"
 #include "pyfiction/parameter_domain.hpp"
 
 #include <fiction/technology/sidb/simulation/domain.hpp>
@@ -162,6 +163,14 @@ void register_critical_temperature_domain(nb::module_& m)
                 return items;
             },
             nb::call_guard<nb::gil_scoped_release>())
+        .def("to_numpy", &detail::domain_to_numpy<fiction::sidb::simulation::logic::critical_temperature_domain>,
+             "Return three NumPy arrays in the same unspecified sample order. Coordinates are float64 with shape "
+             "(points, dimensions) in sweep order. Operational flags are bool and stored temperatures in kelvin are "
+             "float64, both with shape (points,). Use the flags to select operational temperatures. Unsampled points "
+             "are omitted. The arrays outlive the domain.\n\n"
+             "Raises:\n"
+             "    ImportError: NumPy is not installed or cannot be imported.\n"
+             "    ValueError: A point does not match the domain dimension count.")
 
         ;
 
