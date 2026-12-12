@@ -264,16 +264,12 @@ try
     auto       benchmarks = fiction_experiments::all_benchmarks();
     const auto iwls93     = fiction_experiments::iwls93_benchmarks();
     benchmarks.insert(benchmarks.end(), iwls93.cbegin(), iwls93.cend());
+    std::erase_if(benchmarks, [&filter](const auto& name) { return name.find(filter) == std::string::npos; });
 
     uint32_t failures = 0;
 
     for (const auto& benchmark : benchmarks)
     {
-        if (!filter.empty() && benchmark.find(filter) == std::string::npos)
-        {
-            continue;
-        }
-
         fmt::print("[i] processing {}\n", benchmark);
 
         try
