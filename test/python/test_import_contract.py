@@ -86,6 +86,22 @@ def test_mnt_namespace_discovers_sibling(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows DLL search paths")
+def test_windows_alglib_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only importing the bindings registers the configured ALGLIB directory."""
+    monkeypatch.setenv("ALGLIB_DIR", str(tmp_path))
+    script = (
+        "import os\n"
+        "from unittest.mock import patch\n"
+        "with patch.object(os, 'add_dll_directory', wraps=os.add_dll_directory) as register:\n"
+        "    import mnt\n"
+        "    register.assert_not_called()\n"
+        "    import mnt.pyfiction\n"
+        "    register.assert_any_call(os.environ['ALGLIB_DIR'])\n"
+    )
+    subprocess.run([sys.executable, "-c", script], check=True, timeout=30)  # ruff: ignore[subprocess-without-shell-equals-true] -- fixed interpreter and script
+
+
 def test_root_exposes_only_submodules() -> None:
     """The package root lists the submodules and the version, and no bound names."""
     assert sorted(pyfiction.__all__) == sorted(["__version__", *SUBMODULES])
