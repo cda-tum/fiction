@@ -223,6 +223,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Continuous integration:
 
   - Windows Arm64 C++ builds use native ccache and keep the shared compiler cache enabled.
+  - CI now selects jobs from every changed path, including both names of a renamed file.
 
 - Data structures:
 

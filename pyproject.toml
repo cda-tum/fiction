@@ -292,8 +292,8 @@ docstring-code-format = true
 "docs/**" = [ "A", "implicit-namespace-package", "T20" ]
 "noxfile.py" = [ "banned-api", "T20" ]
 "scripts/**" = [ "T20" ]  # maintenance scripts report progress on stdout
-# This standalone runner invokes trusted CMake/CTest commands without a shell.
-"test/package/run.py" = [
+# These standalone tests invoke Git, Bash, CMake, or CTest with explicit arguments.
+"test/{ci/test_change_detection.py,package/run.py}" = [
     "implicit-namespace-package",
     "subprocess-without-shell-equals-true",
 ]
