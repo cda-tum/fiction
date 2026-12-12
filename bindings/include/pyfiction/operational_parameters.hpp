@@ -42,6 +42,7 @@ using operational_options = fiction::sidb::simulation::logic::is_operational_par
  * @param input_bdl_config Input encoding.
  * @param op_condition Operational condition.
  * @param strategy_to_analyze_operational_status Operational analysis strategy.
+ * @param op_condition_positive_charges Handling of possible positive charges.
  * @return Fresh native operational options with the supplied values.
  * @throws nb::value_error If base is neither 2 nor 3, or BDL bounds are NaN or reversed.
  */
@@ -51,7 +52,9 @@ inline operational_options make_operational_parameters(
     const double minimum_distance, const double maximum_distance,
     const decltype(operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
     const decltype(operational_options{}.op_condition)                               op_condition,
-    const decltype(operational_options{}.strategy_to_analyze_operational_status) strategy_to_analyze_operational_status)
+    const decltype(operational_options{}.strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
+    const decltype(operational_options{}.op_condition_positive_charges)          op_condition_positive_charges =
+        operational_options{}.op_condition_positive_charges)
 {
     validate_bdl_pair_distances(minimum_distance, maximum_distance);
     return operational_options{
@@ -63,7 +66,8 @@ inline operational_options make_operational_parameters(
                                       .input_bdl_config = input_bdl_config},
         .op_condition              = op_condition,
         .strategy_to_analyze_operational_status = strategy_to_analyze_operational_status,
-        .timeout                                = timeout};
+        .timeout                                = timeout,
+        .op_condition_positive_charges          = op_condition_positive_charges};
 }
 
 }  // namespace pyfiction

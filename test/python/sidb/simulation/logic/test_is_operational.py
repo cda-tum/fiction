@@ -17,17 +17,21 @@ from mnt.pyfiction.sidb.io import read_sqd_layout
 from mnt.pyfiction.sidb.model import sidb_defect, sidb_defect_type
 from mnt.pyfiction.sidb.simulation import sidb_simulation_engine
 from mnt.pyfiction.sidb.simulation.logic import (
+    assess_operationality,
     bdl_wire,
     bdl_wire_selection,
     detect_bdl_wires,
     generate_bdl_input_pattern_layouts,
     is_kink_induced_non_operational,
     is_operational,
+    is_operational_params_termination_condition,
     kink_induced_non_operational_input_patterns,
     operational_analysis_strategy,
     operational_condition,
+    operational_condition_positive_charges,
     operational_input_patterns,
     operational_status,
+    simulation_results_mode,
 )
 from mnt.pyfiction.synthesis import create_and_tt, create_id_tt
 
@@ -132,6 +136,41 @@ def test_generate_bdl_input_pattern_layouts(and_gate_with_bdl_wires):
 
     # a 2-input gate has 4 input patterns
     assert len(input_pattern_layouts) == 4
+
+
+def test_detailed_assessments(
+    and_gate_with_bdl_wires: tuple[sidb_layout, list[bdl_wire], list[bdl_wire]],
+) -> None:
+    """Every entry point retains one native simulation result for each requested input pattern."""
+    layout, inputs, outputs = and_gate_with_bdl_wires
+    spec = [create_and_tt()]
+    options: dict[str, Any] = {
+        "base": 2,
+        "mu_minus": -0.28,
+        "op_condition_positive_charges": operational_condition_positive_charges.DEFAULT,
+    }
+    status, invocations = is_operational(layout, spec, **options)
+    compact = assess_operationality(layout, spec, **options)
+    assert (compact.status, compact.simulator_invocations) == (status, invocations)
+    assert compact.assessment_per_input is None
+
+    options.update(
+        termination_cond=is_operational_params_termination_condition.ALL_INPUT_COMBINATIONS_ASSESSED,
+        simulation_results_retention=simulation_results_mode.KEEP_SIMULATION_RESULTS,
+    )
+    patterns = generate_bdl_input_pattern_layouts(layout, inputs)
+    for assessment in (
+        assess_operationality(layout, spec, **options),
+        assess_operationality(layout, spec, inputs, outputs, **options),
+        assess_operationality(patterns, spec, inputs, outputs, **options),
+    ):
+        assert assessment.status == operational_status.OPERATIONAL
+        assert assessment.simulator_invocations == 4
+        rows = assessment.assessment_per_input
+        assert rows is not None
+        assert len(rows) == 4
+        assert all(row.status == operational_status.OPERATIONAL for row in rows)
+        assert all(row.simulation_results is not None and row.simulation_results.groundstates() for row in rows)
 
 
 @pytest.mark.parametrize(
@@ -254,6 +293,7 @@ def test_invalid_specification_raises_value_error(
     spec = [create_and_tt(), create_id_tt()] if mixed_variables else []
     layouts = generate_bdl_input_pattern_layouts(lyt, input_wires)
     for check in (
+        assess_operationality,
         is_operational,
         operational_input_patterns,
         kink_induced_non_operational_input_patterns,
@@ -263,6 +303,21 @@ def test_invalid_specification_raises_value_error(
             check(lyt, spec)
     with pytest.raises(ValueError, match="variables" if mixed_variables else "empty"):
         is_operational(layouts, spec, input_wires, output_wires)
+
+
+def test_detailed_assessment_zero_timeout(
+    and_gate_with_bdl_wires: tuple[sidb_layout, list[bdl_wire], list[bdl_wire]],
+) -> None:
+    """An exhausted budget raises TimeoutError even when per-input rows and results are requested."""
+    layout, _input_wires, _output_wires = and_gate_with_bdl_wires
+    with pytest.raises(TimeoutError, match="deadline"):
+        assess_operationality(
+            layout,
+            [create_and_tt()],
+            timeout=0,
+            termination_cond=is_operational_params_termination_condition.ALL_INPUT_COMBINATIONS_ASSESSED,
+            simulation_results_retention=simulation_results_mode.KEEP_SIMULATION_RESULTS,
+        )
 
 
 def test_quicksim_rejects_charged_defects(

@@ -79,13 +79,14 @@ inline void register_is_operational_functions(nb::module_& m)
                               .maximum_distance)                         maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status)
         {
-            const auto params =
-                make_operational_parameters(timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
-                                            threshold_bdl_interdistance, minimum_distance, maximum_distance,
-                                            input_bdl_config, op_condition, strategy_to_analyze_operational_status);
+            const auto params = make_operational_parameters(
+                timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine, threshold_bdl_interdistance,
+                minimum_distance, maximum_distance, input_bdl_config, op_condition,
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::is_operational(lyt, spec, params);
@@ -102,8 +103,9 @@ inline void register_is_operational_functions(nb::module_& m)
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         R"doc(Determine whether the SiDB layout implements the supplied truth tables for every input pattern.
@@ -122,6 +124,7 @@ Args:
     maximum_distance: Maximum SiDB separation for a BDL pair in nm.
     input_bdl_config: Input encoding: perturber absence or perturber distance.
     op_condition: Condition used to decide whether the layout is operational.
+    op_condition_positive_charges: Select whether possible positive charges are rejected.
     strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
 Raises:
@@ -145,6 +148,7 @@ Raises:
                               .maximum_distance)                                               maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
            const std::optional<layout>&                                canvas_lyt)
@@ -153,7 +157,7 @@ Raises:
                 timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
                 is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance,
                 minimum_distance, maximum_distance, input_bdl_config, op_condition,
-                strategy_to_analyze_operational_status);
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::is_operational(lyt, spec, params, in, out, canvas_lyt);
@@ -169,8 +173,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         nb::arg("canvas_lyt") = std::nullopt,
@@ -189,6 +194,7 @@ Args:
     maximum_distance: Maximum SiDB separation for a BDL pair in nm.
     input_bdl_config: Input encoding: perturber absence or perturber distance.
     op_condition: Condition used to decide whether the layout is operational.
+    op_condition_positive_charges: Select whether possible positive charges are rejected.
     canvas_lyt: Optional canvas layout for operational analysis.
     strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
@@ -214,6 +220,7 @@ Raises:
                               .maximum_distance)                                               maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
            const std::optional<layout>&                                canvas_lyt)
@@ -222,7 +229,7 @@ Raises:
                 timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
                 is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance,
                 minimum_distance, maximum_distance, input_bdl_config, op_condition,
-                strategy_to_analyze_operational_status);
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::is_operational(input_pattern_layouts, spec, params, in, out,
@@ -239,8 +246,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         nb::arg("canvas_lyt") = std::nullopt,
@@ -259,6 +267,7 @@ Args:
     maximum_distance: Maximum SiDB separation for a BDL pair in nm.
     input_bdl_config: Input encoding: perturber absence or perturber distance.
     op_condition: Condition used to decide whether the layout is operational.
+    op_condition_positive_charges: Select whether possible positive charges are rejected.
     canvas_lyt: Optional canvas layout for operational analysis.
     strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
@@ -287,13 +296,14 @@ Raises:
                               .maximum_distance)                         maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status)
         {
-            const auto params =
-                make_operational_parameters(timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
-                                            threshold_bdl_interdistance, minimum_distance, maximum_distance,
-                                            input_bdl_config, op_condition, strategy_to_analyze_operational_status);
+            const auto params = make_operational_parameters(
+                timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine, threshold_bdl_interdistance,
+                minimum_distance, maximum_distance, input_bdl_config, op_condition,
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::operational_input_patterns(lyt, spec, params);
@@ -310,8 +320,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         R"doc(Return the input patterns for which the SiDB layout implements the truth tables.
@@ -329,6 +340,7 @@ Args:
     maximum_distance: Maximum SiDB separation for a BDL pair in nm.
     input_bdl_config: Input encoding: perturber absence or perturber distance.
     op_condition: Condition used to decide whether the layout is operational.
+    op_condition_positive_charges: Select whether possible positive charges are rejected.
     strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
 Raises:
@@ -352,6 +364,7 @@ Raises:
                               .maximum_distance)                                               maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
            const std::optional<layout>&                                canvas_lyt)
@@ -360,7 +373,7 @@ Raises:
                 timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
                 is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance,
                 minimum_distance, maximum_distance, input_bdl_config, op_condition,
-                strategy_to_analyze_operational_status);
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::operational_input_patterns(lyt, spec, params, in, out, canvas_lyt);
@@ -376,8 +389,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         nb::arg("canvas_lyt") = std::nullopt,
@@ -395,6 +409,7 @@ Args:
     maximum_distance: Maximum SiDB separation for a BDL pair in nm.
     input_bdl_config: Input encoding: perturber absence or perturber distance.
     op_condition: Condition used to decide whether the layout is operational.
+    op_condition_positive_charges: Select whether possible positive charges are rejected.
     canvas_lyt: Optional canvas layout for operational analysis.
     strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
@@ -422,13 +437,14 @@ Raises:
                               .maximum_distance)                         maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status)
         {
-            const auto params =
-                make_operational_parameters(timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
-                                            threshold_bdl_interdistance, minimum_distance, maximum_distance,
-                                            input_bdl_config, op_condition, strategy_to_analyze_operational_status);
+            const auto params = make_operational_parameters(
+                timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine, threshold_bdl_interdistance,
+                minimum_distance, maximum_distance, input_bdl_config, op_condition,
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::kink_induced_non_operational_input_patterns(lyt, spec, params);
@@ -445,8 +461,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         R"doc(Return the input patterns for which kinks render the SiDB layout non-operational.
@@ -464,6 +481,7 @@ Args:
     maximum_distance: Maximum SiDB separation for a BDL pair in nm.
     input_bdl_config: Input encoding: perturber absence or perturber distance.
     op_condition: Condition used to decide whether the layout is operational.
+    op_condition_positive_charges: Select whether possible positive charges are rejected.
     strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
 Raises:
@@ -487,6 +505,7 @@ Raises:
                               .maximum_distance)                                               maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
            const std::optional<layout>&                                canvas_lyt)
@@ -495,7 +514,7 @@ Raises:
                 timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
                 is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance,
                 minimum_distance, maximum_distance, input_bdl_config, op_condition,
-                strategy_to_analyze_operational_status);
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::kink_induced_non_operational_input_patterns(lyt, spec, params, in,
@@ -512,8 +531,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         nb::arg("canvas_lyt") = std::nullopt,
@@ -531,6 +551,7 @@ Args:
     maximum_distance: Maximum SiDB separation for a BDL pair in nm.
     input_bdl_config: Input encoding: perturber absence or perturber distance.
     op_condition: Condition used to decide whether the layout is operational.
+    op_condition_positive_charges: Select whether possible positive charges are rejected.
     canvas_lyt: Optional canvas layout for operational analysis.
     strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
@@ -558,13 +579,14 @@ Raises:
                               .maximum_distance)                         maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status)
         {
-            const auto params =
-                make_operational_parameters(timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
-                                            threshold_bdl_interdistance, minimum_distance, maximum_distance,
-                                            input_bdl_config, op_condition, strategy_to_analyze_operational_status);
+            const auto params = make_operational_parameters(
+                timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine, threshold_bdl_interdistance,
+                minimum_distance, maximum_distance, input_bdl_config, op_condition,
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::is_kink_induced_non_operational(lyt, spec, params);
@@ -581,8 +603,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         R"doc(Check whether kinks cause the SiDB layout to be non-operational.
@@ -600,6 +623,7 @@ Args:
     maximum_distance: Maximum SiDB separation for a BDL pair in nm.
     input_bdl_config: Input encoding: perturber absence or perturber distance.
     op_condition: Condition used to decide whether the layout is operational.
+    op_condition_positive_charges: Select whether possible positive charges are rejected.
     strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
 Raises:
@@ -623,6 +647,7 @@ Raises:
                               .maximum_distance)                                               maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
            const std::optional<layout>&                                canvas_lyt)
@@ -631,7 +656,7 @@ Raises:
                 timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
                 is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance,
                 minimum_distance, maximum_distance, input_bdl_config, op_condition,
-                strategy_to_analyze_operational_status);
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::is_kink_induced_non_operational(lyt, spec, params, in, out,
@@ -648,8 +673,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         nb::arg("canvas_lyt") = std::nullopt, R"doc(Check whether kinks cause the SiDB layout to be non-operational.
@@ -666,6 +692,7 @@ Args:
     maximum_distance: Maximum SiDB separation for a BDL pair in nm.
     input_bdl_config: Input encoding: perturber absence or perturber distance.
     op_condition: Condition used to decide whether the layout is operational.
+    op_condition_positive_charges: Select whether possible positive charges are rejected.
     canvas_lyt: Optional canvas layout for operational analysis.
     strategy_to_analyze_operational_status: Operational-status analysis strategy.
 
@@ -707,6 +734,16 @@ void register_is_operational(nb::module_& m)
         .value(
             "FILTER_THEN_SIMULATION", is_operational_options::operational_analysis_strategy::FILTER_THEN_SIMULATION,
             DOC(fiction_sidb_simulation_logic_is_operational_params_operational_analysis_strategy_FILTER_THEN_SIMULATION));
+
+    using positive_charges = is_operational_options::operational_condition_positive_charges;
+    nb::enum_<positive_charges>(m, "operational_condition_positive_charges", "Policy for possible positive charges.")
+        .value("DEFAULT", positive_charges::DEFAULT,
+               "Reject possible positive charges in base 2 and simulate them in base 3.")
+        .value("REJECT_POSITIVE_CHARGES", positive_charges::REJECT_POSITIVE_CHARGES,
+               "Reject possible positive charges.")
+        .value("TOLERATE_POSITIVE_CHARGES", positive_charges::TOLERATE_POSITIVE_CHARGES,
+               "Skip the positive-charge precheck. A base-2 verdict covers negative and neutral charges only. "
+               "Use base 3 with a compatible engine to include positive charge states.");
 
     detail::register_is_operational_functions(m);
 }

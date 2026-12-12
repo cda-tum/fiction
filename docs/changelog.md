@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - `assess_operationality` can report per-input SiDB gate verdicts and retain their simulation results.
+  - SiDB gate design can limit the number of solutions and workers and rank solutions by ground-state
+    isolation or a custom score. Choosing zero canvas SiDBs evaluates the original skeleton once.
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
     equivalence-checking APIs support planarization with duplicated inputs. See the
     {ref}`PLANE guide <plane>` for C++ and Python examples using the input mapping.
@@ -191,6 +194,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `exact` now shares its timeout across feasibility checks and requested optimizations. Zero expires
     immediately. An inconclusive check can leave the search without a layout. Constraint generation
     and model extraction can run past the deadline.
+  - Base-3 SiDB canvas pruning now retains gates that require a positive charge on a free canvas SiDB.
   - QuickExact includes previously omitted charge distributions at charge transitions. Rerun
     affected simulations and analyses that depend on their ground states or excited states.
   - Technology mapping preserves constant-one signals and respects the selected comparison gates.

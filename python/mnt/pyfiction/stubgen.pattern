@@ -1,6 +1,9 @@
 ^mnt\.pyfiction\.utils\.__compiled_date__$:
     __compiled_date__: str
 
+^mnt\.pyfiction\.sidb\.generators\.design_sidb_gates_mode\.EXHAUSTIVE$:
+    EXHAUSTIVE = AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER
+
 ^mnt\.pyfiction\.utils\.__compiled_time__$:
     __compiled_time__: str
 
