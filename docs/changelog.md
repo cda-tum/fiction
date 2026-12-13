@@ -100,6 +100,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Data structures:
 
+  - **Breaking:** Use `fiction::utils::stl::hash<Key>` for pair, array, set, and multiset keys in unordered containers.
+    See the {doc}`hashing guide <utils/stl/hashing>` for a C++ example.
   - **Breaking:** Update C++ includes and qualified names for the new modules. For example,
     use `fiction::sidb::simulation::engines::quickexact` and `fiction::layouts::clocking::scheme`.
     The old include paths and names have no compatibility aliases.
@@ -270,6 +272,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Concurrent BDL iterator calls yield distinct patterns on free-threaded CPython.
   - Equal `sidb_defect` objects and QCA, iNML, and molQCA layouts now hash alike. `lattice`, `bdl_wire`,
     and `bdl_input_iterator` are now unhashable; key collections by their fields instead.
+
+- Tooling:
+
+  - Local docstring generation now preserves spaces in include paths, compiler definitions, and header names.
 
 ## v0.8.0 - 2026-09-02
 
