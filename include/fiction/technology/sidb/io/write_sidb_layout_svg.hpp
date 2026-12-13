@@ -27,6 +27,7 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <iostream>
@@ -34,7 +35,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <utility>
 
 namespace fiction::sidb::io
@@ -197,7 +197,7 @@ class sidb_layout_svg_writer
     }
 
     /**
-     * Draws the lattice and SiDBs with padding around the bounding box.
+     * Draws the lattice and SiDBs inside a padded viewport in physical coordinates, including custom reconstructions.
      *
      * @throws std::out_of_range if padding exceeds the lattice-site coordinate range.
      */
@@ -205,11 +205,8 @@ class sidb_layout_svg_writer
     {
         std::stringstream svg_content{};
 
-        const auto [min_site, max_site] = lyt.bounding_box();
-        const auto padded_max           = max_site + lattice_site{2, 1, 1};
-
-        // sites are drawn one column and one unit cell away from the top-left corner as padding
-        const auto padded = [](const lattice_site& s) { return s + lattice_site{1, 1}; };
+        const auto [min_site, max_site]                                  = lyt.bounding_box();
+        const auto [viewbox_x, viewbox_y, viewbox_width, viewbox_height] = viewport(min_site, max_site);
 
         if (ps.lattice_mode == write_sidb_layout_svg_params::sidb_lattice_mode::SHOW_LATTICE)
         {
@@ -271,14 +268,6 @@ class sidb_layout_svg_writer
                 progress.advance();
             });
 
-        const auto [min_x, min_y] = lyt.get_lattice().nm_position(min_site);
-        const auto [max_x, max_y] = lyt.get_lattice().nm_position(padded_max);
-
-        const auto viewbox_x      = min_x * 10;
-        const auto viewbox_y      = min_y * 10;
-        const auto viewbox_width  = (max_x - min_x) * 10;
-        const auto viewbox_height = (max_y - min_y) * 10;
-
         const auto background_rect =
             fmt::format(R"(<rect x="{0}" y="{1}" width="{2}" height="{3}" style="fill:#{4};"/>)", viewbox_x, viewbox_y,
                         viewbox_width, viewbox_height, background_color);
@@ -290,6 +279,70 @@ class sidb_layout_svg_writer
     }
 
   private:
+    /**
+     * Translates a rendered site by one column and one unit cell inside the padded viewport.
+     *
+     * @param s Layout site.
+     * @return Padded site at which to draw the marker.
+     */
+    [[nodiscard]] static constexpr lattice_site padded(const lattice_site& s)
+    {
+        return s + lattice_site{1, 1};
+    }
+    /**
+     * Projects the padded layout bounds and marker footprints into the SVG coordinate system.
+     *
+     * @param min_site North-western site of the layout bounding box.
+     * @param max_site South-eastern site of the layout bounding box.
+     * @return SVG viewport origin, width, and height in ångström.
+     * @throws std::out_of_range if padding exceeds the lattice-site coordinate range.
+     */
+    [[nodiscard]] std::array<double, 4> viewport(const lattice_site& min_site, const lattice_site& max_site) const
+    {
+        const auto  padded_max = max_site + lattice_site{2, 1, 1};
+        const auto& surface    = lyt.get_lattice();
+        auto [min_x, min_y]    = surface.nm_position(min_site);
+        auto       max_x       = min_x;
+        auto       max_y       = min_y;
+        const auto enclose     = [&](const lattice_site& s, const double radius_nm = 0.0)
+        {
+            const auto [x, y] = surface.nm_position(s);
+            min_x             = std::min(min_x, x - radius_nm);
+            min_y             = std::min(min_y, y - radius_nm);
+            max_x             = std::max(max_x, x + radius_nm);
+            max_y             = std::max(max_y, y + radius_nm);
+        };
+
+        // A padded site rectangle can project to a parallelogram with either lattice vector pointing left or up.
+        enclose({padded_max.x, min_site.y, min_site.z});
+        enclose({min_site.x, padded_max.y, padded_max.z});
+        enclose(padded_max);
+
+        // Each basis site spans its own parallelogram. Its corners enclose even a basis outside the unit cell.
+        const auto lattice_radius = ps.lattice_mode == write_sidb_layout_svg_params::sidb_lattice_mode::SHOW_LATTICE ?
+                                        ps.lattice_point_size :
+                                        0.0;
+        const auto sidb_radius    = lyt.num_dots() > 0 ? ps.sidb_size + (ps.sidb_border_width / 2.0) : 0.0;
+        const auto radius_nm      = std::max(lattice_radius, sidb_radius) / 10.0;
+        for (const auto z : {0, 1})
+        {
+            const auto first_row = row_of(min_site) + (z != min_site.z ? 1 : 0);
+            const auto last_row  = row_of(max_site) - (z != max_site.z ? 1 : 0);
+            if (first_row <= last_row)
+            {
+                for (const auto x : {min_site.x, max_site.x})
+                {
+                    for (const auto row : {first_row, last_row})
+                    {
+                        enclose(padded(site_at_row(x, row)), radius_nm);
+                    }
+                }
+            }
+        }
+
+        return {min_x * 10, min_y * 10, (max_x - min_x) * 10, (max_y - min_y) * 10};
+    }
+
     /**
      * Layout to draw.
      */
