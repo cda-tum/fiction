@@ -95,7 +95,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Wheel jobs build with uv directly.
   - CI collects Python line coverage with `sys.monitoring` on supported interpreters.
   - MSVC Debug test builds in CI skip the precompiled header so ccache can reuse their objects.
-  - Compiler caches on `main` keep one entry per job with only the objects that job used.
+  - CI trims unused ccache objects and prunes superseded compiler caches on `main`.
   - The CI workflow removes five jobs used only to generate README badges.
 
 - Data structures:
