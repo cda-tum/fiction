@@ -105,7 +105,9 @@ void register_detect_bdl_wires(nb::module_& m)
             nb::call_guard<nb::gil_scoped_release>(), DOC(fiction_sidb_simulation_logic_bdl_wire_operator_eq))
         .def(
             "__ne__", [](const bdl_wire& lhs, const bdl_wire& rhs) { return lhs != rhs; }, nb::is_operator(),
-            nb::call_guard<nb::gil_scoped_release>());
+            nb::call_guard<nb::gil_scoped_release>())
+        // Mutable wires compare by value, so they must not be hashable.
+        .attr("__hash__") = nb::none();
 
     m.def(
         "detect_bdl_wires",

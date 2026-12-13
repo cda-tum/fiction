@@ -1,15 +1,11 @@
-# Security Policy
+# Security policy
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-To report vulnerabilities, you can privately report a potential security issue
-via the GitHub security vulnerabilities feature. This can be done here:
+Open the project's [security advisories](https://github.com/cda-tum/fiction/security/advisories)
+and choose **Report a vulnerability** to contact the maintainers privately.
+Include the affected version, environment, how to reproduce the issue, and its impact.
+Keep vulnerability details out of public issues and discussions.
 
-<https://github.com/cda-tum/fiction/security/advisories>
-
-Please do **not** open a public issue about a potential security vulnerability.
-
-You can find more details on the security vulnerability feature in the GitHub
-documentation here:
-
-<https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing/privately-reporting-a-security-vulnerability>
+See the [GitHub guide to private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately)
+for help with the form.

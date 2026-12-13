@@ -70,3 +70,13 @@ def test_defect_equality(arguments: tuple[sidb_defect_type, int, float, float]) 
     expected = arguments == (sidb_defect_type.UNKNOWN, -1, 2.0, 4.0)
     assert (defect == other) is expected
     assert (defect != other) is not expected
+
+
+def test_equal_defects_share_a_hash() -> None:
+    """Equal defects hash alike, so sets and dictionaries treat them as one key."""
+    defect = sidb_defect(sidb_defect_type.DB, -1, 5.6, 5.0)
+    equal = sidb_defect(sidb_defect_type.DB, -1, 5.6, 5.0)
+    assert hash(defect) == hash(equal)
+    assert len({defect, equal}) == 1
+    assert {defect: "found"}[equal] == "found"
+    assert hash(sidb_defect(relative_permittivity=-0.0)) == hash(sidb_defect(relative_permittivity=0.0))

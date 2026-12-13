@@ -26,6 +26,7 @@
 #include <fiction/layouts/io/print_layout.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -132,7 +133,12 @@ void register_cell_grid(nb::class_<Lyt, fiction::layouts::cartesian_layout>& cls
 
                 return stream.str();
             },
-            "Returns a string representation of the layout.", nb::call_guard<nb::gil_scoped_release>());
+            "Returns a string representation of the layout.", nb::call_guard<nb::gil_scoped_release>())
+        .def(
+            "__hash__", [](const Lyt& lyt) { return std::hash<Lyt>{}(lyt); },
+            "Returns a hash value of the layout's name and cells that is consistent with equality. Mutating a layout "
+            "changes its hash, so do not mutate a layout while it is a set element or dictionary key.",
+            nb::call_guard<nb::gil_scoped_release>());
 }
 /**
  * @brief Binds the tile-based clocking of a cell grid layout.

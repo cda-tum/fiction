@@ -362,6 +362,53 @@ Returns:
 
 )doc";
 
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates = R"doc(Static cell templates and port colors for one technology.)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates_input_color = R"doc(Primary input fill without the leading #.)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates_one = R"doc(Detailed constant-1 cell.)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates_output_color = R"doc(Primary output fill without the leading #.)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates_port_or_constant =
+R"doc(Selects the template and fill for a port or constant cell.
+
+Args:
+    type: Cell type at the given position.
+    c: Cell position for error reporting.
+    simplified: Whether to omit cell details.
+
+Template Args:
+    CellType: QCA or molQCA cell type.
+    Coordinate: Cell coordinate type.
+
+Returns:
+    Static SVG template and fill color.
+
+Raises:
+    unsupported_cell_type_exception: If the cell is neither a port nor
+                                     a constant.
+
+)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates_regular = R"doc(Detailed cell body for inputs and outputs.)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates_simple = R"doc(Cell body without details.)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_cell_templates_zero = R"doc(Detailed constant-0 cell.)doc";
+
+static const char *mkd_doc_fiction_fcn_io_detail_svg_write_document =
+R"doc(Writes a grid of cells or tiles with a margin on each side.
+
+Args:
+    os: Output stream.
+    width: Number of columns.
+    height: Number of rows.
+    distance: Distance between adjacent cells or tiles.
+    content: Rendered cells or tiles.
+
+)doc";
+
 static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl = R"doc(Writes an FCN layout in QLL format.)doc";
 
 static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_bb = R"doc()doc";
@@ -441,7 +488,7 @@ static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_hea
 
 static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_layout = R"doc(Writes occupied cells within the half-open geometry.)doc";
 
-static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_pins = R"doc()doc";
+static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_pins = R"doc(Writes the names and positions of the input and output pins.)doc";
 
 static const char *mkd_doc_fiction_fcn_io_detail_write_qll_layout_impl_write_qll_layout_impl =
 R"doc(Creates a writer with optional serialization progress.
@@ -493,8 +540,8 @@ Template Args:
     Lyt: `qca::layout`, `mol_qca::layout`, or `inml::layout`.
 
 Raises:
-    ValueError: If an iNML input or output cell is not at its
-                designated horizontal border.
+    ValueError: If an iNML pin is outside its designated horizontal
+                border or a pin name contains invalid XML 1.0 text.
 
 )doc";
 
@@ -517,8 +564,8 @@ Template Args:
     Lyt: `qca::layout`, `mol_qca::layout`, or `inml::layout`.
 
 Raises:
-    ValueError: If an iNML input or output cell is not at its
-                designated horizontal border.
+    ValueError: If an iNML pin is outside its designated horizontal
+                border or a pin name contains invalid XML 1.0 text.
     RuntimeError: If creating, writing, closing, or replacing the
                   output file fails.
 
@@ -856,7 +903,7 @@ Raises:
 
 static const char *mkd_doc_fiction_inml_io_detail_write_qcc_layout_impl_write_components = R"doc()doc";
 
-static const char *mkd_doc_fiction_inml_io_detail_write_qcc_layout_impl_write_entity = R"doc()doc";
+static const char *mkd_doc_fiction_inml_io_detail_write_qcc_layout_impl_write_entity = R"doc(Writes the names and positions of the input and output pins.)doc";
 
 static const char *mkd_doc_fiction_inml_io_detail_write_qcc_layout_impl_write_header = R"doc(Writes format settings and layout extent as maximum indices.)doc";
 
@@ -885,8 +932,8 @@ Args:
     ps: Parameters.
 
 Raises:
-    ValueError: If an input or output cell is not at its designated
-                horizontal border.
+    ValueError: If a pin is outside its designated horizontal border
+                or a serialized name contains invalid XML 1.0 text.
 
 )doc";
 
@@ -904,8 +951,8 @@ Args:
     ps: Parameters.
 
 Raises:
-    ValueError: If an input or output cell is not at its designated
-                horizontal border.
+    ValueError: If a pin is outside its designated horizontal border
+                or a serialized name contains invalid XML 1.0 text.
     RuntimeError: If creating, writing, closing, or replacing the
                   output file fails.
 
@@ -6568,15 +6615,17 @@ output stream.
 )doc";
 
 static const char *mkd_doc_fiction_mol_qca_io_detail_write_mol_qca_layout_svg_impl_generate_description_color =
-R"doc(Generates and returns a pair of strings representing the description
-and color of the given cell.
+R"doc(Selects the SVG template and fill for an occupied cell.
 
 Args:
-    c: The cell for which to generate the description and color.
+    c: Cell position.
 
 Returns:
-    A pair of strings representing the description and color of the
-    given cell `c`.
+    Views of the static template and fill color.
+
+Raises:
+    fcn::io::unsupported_cell_type_exception: If the cell type has no
+                                              SVG representation.
 
 )doc";
 
@@ -10142,15 +10191,13 @@ Raises:
 static const char *mkd_doc_fiction_physical_design_detail_generate_edge_intersection_graph_impl_labeled_layout_coordinate_path = R"doc(A coordinate path with its graph vertex label.)doc";
 
 static const char *mkd_doc_fiction_physical_design_detail_generate_edge_intersection_graph_impl_labeled_layout_coordinate_path_has_intersection_with =
-R"doc(Check whether this path shares an interior coordinate of the other
-path.
+R"doc(Check whether a shared coordinate is interior to either path.
 
 Args:
     other: The other path.
 
 Returns:
-    `true` iff this path contains an interior coordinate of the other
-    path.
+    `true` if the paths intersect beyond their shared endpoints.
 
 )doc";
 
@@ -12203,13 +12250,12 @@ static const char *mkd_doc_fiction_physical_design_generate_edge_intersection_gr
 R"doc(Creates an edge intersection graph of all paths that satisfy a given
 list of routing objectives. That is, this function generates an
 undirected graph whose nodes represent paths in the given layout and
-whose edges represent intersections of these paths. An intersection is
-understood as the non-disjunction of paths, i.e., they share at least
-one coordinate. To generate the paths for the routing objectives, all
-possible paths from source to target in the layout are enumerated
-while taking obstructions into consideration. The given layout must be
-clocked. An explicit zero path limit creates no candidate paths and
-counts each objective as unroutable without checking endpoint bounds.
+whose edges represent conflicts between them. Paths for one objective
+form a clique. With crossings disabled, paths for different objectives
+conflict when a shared coordinate is interior to either path. Path
+enumeration respects the layout's clocking scheme and obstructions. An
+explicit zero path limit creates no candidate paths and counts each
+objective as unroutable without checking endpoint bounds.
 
 Args:
     lyt: The layout to generate the edge intersection graph for.
@@ -14356,13 +14402,17 @@ and column painting order.
 )doc";
 
 static const char *mkd_doc_fiction_qca_io_detail_write_qca_layout_svg_impl_generate_description_color =
-R"doc(Selects the static SVG description and color of the given cell.
+R"doc(Selects the SVG template and fill for an occupied cell.
 
 Args:
-    c: The cell for which to generate the description and color.
+    c: Cell position.
 
 Returns:
-    Views of the static description and color of the given cell `c`.
+    Views of the static template and fill color.
+
+Raises:
+    fcn::io::unsupported_cell_type_exception: If the cell type has no
+                                              SVG representation.
 
 )doc";
 
@@ -19031,6 +19081,21 @@ static const char *mkd_doc_fiction_sidb_simulation_detail_energy_calculation_KEE
 
 static const char *mkd_doc_fiction_sidb_simulation_detail_energy_calculation_UPDATE_ENERGY = R"doc(Recompute the energy.)doc";
 
+static const char *mkd_doc_fiction_sidb_simulation_detail_matches_ground_states =
+R"doc(Compares a heuristic result with the distinct ground states of its
+reference simulation.
+
+Args:
+    heuristic_results: Result of a heuristic simulation of the
+                       reference layout.
+    exact: Distinct reference ground states.
+
+Returns:
+    `true` iff the heuristic found the same nonempty set of ground
+    states.
+
+)doc";
+
 static const char *mkd_doc_fiction_sidb_simulation_detail_simulation_state =
 R"doc(The mutable working set of the SiDB simulators over one
 `potential_landscape`: the charge state of every SiDB, the local
@@ -22647,8 +22712,8 @@ Args:
     exact_results: Result of an exact simulation of the same layout.
 
 Returns:
-    `true` iff the exact result has charge distributions and both
-    results contain the same ground states.
+    `true` iff both results contain the same nonempty set of ground
+    states.
 
 )doc";
 
@@ -26729,8 +26794,6 @@ static const char *mkd_doc_fiction_synthesis_detail_fanout_substitution_impl_rng
 
 static const char *mkd_doc_fiction_synthesis_detail_fanout_substitution_impl_run = R"doc(Returns a network with fanouts replaced by fanout trees.)doc";
 
-static const char *mkd_doc_fiction_synthesis_detail_get_po_levels = R"doc()doc";
-
 static const char *mkd_doc_fiction_synthesis_detail_hgraph_node =
 R"doc(One node of the H-graph used to compute the duplication order of a
 level.
@@ -27540,6 +27603,22 @@ Returns:
 
 )doc";
 
+static const char *mkd_doc_fiction_synthesis_detail_planar_rebalancing_impl_copy_gate =
+R"doc(Copies a gate with its input polarities, optionally bypassing a chain
+buffer.
+
+Args:
+    src: Source network.
+    dest: Destination network.
+    n: Gate to copy.
+    signals: Destination signals of the source nodes.
+    bypass_buffer: Whether to return the chain buffer's input.
+
+Returns:
+    Destination signal of the gate.
+
+)doc";
+
 static const char *mkd_doc_fiction_synthesis_detail_planar_rebalancing_impl_edge =
 R"doc(An edge of the stripped network while buffers are re-inserted along
 it.)doc";
@@ -27991,8 +28070,7 @@ Returns:
     `true` iff `ntk` is properly path-balanced with regard to `ps`.
 
 Raises:
-    MemoryError: If allocating depth information or output levels
-                 fails.
+    MemoryError: If allocating depth information fails.
 
 )doc";
 
@@ -29222,6 +29300,21 @@ See also:
 
 )doc";
 
+static const char *mkd_doc_fiction_utils_io_detail_xml_attribute_value =
+R"doc(Encodes a UTF-8 string for a double-quoted XML attribute.
+
+Args:
+    value: Attribute value.
+
+Returns:
+    Encoded text that preserves the value after XML attribute
+    normalization.
+
+Raises:
+    ValueError: If the encoding or XML character is invalid.
+
+)doc";
+
 static const char *mkd_doc_fiction_utils_make_deadline =
 R"doc(Starts a millisecond budget without extending an enclosing deadline.
 
@@ -29248,25 +29341,23 @@ Returns:
 )doc";
 
 static const char *mkd_doc_fiction_utils_math_cartesian_combinations =
-R"doc(This function computes the Cartesian product of a list of vectors.
-Each vector in the input list represents a dimension, and the function
-produces all possible combinations where each combination consists of
-one element from each dimension vector.
+R"doc(Computes the Cartesian product of the dimensions in input order. The
+last dimension varies fastest.
 
 Args:
-    sets: The sets to compute the Cartesian product for. In this
-          implementation, a vector of vectors is utilized for
-          efficiency. Each inner vector represents one dimension. The
-          function generates combinations using one element from each
-          dimension vector.
+    sets: One vector of values per dimension.
 
 Template Args:
     VectorDataType: The type of elements in the vectors.
 
 Returns:
-    A vector of vectors, where each inner vector represents a
-    combination of elements, one from each dimension. The total number
-    of combinations is the product of the sizes of the input vectors.
+    One row for each choice of a value from every dimension. Zero
+    dimensions yield one empty row. An empty dimension yields zero
+    rows.
+
+Raises:
+    ValueError: If the result would exceed the vector's capacity.
+    MemoryError: If the result cannot be allocated.
 
 )doc";
 
@@ -29655,7 +29746,10 @@ Precondition:
 )doc";
 
 static const char *mkd_doc_fiction_utils_math_round_to_n_decimal_places =
-R"doc(Rounds a number to a specified number of decimal places.
+R"doc(Rounds a number to a specified number of decimal places. Integral
+inputs retain their exact value for every precision. Floating-point
+inputs use double precision, and scaling by a power of ten can
+overflow.
 
 Args:
     number: The number to round.
@@ -30931,15 +31025,36 @@ static const char *mkd_doc_std_hash_3 = R"doc(Hashes `fiction::fcn::port_positio
 
 static const char *mkd_doc_std_hash_4 = R"doc(Hashes `fiction::fcn::port_direction` values.)doc";
 
-static const char *mkd_doc_std_hash_5 = R"doc(Hash for charge distributions, over the charge states.)doc";
+static const char *mkd_doc_std_hash_5 =
+R"doc(Provides a hash implementation for `fiction::inml::layout` that is
+consistent with its equality.
 
-static const char *mkd_doc_std_hash_6 = R"doc(Hash for lattice sites.)doc";
+It hashes the underlying cell grid; see
+`std::hash<fiction::layouts::cell_grid>`.)doc";
 
-static const char *mkd_doc_std_hash_7 = R"doc(Hash for SiDB layouts, over the SiDBs and their dot tags.)doc";
+static const char *mkd_doc_std_hash_6 =
+R"doc(Provides a hash implementation for `fiction::mol_qca::layout` that is
+consistent with its equality.
 
-static const char *mkd_doc_std_hash_8 = R"doc(Provides a hash implementation for `fiction::defect`.)doc";
+It hashes the underlying cell grid; see
+`std::hash<fiction::layouts::cell_grid>`.)doc";
 
-static const char *mkd_doc_std_hash_9 = R"doc(Hashes parameter points by their equality identities.)doc";
+static const char *mkd_doc_std_hash_7 =
+R"doc(Provides a hash implementation for `fiction::qca::layout` that is
+consistent with its equality.
+
+It hashes the underlying cell grid; see
+`std::hash<fiction::layouts::cell_grid>`.)doc";
+
+static const char *mkd_doc_std_hash_8 = R"doc(Hash for charge distributions, over the charge states.)doc";
+
+static const char *mkd_doc_std_hash_9 = R"doc(Hash for lattice sites.)doc";
+
+static const char *mkd_doc_std_hash_10 = R"doc(Hash for SiDB layouts, over the SiDBs and their dot tags.)doc";
+
+static const char *mkd_doc_std_hash_11 = R"doc(Provides a hash implementation for `fiction::defect`.)doc";
+
+static const char *mkd_doc_std_hash_12 = R"doc(Hashes parameter points by their equality identities.)doc";
 
 static const char *mkd_doc_std_hash_operator_call = R"doc(Returns the identity's hash.)doc";
 

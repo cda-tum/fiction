@@ -47,7 +47,7 @@
     {
       "name": "release",
       "displayName": "C++ tests (Release)",
-      "description": "Optimized C++ test builds with IPO when supported",
+      "description": "Optimized C++ test builds with IPO enabled (requires toolchain support)",
       "inherits": "cpp-tests",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",

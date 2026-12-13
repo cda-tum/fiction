@@ -192,6 +192,8 @@ class bdl_input_iterator:
         Returns the layout that represents the current input state, equivalent to dereferencing the iterator.
         """
 
+    __hash__: None = None
+
 @overload
 def generate_bdl_input_pattern_layouts(
     lyt: mnt.pyfiction.sidb.sidb_layout,
@@ -481,6 +483,8 @@ class bdl_wire:
 
     @override
     def __ne__(self, arg: object, /) -> bool: ...
+
+    __hash__: None = None
 
 def detect_bdl_wires(
     lyt: mnt.pyfiction.sidb.sidb_layout,

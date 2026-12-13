@@ -20,6 +20,7 @@
 #include "fiction/layouts/cell_grid.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 
@@ -152,3 +153,17 @@ class layout : public layouts::cell_grid<cell_type>
 };
 
 }  // namespace fiction::mol_qca
+
+namespace std
+{
+
+/**
+ * @brief Provides a hash implementation for `fiction::mol_qca::layout` that is consistent with its equality.
+ *
+ * It hashes the underlying cell grid; see `std::hash<fiction::layouts::cell_grid>`.
+ */
+template <>
+struct hash<fiction::mol_qca::layout> : hash<fiction::layouts::cell_grid<fiction::mol_qca::cell_type>>
+{};
+
+}  // namespace std

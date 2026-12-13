@@ -26,7 +26,6 @@
 #include <cassert>
 #include <cmath>
 #include <cstdint>
-#include <numeric>
 #include <utility>
 
 namespace fiction::sidb::simulation::analysis
@@ -65,30 +64,21 @@ namespace fiction::sidb::simulation::analysis
         return 0.0;
     }
 
-    // Determine the minimal energy.
-    const auto [min_e_val, st_type] =
-        *std::ranges::min_element(est, [](const auto& a, const auto& b) { return a.first < b.first; });
+    const auto min_energy         = std::ranges::min_element(est, {}, &energy_and_state_type::value_type::first)->first;
+    double     partition_function = 0.0;
+    double     rejected_weight    = 0.0;
 
-    const auto min_energy = min_e_val;
-
-    // The partition function is obtained by summing up all the Boltzmann factors.
-    const double partition_function =
-        std::accumulate(est.cbegin(), est.cend(), 0.0, [min_energy, temperature](const double sum, const auto& it)
-                        { return sum + calculate_boltzmann_factor(it.first, min_energy, temperature); });
-
-    // All Boltzmann factors of the erroneous states are summed.
-    double p = 0;
-
-    // The Boltzmann factors of all erroneous excited states are accumulated.
-    for (const auto& [energies, state_type] : est)
+    for (const auto& [energy, state] : est)
     {
-        if (state_type == state_type::REJECTED)
+        const auto weight = calculate_boltzmann_factor(energy, min_energy, temperature);
+        partition_function += weight;
+        if (state == state_type::REJECTED)
         {
-            p += calculate_boltzmann_factor(energies, min_energy, temperature);
+            rejected_weight += weight;
         }
     }
 
-    return p / partition_function;  // Occupation probability of the erroneous states.
+    return rejected_weight / partition_function;
 }
 
 /**

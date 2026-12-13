@@ -77,7 +77,7 @@ jobs:
           Add-Content $env:GITHUB_PATH "$env:RUNNER_TEMP\ccache-4.14.4-windows-aarch64"
 
       - name: Setup ccache
-        uses: hendrikmuhs/ccache-action@5ebbd400eff9e74630f759d94ddd7b6c26299639 # v1.2
+        uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
         with:
           key: "${{ inputs.runs-on }}-${{ inputs.toolset }}"
           variant: ccache

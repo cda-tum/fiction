@@ -1,29 +1,59 @@
 # _fiction_ &ndash; Design Automation for Field-coupled Nanotechnologies
 
-[![Ubuntu](https://img.shields.io/github/check-runs/cda-tum/fiction/main?nameFilter=%F0%9F%90%A7%20Ubuntu&label=Ubuntu&logo=ubuntu&style=flat-square)](https://github.com/cda-tum/fiction/actions/workflows/ci.yml)
-[![macOS](https://img.shields.io/github/check-runs/cda-tum/fiction/main?nameFilter=%F0%9F%8D%8E%20macOS&label=macOS&logo=apple&style=flat-square)](https://github.com/cda-tum/fiction/actions/workflows/ci.yml)
-[![Windows](https://img.shields.io/github/check-runs/cda-tum/fiction/main?nameFilter=%F0%9F%AA%9F%20Windows&label=Windows&logo=data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCAyMyAyMyIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KIDxwYXRoIGQ9Ik0xIDFoMTB2MTBIMXoiIGZpbGw9IiNmMzUzMjUiLz4KIDxwYXRoIGQ9Ik0xMiAxaDEwdjEwSDEyeiIgZmlsbD0iIzgxYmMwNiIvPgogPHBhdGggZD0iTTEgMTJoMTB2MTBIMXoiIGZpbGw9IiMwNWE2ZjAiLz4KIDxwYXRoIGQ9Ik0xMiAxMmgxMHYxMEgxMnoiIGZpbGw9IiNmZmJhMDgiLz4KPC9zdmc+Cg==&style=flat-square)](https://github.com/cda-tum/fiction/actions/workflows/ci.yml)
-[![Docker](https://img.shields.io/github/check-runs/cda-tum/fiction/main?nameFilter=%F0%9F%90%B3%20Docker%20Image&label=Docker&logo=docker&style=flat-square)](https://github.com/cda-tum/fiction/actions/workflows/ci.yml)
-[![CodeQL](https://img.shields.io/github/check-runs/cda-tum/fiction/main?nameFilter=%F0%9F%93%9D%20CodeQL%20Analysis&label=CodeQL&logo=github&style=flat-square)](https://github.com/cda-tum/fiction/actions/workflows/ci.yml)
-[![Documentation Status](https://img.shields.io/readthedocs/fiction?label=Docs&logo=readthedocs&style=flat-square)](https://fiction.readthedocs.io/)
-[![codecov](https://img.shields.io/codecov/c/github/cda-tum/fiction?label=Coverage&logo=codecov&style=flat-square)](https://codecov.io/gh/cda-tum/fiction)
-[![License](https://img.shields.io/github/license/cda-tum/fiction?label=License&style=flat-square)](https://github.com/cda-tum/fiction/blob/main/LICENSE.txt)
-[![PyPI](https://img.shields.io/static/v1?label=PyPI&message=mnt.pyfiction&logo=pypi&color=informational&style=flat-square)](https://pypi.org/project/mnt.pyfiction/)
-[![Release](https://img.shields.io/github/v/release/cda-tum/fiction?label=fiction&style=flat-square)](https://github.com/cda-tum/fiction/releases)
-[![arXiv](https://img.shields.io/static/v1?label=arXiv&message=1905.02477&color=informational&style=flat-square)](https://doi.org/10.48550/arXiv.1905.02477)
-
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/mnt_light.svg" width="60%">
-    <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/mnt_dark.svg" width="60%">
+    <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/mnt_dark.svg" width="60%" alt="Munich Nanotech Toolkit logo">
   </picture>
 </p>
 
-This code base provides a C++20 framework for **fi**eld-**c**oupled **t**echnology-**i**ndependent **o**pen
-**n**anocomputing developed as part of the _Munich Nanotech Toolkit_ (_MNT_) by the
-[Chair for Design Automation](https://www.cda.cit.tum.de/) at the [Technical University of Munich](https://www.tum.de/).
-Within _fiction_, algorithms for logic synthesis, placement, routing, clocking, verification, and simulation for
-[Field-coupled Nanocomputing (FCN)](https://www.springer.com/de/book/9783662437216) technologies are implemented.
+<p align="center">
+  <a href="https://github.com/cda-tum/fiction/releases"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/github/v/release/cda-tum/fiction?label=Release&amp;color=0071b8&amp;style=flat-square&amp;logo=github&amp;logoColor=f0f6fc&amp;labelColor=212830"><img
+    src="https://img.shields.io/github/v/release/cda-tum/fiction?label=Release&amp;color=0071b8&amp;style=flat-square&amp;logo=github&amp;logoColor=181717&amp;labelColor=e9eef4" alt="Latest fiction release"></picture></a>
+  <a href="https://fiction.readthedocs.io/"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/readthedocs/fiction?label=Docs&amp;style=flat-square&amp;logo=readthedocs&amp;logoColor=f0f6fc&amp;labelColor=212830"><img
+    src="https://img.shields.io/readthedocs/fiction?label=Docs&amp;style=flat-square&amp;logo=readthedocs&amp;logoColor=000000&amp;labelColor=e9eef4" alt="Documentation build status"></picture></a>
+  <a href="https://github.com/cda-tum/fiction/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/github/actions/workflow/status/cda-tum/fiction/ci.yml?branch=main&amp;event=push&amp;label=CI&amp;style=flat-square&amp;logo=githubactions&amp;labelColor=212830"><img
+    src="https://img.shields.io/github/actions/workflow/status/cda-tum/fiction/ci.yml?branch=main&amp;event=push&amp;label=CI&amp;style=flat-square&amp;logo=githubactions&amp;labelColor=e9eef4" alt="CI status on main"></picture></a>
+  <a href="https://codecov.io/gh/cda-tum/fiction"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/codecov/c/github/cda-tum/fiction?label=Coverage&amp;style=flat-square&amp;logo=codecov&amp;labelColor=212830"><img
+    src="https://img.shields.io/codecov/c/github/cda-tum/fiction?label=Coverage&amp;style=flat-square&amp;logo=codecov&amp;labelColor=e9eef4" alt="Code coverage"></picture></a>
+  <a href="https://github.com/cda-tum/fiction/blob/main/LICENSE.txt"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/github/license/cda-tum/fiction?label=License&amp;color=0071b8&amp;style=flat-square&amp;logo=opensourceinitiative&amp;labelColor=212830"><img
+    src="https://img.shields.io/github/license/cda-tum/fiction?label=License&amp;color=0071b8&amp;style=flat-square&amp;logo=opensourceinitiative&amp;labelColor=e9eef4" alt="MIT license"></picture></a>
+  <a href="https://doi.org/10.48550/arXiv.1905.02477"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/static/v1?label=arXiv&amp;message=1905.02477&amp;color=0071b8&amp;style=flat-square&amp;logo=arxiv&amp;logoColor=ff7b72&amp;labelColor=212830"><img
+    src="https://img.shields.io/static/v1?label=arXiv&amp;message=1905.02477&amp;color=0071b8&amp;style=flat-square&amp;logo=arxiv&amp;logoColor=b31b1b&amp;labelColor=e9eef4" alt="fiction paper on arXiv"></picture></a>
+</p>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/badge/Ubuntu-212830?style=flat-square&amp;logo=ubuntu"><img
+    src="https://img.shields.io/badge/Ubuntu-e9eef4?style=flat-square&amp;logo=ubuntu" alt="Ubuntu"></picture>
+  <picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/badge/macOS-212830?style=flat-square&amp;logo=apple&amp;logoColor=f0f6fc"><img
+    src="https://img.shields.io/badge/macOS-e9eef4?style=flat-square&amp;logo=apple&amp;logoColor=000000" alt="macOS"></picture>
+  <picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/badge/Windows-212830?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCAyMyAyMyIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KIDxwYXRoIGQ9Ik0xIDFoMTB2MTBIMXoiIGZpbGw9IiNmMzUzMjUiLz4KIDxwYXRoIGQ9Ik0xMiAxaDEwdjEwSDEyeiIgZmlsbD0iIzgxYmMwNiIvPgogPHBhdGggZD0iTTEgMTJoMTB2MTBIMXoiIGZpbGw9IiMwNWE2ZjAiLz4KIDxwYXRoIGQ9Ik0xMiAxMmgxMHYxMEgxMnoiIGZpbGw9IiNmZmJhMDgiLz4KPC9zdmc%2BCg%3D%3D&amp;style=flat-square"><img
+    src="https://img.shields.io/badge/Windows-e9eef4?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCAyMyAyMyIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KIDxwYXRoIGQ9Ik0xIDFoMTB2MTBIMXoiIGZpbGw9IiNmMzUzMjUiLz4KIDxwYXRoIGQ9Ik0xMiAxaDEwdjEwSDEyeiIgZmlsbD0iIzgxYmMwNiIvPgogPHBhdGggZD0iTTEgMTJoMTB2MTBIMXoiIGZpbGw9IiMwNWE2ZjAiLz4KIDxwYXRoIGQ9Ik0xMiAxMmgxMHYxMEgxMnoiIGZpbGw9IiNmZmJhMDgiLz4KPC9zdmc%2BCg%3D%3D&amp;style=flat-square" alt="Windows"></picture>
+  <a href="https://hub.docker.com/r/mawalter/fiction"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/badge/Docker-212830?style=flat-square&amp;logo=docker"><img
+    src="https://img.shields.io/badge/Docker-e9eef4?style=flat-square&amp;logo=docker" alt="Docker image"></picture></a>
+  <a href="https://pypi.org/project/mnt.pyfiction/"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/static/v1?label=PyPI&amp;message=mnt.pyfiction&amp;color=0071b8&amp;style=flat-square&amp;logo=pypi&amp;labelColor=212830"><img
+    src="https://img.shields.io/static/v1?label=PyPI&amp;message=mnt.pyfiction&amp;color=0071b8&amp;style=flat-square&amp;logo=pypi&amp;labelColor=e9eef4" alt="mnt.pyfiction on PyPI"></picture></a>
+  <a href="https://fiction.readthedocs.io/en/latest/getting_started.html#python-bindings"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fcda-tum%2Ffiction%2Fmain%2Fpyproject.toml&amp;label=Python&amp;style=flat-square&amp;logo=python&amp;labelColor=212830"><img
+    src="https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fcda-tum%2Ffiction%2Fmain%2Fpyproject.toml&amp;label=Python&amp;style=flat-square&amp;logo=python&amp;labelColor=e9eef4" alt="Supported Python versions"></picture></a>
+</p>
+
+_fiction_ is a C++20 design automation framework for
+[field-coupled nanocomputing (FCN)](https://www.springer.com/de/book/9783662437216).
+The [Chair for Design Automation](https://www.cda.cit.tum.de/) at the
+[Technical University of Munich](https://www.tum.de/) develops _fiction_ as part of the _Munich Nanotech Toolkit_ (_MNT_).
+_fiction_ supports logic synthesis, placement, routing, clocking, verification, and physical simulation.
 
 To this end, most physical design tasks can be performed on generic data structures that abstract from particular
 technology or cell design. Using an extensible set of gate libraries, technologies, and cell types, these can easily
@@ -39,27 +69,21 @@ with an ABC-like
 that allows quick access to its core functionality.
 
 <p align="center">
-  <a href="https://fiction.readthedocs.io/en/latest/">
-  <img width=30% src="https://img.shields.io/badge/documentation-blue?style=for-the-badge&logo=read%20the%20docs" alt="Documentation" />
-  </a>
+  <a href="https://fiction.readthedocs.io/en/latest/"><img width="30%"
+    src="https://img.shields.io/badge/documentation-0071b8?style=for-the-badge&amp;logo=readthedocs&amp;logoColor=white" alt="Documentation"></a>
 </p>
 
 <a id="-getting-started"></a>
 
 ## Start with your task
 
-Install [mnt.pyfiction](https://pypi.org/project/mnt.pyfiction/) in a virtual environment to use the released Python bindings.
-For other installation options, follow the
-[source-build instructions](https://fiction.readthedocs.io/en/latest/getting_started.html#cli-source).
-Then choose a starting point:
-
-| Task                                    | Start here                                                                     |
-| --------------------------------------- | ------------------------------------------------------------------------------ |
-| 🐳 **Run the released CLI**             | Start the [Docker CLI](#-cli-docker).                                          |
-| 🐍 **Use Python scripts and notebooks** | Install the [Python bindings](#-python-bindings).                              |
-| 📐 **Export a first layout**            | Use the [development CLI](#-development-cli) from a checkout or preview wheel. |
-| 💻 **Develop the C++ library**          | [Build and run the tests](#-building-from-source).                             |
-| 📚 **Integrate into a C++ project**     | Link the [header-only library](#-c-library).                                   |
+| Task                                    | Start here                                                            |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| 🐳 **Run the released CLI**             | Start the [Docker CLI](#-cli-docker).                                 |
+| 🐍 **Use Python scripts and notebooks** | Install the [Python bindings](#-python-bindings).                     |
+| 📐 **Run the development CLI**          | [Launch the CLI](#-development-cli) from a checkout or preview wheel. |
+| 💻 **Develop the C++ library**          | [Build and run the tests](#-building-from-source).                    |
+| 📚 **Integrate into a C++ project**     | Link the [header-only library](#-c-library).                          |
 
 See the [command-line guide](https://fiction.readthedocs.io/en/latest/cli.html)
 for installation paths and command options.
@@ -78,16 +102,14 @@ Type `help` inside the shell to list the commands in that release.
 
 ### 🐍 Development CLI
 
-Run `uv run fiction` from a checkout with the
-[build prerequisites](https://fiction.readthedocs.io/en/latest/getting_started.html#development-cli),
-or use a [preview wheel](https://fiction.readthedocs.io/en/latest/getting_started.html#preview-wheels).
-Enter this command at the shell prompt to generate a 2-to-1 multiplexer and export its layout for QCADesigner:
+From a checkout with the [CLI prerequisites](https://fiction.readthedocs.io/en/latest/getting_started.html#development-cli),
+set up and launch the development CLI:
 
-```text
-generate mux -b 1; ortho; cell; write_qca mux.qca
+```bash
+uv run fiction
 ```
 
-The output is `mux.qca` in the current directory.
+See the [preview wheel instructions](https://fiction.readthedocs.io/en/latest/getting_started.html#preview-wheels) for a prebuilt CLI.
 
 ### 💻 Building from source
 
@@ -100,12 +122,13 @@ git clone https://github.com/cda-tum/fiction.git
 cd fiction
 ```
 
-With CMake 3.26 or later, Ninja, and a C++20 compiler, configure, build, and run the C++ tests:
+With CMake 3.26 or later, Ninja, and a C++20 toolchain that supports link-time optimization,
+configure, build, and run the C++ tests:
 
 ```bash
-cmake -S . --preset debug
-cmake --build --preset debug --parallel
-ctest --preset debug
+cmake -S . --preset release
+cmake --build --preset release --parallel
+ctest --preset release
 ```
 
 On Windows with MSVC, run these commands in a Visual Studio developer shell.
@@ -139,16 +162,16 @@ Then include what you need:
 
 ### 🐍 Python Bindings
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and try the released
-bindings from PyPI:
+In an empty directory, create a [uv](https://docs.astral.sh/uv/) project and install the released bindings:
 
 ```bash
-uv run --no-project --python 3.12 --with mnt.pyfiction python -c "from mnt import pyfiction; print(pyfiction.__version__)"
+uv init --bare
+uv add mnt.pyfiction
 ```
 
-This prints the _fiction_ library version. To use the bindings in your own uv project,
-run `uv add mnt.pyfiction` and execute scripts with `uv run`.
+In an existing project, run only `uv add mnt.pyfiction`.
 The [published package guide](https://pypi.org/project/mnt.pyfiction/#description) covers the release.
+See the [bindings guide](https://github.com/cda-tum/fiction/blob/main/bindings/README.md#installation) for development and source builds.
 
 ---
 

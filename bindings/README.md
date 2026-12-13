@@ -5,16 +5,32 @@ with [nanobind](https://github.com/wjakob/nanobind).
 
 ## Installation
 
-Run `uv sync` from the repository root. See the [build guide](../docs/getting_started.md#building-the-python-bindings)
-for prerequisites and direct CMake builds, and [Getting Started](../docs/getting_started.md#python-bindings)
-for Python examples.
+Install the [native build prerequisites](../docs/getting_started.md#building-from-source) and
+[Z3](../docs/getting_started.md#z3), then run `uv sync` from the repository root.
+See [Getting Started](../docs/getting_started.md#python-bindings) for examples.
 
 Run `uvx nox -s tests` for the Python tests or `uvx nox -s minimums` to check the dependency floors.
+
+## Building with CMake
+
+To build the extension modules directly, sync the build dependencies and use the `pyfiction` preset.
+
+```bash
+uv sync --locked --inexact --no-dev --group build --no-install-project
+uv run --no-sync cmake --preset pyfiction
+uv run --no-sync cmake --build --preset pyfiction --parallel
+```
+
+The preset uses Release to match the ABI of the packaged nanobind backend on MSVC.
 
 ## Extending the bindings
 
 Follow the [binding conventions](AGENTS.md). Regenerate type stubs with `uvx nox -s stubs`
 and commit them with the binding changes.
+
+Use `nanobind::call_guard<nanobind::gil_scoped_release>()` when an entire call can release the GIL. In mixed
+wrappers, scope the release to native work after Python validation and before creating Python results.
+Keep Python objects and callback wrappers alive until the GIL is reacquired.
 
 ### Docstrings
 

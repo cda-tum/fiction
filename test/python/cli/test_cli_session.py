@@ -220,9 +220,10 @@ def test_attachments_follow_their_element() -> None:
     assert store.attached("input_mapping") is None
 
 
-def test_decoding_failure_reports_file_and_line(shell: Shell, tmp_path: Path) -> None:
+@pytest.mark.parametrize("separator", ["\n", "\r\n", "\r", "\u2028"])
+def test_decoding_failure_reports_file_and_line(shell: Shell, tmp_path: Path, separator: str) -> None:
     path = tmp_path / "bad.fiction"
-    path.write_bytes(b"version\n\xff")
+    path.write_bytes(f"version{separator}".encode() + b"\xff")
     with pytest.raises(CommandError) as failure:
         shell.session.run_script(path)
     output = str(failure.value)

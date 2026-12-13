@@ -237,6 +237,12 @@ class qca_layout(mnt.pyfiction.layouts.cartesian_layout):
     def __eq__(self, arg: object, /) -> bool: ...
     @override
     def __ne__(self, arg: object, /) -> bool: ...
+    @override
+    def __hash__(self) -> int:
+        """
+        Returns a hash value of the layout's name and cells that is consistent with equality. Mutating a layout changes its hash, so do not mutate a layout while it is a set element or dictionary key.
+        """
+
     def get_tile_size_x(self) -> int:
         """
         Tile width in cells.

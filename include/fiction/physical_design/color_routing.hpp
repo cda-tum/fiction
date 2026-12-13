@@ -29,6 +29,7 @@
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace fiction::physical_design
@@ -148,7 +149,7 @@ class color_routing_impl
     /**
      * The routing objectives.
      */
-    const std::vector<routing_objective> objectives;
+    const std::vector<routing_objective>& objectives;
     /**
      * Parameters.
      */
@@ -250,7 +251,7 @@ bool color_routing(layouts::gate_layout<Geometry>& lyt, const std::vector<routin
 
     if (pst)
     {
-        *pst = st;
+        *pst = std::move(st);
     }
 
     return result;

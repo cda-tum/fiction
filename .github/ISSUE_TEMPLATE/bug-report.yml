@@ -13,6 +13,7 @@ body:
         ⚠ Before submitting:
         1. Search [existing issues](https://github.com/cda-tum/fiction/search?q=is%3Aissue&type=issues) to avoid duplicates
         2. For questions or discussions, please use our [discussions forum](https://github.com/cda-tum/fiction/discussions)
+        3. Report potential vulnerabilities privately through the [security policy](https://github.com/cda-tum/fiction/security/policy)
 
   - type: textarea
     attributes:

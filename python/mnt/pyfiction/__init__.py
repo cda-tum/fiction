@@ -13,8 +13,21 @@ Each submodule mirrors one C++ namespace and loads on first access.
 
 from __future__ import annotations
 
+import os
+import sys
 from importlib import import_module
+from pathlib import Path
 from typing import TYPE_CHECKING
+
+# The native utils module needs the SDK DLLs when loading an unrepaired Windows build.
+if sys.platform == "win32":
+    if "Z3_ROOT" in os.environ:
+        for _name in ("lib", "bin"):
+            _directory = Path(os.environ["Z3_ROOT"]) / _name
+            if _directory.is_dir():
+                os.add_dll_directory(str(_directory))
+    if "ALGLIB_DIR" in os.environ:
+        os.add_dll_directory(os.environ["ALGLIB_DIR"])
 
 from mnt.pyfiction.utils import __version__
 

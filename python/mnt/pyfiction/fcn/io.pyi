@@ -48,8 +48,8 @@ def write_qll_layout(
         Lyt: `qca::layout`, `mol_qca::layout`, or `inml::layout`.
 
     Raises:
-        ValueError: If an iNML input or output cell is not at its
-                    designated horizontal border.
+        ValueError: If an iNML pin is outside its designated horizontal
+                    border or a pin name contains invalid XML 1.0 text.
         RuntimeError: If creating, writing, closing, or replacing the
                       output file fails.
     """
