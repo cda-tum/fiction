@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Emit the include and define flags that ``pybind11_mkdoc`` needs to parse *fiction*.
+"""Read the include and define flags that ``pybind11_mkdoc`` needs to parse *fiction*.
 
 ``pybind11_mkdoc`` invokes libclang directly, so it needs the same include paths and
 preprocessor defines the real build uses -- CMake-generated headers such as
@@ -23,18 +23,13 @@ Third-party paths keep ``-isystem`` so their diagnostics stay suppressed. Demoti
 to ``-I`` makes libclang report warnings inside dependency headers, and since
 ``pybind11_mkdoc`` 3.0 aborts on any error diagnostic, mockturtle's narrowing warnings
 alone are enough to fail the run.
-
-Writes through ``sys.stdout`` rather than ``print`` because the lint configuration bans
-``print`` outside tests and deletes the call outright when fixing.
 """
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import shlex
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -83,31 +78,28 @@ def extract_flags(entry: dict[str, Any]) -> list[str]:
     return list(dict.fromkeys(flags))
 
 
-def main() -> int:
-    """Write the flags of one translation unit from the given build directory to stdout.
+def compile_flags(build_dir: Path) -> list[str]:
+    """Read compiler flags from the configured CMake build.
+
+    Args:
+        build_dir: The build directory containing the compilation database.
 
     Returns:
-        ``0`` on success, ``1`` if the build directory holds no usable compile database.
+        The flags of the first binding translation unit, or the first entry if none is a binding.
+
+    Raises:
+        SystemExit: The database is missing or empty.
     """
-    parser = argparse.ArgumentParser(description="Emit pybind11_mkdoc include and define flags.")
-    parser.add_argument("build_dir", type=Path, help="configured CMake build directory")
-    args = parser.parse_args()
-
-    database = args.build_dir / "compile_commands.json"
+    database = build_dir / "compile_commands.json"
     if not database.is_file():
-        sys.stderr.write(f"{database} not found; configure with CMAKE_EXPORT_COMPILE_COMMANDS=ON\n")
-        return 1
+        msg = f"{database} not found; configure with CMAKE_EXPORT_COMPILE_COMMANDS=ON"
+        raise SystemExit(msg)
 
-    entries = json.loads(database.read_text())
+    entries = json.loads(database.read_text(encoding="utf-8"))
     if not entries:
-        sys.stderr.write(f"{database} contains no translation units\n")
-        return 1
+        msg = f"{database} contains no translation units"
+        raise SystemExit(msg)
 
     # any binding translation unit links against libfiction and carries the full include set
-    fiction = [entry for entry in entries if "/bindings/" in Path(entry["file"]).as_posix()] or entries
-    sys.stdout.write(" ".join(extract_flags(fiction[0])) + "\n")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+    binding = next((entry for entry in entries if "bindings" in Path(entry["file"]).parts[:-1]), entries[0])
+    return extract_flags(binding)

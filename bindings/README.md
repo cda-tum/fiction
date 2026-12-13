@@ -45,15 +45,11 @@ For local regeneration on Linux, install LLVM 18 and `libclang-18-dev`, then run
   set -euo pipefail
   uv sync --locked --inexact --no-dev --group build --no-install-project
   uv run --no-sync cmake --preset pyfiction
-  mkdoc_flags="$(uv run --no-sync .github/scripts/mkdoc_compile_flags.py build-pyfiction)"
-  mkdoc_headers="$(find include/fiction -name "*.hpp" -print | LC_ALL=C sort)"
   LIBCLANG_PATH="$(llvm-config-18 --libdir)/libclang.so" \
   uv run --no-project --with pybind11_mkdoc==3.0.0 --with clang==18.1.8 .github/scripts/generate_docstrings.py \
     -o bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp \
     -std=c++20 \
-    "-resource-dir=$(llvm-config-18 --libdir)/clang/18" \
-    ${mkdoc_flags} \
-    ${mkdoc_headers}
+    "-resource-dir=$(llvm-config-18 --libdir)/clang/18"
 )
 ```
 
