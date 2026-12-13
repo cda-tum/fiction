@@ -266,7 +266,7 @@ docstring-code-format = true
 [tool.ruff.lint.per-file-ignores]
 # a command's docstring is the help text `fiction` shows for it, so it describes the command for a
 # user; every command returns the log entry and raises `CommandError`, which `registry.py` documents
-"python/mnt/fiction/cli/commands/*.py" = [ "undocumented-raised-exception", "missing-docstring-returns-section" ]
+"python/mnt/fiction/cli/commands/*.py" = [ "missing-docstring-returns-section", "undocumented-raised-exception" ]
 # E501: the expected SVG output is compared verbatim, so its lines cannot be wrapped
 "test/python/sidb/io/test_write_sidb_layout_svg.py" = [ "line-too-long" ]
 # RUF069: a test that stores a float through a binding and reads it back asserts that it
@@ -301,14 +301,14 @@ docstring-code-format = true
 # `include/fiction/`, and their names and signatures from the C++ API
 "*.pyi" = [
     "ambiguous-unicode-character-docstring",
-    "builtin-parameter-shadowing",
     "builtin-attribute-shadowing",
+    "builtin-parameter-shadowing",
     "D",
     "docstring-in-stub",
     "exception-class-without-error-suffix",
     "forward-annotation-syntax-error",       # C++ type names of types without a binding
-    "non-camel-case-class-name",
     "line-too-long",
+    "non-camel-case-class-name",
     "overload-with-docstring",
 ]
 # The package registers the Windows DLL search path and loads the submodules lazily
