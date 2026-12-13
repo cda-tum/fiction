@@ -70,7 +70,7 @@ WorkerProgressCallback = Callable[[int, int, str, int, int, bool], None]
 """A worker ID, worker count, description, completed work, total, and active state."""
 
 
-def ignore_worker_progress(worker: int, workers: int, description: str, done: int, total: int, active: bool) -> None:  # ruff: ignore[boolean-type-hint-positional-argument] -- native callbacks pass positional arguments
+def ignore_worker_progress(worker: int, workers: int, description: str, done: int, total: int, active: bool) -> None:  # ruff: ignore[boolean-annotated-positional-parameter] -- native callbacks pass positional arguments
     """Discard worker activity when the session has no progress display."""
 
 
@@ -191,7 +191,7 @@ class CommandProgress:
         description: str,
         _done: int,
         _total: int,
-        active: bool,  # ruff: ignore[boolean-type-hint-positional-argument] -- native callback arguments are positional
+        active: bool,  # ruff: ignore[boolean-annotated-positional-parameter] -- native callback arguments are positional
     ) -> None:
         """Use worker reports only for search status; counts come from the aggregate callback."""
         with self.lock:
@@ -321,7 +321,7 @@ class Session:
             self.console.print(help_request.text, markup=False, highlight=False)
             entry["status"] = "help"
             return True
-        except (Exception, KeyboardInterrupt) as error:  # ruff: ignore[blind-except] -- native binding errors must not end the shell
+        except (Exception, KeyboardInterrupt) as error:  # ruff: ignore[catch-exception-or-base-exception] -- native binding errors must not end the shell
             interrupted = isinstance(error, KeyboardInterrupt)
             message = "interrupted" if interrupted else str(error)
             self.error(f"{name}: {message}")
