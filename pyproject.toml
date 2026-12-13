@@ -266,7 +266,7 @@ docstring-code-format = true
 [tool.ruff.lint.per-file-ignores]
 # a command's docstring is the help text `fiction` shows for it, so it describes the command for a
 # user; every command returns the log entry and raises `CommandError`, which `registry.py` documents
-"python/mnt/fiction/cli/commands/*.py" = [ "docstring-missing-exception", "docstring-missing-returns" ]
+"python/mnt/fiction/cli/commands/*.py" = [ "undocumented-raised-exception", "missing-docstring-returns-section" ]
 # E501: the expected SVG output is compared verbatim, so its lines cannot be wrapped
 "test/python/sidb/io/test_write_sidb_layout_svg.py" = [ "line-too-long" ]
 # RUF069: a test that stores a float through a binding and reads it back asserts that it
@@ -301,13 +301,13 @@ docstring-code-format = true
 # `include/fiction/`, and their names and signatures from the C++ API
 "*.pyi" = [
     "ambiguous-unicode-character-docstring",
-    "builtin-argument-shadowing",
+    "builtin-parameter-shadowing",
     "builtin-attribute-shadowing",
     "D",
     "docstring-in-stub",
-    "error-suffix-on-exception-name",
+    "exception-class-without-error-suffix",
     "forward-annotation-syntax-error",       # C++ type names of types without a binding
-    "invalid-class-name",
+    "non-camel-case-class-name",
     "line-too-long",
     "overload-with-docstring",
 ]
