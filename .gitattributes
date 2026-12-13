@@ -14,23 +14,23 @@ vendors/graph-coloring/* linguist-detectable=false
 vendors/undirected_graph/* linguist-detectable=false
 
 # CI selects jobs from attributes on both sides of the pull request's changes.
-[attr]ci-native run-cpp-tests run-cpp-linter run-codeql run-python-linter run-docstrings run-python-tests run-packaging run-docker
+[attr]ci-cpp run-cpp-tests run-cpp-linter run-codeql
 [attr]ci-python run-python-linter run-python-tests run-packaging
+[attr]ci-native ci-cpp ci-python run-docstrings run-docker
 
 include/fiction/** ci-native
 cmake/** ci-native
-experiments/** run-cpp-tests run-cpp-linter run-codeql
-test/** run-cpp-tests run-cpp-linter run-codeql
+experiments/** ci-cpp
+test/** ci-cpp
 test/python/** !run-cpp-tests !run-cpp-linter run-python-tests run-packaging
 bindings/** run-codeql ci-python run-docker
-bindings/**/*.cpp run-cpp-linter
-bindings/**/*.hpp run-cpp-linter
+bindings/**/*.[ch]pp run-cpp-linter
 python/** ci-python run-docker
 *.py run-codeql run-python-linter run-packaging
 *.pyi run-python-linter
 
 CMakeLists.txt ci-native
-CMakePresets.json run-cpp-tests run-cpp-linter run-codeql run-docstrings run-python-tests run-packaging run-docker
+CMakePresets.json ci-cpp run-docstrings run-python-tests run-packaging run-docker
 pyproject.toml ci-python run-docker
 uv.lock ci-python
 noxfile.py ci-python
