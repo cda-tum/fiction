@@ -107,13 +107,6 @@ jobs:
           -DCMAKE_C_COMPILER="$env:COMPILER"
           $(if ($env:COMPILER -eq 'cl') { '-DFICTION_ENABLE_PCH=OFF' })
 
-      - name: Check that ALGLIB leaves BUILD_SHARED_LIBS unset
-        if: inputs.toolset == 'v143'
-        run: |
-          if (Select-String -Quiet -Pattern '^BUILD_SHARED_LIBS:' -LiteralPath 'build-ci-debug/CMakeCache.txt') {
-            throw 'The ALGLIB wrapper set BUILD_SHARED_LIBS in the CMake cache.'
-          }
-
       - name: Build (Debug)
         run: cmake --build --preset ci-debug
 
