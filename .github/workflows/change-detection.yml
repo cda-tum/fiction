@@ -81,7 +81,7 @@ jobs:
 
       - name: Test CI path selection
         if: github.event_name == 'pull_request'
-        run: python3 test/ci/test_change_detection.py
+        run: bash test/ci/test_change_detection.sh
 
       - name: Select jobs for changes to the base tree
         if: github.event_name == 'pull_request'
