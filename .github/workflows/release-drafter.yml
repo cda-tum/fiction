@@ -16,7 +16,7 @@ jobs:
   update_release_draft:
     permissions:
       contents: write # required to create/update the draft release
-      pull-requests: read
+      pull-requests: read # required to read merged pull requests for the release notes
 
     runs-on: ubuntu-slim
     name: Draft Release
