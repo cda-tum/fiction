@@ -170,6 +170,11 @@ def critical_path_length_and_throughput(layout: mnt.pyfiction.layouts.hexagonal_
     It counts wires and terminals and treats zero-input functions as sources.
     It does not check physical adjacency or clocking legality.
 
+    Each source starts at its clock phase. Every subsequent object adds
+    one phase to its latest input arrival. If the largest difference between
+    input arrivals at a gate is ``d`` phases and a cycle contains ``c`` phases,
+    the throughput is one result every ``d // c + 1`` cycles.
+
     Args:
         layout: Gate-level layout to analyze.
 
@@ -299,15 +304,15 @@ class equivalence_checking_stats:
 
     @property
     def tp_spec(self) -> int:
-        """Specification clock cycles per result."""
+        """Specification clock cycles per result. Defaults to one."""
 
     @property
     def tp_impl(self) -> int:
-        """Implementation clock cycles per result."""
+        """Implementation clock cycles per result. Defaults to one."""
 
     @property
     def tp_diff(self) -> int:
-        """Absolute difference between the two throughput denominators."""
+        """Absolute difference in clock cycles per result. Defaults to zero."""
 
     @property
     def counter_example(self) -> list[bool]:
@@ -461,6 +466,9 @@ def equivalence_checking(
     Inputs and outputs match first by names unique on both sides, then by
     remaining declaration order. An explicit mapping overrides input matching
     only. A technology network produces one result per clock cycle.
+
+    The check follows "Verification for Field-coupled Nanocomputing Circuits"
+    by Walter et al. (DAC 2020).
 
     Args:
         specification: Reference technology network or gate-level layout.

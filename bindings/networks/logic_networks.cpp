@@ -224,7 +224,8 @@ Args:
     n: Node ID.
 
 Returns:
-    True if the node is an identity buffer.)doc");
+    True for identity buffers, including fanout nodes. Primary inputs
+    are not buffers.)doc");
     }
     if constexpr (fiction::has_is_fanout_v<Ntk>)
     {
@@ -363,7 +364,12 @@ Args:
 void register_logic_networks(nb::module_& m)
 {
     detail::register_network<fiction::networks::named_technology_network>(
-        m, "technology_network", R"doc(A logic network with explicit gates, buffers, and fanout nodes.)doc");
+        m, "technology_network", R"doc(A logic network with explicit gates, buffers, and fanout nodes.
+
+Identical gates can remain separate nodes because the network disables
+structural hashing. Buffers compute the identity function and count
+toward the network size. A buffer with multiple loads acts as a fanout.
+Use ``synthesis.convert_network`` to convert another network to this type.)doc");
     detail::register_network<fiction::networks::named_aig_network>(
         m, "aig_network", R"doc(An AND-inverter graph (AIG) with node and output names.)doc");
     detail::register_network<fiction::networks::named_xag_network>(

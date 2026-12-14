@@ -153,7 +153,10 @@ void register_technology_mapping_impl(nb::module_& m)
 
 All gates start disabled. Pass a gate-set dictionary as keyword arguments,
 for example ``technology_mapping(network, **and_or_not())``. Each source
-gate must have a library match.
+gate must have a library match, even if the library can express the
+network's overall function. Enable at least one non-affine gate such as
+AND or majority. AIGs require AND and INV, XAGs require AND, XOR, and
+INV, and MIGs require majority and INV.
 
 Args:
     network: Logic network to map.

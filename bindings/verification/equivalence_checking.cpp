@@ -77,6 +77,9 @@ Inputs and outputs match first by names unique on both sides, then by
 remaining declaration order. An explicit mapping overrides input matching
 only. A technology network produces one result per clock cycle.
 
+The check follows "Verification for Field-coupled Nanocomputing Circuits"
+by Walter et al. (DAC 2020).
+
 Args:
     specification: Reference technology network or gate-level layout.
     implementation: Technology network or gate-level layout to verify.
@@ -137,11 +140,11 @@ void register_equivalence_checking(nb::module_& m)
         .def_ro("eq", &fiction::verification::equivalence_checking_stats::eq,
                 R"doc(Equivalence classification returned by the check.)doc")
         .def_ro("tp_spec", &fiction::verification::equivalence_checking_stats::tp_spec,
-                R"doc(Specification clock cycles per result.)doc")
+                R"doc(Specification clock cycles per result. Defaults to one.)doc")
         .def_ro("tp_impl", &fiction::verification::equivalence_checking_stats::tp_impl,
-                R"doc(Implementation clock cycles per result.)doc")
+                R"doc(Implementation clock cycles per result. Defaults to one.)doc")
         .def_ro("tp_diff", &fiction::verification::equivalence_checking_stats::tp_diff,
-                R"doc(Absolute difference between the two throughput denominators.)doc")
+                R"doc(Absolute difference in clock cycles per result. Defaults to zero.)doc")
         .def_ro("counter_example", &fiction::verification::equivalence_checking_stats::counter_example,
                 R"doc(List of Boolean inputs exposing a mismatch, empty if no counterexample was recorded.)doc")
         .def_ro("runtime", &fiction::verification::equivalence_checking_stats::runtime,

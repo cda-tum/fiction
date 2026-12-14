@@ -30,7 +30,8 @@ class dynamic_truth_table:
 
         Args:
             num_vars: Number of input variables, from 0 to 37. Each additional
-                variable doubles the number of entries.
+                variable doubles the number of entries. A table with 37 variables
+                needs 16 GiB just for its bits.
 
         Raises:
             ValueError: The table would have 38 or more variables.
@@ -75,7 +76,8 @@ class dynamic_truth_table:
         Args:
             expression: Use variables a through p, constants 0 and 1, and
                 expressions such as ``!a`` (NOT), ``(ab)`` (AND), ``{ab}`` (OR),
-                ``[ab]`` (XOR), and ``<abc>`` (majority).
+                ``[ab]`` (XOR), and ``<abc>`` (majority). Variables are indexed from
+                ``a`` at zero, so using ``c`` requires at least three variables.
 
         Raises:
             ValueError: The expression is invalid or references a variable
@@ -118,27 +120,37 @@ def create_xnor_tt() -> dynamic_truth_table:
     """Return the two-input equality (XNOR) truth table."""
 
 def create_lt_tt() -> dynamic_truth_table:
-    """Return the less-than truth table with binary digits 0010."""
+    """
+    Return the less-than table ``b < a`` (0010) for variables 0 (``a``) and 1 (``b``).
+    """
 
 def create_gt_tt() -> dynamic_truth_table:
-    """Return the greater-than truth table with binary digits 0100."""
+    """
+    Return the greater-than table ``b > a`` (0100) for variables 0 (``a``) and 1 (``b``).
+    """
 
 def create_le_tt() -> dynamic_truth_table:
-    """Return the less-than-or-equal truth table with binary digits 1011."""
+    """
+    Return the less-than-or-equal table ``b <= a`` (1011) for variables 0 (``a``) and 1 (``b``).
+    """
 
 def create_ge_tt() -> dynamic_truth_table:
-    """Return the greater-than-or-equal truth table with binary digits 1101."""
+    """
+    Return the greater-than-or-equal table ``b >= a`` (1101) for variables 0 (``a``) and 1 (``b``).
+    """
 
 def create_and3_tt() -> dynamic_truth_table:
     """Return the three-input AND truth table."""
 
 def create_xor_and_tt() -> dynamic_truth_table:
     """
-    Return the three-input XOR-AND truth table with binary digits 00101000.
+    Return the XOR-AND table ``a & (b ^ c)`` (00101000) for variables ``a``, ``b``, ``c`` in that order.
     """
 
 def create_or_and_tt() -> dynamic_truth_table:
-    """Return the three-input OR-AND truth table with binary digits 10101000."""
+    """
+    Return the OR-AND table ``a & (b | c)`` (10101000) for variables ``a``, ``b``, ``c`` in that order.
+    """
 
 def create_onehot_tt() -> dynamic_truth_table:
     """
@@ -152,14 +164,18 @@ def create_gamble_tt() -> dynamic_truth_table:
     """Return the GAMBLE truth table, true when all three inputs agree."""
 
 def create_dot_tt() -> dynamic_truth_table:
-    """Return the three-input DOT truth table with binary digits 01010010."""
+    """
+    Return the DOT table ``a ^ (c | (a & b))`` (01010010) for variables ``a``, ``b``, ``c`` in that order.
+    """
 
 def create_ite_tt() -> dynamic_truth_table:
-    """Return the truth table of a two-way multiplexer with one select input."""
+    """
+    Return the multiplexer table ``b if a else c`` for variables ``a``, ``b``, ``c`` in that order.
+    """
 
 def create_and_xor_tt() -> dynamic_truth_table:
     """
-    Return the three-input AND-XOR truth table with binary digits 01101010.
+    Return the AND-XOR table ``a ^ (b & c)`` (01101010) for variables ``a``, ``b``, ``c`` in that order.
     """
 
 def create_xor3_tt() -> dynamic_truth_table:
@@ -167,12 +183,12 @@ def create_xor3_tt() -> dynamic_truth_table:
 
 def create_double_wire_tt() -> list[dynamic_truth_table]:
     """
-    Return the two parallel wire tables as a list in binary order 1100, 1010.
+    Return parallel wire tables for ports 0 and 1, passing input bits 1 (1100) and 0 (1010).
     """
 
 def create_crossing_wire_tt() -> list[dynamic_truth_table]:
     """
-    Return the two crossing wire tables as a list in binary order 1010, 1100.
+    Return crossing wire tables for ports 0 and 1, passing input bits 0 (1010) and 1 (1100).
     """
 
 def create_fan_out_tt() -> list[dynamic_truth_table]:
@@ -180,7 +196,7 @@ def create_fan_out_tt() -> list[dynamic_truth_table]:
 
 def create_half_adder_tt() -> list[dynamic_truth_table]:
     """
-    Return a list containing the sum and carry truth tables, in that order.
+    Return a list containing the sum (XOR) and carry (AND) truth tables, in that order.
     """
 
 class substitution_strategy(enum.Enum):
@@ -210,9 +226,9 @@ def fanout_substitution(
     Args:
         network: Technology network to transform.
         on_progress: Optional callback receiving (task, completed, total).
-        strategy: How to build each buffer tree.
-        degree: Maximum number of loads per fanout buffer.
-        threshold: Maximum number of loads before a node needs substitution.
+        strategy: How to build each buffer tree. Defaults to breadth-first.
+        degree: Maximum loads per fanout buffer. Must be at least two.
+        threshold: Maximum loads before substitution. Must be at least one.
         seed: Seed for the random strategy. None selects a fresh seed.
 
     Returns:
@@ -260,8 +276,10 @@ def network_balancing(
         network: Technology network to balance.
         on_progress: Optional callback receiving (task, completed, total).
         unify_outputs: Also bring primary outputs to the same depth.
-        buffer_constant_outputs: Include constant-driven outputs when
-            unifying output depths.
+            Defaults to False.
+        buffer_constant_outputs: Add buffer chains to constant-driven outputs
+            when unifying output depths. Set this to False for flows that
+            ignore constant outputs, and use the same setting in ``is_balanced``.
 
     Returns:
         A new, logically equivalent technology network.
@@ -482,7 +500,10 @@ def technology_mapping(
 
     All gates start disabled. Pass a gate-set dictionary as keyword arguments,
     for example ``technology_mapping(network, **and_or_not())``. Each source
-    gate must have a library match.
+    gate must have a library match, even if the library can express the
+    network's overall function. Enable at least one non-affine gate such as
+    AND or majority. AIGs require AND and INV, XAGs require AND, XOR, and
+    INV, and MIGs require majority and INV.
 
     Args:
         network: Logic network to map.
@@ -664,20 +685,23 @@ def planarization(
     """
     Remove crossings and rebalance a technology network.
 
-    Start with a balanced network whose outputs have equal depth. Gates that
-    cannot reach an output are discarded. Duplication can grow exponentially
-    with network depth.
+    Start with a balanced network whose nonconstant outputs have equal depth.
+    Gates that cannot reach an output are discarded. Duplication can grow
+    exponentially with network depth. After resolving crossings, the algorithm
+    inserts fanout buffers and rebalances the network. It checks planarity
+    and balance. Use ``is_fanout_substituted`` to check the fanout limit.
 
     Args:
-        network: Technology network prepared with ``network_balancing``.
+        network: Technology network prepared with ``network_balancing`` using
+            ``unify_outputs=True`` and ``buffer_constant_outputs=False``.
         on_progress: Optional callback receiving (task, completed, total).
         strategy: Duplicate nodes everywhere or choose per level.
         criterion: Cost estimate to use with the hybrid strategy.
         xor_gates: Use XOR gates for crossings instead of AND, OR, and NOT.
-        max_swaps: Adjacent swaps to try per level before resolving crossings.
+        max_swaps: Maximum adjacent swaps per level in the hybrid strategy.
         max_crossings_per_level: Crossing limit above which duplication is required.
-        node_weight: Cost per duplicated gate.
-        buffer_weight: Cost per buffer or inverter in a chain.
+        node_weight: Finite, nonnegative cost per duplicated gate.
+        buffer_weight: Finite, nonnegative cost per buffer or inverter in a chain.
         depth_growth: Finite, positive growth factor per level.
         lookahead_budget: Positive node budget for trial duplication.
         max_duplications: Maximum nodes duplicated at once. Zero removes the limit.
@@ -688,8 +712,9 @@ def planarization(
 
     Returns:
         A tuple containing the planar network in rank order and a list mapping
-        each new input to its original index. Drive copies of the same input
-        together when simulating or checking equivalence.
+        each new input to its original zero-based index. Duplicated inputs
+        keep the original name. Drive them together in simulation or pass
+        the list as ``input_mapping`` to ``equivalence_checking``.
 
     Raises:
         ValueError: The network lacks balance or unified outputs, a gate has

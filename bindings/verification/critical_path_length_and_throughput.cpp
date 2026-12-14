@@ -53,6 +53,11 @@ The analysis follows declared input ports backward from primary outputs.
 It counts wires and terminals and treats zero-input functions as sources.
 It does not check physical adjacency or clocking legality.
 
+Each source starts at its clock phase. Every subsequent object adds
+one phase to its latest input arrival. If the largest difference between
+input arrivals at a gate is ``d`` phases and a cycle contains ``c`` phases,
+the throughput is one result every ``d // c + 1`` cycles.
+
 Args:
     layout: Gate-level layout to analyze.
 

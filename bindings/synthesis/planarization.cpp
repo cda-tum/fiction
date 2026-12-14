@@ -158,20 +158,23 @@ void register_planarization(nb::module_& m)
         nb::arg("fanout_degree") = defaults.fanout_degree, nb::arg("statistics") = nullptr,
         R"doc(Remove crossings and rebalance a technology network.
 
-Start with a balanced network whose outputs have equal depth. Gates that
-cannot reach an output are discarded. Duplication can grow exponentially
-with network depth.
+Start with a balanced network whose nonconstant outputs have equal depth.
+Gates that cannot reach an output are discarded. Duplication can grow
+exponentially with network depth. After resolving crossings, the algorithm
+inserts fanout buffers and rebalances the network. It checks planarity
+and balance. Use ``is_fanout_substituted`` to check the fanout limit.
 
 Args:
-    network: Technology network prepared with ``network_balancing``.
+    network: Technology network prepared with ``network_balancing`` using
+        ``unify_outputs=True`` and ``buffer_constant_outputs=False``.
     on_progress: Optional callback receiving (task, completed, total).
     strategy: Duplicate nodes everywhere or choose per level.
     criterion: Cost estimate to use with the hybrid strategy.
     xor_gates: Use XOR gates for crossings instead of AND, OR, and NOT.
-    max_swaps: Adjacent swaps to try per level before resolving crossings.
+    max_swaps: Maximum adjacent swaps per level in the hybrid strategy.
     max_crossings_per_level: Crossing limit above which duplication is required.
-    node_weight: Cost per duplicated gate.
-    buffer_weight: Cost per buffer or inverter in a chain.
+    node_weight: Finite, nonnegative cost per duplicated gate.
+    buffer_weight: Finite, nonnegative cost per buffer or inverter in a chain.
     depth_growth: Finite, positive growth factor per level.
     lookahead_budget: Positive node budget for trial duplication.
     max_duplications: Maximum nodes duplicated at once. Zero removes the limit.
@@ -182,8 +185,9 @@ Args:
 
 Returns:
     A tuple containing the planar network in rank order and a list mapping
-    each new input to its original index. Drive copies of the same input
-    together when simulating or checking equivalence.
+    each new input to its original zero-based index. Duplicated inputs
+    keep the original name. Drive them together in simulation or pass
+    the list as ``input_mapping`` to ``equivalence_checking``.
 
 Raises:
     ValueError: The network lacks balance or unified outputs, a gate has

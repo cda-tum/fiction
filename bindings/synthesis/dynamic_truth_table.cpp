@@ -91,7 +91,8 @@ void register_dynamic_truth_table(nb::module_& m)
 
 Args:
     num_vars: Number of input variables, from 0 to 37. Each additional
-        variable doubles the number of entries.
+        variable doubles the number of entries. A table with 37 variables
+        needs 16 GiB just for its bits.
 
 Raises:
     ValueError: The table would have 38 or more variables.)doc")
@@ -175,7 +176,8 @@ Raises:
 Args:
     expression: Use variables a through p, constants 0 and 1, and
         expressions such as ``!a`` (NOT), ``(ab)`` (AND), ``{ab}`` (OR),
-        ``[ab]`` (XOR), and ``<abc>`` (majority).
+        ``[ab]`` (XOR), and ``<abc>`` (majority). Variables are indexed from
+        ``a`` at zero, so using ``c`` requires at least three variables.
 
 Raises:
     ValueError: The expression is invalid or references a variable

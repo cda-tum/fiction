@@ -101,7 +101,8 @@ void register_logic_simulation_impl(nb::module_& m, const std::string& type_name
           type_name == "layout" ? R"doc(Simulate every output in declaration order.
 
 Bits run from the highest input assignment to zero. The first input is
-the least significant bit. Memory use doubles with each additional input.
+the least significant bit. Truth table storage doubles with each additional
+input and may exhaust memory even below the limit of 38 inputs.
 
 Args:
     layout: Gate-level layout to simulate.
@@ -116,7 +117,8 @@ Raises:
                                   R"doc(Simulate every output in declaration order.
 
 Bits run from the highest input assignment to zero. The first input is
-the least significant bit. Memory use doubles with each additional input.
+the least significant bit. Truth table storage doubles with each additional
+input and may exhaust memory even below the limit of 38 inputs.
 
 Args:
     network: Logic network to simulate.
@@ -143,14 +145,16 @@ Raises:
         type_name == "layout" ? R"doc(Simulate all input combinations and look up outputs by name.
 
 Bits run from the highest input assignment to zero. The first input is
-the least significant bit. Memory use doubles with each additional input.
+the least significant bit. Truth table storage doubles with each additional
+input and may exhaust memory even below the limit of 38 inputs.
 
 Args:
     layout: Gate-level layout to simulate.
 
 Returns:
     A dictionary mapping names to lists of booleans. Later outputs replace
-    earlier ones of the same name. Use ``simulate_outputs`` to keep duplicates.
+    earlier ones of the same name. Key order is unspecified. Use
+    ``simulate_outputs`` to preserve declaration order and duplicate names.
     Unnamed outputs use names such as ``po0``.
 
 Raises:
@@ -159,14 +163,16 @@ Raises:
                                 R"doc(Simulate all input combinations and look up outputs by name.
 
 Bits run from the highest input assignment to zero. The first input is
-the least significant bit. Memory use doubles with each additional input.
+the least significant bit. Truth table storage doubles with each additional
+input and may exhaust memory even below the limit of 38 inputs.
 
 Args:
     network: Logic network to simulate.
 
 Returns:
     A dictionary mapping names to lists of booleans. Later outputs replace
-    earlier ones of the same name. Use ``simulate_outputs`` to keep duplicates.
+    earlier ones of the same name. Key order is unspecified. Use
+    ``simulate_outputs`` to preserve declaration order and duplicate names.
     Unnamed outputs use names such as ``po0``.
 
 Raises:
