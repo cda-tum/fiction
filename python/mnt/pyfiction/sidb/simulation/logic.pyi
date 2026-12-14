@@ -1409,6 +1409,7 @@ def operational_domain_random_sampling(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> operational_domain:
     """
@@ -1430,6 +1431,7 @@ def operational_domain_random_sampling(
         number_of_threads: Number of workers; None uses the native default.
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+        seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1457,6 +1459,7 @@ def operational_domain_adaptive_sampling(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> operational_domain:
     """
@@ -1481,6 +1484,7 @@ def operational_domain_adaptive_sampling(
         number_of_threads: Number of workers; None uses the native default.
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+        seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1508,6 +1512,7 @@ def operational_domain_flood_fill(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> operational_domain:
     """
@@ -1529,6 +1534,7 @@ def operational_domain_flood_fill(
         number_of_threads: Number of workers; None uses the native default.
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+        seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1556,6 +1562,7 @@ def operational_domain_contour_tracing(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> operational_domain:
     """
@@ -1577,6 +1584,7 @@ def operational_domain_contour_tracing(
         number_of_threads: Number of workers; None uses the native default.
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+        seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1652,6 +1660,7 @@ def critical_temperature_domain_random_sampling(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
@@ -1674,6 +1683,7 @@ def critical_temperature_domain_random_sampling(
         number_of_threads: Number of workers; None uses the native default.
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+        seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1701,6 +1711,7 @@ def critical_temperature_domain_adaptive_sampling(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
@@ -1727,6 +1738,7 @@ def critical_temperature_domain_adaptive_sampling(
         number_of_threads: Number of workers; None uses the native default.
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+        seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1754,6 +1766,7 @@ def critical_temperature_domain_flood_fill(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
@@ -1776,6 +1789,7 @@ def critical_temperature_domain_flood_fill(
         number_of_threads: Number of workers; None uses the native default.
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+        seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1803,6 +1817,7 @@ def critical_temperature_domain_contour_tracing(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
@@ -1825,6 +1840,7 @@ def critical_temperature_domain_contour_tracing(
         number_of_threads: Number of workers; None uses the native default.
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+        seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.

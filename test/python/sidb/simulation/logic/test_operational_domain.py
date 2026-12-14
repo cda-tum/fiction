@@ -295,6 +295,43 @@ def test_operational_domain_adaptive_sampling(resources_dir: Path) -> None:
     assert len(operational_domain_adaptive_sampling(lyt, [create_or_tt()], 1000, **options)) == 121
 
 
+@pytest.mark.parametrize(
+    "search",
+    [
+        operational_domain_random_sampling,
+        operational_domain_adaptive_sampling,
+        operational_domain_flood_fill,
+        operational_domain_contour_tracing,
+        critical_temperature_domain_random_sampling,
+        critical_temperature_domain_adaptive_sampling,
+        critical_temperature_domain_flood_fill,
+        critical_temperature_domain_contour_tracing,
+    ],
+)
+def test_seed_reproduces_domain(
+    search: Callable[..., operational_domain | critical_temperature_domain], resources_dir: Path
+) -> None:
+    """Two runs with the same seed produce the same domain and statistics."""
+    lyt = read_sqd_layout(str(resources_dir / "siqad_or_gate.sqd"))
+    options: dict[str, Any] = {
+        "sim_engine": sidb_simulation_engine.QUICKEXACT,
+        "base": 2,
+        "mu_minus": -0.28,
+        "threshold_bdl_interdistance": 1.5,
+        "number_of_threads": 4,
+        "sweep_dimensions": [
+            operational_domain_value_range(sweep_parameter.EPSILON_R, 5.70, 5.80, 0.01),
+            operational_domain_value_range(sweep_parameter.LAMBDA_TF, 3.00, 3.10, 0.01),
+        ],
+    }
+    runs = []
+    for _ in range(2):
+        stats = operational_domain_stats()
+        domain = search(lyt, [create_or_tt()], 20, seed=7, stats=stats, **options)
+        runs.append((dict(domain.items()), stats.num_evaluated_parameter_combinations))
+    assert runs[0] == runs[1]
+
+
 def test_critical_temperature_domain_xor_gate_100_lattice(resources_dir: Path) -> None:
     """Critical-temperature searches agree on every evaluated XOR parameter point."""
     lyt = read_sqd_layout(str(resources_dir / "hex_21_inputsdbp_xor_v1.sqd"))

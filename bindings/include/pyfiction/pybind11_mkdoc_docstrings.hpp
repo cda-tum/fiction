@@ -23989,7 +23989,6 @@ parallel before the next one is drawn.
 
 Args:
     samples: Maximum number of distinct grid points to evaluate.
-    seed: Seed for the initial design and subsequent candidate draws.
 
 Returns:
     The (partial) operational domain of the layout.
@@ -24080,6 +24079,11 @@ Returns:
     range of size at most equal to `samples`.
 
 )doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_detail_operational_domain_impl_generator =
+R"doc(Random number generator for all sample selection, seeded from
+`operational_domain_params::seed`. Only the calling thread draws from
+it.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_detail_operational_domain_impl_grid_search =
 R"doc(Performs a grid search over the specified parameter ranges with the
@@ -25224,6 +25228,16 @@ static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_para
 R"doc(Operational parameters. Their timeout bounds the entire domain
 calculation across all parameter points and workers. Finite budgets
 reject ClusterComplete and throw `utils::timeout_error` on expiration.)doc";
+
+static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_params_seed =
+R"doc(Seed of the random number generator that selects samples. Generated
+randomly if not specified.
+
+Within one build, a fixed seed reproduces the samples drawn by random
+sampling, adaptive sampling, flood fill, and contour tracing, and
+thereby their resulting domains and statistics. Grid search evaluates
+every point regardless of the seed. Timeouts and deadlines can still
+end a run at a different point.)doc";
 
 static const char *mkd_doc_fiction_sidb_simulation_logic_operational_domain_params_sweep_dimensions =
 R"doc(Dimensions to sweep over together with their value ranges, ordered by

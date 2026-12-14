@@ -16,7 +16,10 @@ distance-encoded inputs, tolerated kinks, and $\mu^{-} = -0.32\,\mathrm{eV}$. Bo
 $\lambda_{\mathrm{TF}}$ range from 1 to 10 in steps of 0.1; the latter is measured in nm.
 Purple marks operational samples, gray marks non-operational samples, and blank areas contain no samples.
 Random and adaptive sampling use 500 samples; flood fill and contour tracing start from 500 random draws.
-These four methods can produce different samples on each run.
+These four methods draw a random seed by default. To repeat a run, set `seed` in C++ or Python, or
+`--seed` in the CLI. With the same build and deterministic simulation settings, changing the worker
+count preserves the sampled points. Timing and timeout behavior can vary. Record the compiler and
+standard library when comparing runs across builds, as distributions and shuffles can differ.
 
 Run this command from the checkout root to reproduce the grid-search plot. Use
 `--algorithm random_sampling`, `adaptive_sampling`, `flood_fill`, or `contour_tracing` with `--samples 500` and a

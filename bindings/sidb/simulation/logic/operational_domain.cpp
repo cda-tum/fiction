@@ -213,7 +213,7 @@ Args:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -221,7 +221,8 @@ Args:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -258,7 +259,8 @@ Args:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr, R"doc(Compute the operational domain by randomly sampling parameter combinations.
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
+        R"doc(Compute the operational domain by randomly sampling parameter combinations.
 The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
 Raises ValueError for invalid sweep dimensions, bounds, or steps.
 
@@ -276,6 +278,7 @@ Args:
     number_of_threads: Number of workers; None uses the native default.
     on_progress: Callback receiving (task, completed, total); None disables progress reporting.
     on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+    seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
     stats: Statistics object filled by the algorithm; None discards statistics.
     sim_engine: SiDB simulation engine used for operational analysis.
     op_condition: Require the selected operational condition for every input pattern.
@@ -306,7 +309,7 @@ Args:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -314,7 +317,8 @@ Args:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -351,7 +355,7 @@ Args:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr,
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
         R"doc(Compute the operational domain by adaptive random sampling that concentrates samples around operational points.
 A Latin hypercube design covers the range first. Later samples are Gaussian steps around operational samples,
 mixed with 10 % uniform draws, and each is the best of eight candidates by distance to all previous samples, so
@@ -373,6 +377,7 @@ Args:
     number_of_threads: Number of workers; None uses the native default.
     on_progress: Callback receiving (task, completed, total); None disables progress reporting.
     on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+    seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
     stats: Statistics object filled by the algorithm; None discards statistics.
     sim_engine: SiDB simulation engine used for operational analysis.
     op_condition: Require the selected operational condition for every input pattern.
@@ -403,7 +408,7 @@ Args:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -411,7 +416,8 @@ Args:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -446,7 +452,8 @@ Args:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr, R"doc(Compute the operational domain by expanding from sampled operational points.
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
+        R"doc(Compute the operational domain by expanding from sampled operational points.
 The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
 Raises ValueError for invalid sweep dimensions, bounds, or steps.
 
@@ -464,6 +471,7 @@ Args:
     number_of_threads: Number of workers; None uses the native default.
     on_progress: Callback receiving (task, completed, total); None disables progress reporting.
     on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+    seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
     stats: Statistics object filled by the algorithm; None discards statistics.
     sim_engine: SiDB simulation engine used for operational analysis.
     op_condition: Require the selected operational condition for every input pattern.
@@ -494,7 +502,7 @@ Args:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -502,7 +510,8 @@ Args:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -539,7 +548,8 @@ Args:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr, R"doc(Compute the operational domain by tracing operational boundaries.
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
+        R"doc(Compute the operational domain by tracing operational boundaries.
 The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
 Raises ValueError for invalid sweep dimensions, bounds, or steps.
 
@@ -557,6 +567,7 @@ Args:
     number_of_threads: Number of workers; None uses the native default.
     on_progress: Callback receiving (task, completed, total); None disables progress reporting.
     on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+    seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
     stats: Statistics object filled by the algorithm; None discards statistics.
     sim_engine: SiDB simulation engine used for operational analysis.
     op_condition: Require the selected operational condition for every input pattern.
@@ -680,7 +691,7 @@ Args:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -688,7 +699,8 @@ Args:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -725,7 +737,7 @@ Args:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr,
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
         R"doc(Compute the critical-temperature domain by randomly sampling parameter combinations.
 The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
 Confidence uses the native critical-temperature default of 0.99.
@@ -745,6 +757,7 @@ Args:
     number_of_threads: Number of workers; None uses the native default.
     on_progress: Callback receiving (task, completed, total); None disables progress reporting.
     on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+    seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
     stats: Statistics object filled by the algorithm; None discards statistics.
     sim_engine: SiDB simulation engine used for operational analysis.
     op_condition: Require the selected operational condition for every input pattern.
@@ -775,7 +788,7 @@ Args:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -783,7 +796,8 @@ Args:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -820,7 +834,7 @@ Args:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr,
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
         R"doc(Compute a partial critical-temperature domain by adaptive random sampling.
 Samples are chosen as in operational_domain_adaptive_sampling: denser around
 operational samples than uniform sampling with the same budget. Evaluates up to
@@ -844,6 +858,7 @@ Args:
     number_of_threads: Number of workers; None uses the native default.
     on_progress: Callback receiving (task, completed, total); None disables progress reporting.
     on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+    seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
     stats: Statistics object filled by the algorithm; None discards statistics.
     sim_engine: SiDB simulation engine used for operational analysis.
     op_condition: Require the selected operational condition for every input pattern.
@@ -874,7 +889,7 @@ Args:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -882,7 +897,8 @@ Args:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -919,7 +935,7 @@ Args:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr,
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
         R"doc(Compute the critical-temperature domain by expanding from sampled operational points.
 The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
 Confidence uses the native critical-temperature default of 0.99.
@@ -939,6 +955,7 @@ Args:
     number_of_threads: Number of workers; None uses the native default.
     on_progress: Callback receiving (task, completed, total); None disables progress reporting.
     on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+    seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
     stats: Statistics object filled by the algorithm; None discards statistics.
     sim_engine: SiDB simulation engine used for operational analysis.
     op_condition: Require the selected operational condition for every input pattern.
@@ -969,7 +986,7 @@ Args:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -977,7 +994,8 @@ Args:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -1014,7 +1032,8 @@ Args:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr, R"doc(Compute the critical-temperature domain by tracing operational boundaries.
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
+        R"doc(Compute the critical-temperature domain by tracing operational boundaries.
 The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
 Confidence uses the native critical-temperature default of 0.99.
 Raises ValueError for invalid sweep dimensions, bounds, or steps.
@@ -1033,6 +1052,7 @@ Args:
     number_of_threads: Number of workers; None uses the native default.
     on_progress: Callback receiving (task, completed, total); None disables progress reporting.
     on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+    seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
     stats: Statistics object filled by the algorithm; None discards statistics.
     sim_engine: SiDB simulation engine used for operational analysis.
     op_condition: Require the selected operational condition for every input pattern.

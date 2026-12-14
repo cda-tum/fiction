@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `operational_domain_adaptive_sampling` and `critical_temperature_domain_adaptive_sampling` reconstruct a
     partial domain in C++ and Python with a fixed budget and rounds independent of the worker count.
     Select adaptive sampling in `fiction opdom` with `--algorithm adaptive_sampling --samples N`.
+  - Set `seed` in `operational_domain_params`, the `seed` keyword of the Python sampling functions, or `--seed` in
+    `fiction opdom` to reproduce random sampling, adaptive sampling, flood fill, and contour tracing runs. Omitting
+    it keeps drawing a random seed.
   - Query a computed operational domain with `nearest_non_operational` in C++ or Python to
     get the closest sampled failure, its signed offset from a target, and its Euclidean distance.
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
