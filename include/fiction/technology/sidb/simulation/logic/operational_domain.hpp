@@ -921,7 +921,7 @@ class operational_domain_impl
             }
             return step_point{std::move(steps)};
         };
-        // a uniformly random unknown grid point; only needed once candidates keep hitting known points
+        // If all candidates are known, scan cyclically from a random index to the first unknown point.
         const auto unknown_point = [&]()
         {
             auto linear = std::uniform_int_distribution<std::size_t>{0, num_parameter_points - 1}(generator);
@@ -942,8 +942,9 @@ class operational_domain_impl
             }
         };
 
-        const auto batch_size =
-            std::max(number_of_threads, (budget - std::min(budget, coordinates.size()) + num_rounds - 1) / num_rounds);
+        // Feedback depends on the number of distinct initial points, irrespective of how many workers evaluate them.
+        const auto remaining  = budget - coordinates.size();
+        const auto batch_size = remaining / num_rounds + (remaining % num_rounds != 0 ? 1u : 0u);
 
         while (coordinates.size() < budget)
         {
@@ -983,8 +984,8 @@ class operational_domain_impl
             }
 
             // inverse local sample density: crowded parents are picked less often
-            // ponytail: linear scans here and in the best-candidate step make the run O(samples^2) in distance
-            // computations, negligible next to simulation; use a k-d tree if budgets grow to ~1e5
+            // These scans and best-candidate selection take quadratic time in the budget. A spatial index
+            // could reduce the overhead for large budgets or inexpensive simulations.
             std::vector<double> weights{};
             weights.reserve(parents.size());
             for (const auto p : parents)

@@ -11,8 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Algorithms:
 
   - `operational_domain_adaptive_sampling` and `critical_temperature_domain_adaptive_sampling` reconstruct an
-    operational or critical temperature domain from a fixed sample budget in C++ and Python. It samples more densely around operational samples than uniform sampling and keeps samples
-    apart. Select it in `fiction opdom` with `--algorithm adaptive_sampling --samples N`.
+    partial domain in C++ and Python with a fixed budget and rounds independent of the worker count.
+    Select adaptive sampling in `fiction opdom` with `--algorithm adaptive_sampling --samples N`.
   - Set `seed` in `operational_domain_params`, the `seed` keyword of the Python sampling functions, or `--seed` in
     `fiction opdom` to reproduce random sampling, adaptive sampling, flood fill, and contour tracing runs. Omitting
     it keeps drawing a random seed.

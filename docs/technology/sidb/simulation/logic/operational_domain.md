@@ -16,8 +16,10 @@ distance-encoded inputs, tolerated kinks, and $\mu^{-} = -0.32\,\mathrm{eV}$. Bo
 $\lambda_{\mathrm{TF}}$ range from 1 to 10 in steps of 0.1; the latter is measured in nm.
 Purple marks operational samples, gray marks non-operational samples, and blank areas contain no samples.
 Random and adaptive sampling use 500 samples; flood fill and contour tracing start from 500 random draws.
-These four methods draw different samples on each run unless a seed is set: `seed` in C++ and Python, or `--seed`
-in the CLI. Within one build, the same seed reproduces the domain and its statistics.
+These four methods draw a random seed by default. To repeat a run, set `seed` in C++ or Python, or
+`--seed` in the CLI. With the same build and deterministic simulation settings, changing the worker
+count preserves the sampled points. Timing and timeout behavior can vary. Record the compiler and
+standard library when comparing runs across builds, as distributions and shuffles can differ.
 
 Run this command from the checkout root to reproduce the grid-search plot. Use
 `--algorithm random_sampling`, `adaptive_sampling`, `flood_fill`, or `contour_tracing` with `--samples 500` and a
@@ -45,9 +47,19 @@ Random sampling evaluates isolated points across the grid.
 :alt: SiQAD OR gate adaptive sampling with samples concentrated in and around the operational region.
 ```
 
-Adaptive sampling spends the same budget, but samples more densely around operational samples than
-uniform sampling does, while best-candidate selection keeps the samples apart. It outlines the shape of
-the operational region more sharply than random sampling without evaluating every point.
+Adaptive sampling starts with a Latin hypercube design for about a fifth of the budget. Several draws
+can map to the same grid point. The sampler spends the remaining budget in up to 16 rounds, updating
+the distribution after each round. The number of workers only affects how points in a round are
+evaluated. Small rounds can leave some workers idle.
+
+Until the sampler finds an operational point, it draws all candidates uniformly. After that, each
+candidate has a 10% chance of a uniform draw. The other candidates cluster around known operational
+points. The sampler selects the most distant of eight candidates from the points already sampled.
+If all eight are known, it scans from a random grid index to the next unknown point.
+
+The 10% probability applies to candidates. The fraction of evaluated points drawn uniformly varies
+with the domain. A sharper outline of one region can still miss a small, isolated region. Use grid
+search when every region must be found.
 
 ```{image} /_static/opdom_siqad_or_flood_fill.png
 :alt: SiQAD OR gate flood fill with samples covering the operational region.
