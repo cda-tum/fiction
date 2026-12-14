@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Coordinates, layout topologies, clocking, and gate-level layouts."""
+"""Coordinates, grid topologies, clocking, and gate-level layouts."""
 
 import builtins
 import enum
@@ -27,427 +27,482 @@ else:
 
 class coordinate:
     """
-    Signed coordinates.
+    A mutable position with signed 32-bit column, row, and layer indices.
 
-    A coordinate defines a location relative to a fixed point (origin).
-    Each axis is a signed 32-bit integer. The default-constructed
-    coordinate is the origin. Every signed 32-bit axis value identifies a
-    position.
+    Coordinates sort by z, then y, then x. Changing an axis also changes the hash.
+    Keep the axes fixed while using a coordinate as a dictionary key or set member.
     """
 
     @overload
     def __init__(self) -> None:
-        """Default constructor. Creates the origin."""
+        """Create the origin (0, 0, 0)."""
 
     @overload
     def __init__(self, x: int, y: int, z: int = 0) -> None:
         """
-        Standard constructor. Creates a coordinate at (coordinate_x,
-        coordinate_y, coordinate_z).
+        Create a coordinate from integer indices.
 
         Args:
-            x: x position.
-            y: y position.
-            z: z position.
-
-        Template Args:
-            X: Type of x.
-            Y: Type of y.
-            Z: Type of z.
+            x: Column index.
+            y: Row index.
+            z: Layer index. Defaults to 0.
 
         Raises:
-            OverflowError: If an axis is outside the signed 32-bit range.
+            TypeError: An axis is outside the signed 64-bit range.
+            OverflowError: A signed 64-bit axis does not fit in 32 signed bits.
         """
 
     @overload
-    def __init__(self, c: coordinate) -> None: ...
+    def __init__(self, c: coordinate) -> None:
+        """
+        Copy a coordinate.
+
+        Args:
+            c: Coordinate whose axis values to copy.
+        """
+
     @overload
-    def __init__(self, tuple_repr: tuple[int, int] | tuple[int, int, int]) -> None: ...
+    def __init__(self, tuple_repr: tuple[int, int] | tuple[int, int, int]) -> None:
+        """
+        Create a coordinate from a tuple.
+
+        Args:
+            tuple_repr: An (x, y) or (x, y, z) tuple. Omitting z selects layer zero.
+
+        Raises:
+            RuntimeError: The tuple has the wrong length or an axis does not fit
+                in 64 signed bits.
+            OverflowError: A signed 64-bit axis does not fit in 32 signed bits.
+        """
+
     @property
     def x(self) -> int:
-        """x coordinate."""
+        """
+        Column index, increasing to the east.
+
+        Raises:
+            TypeError: An axis is outside the signed 64-bit range.
+            OverflowError: A signed 64-bit axis does not fit in 32 signed bits.
+        """
 
     @x.setter
     def x(self, arg: int, /) -> None: ...
     @property
     def y(self) -> int:
-        """y coordinate."""
+        """
+        Row index, increasing to the south.
+
+        Raises:
+            TypeError: An axis is outside the signed 64-bit range.
+            OverflowError: A signed 64-bit axis does not fit in 32 signed bits.
+        """
 
     @y.setter
     def y(self, arg: int, /) -> None: ...
     @property
     def z(self) -> int:
-        """z coordinate."""
+        """
+        Layer index, increasing upwards.
+
+        Raises:
+            TypeError: An axis is outside the signed 64-bit range.
+            OverflowError: A signed 64-bit axis does not fit in 32 signed bits.
+        """
 
     @z.setter
     def z(self, arg: int, /) -> None: ...
     @override
     def __eq__(self, other: object) -> bool:
         """
-        Compares against another coordinate for equality, axis by axis.
+        Compare all three axes for equality.
 
         Args:
-            other: Right-hand side coordinate.
+            other: Coordinate to compare with this one.
 
         Returns:
-            `true` iff both coordinates are identical.
+            True if the coordinates denote the same position.
         """
 
     @override
     def __ne__(self, other: object) -> bool:
         """
-        Compares against another coordinate for inequality.
+        Compare all three axes for inequality.
 
         Args:
-            other: Right-hand side coordinate.
+            other: Coordinate to compare with this one.
 
         Returns:
-            `true` iff both coordinates are not identical.
+            True if any axis differs.
         """
 
     def __lt__(self, other: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Determine whether this coordinate is "less than" another one. This is
-        the case if z is smaller, or if z is equal but y is smaller, or if z
-        and y are equal but x is smaller.
+        Compare positions in layer, row, column order.
 
         Args:
-            other: Right-hand side coordinate.
+            other: Coordinate to compare with this one.
 
         Returns:
-            `true` iff this coordinate is "less than" the other coordinate.
+            True if this position precedes the other.
         """
 
     def __gt__(self, other: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Determine whether this coordinate is "greater than" another one. This
-        is the case if the other one is "less than".
+        Compare positions in layer, row, column order.
 
         Args:
-            other: Right-hand side coordinate.
+            other: Coordinate to compare with this one.
 
         Returns:
-            `true` iff this coordinate is "greater than" the other coordinate.
+            True if this position follows the other.
         """
 
     def __le__(self, other: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Determine whether this coordinate is "less than or equal to" another
-        one. This is the case if this one is not "greater than" the other.
+        Compare positions in layer, row, column order.
 
         Args:
-            other: Right-hand side coordinate.
+            other: Coordinate to compare with this one.
 
         Returns:
-            `true` iff this coordinate is "less than or equal to" the other
-            coordinate.
+            True if this position precedes or equals the other.
         """
 
     def __ge__(self, other: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Determine whether this coordinate is "greater than or equal to"
-        another one. This is the case if this one is not "less than" the
-        other.
+        Compare positions in layer, row, column order.
 
         Args:
-            other: Right-hand side coordinate.
+            other: Coordinate to compare with this one.
 
         Returns:
-            `true` iff this coordinate is "greater than or equal to" the other
-            coordinate.
+            True if this position follows or equals the other.
         """
 
     @override
     def __hash__(self) -> int:
-        """Returns a hash value of the coordinate."""
+        """Return a hash of the current axis values."""
 
 class extent:
-    """Nonnegative width, height, and layer counts of a zero-origin layout."""
+    """
+    Dimensions of a grid, measured in counts starting at the origin.
+
+    Each size can range from 0 through ``2**31``. A layout accepts at most two layers.
+    """
 
     @overload
     def __init__(self) -> None:
-        """Creates an empty extent."""
+        """Set all three counts to zero."""
 
     @overload
     def __init__(self, width: int, height: int, layers: int = 1) -> None:
         """
-        Creates checked sizes. Two axes describe one layer. Each size lies between zero and 2147483648.
+        Set the grid dimensions.
+
+        Args:
+            width: Number of columns.
+            height: Number of rows.
+            layers: Number of layers. Defaults to 1.
+
+        Raises:
+            TypeError: A size is outside the signed 64-bit range.
+            ValueError: A signed 64-bit size is negative or exceeds ``2**31``.
         """
 
     @overload
-    def __init__(self, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None: ...
+    def __init__(self, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
+        """
+        Copy the grid dimensions.
+
+        Args:
+            extent: Extent whose counts to copy.
+        """
+
     @overload
-    def __init__(self, extent: tuple[int, int] | tuple[int, int, int]) -> None: ...
+    def __init__(self, extent: tuple[int, int] | tuple[int, int, int]) -> None:
+        """
+        Set the grid dimensions from a tuple.
+
+        Args:
+            extent: A (width, height) or (width, height, layers) tuple. Omitting layers selects one layer.
+
+        Raises:
+            RuntimeError: A size does not fit in 64 signed bits.
+            ValueError: The tuple length is not two or three, or a signed
+                64-bit size is outside 0 through ``2**31``.
+        """
+
     @property
     def width(self) -> int:
-        """Checked width in coordinates."""
+        """
+        Number of columns.
+
+        Raises:
+            TypeError: A size is outside the signed 64-bit range.
+            ValueError: A signed 64-bit size is negative or exceeds ``2**31``.
+        """
 
     @width.setter
     def width(self, arg: int, /) -> None: ...
     @property
     def height(self) -> int:
-        """Checked height in coordinates."""
+        """
+        Number of rows.
+
+        Raises:
+            TypeError: A size is outside the signed 64-bit range.
+            ValueError: A signed 64-bit size is negative or exceeds ``2**31``.
+        """
 
     @height.setter
     def height(self, arg: int, /) -> None: ...
     @property
     def layers(self) -> int:
-        """Checked number of layers."""
+        """
+        Number of layers.
+
+        Raises:
+            TypeError: A size is outside the signed 64-bit range.
+            ValueError: A signed 64-bit size is negative or exceeds ``2**31``.
+        """
 
     @layers.setter
     def layers(self, arg: int, /) -> None: ...
     @override
-    def __eq__(self, other: object) -> bool: ...
+    def __eq__(self, other: object) -> bool:
+        """
+        Compare all three dimensions.
+
+        Args:
+            other: Extent to compare with this one.
+
+        Returns:
+            True if all counts match.
+        """
 
     __hash__: None = None
 
 def area(extent: extent | tuple[int, int] | tuple[int, int, int]) -> int:
     """
-    Computes width times height.
+    Compute the area of one layer.
 
     Args:
-        extent: Axis sizes.
+        extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
 
     Returns:
-        Area.
+        The width times the height, regardless of the layer count.
     """
 
 class arrangement(enum.Enum):
     """
-    Arrangement of the shifted rows or columns of a shifted Cartesian or
-    hexagonal layout.
+    Which rows or columns are offset in a shifted Cartesian or hexagonal grid.
     """
 
     ODD_ROW = 0
-    """Odd rows are shifted."""
+    """Shift rows 1, 3, 5, and so on horizontally."""
 
     EVEN_ROW = 1
-    """Even rows are shifted."""
+    """Shift rows 0, 2, 4, and so on horizontally."""
 
     ODD_COLUMN = 2
-    """Odd columns are shifted."""
+    """Shift columns 1, 3, 5, and so on vertically."""
 
     EVEN_COLUMN = 3
-    """Even columns are shifted."""
+    """Shift columns 0, 2, 4, and so on vertically."""
 
 class cartesian_layout:
     """
-    A layout type that utilizes offset coordinates to represent a
-    Cartesian grid. Its faces are organized in the following way:
+    A rectangular grid with four neighbors per interior position.
 
-    .. code-block:: text
-
-        +-------+-------+-------+-------+
-        |       |       |       |       |
-        | (0,0) | (1,0) | (2,0) | (3,0) |
-        |       |       |       |       |
-        +-------+-------+-------+-------+
-        |       |       |       |       |
-        | (0,1) | (1,1) | (2,1) | (3,1) |
-        |       |       |       |       |
-        +-------+-------+-------+-------+
-        |       |       |       |       |
-        | (0,2) | (1,2) | (2,2) | (3,2) |
-        |       |       |       |       |
-        +-------+-------+-------+-------+
+    Columns increase to the east and rows increase to the south. The origin is (0, 0, 0).
+    A coordinate can also be given as an (x, y) or (x, y, z) tuple.
     """
 
     @overload
-    def __init__(self) -> None: ...
+    def __init__(self) -> None:
+        """Create an empty Cartesian grid."""
+
     @overload
     def __init__(self, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Creates geometry with half-open, zero-origin bounds. The default
-        extent is empty.
+        Create a Cartesian grid of the given dimensions.
 
         Args:
-            extent: Axis sizes.
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
 
         Raises:
-            ValueError: If a size exceeds the coordinate domain.
-            IndexError: If the layer count exceeds two.
+            IndexError: The layout would have more than two layers.
         """
 
     def coord(self, x: int, y: int, z: int = 0) -> coordinate:
         """
-        Creates and returns a coordinate in the layout from the given x-, y-,
-        and z-values.
+        Create a coordinate without checking the layout bounds.
 
         Args:
-            x: x-value.
-            y: y-value.
-            z: z-value.
-
-        Template Args:
-            X: x-type.
-            Y: y-type.
-            Z: z-type.
+            x: Column index.
+            y: Row index.
+            z: Layer index. Defaults to 0.
 
         Returns:
-            A coordinate in the layout of type `coordinate`.
+            A coordinate with the given axes.
 
         Raises:
-            OverflowError: If an axis is outside the signed 32-bit range.
-
-        Note:
-            This function is equivalent to calling `coordinate(x, y, z)`.
+            TypeError: An axis is outside the signed 64-bit range.
+            OverflowError: A signed 64-bit axis does not fit in 32 signed bits.
         """
 
     def width(self) -> int:
-        """Returns the width count."""
+        """Return the number of columns."""
 
     def height(self) -> int:
-        """Returns the height count."""
+        """Return the number of rows."""
 
     def layers(self) -> int:
-        """Returns the layers count."""
+        """Return the number of layers."""
 
     def get_extent(self) -> extent:
-        """Returns the layout extent."""
+        """Return a copy of the layout dimensions."""
 
     def last_coordinate(self) -> coordinate | None:
-        """Returns the last coordinate, or None for empty geometry."""
+        """
+        Return the coordinate with the largest indices, or None if any dimension is zero.
+        """
 
     def contains_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Tests the half-open geometry bounds."""
+        """
+        Check all three axes against the layout dimensions.
+
+        Args:
+            c: Coordinate to check.
+
+        Returns:
+            True if each index is nonnegative and smaller than its axis count.
+        """
 
     def area(self) -> int:
         """
-        Returns:
-            Width times height.
+        Return the width times the height, independent of the number of layers.
         """
 
     def resize(self, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Changes the geometry's axis sizes.
+        Change the layout dimensions in place. A failed resize leaves them unchanged.
 
         Args:
-            extent: Axis sizes.
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
 
         Raises:
-            ValueError: If a size exceeds the coordinate domain.
-            IndexError: If the layer count exceeds two. The dimensions remain
-                        unchanged.
+            IndexError: The layout would have more than two layers.
         """
 
     def north(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the north neighbor when both coordinates lie inside the
-        geometry.
+        Move one row north, keeping the column and layer fixed.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def north_east(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the north-east neighbor when both coordinates lie inside the
-        geometry.
+        Step northeast on the same layer.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def east(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the east neighbor when both coordinates lie inside the
-        geometry.
+        Move one column east, keeping the row and layer fixed.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def south_east(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the south-east neighbor when both coordinates lie inside the
-        geometry.
+        Step southeast on the same layer.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def south(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the south neighbor when both coordinates lie inside the
-        geometry.
+        Move one row south, keeping the column and layer fixed.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def south_west(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the south-west neighbor when both coordinates lie inside the
-        geometry.
+        Step southwest on the same layer.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def west(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the west neighbor when both coordinates lie inside the
-        geometry.
+        Move one column west, keeping the row and layer fixed.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def north_west(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the north-west neighbor when both coordinates lie inside the
-        geometry.
+        Step northwest on the same layer.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def above(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the above neighbor when both coordinates lie inside the
-        geometry.
+        Move up one layer at the same row and column.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def below(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the below neighbor when both coordinates lie inside the
-        geometry.
+        Move down one layer at the same row and column.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def is_north_of(
@@ -456,15 +511,14 @@ class cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly north of coordinate
-        `c1`.
+        Check for a single step north.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly north of `c1`.
+            True if c2 is one row before c1 in the same column and layer.
         """
 
     def is_east_of(
@@ -473,15 +527,14 @@ class cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly east of coordinate
-        `c1`.
+        Check for a single step east.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly east of `c1`.
+            True if c2 is one column after c1 in the same row and layer.
         """
 
     def is_south_of(
@@ -490,15 +543,14 @@ class cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly south of coordinate
-        `c1`.
+        Check for a single step south.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly south of `c1`.
+            True if c2 is one row after c1 in the same column and layer.
         """
 
     def is_west_of(
@@ -507,15 +559,14 @@ class cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly west of coordinate
-        `c1`.
+        Check for a single step west.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly west of `c1`.
+            True if c2 is one column before c1 in the same row and layer.
         """
 
     def is_adjacent_of(
@@ -524,16 +575,14 @@ class cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is either directly north, east,
-        south, or west of coordinate `c1`.
+        Check adjacency within a layer.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is either directly north, east, south, or west of
-            `c1`.
+            True if c2 is directly north, east, south, or west of c1 on the same layer.
         """
 
     def is_adjacent_elevation_of(
@@ -542,16 +591,14 @@ class cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Similar to `is_adjacent_of` but also considers `c1`'s elevation, i.e.,
-        if `c2` is adjacent to `above(c1)` or `below(c1)`.
+        Check adjacency allowing a change of layer.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is either directly north, east, south, or west of
-            `c1` or `c1`'s elevations.
+            True if the positions are neighbors in the plane and their layer indices differ by at most one.
         """
 
     def is_above(
@@ -560,14 +607,14 @@ class cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly above coordinate `c1`.
+        Check for a single step up.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly above `c1`.
+            True if c2 is one layer above c1 in the same row and column.
         """
 
     def is_below(
@@ -576,14 +623,14 @@ class cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly below coordinate `c1`.
+        Check for a single step down.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly below `c1`.
+            True if c2 is one layer below c1 in the same row and column.
         """
 
     def is_northwards_of(
@@ -592,15 +639,14 @@ class cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is somewhere north of coordinate
-        `c1`.
+        Check alignment to the north at any distance.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is somewhere north of `c1`.
+            True if c2 has a smaller row index and the same column and layer as c1.
         """
 
     def is_eastwards_of(
@@ -609,15 +655,14 @@ class cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is somewhere east of coordinate
-        `c1`.
+        Check alignment to the east at any distance.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is somewhere east of `c1`.
+            True if c2 has a larger column index and the same row and layer as c1.
         """
 
     def is_southwards_of(
@@ -626,15 +671,14 @@ class cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is somewhere south of coordinate
-        `c1`.
+        Check alignment to the south at any distance.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is somewhere south of `c1`.
+            True if c2 has a larger row index and the same column and layer as c1.
         """
 
     def is_westwards_of(
@@ -643,158 +687,146 @@ class cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is somewhere west of coordinate
-        `c1`.
+        Check alignment to the west at any distance.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is somewhere west of `c1`.
+            True if c2 has a smaller column index and the same row and layer as c1.
         """
 
     def is_at_northern_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at the layout's
-        northern border where y is minimal.
+        Check the northern border.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at the layout's northern border.
+            True if c lies in the first row of the layout.
         """
 
     def is_at_eastern_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at the layout's
-        eastern border where x is maximal.
+        Check the eastern border.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at the layout's eastern border.
+            True if c lies in the last column of the layout.
         """
 
     def is_at_southern_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at the layout's
-        southern border where y is maximal.
+        Check the southern border.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at the layout's southern border.
+            True if c lies in the last row of the layout.
         """
 
     def is_at_western_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at the layout's
-        western border where x is minimal.
+        Check the western border.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at the layout's western border.
+            True if c lies in the first column of the layout.
         """
 
     def is_at_any_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at any of the layout's
-        borders where x or y are either minimal or maximal.
+        Check all four borders.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at any of the layout's borders.
+            True if c lies on the perimeter of its layer.
         """
 
     def northern_border_of(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Projects a coordinate to the northern border.
+        Project onto the northern border.
 
         Args:
             c: Coordinate to project.
 
         Returns:
-            Projection, or no value if the projection lies outside the
-            geometry.
+            The position in row zero with the same column and layer. Return None if the projected position is out of bounds.
         """
 
     def eastern_border_of(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Projects a coordinate to the eastern border.
+        Project onto the eastern border.
 
         Args:
             c: Coordinate to project.
 
         Returns:
-            Projection, or no value if the projection lies outside the
-            geometry.
+            The position in the last column with the same row and layer. Return None if the projected position is out of bounds.
         """
 
     def southern_border_of(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Projects a coordinate to the southern border.
+        Project onto the southern border.
 
         Args:
             c: Coordinate to project.
 
         Returns:
-            Projection, or no value if the projection lies outside the
-            geometry.
+            The position in the last row with the same column and layer. Return None if the projected position is out of bounds.
         """
 
     def western_border_of(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Projects a coordinate to the western border.
+        Project onto the western border.
 
         Args:
             c: Coordinate to project.
 
         Returns:
-            Projection, or no value if the projection lies outside the
-            geometry.
+            The position in column zero with the same row and layer. Return None if the projected position is out of bounds.
         """
 
     def is_ground_layer(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located in the ground layer
-        where z is minimal.
+        Check the layer index independently of the layout bounds.
 
         Args:
-            c: Coordinate to check for elevation.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is in ground layer.
+            True if the layer index is 0.
         """
 
     def is_crossing_layer(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located in the crossing layer
-        at z = 1.
+        Check the layer index independently of the layout bounds.
 
         Args:
-            c: Coordinate to check for elevation.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c.z` is 1.
+            True if the layer index is 1.
         """
 
     def is_within_bounds(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Tests whether the geometry contains a coordinate.
+        Check whether the layout contains a position.
 
         Args:
-            c: Coordinate.
+            c: Coordinate to check.
 
         Returns:
-            Whether the geometry contains the coordinate.
+            True if c is in bounds on all three axes.
         """
 
     def coordinates(
@@ -803,7 +835,14 @@ class cartesian_layout:
         stop: coordinate | tuple[int, int] | tuple[int, int, int] | None = None,
     ) -> list[coordinate]:
         """
-        Returns coordinates in z/y/x order from the inclusive start to the exclusive stop. None uses the frame boundary.
+        List positions in layer, row, then column order.
+
+        Args:
+            start: First coordinate to include. None starts at the origin.
+            stop: First coordinate to exclude. None runs to the end of the layout.
+
+        Returns:
+            A list of coordinates with x changing fastest. An empty or reversed range gives an empty list.
         """
 
     def ground_coordinates(
@@ -812,281 +851,259 @@ class cartesian_layout:
         stop: coordinate | tuple[int, int] | tuple[int, int, int] | None = None,
     ) -> list[coordinate]:
         """
-        Returns layer-zero coordinates from the inclusive start to the exclusive stop. None uses the frame boundary. Bounds outside layer zero raise ValueError.
+        List positions on layer zero in row order.
+
+        Args:
+            start: First coordinate to include. None starts at the origin.
+            stop: First coordinate to exclude. None runs to the end of layer zero.
+
+        Returns:
+            A list of coordinates with x changing fastest.
+
+        Raises:
+            ValueError: A range endpoint has a nonzero layer index.
         """
 
     def adjacent_coordinates(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
         """
-        Returns a container that contains all coordinates that are adjacent to
-        a given one. Thereby, only cardinal directions are being considered,
-        i.e., the container contains all coordinates `ac` for which
-        `is_adjacent(c, ac)` returns `true`.
-
-        Coordinates that are outside of the layout bounds are not considered.
-        Thereby, the size of the returned container is at most 4.
+        List the neighbors on the same layer.
 
         Args:
-            c: Coordinate whose adjacent ones are desired.
+            c: Center coordinate.
 
         Returns:
-            A container that contains all of `c`'s adjacent coordinates.
+            A list of up to four in-bounds coordinates in north, east, south, west order.
         """
 
     def adjacent_opposite_coordinates(
         self, c: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> list[tuple[coordinate, coordinate]]:
         """
-        Returns a container that contains all coordinates pairs of opposing
-        adjacent coordinates with respect to a given one. In this Cartesian
-        layout, the container will contain (`north(c)`, `south(c)`) and
-        (`east(c)`, `west(c)`).
-
-        This function comes in handy when straight lines on the layout are to
-        be examined.
-
-        Coordinates outside of the layout bounds are not being considered.
+        Find pairs of neighbors directly across from one another.
 
         Args:
-            c: Coordinate whose opposite ones are desired.
+            c: Center coordinate.
 
         Returns:
-            A container that contains pairs of `c`'s opposing coordinates.
+            A list of coordinate pairs. Each pair includes both neighbors, so borders can reduce the list.
         """
 
     def __copy__(self) -> cartesian_layout:
-        """Returns an independent geometry copy."""
+        """Return an independent copy of the grid geometry."""
 
     def __deepcopy__(self, memo: dict[int, Any]) -> cartesian_layout:
-        """Returns an independent geometry copy."""
+        """
+        Copy the grid geometry.
+
+        Args:
+            memo: Dictionary supplied by copy.deepcopy.
+
+        Returns:
+            An independent grid with the same dimensions and topology.
+        """
 
 class shifted_cartesian_layout:
     """
-    A layout type that utilizes offset coordinates to represent a
-    Cartesian layout with shifted rows or columns selected by its arrangement.
-    This example uses arrangement.ODD_COLUMN:
+    A rectangular grid with alternating rows or columns offset by half a tile.
 
-    .. code-block:: text
-
-              +-------+       +-------+
-              |       |       |       |
-      +-------+ (1,0) +-------+ (3,0) |
-      |       |       |       |       |
-      | (0,0) +-------+ (2,0) +-------+
-      |       |       |       |       |
-      +-------+ (1,1) +-------+ (3,1) |
-      |       |       |       |       |
-      | (0,1) +-------+ (2,1) +-------+
-      |       |       |       |       |
-      +-------+ (1,2) +-------+ (3,2) |
-              |       |       |       |
-              +-------+       +-------+
+    Each interior position has six neighbors. Coordinates use zero-based column, row,
+    and layer indices. An (x, y) tuple refers to layer zero.
     """
 
     @overload
-    def __init__(self, arrangement: arrangement) -> None: ...
+    def __init__(self, arrangement: arrangement) -> None:
+        """
+        Create an empty grid with the specified arrangement.
+
+        Args:
+            arrangement: Which rows or columns to shift.
+        """
+
     @overload
     def __init__(self, arrangement: arrangement, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Creates geometry with half-open, zero-origin bounds. The default
-        extent is empty.
+        Create a grid with the specified arrangement and dimensions.
 
         Args:
-            arrangement: Arrangement of shifted rows or columns.
-            extent: Axis sizes.
+            arrangement: Which rows or columns to shift.
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
 
         Raises:
-            ValueError: If a size exceeds the coordinate domain.
-            IndexError: If the layer count exceeds two.
+            IndexError: The layout would have more than two layers.
         """
 
     def get_arrangement(self) -> arrangement:
-        """
-        Returns the arrangement of the shifted rows or columns.
-
-        Returns:
-            Arrangement fixed at construction.
-        """
+        """Return the arrangement of shifted rows or columns."""
 
     def coord(self, x: int, y: int, z: int = 0) -> coordinate:
         """
-        Creates and returns a coordinate in the layout from the given x-, y-,
-        and z-values.
+        Create a coordinate without checking the layout bounds.
 
         Args:
-            x: x-value.
-            y: y-value.
-            z: z-value.
-
-        Template Args:
-            X: x-type.
-            Y: y-type.
-            Z: z-type.
+            x: Column index.
+            y: Row index.
+            z: Layer index. Defaults to 0.
 
         Returns:
-            A coordinate in the layout of type `coordinate`.
+            A coordinate with the given axes.
 
         Raises:
-            OverflowError: If an axis is outside the signed 32-bit range.
-
-        Note:
-            This function is equivalent to calling `coordinate(x, y, z)`.
+            TypeError: An axis is outside the signed 64-bit range.
+            OverflowError: A signed 64-bit axis does not fit in 32 signed bits.
         """
 
     def width(self) -> int:
-        """Returns the width count."""
+        """Return the number of columns."""
 
     def height(self) -> int:
-        """Returns the height count."""
+        """Return the number of rows."""
 
     def layers(self) -> int:
-        """Returns the layers count."""
+        """Return the number of layers."""
 
     def get_extent(self) -> extent:
-        """Returns the layout extent."""
+        """Return a copy of the layout dimensions."""
 
     def last_coordinate(self) -> coordinate | None:
-        """Returns the last coordinate, or None for empty geometry."""
+        """
+        Return the coordinate with the largest indices, or None if any dimension is zero.
+        """
 
     def contains_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Tests the half-open geometry bounds."""
+        """
+        Check all three axes against the layout dimensions.
+
+        Args:
+            c: Coordinate to check.
+
+        Returns:
+            True if each index is nonnegative and smaller than its axis count.
+        """
 
     def area(self) -> int:
         """
-        Returns:
-            Width times height.
+        Return the width times the height, independent of the number of layers.
         """
 
     def resize(self, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Changes the geometry's axis sizes.
+        Change the layout dimensions in place. A failed resize leaves them unchanged.
 
         Args:
-            extent: Axis sizes.
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
 
         Raises:
-            ValueError: If a size exceeds the coordinate domain.
-            IndexError: If the layer count exceeds two. The dimensions remain
-                        unchanged.
+            IndexError: The layout would have more than two layers.
         """
 
     def north(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the north neighbor when both coordinates lie inside the
-        geometry.
+        Move one row north, keeping the column and layer fixed.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def north_east(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the north-east neighbor when both coordinates lie inside the
-        geometry.
+        Step northeast on the same layer.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def east(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the east neighbor when both coordinates lie inside the
-        geometry.
+        Move one column east, keeping the row and layer fixed.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def south_east(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the south-east neighbor when both coordinates lie inside the
-        geometry.
+        Step southeast on the same layer.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def south(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the south neighbor when both coordinates lie inside the
-        geometry.
+        Move one row south, keeping the column and layer fixed.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def south_west(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the south-west neighbor when both coordinates lie inside the
-        geometry.
+        Step southwest on the same layer.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def west(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the west neighbor when both coordinates lie inside the
-        geometry.
+        Move one column west, keeping the row and layer fixed.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def north_west(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the north-west neighbor when both coordinates lie inside the
-        geometry.
+        Step northwest on the same layer.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def above(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the above neighbor when both coordinates lie inside the
-        geometry.
+        Move up one layer at the same row and column.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def below(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the below neighbor when both coordinates lie inside the
-        geometry.
+        Move down one layer at the same row and column.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def is_north_of(
@@ -1095,15 +1112,14 @@ class shifted_cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly north of coordinate
-        `c1`.
+        Check for a single step north.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly north of `c1`.
+            True if c2 is one row before c1 in the same column and layer.
         """
 
     def is_east_of(
@@ -1112,15 +1128,14 @@ class shifted_cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly east of coordinate
-        `c1`.
+        Check for a single step east.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly east of `c1`.
+            True if c2 is one column after c1 in the same row and layer.
         """
 
     def is_south_of(
@@ -1129,15 +1144,14 @@ class shifted_cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly south of coordinate
-        `c1`.
+        Check for a single step south.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly south of `c1`.
+            True if c2 is one row after c1 in the same column and layer.
         """
 
     def is_west_of(
@@ -1146,15 +1160,14 @@ class shifted_cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly west of coordinate
-        `c1`.
+        Check for a single step west.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly west of `c1`.
+            True if c2 is one column before c1 in the same row and layer.
         """
 
     def is_adjacent_of(
@@ -1163,16 +1176,14 @@ class shifted_cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is either directly north, east,
-        south, or west of coordinate `c1`.
+        Check adjacency within a layer.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is either directly north, east, south, or west of
-            `c1`.
+            True if c2 is one of the six neighbors of c1 on the same layer for this arrangement.
         """
 
     def is_adjacent_elevation_of(
@@ -1181,16 +1192,14 @@ class shifted_cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Similar to `is_adjacent_of` but also considers `c1`'s elevation, i.e.,
-        if `c2` is adjacent to `above(c1)` or `below(c1)`.
+        Check adjacency allowing a change of layer.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is either directly north, east, south, or west of
-            `c1` or `c1`'s elevations.
+            True if the positions are neighbors in the plane and their layer indices differ by at most one.
         """
 
     def is_above(
@@ -1199,14 +1208,14 @@ class shifted_cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly above coordinate `c1`.
+        Check for a single step up.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly above `c1`.
+            True if c2 is one layer above c1 in the same row and column.
         """
 
     def is_below(
@@ -1215,14 +1224,14 @@ class shifted_cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly below coordinate `c1`.
+        Check for a single step down.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly below `c1`.
+            True if c2 is one layer below c1 in the same row and column.
         """
 
     def is_northwards_of(
@@ -1231,15 +1240,14 @@ class shifted_cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is somewhere north of coordinate
-        `c1`.
+        Check alignment to the north at any distance.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is somewhere north of `c1`.
+            True if c2 has a smaller row index and the same column and layer as c1.
         """
 
     def is_eastwards_of(
@@ -1248,15 +1256,14 @@ class shifted_cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is somewhere east of coordinate
-        `c1`.
+        Check alignment to the east at any distance.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is somewhere east of `c1`.
+            True if c2 has a larger column index and the same row and layer as c1.
         """
 
     def is_southwards_of(
@@ -1265,15 +1272,14 @@ class shifted_cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is somewhere south of coordinate
-        `c1`.
+        Check alignment to the south at any distance.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is somewhere south of `c1`.
+            True if c2 has a larger row index and the same column and layer as c1.
         """
 
     def is_westwards_of(
@@ -1282,158 +1288,146 @@ class shifted_cartesian_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is somewhere west of coordinate
-        `c1`.
+        Check alignment to the west at any distance.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is somewhere west of `c1`.
+            True if c2 has a smaller column index and the same row and layer as c1.
         """
 
     def is_at_northern_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at the layout's
-        northern border where y is minimal.
+        Check the northern border.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at the layout's northern border.
+            True if c lies in the first row of the layout.
         """
 
     def is_at_eastern_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at the layout's
-        eastern border where x is maximal.
+        Check the eastern border.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at the layout's eastern border.
+            True if c lies in the last column of the layout.
         """
 
     def is_at_southern_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at the layout's
-        southern border where y is maximal.
+        Check the southern border.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at the layout's southern border.
+            True if c lies in the last row of the layout.
         """
 
     def is_at_western_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at the layout's
-        western border where x is minimal.
+        Check the western border.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at the layout's western border.
+            True if c lies in the first column of the layout.
         """
 
     def is_at_any_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at any of the layout's
-        borders where x or y are either minimal or maximal.
+        Check all four borders.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at any of the layout's borders.
+            True if c lies on the perimeter of its layer.
         """
 
     def northern_border_of(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Projects a coordinate to the northern border.
+        Project onto the northern border.
 
         Args:
             c: Coordinate to project.
 
         Returns:
-            Projection, or no value if the projection lies outside the
-            geometry.
+            The position in row zero with the same column and layer. Return None if the projected position is out of bounds.
         """
 
     def eastern_border_of(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Projects a coordinate to the eastern border.
+        Project onto the eastern border.
 
         Args:
             c: Coordinate to project.
 
         Returns:
-            Projection, or no value if the projection lies outside the
-            geometry.
+            The position in the last column with the same row and layer. Return None if the projected position is out of bounds.
         """
 
     def southern_border_of(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Projects a coordinate to the southern border.
+        Project onto the southern border.
 
         Args:
             c: Coordinate to project.
 
         Returns:
-            Projection, or no value if the projection lies outside the
-            geometry.
+            The position in the last row with the same column and layer. Return None if the projected position is out of bounds.
         """
 
     def western_border_of(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Projects a coordinate to the western border.
+        Project onto the western border.
 
         Args:
             c: Coordinate to project.
 
         Returns:
-            Projection, or no value if the projection lies outside the
-            geometry.
+            The position in column zero with the same row and layer. Return None if the projected position is out of bounds.
         """
 
     def is_ground_layer(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located in the ground layer
-        where z is minimal.
+        Check the layer index independently of the layout bounds.
 
         Args:
-            c: Coordinate to check for elevation.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is in ground layer.
+            True if the layer index is 0.
         """
 
     def is_crossing_layer(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located in the crossing layer
-        at z = 1.
+        Check the layer index independently of the layout bounds.
 
         Args:
-            c: Coordinate to check for elevation.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c.z` is 1.
+            True if the layer index is 1.
         """
 
     def is_within_bounds(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Tests whether the geometry contains a coordinate.
+        Check whether the layout contains a position.
 
         Args:
-            c: Coordinate.
+            c: Coordinate to check.
 
         Returns:
-            Whether the geometry contains the coordinate.
+            True if c is in bounds on all three axes.
         """
 
     def coordinates(
@@ -1442,7 +1436,14 @@ class shifted_cartesian_layout:
         stop: coordinate | tuple[int, int] | tuple[int, int, int] | None = None,
     ) -> list[coordinate]:
         """
-        Returns coordinates in z/y/x order from the inclusive start to the exclusive stop. None uses the frame boundary.
+        List positions in layer, row, then column order.
+
+        Args:
+            start: First coordinate to include. None starts at the origin.
+            stop: First coordinate to exclude. None runs to the end of the layout.
+
+        Returns:
+            A list of coordinates with x changing fastest. An empty or reversed range gives an empty list.
         """
 
     def ground_coordinates(
@@ -1451,290 +1452,259 @@ class shifted_cartesian_layout:
         stop: coordinate | tuple[int, int] | tuple[int, int, int] | None = None,
     ) -> list[coordinate]:
         """
-        Returns layer-zero coordinates from the inclusive start to the exclusive stop. None uses the frame boundary. Bounds outside layer zero raise ValueError.
+        List positions on layer zero in row order.
+
+        Args:
+            start: First coordinate to include. None starts at the origin.
+            stop: First coordinate to exclude. None runs to the end of layer zero.
+
+        Returns:
+            A list of coordinates with x changing fastest.
+
+        Raises:
+            ValueError: A range endpoint has a nonzero layer index.
         """
 
     def adjacent_coordinates(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
         """
-        Returns a container that contains all coordinates that are adjacent to
-        a given one. Thereby, only cardinal directions are being considered,
-        i.e., the container contains all coordinates `ac` for which
-        `is_adjacent(c, ac)` returns `true`.
-
-        Coordinates that are outside of the layout bounds are not considered.
-        Thereby, the size of the returned container is at most 4.
+        List the neighbors on the same layer.
 
         Args:
-            c: Coordinate whose adjacent ones are desired.
+            c: Center coordinate.
 
         Returns:
-            A container that contains all of `c`'s adjacent coordinates.
+            A list of up to six in-bounds coordinates determined by the row or column shifts.
         """
 
     def adjacent_opposite_coordinates(
         self, c: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> list[tuple[coordinate, coordinate]]:
         """
-        Returns a container that contains all coordinates pairs of opposing
-        adjacent coordinates with respect to a given one. In this Cartesian
-        layout, the container will contain (`north(c)`, `south(c)`) and
-        (`east(c)`, `west(c)`).
-
-        This function comes in handy when straight lines on the layout are to
-        be examined.
-
-        Coordinates outside of the layout bounds are not being considered.
+        Find pairs of neighbors directly across from one another.
 
         Args:
-            c: Coordinate whose opposite ones are desired.
+            c: Center coordinate.
 
         Returns:
-            A container that contains pairs of `c`'s opposing coordinates.
+            A list of coordinate pairs. Each pair includes both neighbors, so borders can reduce the list.
         """
 
     def __copy__(self) -> shifted_cartesian_layout:
-        """Returns an independent geometry copy."""
+        """Return an independent copy of the grid geometry."""
 
     def __deepcopy__(self, memo: dict[int, Any]) -> shifted_cartesian_layout:
-        """Returns an independent geometry copy."""
+        """
+        Copy the grid geometry.
+
+        Args:
+            memo: Dictionary supplied by copy.deepcopy.
+
+        Returns:
+            An independent grid with the same dimensions and topology.
+        """
 
 class hexagonal_layout:
     """
-    A layout type that utilizes offset coordinates to represent a
-    hexagonal grid. Its arrangement selects shifted rows or columns. Row
-    arrangements use pointy-top hexagons; column arrangements use flat-top
-    hexagons. This example uses arrangement.EVEN_ROW:
+    A grid of hexagons addressed by column, row, and layer.
 
-    .. code-block:: text
-
-               / \\     / \\     / \\
-             /     \\ /     \\ /     \\
-            | (0,0) | (1,0) | (2,0) |
-            |       |       |       |
-           / \\     / \\     / \\     /
-         /     \\ /     \\ /     \\ /
-        | (0,1) | (1,1) | (2,1) |
-        |       |       |       |
-         \\     / \\     / \\     / \\
-           \\ /     \\ /     \\ /     \\
-            | (0,2) | (1,2) | (2,2) |
-            |       |       |       |
-             \\     / \\     / \\     /
-               \\ /     \\ /     \\ /
-
-    Other representations would be using cube or axial coordinates for
-    instance, but since we want the layouts to be rectangular-ish, offset
-    coordinates make the most sense here.
-
-    https://www.redblobgames.com/grids/hexagons/ is a wonderful resource
-    on the topic.
+    Shifting rows gives pointy-top hexagons. Shifting columns gives flat-top hexagons.
+    Coordinates start at (0, 0, 0). An (x, y) tuple refers to layer zero.
     """
 
     @overload
-    def __init__(self, arrangement: arrangement) -> None: ...
+    def __init__(self, arrangement: arrangement) -> None:
+        """
+        Create an empty grid with the specified arrangement.
+
+        Args:
+            arrangement: Which rows or columns to shift.
+        """
+
     @overload
     def __init__(self, arrangement: arrangement, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Creates geometry with half-open, zero-origin bounds. The default
-        extent is empty.
+        Create a grid with the specified arrangement and dimensions.
 
         Args:
-            arrangement: Arrangement of shifted rows or columns.
-            extent: Axis sizes.
+            arrangement: Which rows or columns to shift.
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
 
         Raises:
-            ValueError: If a size exceeds the coordinate domain.
-            IndexError: If the layer count exceeds two.
+            IndexError: The layout would have more than two layers.
         """
 
     def get_arrangement(self) -> arrangement:
-        """
-        Returns the arrangement of the shifted rows or columns.
-
-        Returns:
-            Arrangement fixed at construction.
-        """
+        """Return the arrangement of shifted rows or columns."""
 
     def coord(self, x: int, y: int, z: int = 0) -> coordinate:
         """
-        Creates and returns a coordinate in the layout from the given x-, y-,
-        and z-values.
+        Create a coordinate without checking the layout bounds.
 
         Args:
-            x: x-value.
-            y: y-value.
-            z: z-value.
-
-        Template Args:
-            X: x-type.
-            Y: y-type.
-            Z: z-type.
+            x: Column index.
+            y: Row index.
+            z: Layer index. Defaults to 0.
 
         Returns:
-            A coordinate in the layout of type `coordinate`.
+            A coordinate with the given axes.
 
         Raises:
-            OverflowError: If an axis is outside the signed 32-bit range.
-
-        Note:
-            This function is equivalent to calling `coordinate(x, y, z)`.
+            TypeError: An axis is outside the signed 64-bit range.
+            OverflowError: A signed 64-bit axis does not fit in 32 signed bits.
         """
 
     def width(self) -> int:
-        """Returns the width count."""
+        """Return the number of columns."""
 
     def height(self) -> int:
-        """Returns the height count."""
+        """Return the number of rows."""
 
     def layers(self) -> int:
-        """Returns the layers count."""
+        """Return the number of layers."""
 
     def get_extent(self) -> extent:
-        """Returns the layout extent."""
+        """Return a copy of the layout dimensions."""
 
     def last_coordinate(self) -> coordinate | None:
-        """Returns the last coordinate, or None for empty geometry."""
+        """
+        Return the coordinate with the largest indices, or None if any dimension is zero.
+        """
 
     def contains_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Tests the half-open geometry bounds."""
+        """
+        Check all three axes against the layout dimensions.
+
+        Args:
+            c: Coordinate to check.
+
+        Returns:
+            True if each index is nonnegative and smaller than its axis count.
+        """
 
     def area(self) -> int:
         """
-        Returns:
-            Width times height.
+        Return the width times the height, independent of the number of layers.
         """
 
     def resize(self, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Changes the geometry's axis sizes.
+        Change the layout dimensions in place. A failed resize leaves them unchanged.
 
         Args:
-            extent: Axis sizes.
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
 
         Raises:
-            ValueError: If a size exceeds the coordinate domain.
-            IndexError: If the layer count exceeds two. The dimensions remain
-                        unchanged.
+            IndexError: The layout would have more than two layers.
         """
 
     def north(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the north neighbor when both coordinates lie inside the
-        geometry.
+        Move one row north, keeping the column and layer fixed.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def north_east(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the north-east neighbor when both coordinates lie inside the
-        geometry.
+        Step northeast on the same layer.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def east(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the east neighbor when both coordinates lie inside the
-        geometry.
+        Move one column east, keeping the row and layer fixed.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def south_east(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the south-east neighbor when both coordinates lie inside the
-        geometry.
+        Step southeast on the same layer.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def south(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the south neighbor when both coordinates lie inside the
-        geometry.
+        Move one row south, keeping the column and layer fixed.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def south_west(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the south-west neighbor when both coordinates lie inside the
-        geometry.
+        Step southwest on the same layer.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def west(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the west neighbor when both coordinates lie inside the
-        geometry.
+        Move one column west, keeping the row and layer fixed.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def north_west(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the north-west neighbor when both coordinates lie inside the
-        geometry.
+        Step northwest on the same layer.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def above(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the above neighbor when both coordinates lie inside the
-        geometry.
+        Move up one layer at the same row and column.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def below(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Returns the below neighbor when both coordinates lie inside the
-        geometry.
+        Move down one layer at the same row and column.
 
         Args:
-            c: Base coordinate.
+            c: Starting coordinate.
 
         Returns:
-            Neighbor, or no value at a boundary or outside the geometry.
+            The new coordinate, or None if either position lies outside the layout.
         """
 
     def is_north_of(
@@ -1743,15 +1713,14 @@ class hexagonal_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly north of coordinate
-        `c1`.
+        Check for a single step north.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly north of `c1`.
+            True if c2 is one row before c1 in the same column and layer.
         """
 
     def is_east_of(
@@ -1760,15 +1729,14 @@ class hexagonal_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly east of coordinate
-        `c1`.
+        Check for a single step east.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly east of `c1`.
+            True if c2 is one column after c1 in the same row and layer.
         """
 
     def is_south_of(
@@ -1777,15 +1745,14 @@ class hexagonal_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly south of coordinate
-        `c1`.
+        Check for a single step south.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly south of `c1`.
+            True if c2 is one row after c1 in the same column and layer.
         """
 
     def is_west_of(
@@ -1794,15 +1761,14 @@ class hexagonal_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly west of coordinate
-        `c1`.
+        Check for a single step west.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly west of `c1`.
+            True if c2 is one column before c1 in the same row and layer.
         """
 
     def is_adjacent_of(
@@ -1811,17 +1777,14 @@ class hexagonal_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is either north, north-east, east,
-        south-east, south, south-west, west, or north-west of coordinate `c1`.
+        Check adjacency within a layer.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly adjacent to `c1` in one of the six
-            different ordinal directions possible for the layout's
-            arrangement.
+            True if c2 is one of the six neighbors of c1 on the same layer for this arrangement.
         """
 
     def is_adjacent_elevation_of(
@@ -1830,15 +1793,14 @@ class hexagonal_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Similar to is_adjacent_of but also considers `c1`'s elevation, i.e.,
-        if `c2` is adjacent to `above(c1)` or `below(c1)`.
+        Check adjacency allowing a change of layer.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is either adjacent of `c1` or `c1`'s elevations.
+            True if the positions are neighbors in the plane and their layer indices differ by at most one.
         """
 
     def is_above(
@@ -1847,14 +1809,14 @@ class hexagonal_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly above coordinate `c1`.
+        Check for a single step up.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly above `c1`.
+            True if c2 is one layer above c1 in the same row and column.
         """
 
     def is_below(
@@ -1863,14 +1825,14 @@ class hexagonal_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is directly below coordinate `c1`.
+        Check for a single step down.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is directly below `c1`.
+            True if c2 is one layer below c1 in the same row and column.
         """
 
     def is_northwards_of(
@@ -1879,15 +1841,14 @@ class hexagonal_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is somewhere north of coordinate
-        `c1`.
+        Check alignment to the north at any distance.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is somewhere north of `c1`.
+            True if c2 has a smaller row index and the same column and layer as c1.
         """
 
     def is_eastwards_of(
@@ -1896,15 +1857,14 @@ class hexagonal_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is somewhere east of coordinate
-        `c1`.
+        Check alignment to the east at any distance.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is somewhere east of `c1`.
+            True if c2 has a larger column index and the same row and layer as c1.
         """
 
     def is_southwards_of(
@@ -1913,15 +1873,14 @@ class hexagonal_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is somewhere south of coordinate
-        `c1`.
+        Check alignment to the south at any distance.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is somewhere south of `c1`.
+            True if c2 has a larger row index and the same column and layer as c1.
         """
 
     def is_westwards_of(
@@ -1930,158 +1889,146 @@ class hexagonal_layout:
         c2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Returns `true` iff coordinate `c2` is somewhere west of coordinate
-        `c1`.
+        Check alignment to the west at any distance.
 
         Args:
-            c1: Base coordinate.
-            c2: Coordinate to test for its location in relation to `c1`.
+            c1: Reference coordinate.
+            c2: Coordinate to compare with c1.
 
         Returns:
-            `true` iff `c2` is somewhere west of `c1`.
+            True if c2 has a smaller column index and the same row and layer as c1.
         """
 
     def is_at_northern_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at the layout's
-        northern border where y is minimal.
+        Check the northern border.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at the layout's northern border.
+            True if c lies in the first row of the layout.
         """
 
     def is_at_eastern_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at the layout's
-        eastern border where x is maximal.
+        Check the eastern border.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at the layout's eastern border.
+            True if c lies in the last column of the layout.
         """
 
     def is_at_southern_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at the layout's
-        southern border where y is maximal.
+        Check the southern border.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at the layout's southern border.
+            True if c lies in the last row of the layout.
         """
 
     def is_at_western_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at the layout's
-        western border where x is minimal.
+        Check the western border.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at the layout's western border.
+            True if c lies in the first column of the layout.
         """
 
     def is_at_any_border(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located at any of the layout's
-        borders where x or y are either minimal or maximal.
+        Check all four borders.
 
         Args:
-            c: Coordinate to check for border location.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is located at any of the layout's borders.
+            True if c lies on the perimeter of its layer.
         """
 
     def northern_border_of(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Projects a coordinate to the northern border.
+        Project onto the northern border.
 
         Args:
             c: Coordinate to project.
 
         Returns:
-            Projection, or no value if the projection lies outside the
-            geometry.
+            The position in row zero with the same column and layer. Return None if the projected position is out of bounds.
         """
 
     def eastern_border_of(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Projects a coordinate to the eastern border.
+        Project onto the eastern border.
 
         Args:
             c: Coordinate to project.
 
         Returns:
-            Projection, or no value if the projection lies outside the
-            geometry.
+            The position in the last column with the same row and layer. Return None if the projected position is out of bounds.
         """
 
     def southern_border_of(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Projects a coordinate to the southern border.
+        Project onto the southern border.
 
         Args:
             c: Coordinate to project.
 
         Returns:
-            Projection, or no value if the projection lies outside the
-            geometry.
+            The position in the last row with the same column and layer. Return None if the projected position is out of bounds.
         """
 
     def western_border_of(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> coordinate | None:
         """
-        Projects a coordinate to the western border.
+        Project onto the western border.
 
         Args:
             c: Coordinate to project.
 
         Returns:
-            Projection, or no value if the projection lies outside the
-            geometry.
+            The position in column zero with the same row and layer. Return None if the projected position is out of bounds.
         """
 
     def is_ground_layer(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located in the ground layer
-        where z is minimal.
+        Check the layer index independently of the layout bounds.
 
         Args:
-            c: Coordinate to check for elevation.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is in ground layer.
+            True if the layer index is 0.
         """
 
     def is_crossing_layer(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Returns whether the given coordinate is located in the crossing layer
-        at z = 1.
+        Check the layer index independently of the layout bounds.
 
         Args:
-            c: Coordinate to check for elevation.
+            c: Coordinate to check.
 
         Returns:
-            `true` iff `c.z` is 1.
+            True if the layer index is 1.
         """
 
     def is_within_bounds(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Tests whether the geometry contains a coordinate.
+        Check whether the layout contains a position.
 
         Args:
-            c: Coordinate.
+            c: Coordinate to check.
 
         Returns:
-            Whether the geometry contains the coordinate.
+            True if c is in bounds on all three axes.
         """
 
     def coordinates(
@@ -2090,7 +2037,14 @@ class hexagonal_layout:
         stop: coordinate | tuple[int, int] | tuple[int, int, int] | None = None,
     ) -> list[coordinate]:
         """
-        Returns coordinates in z/y/x order from the inclusive start to the exclusive stop. None uses the frame boundary.
+        List positions in layer, row, then column order.
+
+        Args:
+            start: First coordinate to include. None starts at the origin.
+            stop: First coordinate to exclude. None runs to the end of the layout.
+
+        Returns:
+            A list of coordinates with x changing fastest. An empty or reversed range gives an empty list.
         """
 
     def ground_coordinates(
@@ -2099,118 +2053,161 @@ class hexagonal_layout:
         stop: coordinate | tuple[int, int] | tuple[int, int, int] | None = None,
     ) -> list[coordinate]:
         """
-        Returns layer-zero coordinates from the inclusive start to the exclusive stop. None uses the frame boundary. Bounds outside layer zero raise ValueError.
+        List positions on layer zero in row order.
+
+        Args:
+            start: First coordinate to include. None starts at the origin.
+            stop: First coordinate to exclude. None runs to the end of layer zero.
+
+        Returns:
+            A list of coordinates with x changing fastest.
+
+        Raises:
+            ValueError: A range endpoint has a nonzero layer index.
         """
 
     def adjacent_coordinates(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
         """
-        Returns a container that contains all coordinates that are adjacent to
-        a given one. Thereby, cardinal and ordinal directions are being
-        considered, i.e., the container will contain all coordinates `ac` for
-        which `is_adjacent_of(c, ac)` returns `true`.
-
-        Coordinates that are outside of the layout bounds are not considered.
-        Thereby, the size of the returned container is at most 6.
+        List the neighbors on the same layer.
 
         Args:
-            c: Coordinate whose adjacent ones are desired.
+            c: Center coordinate.
 
         Returns:
-            A container that contains all of `c`'s adjacent coordinates.
+            A list of up to six in-bounds coordinates determined by the row or column shifts.
         """
 
     def adjacent_opposite_coordinates(
         self, c: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> list[tuple[coordinate, coordinate]]:
         """
-        Returns a container that contains all coordinates pairs of opposing
-        adjacent coordinates with respect to a given one. In this hexagonal
-        layout, the container content depends on the arrangement.
-
-        In case of a row arrangement (pointy-top), the container will contain
-        (`east(c)`, `west(c)`), (`north_east(c)`, `south_west(c)`),
-        (`north_west(c)`, `south_east(c)`). In case of a column arrangement
-        (flat-top), the container will contain (`north(c)`, `south(c)`),
-        (`north_east(c)`, `south_west(c)`), (`north_west(c)`, `south_east(c)`)
-        instead.
-
-        This function comes in handy when straight lines on the layout are to
-        be examined.
-
-        Coordinates outside of the layout bounds are not being considered.
+        Find pairs of neighbors directly across from one another.
 
         Args:
-            c: Coordinate whose opposite ones are desired.
+            c: Center coordinate.
 
         Returns:
-            A container that contains pairs of `c`'s opposing coordinates.
+            A list of coordinate pairs. Each pair includes both neighbors, so borders can reduce the list.
         """
 
     def __copy__(self) -> hexagonal_layout:
-        """Returns an independent geometry copy."""
+        """Return an independent copy of the grid geometry."""
 
     def __deepcopy__(self, memo: dict[int, Any]) -> hexagonal_layout:
-        """Returns an independent geometry copy."""
+        """
+        Copy the grid geometry.
+
+        Args:
+            memo: Dictionary supplied by copy.deepcopy.
+
+        Returns:
+            An independent grid with the same dimensions and topology.
+        """
 
 class layout_object_id:
-    """Layout-local generation-checked object identity."""
+    """
+    An object ID valid within a gate layout.
 
-    def __init__(self, index: int, generation: int) -> None: ...
+    Moving an object preserves its ID. Removing it invalidates the ID, even if a
+    new object later occupies the same slot.
+    """
+
+    def __init__(self, index: int, generation: int) -> None:
+        """
+        Build an ID without checking it against a layout.
+
+        Args:
+            index: Object slot.
+            generation: Generation of the slot when the ID was issued.
+        """
+
     @property
-    def index(self) -> int: ...
+    def index(self) -> int:
+        """Slot number within the layout."""
+
     @property
-    def generation(self) -> int: ...
+    def generation(self) -> int:
+        """Generation distinguishing successive occupants of the same slot."""
+
     @override
-    def __eq__(self, arg: object, /) -> bool: ...
+    def __eq__(self, arg: object, /) -> bool:
+        """
+        Compare two IDs.
+
+        Args:
+            arg: Object ID to compare.
+
+        Returns:
+            True if the index and generation match.
+        """
+
     @override
-    def __hash__(self) -> int: ...
+    def __hash__(self) -> int:
+        """Return a hash of the index and generation."""
 
 class layout_input_port:
     """
-    A destination input port, identified by its object and truth-table argument index. A connected input port is a sink of its source object's output.
+    A destination object and its zero-based input port in truth-table variable order.
     """
 
-    def __init__(self, object: layout_object_id, index: int) -> None: ...
+    def __init__(self, object: layout_object_id, index: int) -> None:
+        """
+        Identify an input port without checking it against a layout.
+
+        Args:
+            object: Destination object ID.
+            index: Zero-based input number.
+        """
+
     @property
-    def object(self) -> layout_object_id: ...
+    def object(self) -> layout_object_id:
+        """ID of the object receiving the signal."""
+
     @property
-    def index(self) -> int: ...
+    def index(self) -> int:
+        """Zero-based input number on the destination object."""
+
     @override
-    def __eq__(self, arg: builtins.object, /) -> bool: ...
+    def __eq__(self, arg: builtins.object, /) -> bool:
+        """
+        Compare two input ports.
+
+        Args:
+            arg: Input port to compare.
+
+        Returns:
+            True if both ports refer to the same destination ID and input index.
+        """
+
     @override
-    def __hash__(self) -> int: ...
+    def __hash__(self) -> int:
+        """Return a hash of the destination ID and input index."""
 
 class cartesian_gate_layout(cartesian_layout):
     """
-    Placed FCN objects, ordered ports, clocking, and obstructions.
+    A clocked grid of logic gates, wires, and primary inputs and outputs.
 
-    Objects have stable identities independent of their coordinates.
-    Connections describe declared topology; physical validation checks
-    adjacency, clocking, and geometry separately. Copies own independent
-    state. Operations that require an existing object throw `ValueError`
-    if an identity does not identify a live object in this layout. This
-    includes removed objects, mismatched generations, and out-of-range
-    slots. `contains` tests whether an identity identifies a live object
-    without throwing. A sink is a destination input port driven by a
-    source object's output. One destination object may receive the same
-    source at several input indices; each connected input port is a
-    distinct sink. Visitors may edit coordinates, names, and capabilities.
-    Object and terminal visitors must not create or remove objects, change
-    terminal order, or replace the layout during traversal. Connection
-    visitors must also preserve the traversed input or sink connections,
-    as specified on each visitor.
-
-    Template Args:
-        CoordinateLayout: Coordinate geometry used for placement. Defaults
-                          to `cartesian_layout`. Gate layouts cannot serve
-                          as coordinate geometries.
+    Use the object IDs returned by the creation methods to connect or move objects.
+    Input ports are numbered from zero in truth-table variable order. Editing the
+    connections does not enforce adjacency or clocking. The data flow methods
+    report only connections that satisfy both constraints.
     """
 
     @overload
-    def __init__(self) -> None: ...
+    def __init__(self) -> None:
+        """Create an empty gate layout with open clocking."""
+
     @overload
     def __init__(self, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
-        """Creates an empty layout with the given geometry and name."""
+        """
+        Create a gate layout with open clocking.
+
+        Args:
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
+
+        Raises:
+            IndexError: The layout would have more than two layers.
+        """
 
     @overload
     def __init__(
@@ -2220,72 +2217,59 @@ class cartesian_gate_layout(cartesian_layout):
         layout_name: str = "",
     ) -> None:
         """
-        Creates an empty layout with the given geometry, clocking, and name.
+        Create a gate layout with a predefined clocking scheme.
+
+        Args:
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
+            clocking_scheme: Predefined scheme name. Defaults to 2DDWave for this overload.
+            layout_name: Name for the layout. Defaults to an empty string.
 
         Raises:
             ValueError: The clocking scheme name is unknown.
+            IndexError: The layout would have more than two layers.
         """
 
     def assign_clock_number(self, cz: coordinate | tuple[int, int] | tuple[int, int, int], cn: int) -> None:
         """
-        Overrides the clock number of a tile in the stored scheme. The clock
-        number applies to every layer of the tile, so the z-coordinate of `cz`
-        is ignored.
+        Override the phase of a clock zone.
 
         Args:
-            cz: Clock zone to override.
-            cn: New clock number for `cz`.
+            cz: Clock zone coordinate. The layer index is ignored.
+            cn: New clock number, reduced modulo the number of phases.
         """
 
     def get_clock_number(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the clock number of a tile. Every layer of a tile has the same
-        clock number, so the z-coordinate of `cz` is ignored.
+        Look up a clock phase.
 
         Args:
-            cz: Clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            Clock number of `cz`.
+            The clock number for this row and column, including any override.
         """
 
     def num_clocks(self) -> int:
-        """
-        Returns the number of clock phases in the layout. Each clock cycle is
-        divided into n phases. In QCA, the number of phases is usually 4. In
-        iNML it is 3. Clocking schemes support 3 or 4 phases.
-
-        Returns:
-            The number of different clock signals in the layout.
-        """
+        """Return the number of phases in the clocking scheme."""
 
     def is_regularly_clocked(self) -> bool:
         """
-        Returns whether the layout is clocked by a regular clocking scheme
-        with no overwritten zones.
-
-        Returns:
-            `true` iff the layout is clocked by a regular scheme and no zones
-            have been overwritten.
+        Return True if the scheme is regular and no clock numbers have been overridden.
         """
 
     def is_clocking_scheme(self, name: str) -> bool:
         """
-        Compares the stored clocking scheme against the provided name.
-        Predefined names are constants in `fiction::layouts::clocking`.
+        Check the active clocking scheme by name.
 
         Args:
-            name: Clocking scheme name.
+            name: Scheme name to compare.
 
         Returns:
-            `true` iff the layout is clocked by a clocking scheme of name
-            `name`.
+            True if the active scheme has this name.
         """
 
     def get_clocking_scheme_name(self) -> str:
-        """
-        Returns the name of the layout's clocking scheme, e.g., `2DDWave` or `USE`.
-        """
+        """Return the active clocking scheme name, such as 2DDWave or USE."""
 
     def is_incoming_clocked(
         self,
@@ -2293,17 +2277,14 @@ class cartesian_gate_layout(cartesian_layout):
         cz2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Evaluates whether clock zone `cz2` feeds information to clock zone
-        `cz1`, i.e., whether `cz2` is clocked with a clock number that is
-        lower by 1 modulo `num_clocks()`, or either zone is a synchronization
-        element.
+        Check whether clocking permits flow from cz2 into cz1.
 
         Args:
-            cz1: Base clock zone.
-            cz2: Clock zone to check whether its clock number is lower by 1.
+            cz1: Receiving zone.
+            cz2: Sending zone.
 
         Returns:
-            `true` iff `cz2` can feed information to `cz1`.
+            True for distinct zones if cz1 follows cz2 in phase or either has a synchronization element.
         """
 
     def is_outgoing_clocked(
@@ -2312,88 +2293,88 @@ class cartesian_gate_layout(cartesian_layout):
         cz2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Evaluates whether clock zone `cz2` accepts information from clock zone
-        `cz1`, i.e., whether `cz2` is clocked with a clock number that is
-        higher by 1 modulo `num_clocks()`, or either zone is a synchronization
-        element.
+        Check whether clocking permits flow from cz1 into cz2.
 
         Args:
-            cz1: Base clock zone.
-            cz2: Clock zone to check whether its clock number is higher by 1.
+            cz1: Sending zone.
+            cz2: Receiving zone.
 
         Returns:
-            `true` iff `cz2` can accept information from `cz1`.
+            True for distinct zones if cz2 follows cz1 in phase or either has a synchronization element.
         """
 
     def incoming_clocked_zones(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
         """
-        Returns a container with all clock zones that are incoming to the
-        given one.
+        Find neighbors that can drive this zone.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            A container with all clock zones that are incoming to `cz`.
+            A list of adjacent zones whose clocking permits incoming signals, regardless of occupancy.
         """
 
     def outgoing_clocked_zones(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
         """
-        Returns a container with all clock zones that are outgoing from the
-        given one.
+        Find neighbors that this zone can drive.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            A container with all clock zones that are outgoing from `cz`.
+            A list of adjacent zones whose clocking permits outgoing signals, regardless of occupancy.
         """
 
     def in_degree(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the number of incoming clock zones to the given one.
+        Count possible incoming directions.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            Number of `cz`'s incoming clock zones.
+            The number of adjacent zones that can drive this zone under the current clocking.
         """
 
     def out_degree(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the number of outgoing clock zones from the given one.
+        Count possible outgoing directions.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            Number of `cz`'s outgoing clock zones.
+            The number of adjacent zones this zone can drive under the current clocking.
         """
 
     def degree(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the number of distinct incoming or outgoing neighboring clock
-        zones.
+        Count distinct clock-compatible neighbors.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            Number of distinct clocked neighbors of `cz`.
+            The number of neighbors allowing flow in either direction. Bidirectional neighbors count once.
         """
 
     def replace_clocking_scheme(self, name: str) -> None:
         """
-        Replaces the clocking scheme by the predefined scheme of the given name. Clock-number overrides are discarded; synchronization elements are kept. Raises ValueError for an unknown name.
+        Change the scheme and discard clock number overrides. Synchronization elements stay in place.
+
+        Args:
+            name: Predefined clocking scheme name.
+
+        Raises:
+            ValueError: The clocking scheme name is unknown.
         """
 
     def obstruct_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Marks the given coordinate as obstructed.
+        Block a position for routing.
 
         Args:
-            c: clock_zone to obstruct.
+            c: Coordinate to block.
         """
 
     def obstruct_connection(
@@ -2402,25 +2383,19 @@ class cartesian_gate_layout(cartesian_layout):
         tgt: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> None:
         """
-        Marks the connection from coordinate `src` to coordinate `tgt` as
-        obstructed.
+        Block a directed routing step without changing the reverse direction.
 
         Args:
-            src: Source coordinate.
-            tgt: Target coordinate.
-
-        Note:
-            clock_zones marked this way will not be crossed with wires by path
-            finding algorithms.
+            src: Starting coordinate.
+            tgt: Destination coordinate.
         """
 
     def clear_obstructed_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Clears the obstruction status of the given coordinate `c` if the
-        obstruction was manually marked via `obstruct_coordinate`.
+        Remove an explicit position restriction if present.
 
         Args:
-            c: clock_zone to clear.
+            c: Coordinate to unblock.
         """
 
     def clear_obstructed_connection(
@@ -2429,46 +2404,40 @@ class cartesian_gate_layout(cartesian_layout):
         tgt: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> None:
         """
-        Clears the obstruction status of the connection from coordinate `src`
-        to coordinate `tgt` if the obstruction was manually marked via
-        `obstruct_connection`.
+        Remove an explicit directed restriction if present.
 
         Args:
-            src: Source coordinate.
-            tgt: Target coordinate.
+            src: Starting coordinate.
+            tgt: Destination coordinate.
         """
 
     def clear_obstructed_coordinates(self) -> None:
         """
-        Clears all obstructed coordinates that were manually marked via
-        `obstruct_coordinate`.
+        Remove all explicit position restrictions and leave connection restrictions in place.
         """
 
     def clear_obstructed_connections(self) -> None:
         """
-        Clears all obstructed connections that were manually marked via
-        `obstruct_connection`.
+        Remove all explicit connection restrictions and leave position restrictions in place.
         """
 
     def obstructed_coordinates(self) -> list[coordinate]:
-        """
-        Returns manual coordinate obstructions in unspecified order, without implicit occupancy.
-        """
+        """Return a list of explicitly blocked coordinates in unspecified order."""
 
     def obstructed_connections(self) -> list[tuple[coordinate, coordinate]]:
         """
-        Returns manual directed-connection obstructions in unspecified order, without physical connections.
+        Return a list of explicitly blocked (source, destination) pairs in unspecified order.
         """
 
     def is_obstructed_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks if the given coordinate is obstructed of some sort.
+        Check whether a tile is blocked for routing.
 
         Args:
-            c: Coordinate to check.
+            c: Tile coordinate.
 
         Returns:
-            `true` iff `c` is obstructed.
+            True if the tile is occupied or explicitly blocked.
         """
 
     def is_obstructed_connection(
@@ -2477,190 +2446,661 @@ class cartesian_gate_layout(cartesian_layout):
         tgt: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Checks if the given coordinate-coordinate connection is obstructed of
-        some sort.
+        Check whether a directed step is blocked for routing.
 
         Args:
-            src: Source coordinate.
-            tgt: Target coordinate.
+            src: Starting coordinate.
+            tgt: Destination coordinate.
 
         Returns:
-            `true` iff the connection from `src` to `tgt` is obstructed.
+            True if the step is explicitly blocked or already carries a physical signal.
         """
 
     def create_pi(self, name: str, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> layout_object_id:
         """
-        Creates a primary input at `t`. Occupied coordinates reject without
-        mutation.
+        Place a primary input.
+
+        Args:
+            name: Input name.
+            t: Placement coordinate.
+
+        Returns:
+            The new input ID.
+
+        Raises:
+            ValueError: The tile is occupied.
         """
 
     @overload
     def create_po(
         self, s: layout_object_id, name: str, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a primary output driven by `s` at `t`."""
+        """
+        Place a primary output and connect its input.
+
+        Args:
+            s: ID of the object driving this output.
+            name: Output name.
+            t: Placement coordinate.
+
+        Returns:
+            The new output ID.
+
+        Raises:
+            ValueError: The tile is occupied or the source ID is invalid.
+        """
 
     @overload
     def create_po(self, name: str, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> layout_object_id:
-        """Creates a primary output with its input disconnected."""
+        """
+        Place a primary output with a disconnected input.
+
+        Args:
+            name: Output name.
+            t: Placement coordinate.
+
+        Returns:
+            The new output ID.
+
+        Raises:
+            ValueError: The tile is occupied.
+        """
 
     def is_pi(self, n: layout_object_id) -> bool:
-        """Returns whether an object is a primary input."""
+        """
+        Check whether an object is a primary input.
+
+        Args:
+            n: Object ID.
+
+        Returns:
+            True for an input terminal.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_po(self, n: layout_object_id) -> bool:
-        """Returns whether an object is a primary output."""
+        """
+        Check whether an object is a primary output.
+
+        Args:
+            n: Object ID.
+
+        Returns:
+            True for an output terminal.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_pi_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether the coordinate hosts a pi."""
+        """
+        Check a tile for a primary input.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if an input terminal occupies the tile.
+        """
 
     def is_po_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether the coordinate hosts a po."""
+        """
+        Check a tile for a primary output.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if an output terminal occupies the tile.
+        """
 
     def is_inv(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes INV."""
+        """
+        Check for an inverter.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object negates its input.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_and(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes AND."""
+        """
+        Check for an AND gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the conjunction of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_nand(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes NAND."""
+        """
+        Check for a NAND gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the negated conjunction of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_or(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes OR."""
+        """
+        Check for an OR gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the disjunction of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_nor(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes NOR."""
+        """
+        Check for a NOR gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the negated disjunction of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_xor(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes XOR."""
+        """
+        Check for an XOR gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the exclusive OR of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_xnor(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes XNOR."""
+        """
+        Check for an XNOR gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests its two inputs for equality.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_lt(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes LT."""
+        """
+        Check for a less-than gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests whether the second input is less than the first.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_le(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes LE."""
+        """
+        Check for a less-than-or-equal gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests whether the second input is at most the first.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_gt(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes GT."""
+        """
+        Check for a greater-than gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests whether the second input is greater than the first.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_ge(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes GE."""
+        """
+        Check for a greater-than-or-equal gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests whether the second input is at least the first.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_maj(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes MAJ."""
+        """
+        Check for a majority gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the majority of three inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_fanout(self, arg: layout_object_id, /) -> bool:
-        """Returns whether an identity object drives more than one input port."""
+        """
+        Check for a branching buffer.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the identity function and drives more than one input port.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_buf(self, arg: layout_object_id, /) -> bool:
-        """Returns whether an object computes the identity function."""
+        """
+        Check the buffer function.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object passes a single input through unchanged.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_wire(self, arg: layout_object_id, /) -> bool:
-        """Returns whether an object is a physical wire rather than a terminal."""
+        """
+        Check the object role.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object is a wire.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def set_layout_name(self, name: str) -> None:
-        """Sets the layout name."""
+        """
+        Rename the layout.
+
+        Args:
+            name: New layout name. Use an empty string to clear it.
+        """
 
     def get_layout_name(self) -> str:
-        """Returns the layout name."""
+        """Return the layout name, or an empty string if unnamed."""
 
     def clone(self) -> cartesian_gate_layout:
-        """Returns an independent value copy."""
+        """
+        Copy the grid, clocking, restrictions, and all placed objects.
+
+        Returns:
+            An independent layout with the same object IDs and connections.
+        """
 
     @override
     def __copy__(self) -> cartesian_gate_layout:
         """
-        Returns an independent layout copy, including placed objects and metadata.
+        Copy the layout and its contents.
+
+        Returns:
+            An independent layout.
         """
 
     @override
     def __deepcopy__(self, memo: dict[int, Any]) -> cartesian_gate_layout:
         """
-        Returns an independent layout copy, including placed objects and metadata.
+        Copy the layout and its contents.
+
+        Args:
+            memo: Dictionary supplied by copy.deepcopy.
+
+        Returns:
+            An independent layout.
         """
 
     def set_input_name(self, index: int, name: str) -> None:
-        """Sets the input name at an interface index."""
+        """
+        Rename a primary input.
+
+        Args:
+            index: Zero-based position in the declared input order.
+            name: New name. Use an empty string to remove the name.
+
+        Raises:
+            IndexError: The input index is out of range.
+        """
 
     def get_input_name(self, index: int) -> str:
-        """Returns the input name at an interface index."""
+        """
+        Look up a primary input name.
+
+        Args:
+            index: Zero-based position in the declared input order.
+
+        Returns:
+            The input name, or an empty string if unnamed.
+
+        Raises:
+            IndexError: The input index is out of range.
+        """
 
     def set_output_name(self, index: int, name: str) -> None:
-        """Sets the output name at an interface index."""
+        """
+        Rename a primary output.
+
+        Args:
+            index: Zero-based position in the declared output order.
+            name: New name. Use an empty string to remove the name.
+
+        Raises:
+            IndexError: The output index is out of range.
+        """
 
     def get_output_name(self, index: int) -> str:
-        """Returns the output name at an interface index."""
+        """
+        Look up a primary output name.
+
+        Args:
+            index: Zero-based position in the declared output order.
+
+        Returns:
+            The output name, or an empty string if unnamed.
+
+        Raises:
+            IndexError: The output index is out of range.
+        """
 
     def get_name(self, object: layout_object_id) -> str:
-        """Returns an object's name, or an empty string for an unnamed object."""
+        """
+        Look up a placed object by ID.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The object name, or an empty string if unnamed.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     @overload
     def create_buf(
         self, a: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a wire driven by `a`."""
+        """
+        Place a wire driven by an existing object.
+
+        Args:
+            a: Source object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new wire ID.
+
+        Raises:
+            ValueError: The tile is occupied or the source ID is invalid.
+        """
 
     @overload
     def create_buf(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> layout_object_id:
-        """Creates a wire with its input disconnected."""
+        """
+        Place a wire with a disconnected input.
+
+        Args:
+            t: Placement coordinate.
+
+        Returns:
+            The new wire ID.
+
+        Raises:
+            ValueError: The tile is occupied.
+        """
 
     def create_not(
         self, a: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a NOT gate."""
+        """
+        Place an inverter.
+
+        Args:
+            a: Input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new inverter ID.
+
+        Raises:
+            ValueError: The tile is occupied or the input ID is invalid.
+        """
 
     def create_and(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a AND gate."""
+        """
+        Place a two-input AND gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_nand(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a NAND gate."""
+        """
+        Place a two-input NAND gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_or(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a OR gate."""
+        """
+        Place a two-input OR gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_nor(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a NOR gate."""
+        """
+        Place a two-input NOR gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_xor(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a XOR gate."""
+        """
+        Place a two-input XOR gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_xnor(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a XNOR gate."""
+        """
+        Place a two-input XNOR gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_lt(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a LT gate."""
+        """
+        Place a gate that computes ``b < a``.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_le(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a LE gate."""
+        """
+        Place a gate that computes ``b <= a``.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_gt(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a GT gate."""
+        """
+        Place a gate that computes ``b > a``.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_ge(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a GE gate."""
+        """
+        Place a gate that computes ``b >= a``.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_maj(
         self,
@@ -2669,25 +3109,41 @@ class cartesian_gate_layout(cartesian_layout):
         c: layout_object_id,
         t: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> layout_object_id:
-        """Creates a majority gate."""
+        """
+        Place a gate that outputs the majority of its three inputs.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            c: Third input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def num_pis(self) -> int:
-        """Counts primary inputs."""
+        """Return the number of primary inputs."""
 
     def num_pos(self) -> int:
-        """Counts primary outputs."""
+        """Return the number of primary outputs."""
 
     def num_gates(self) -> int:
-        """Counts logic gates, excluding wires and terminals."""
+        """Return the number of logic gates, excluding wires and terminals."""
 
     def num_wires(self) -> int:
-        """Counts physical wires, excluding primary inputs and outputs."""
+        """Return the number of wires, including branching wires."""
 
     def num_crossings(self) -> int:
-        """Counts crossing-layer wires above occupied ground-layer tiles."""
+        """
+        Return the number of wires on layer one directly above occupied ground tiles.
+        """
 
     def is_empty(self) -> bool:
-        """Returns whether the layout has no objects."""
+        """Return True if there are no placed objects."""
 
     def create_gate(
         self,
@@ -2696,130 +3152,348 @@ class cartesian_gate_layout(cartesian_layout):
         t: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> layout_object_id:
         """
-        Creates a placed gate. Input indices follow truth-table variable order; trailing inputs may be disconnected.
+        Place a gate defined by a truth table.
+
+        Args:
+            inputs: Source IDs in truth-table variable order. Omitted trailing ports remain disconnected.
+            function: Truth table defining the gate function and the number of input ports.
+            t: Placement coordinate.
+
+        Returns:
+            The new object ID. The one-input identity function creates a wire.
+
+        Raises:
+            ValueError: The tile is occupied, an input ID is invalid, or there are too many inputs.
         """
 
     def object_function(self, object: layout_object_id) -> mnt.pyfiction.synthesis.dynamic_truth_table:
-        """Returns the object's truth table."""
+        """
+        Look up the Boolean function of an object.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The dynamic truth table for the object.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def size(self) -> int:
-        """Counts live objects."""
+        """
+        Return the number of placed objects, including gates, wires, and terminals.
+        """
 
     def fanin_size(self, object: layout_object_id) -> int:
-        """Counts connected input slots, irrespective of physical legality."""
+        """
+        Count connected input ports.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The number of connected inputs, counting repeated sources separately.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def fanout_size(self, object: layout_object_id) -> int:
         """
-        Counts destination input ports driven by this object's output.
+        Count the input ports driven by an object.
 
-        Each connected input port is a sink, including multiple ports on the
-        same destination object.
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The number of sinks, counting multiple ports on the same destination separately.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def input_count(self, object: layout_object_id) -> int:
-        """Returns the number of input slots, including disconnected slots."""
+        """
+        Look up the number of input ports.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The total number of ports, including disconnected ones.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def find_object(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> layout_object_id | None:
-        """Finds the object at a coordinate; empty coordinates have no identity."""
+        """
+        Look up a tile occupant.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            The object ID, or None if the tile is empty.
+        """
 
     def contains(self, object: layout_object_id) -> bool:
-        """Returns whether this identity names a live object."""
+        """
+        Check an object ID without raising an exception for a stale ID.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            True if the index and generation identify a live object in this layout.
+        """
 
     def get_tile(self, object: layout_object_id) -> coordinate:
         """
-        Returns the object's coordinate.
+        Locate a placed object.
 
         Args:
-            object: Object identity.
+            object: ID of the object in this layout.
 
         Returns:
-            Coordinate of the object.
+            The coordinate of the occupied tile.
 
         Raises:
-            ValueError: If the identity does not identify a live object in
-                        this layout.
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def source(self, input: layout_input_port) -> layout_object_id | None:
-        """Returns the declared source of an input, or no source if disconnected."""
+        """
+        Look up the driver of an input port.
+
+        Args:
+            input: Destination input port.
+
+        Returns:
+            The source object ID, or None if disconnected.
+
+        Raises:
+            ValueError: An object ID does not refer to a live object in this layout.
+            IndexError: The input index exceeds the destination's input range.
+        """
 
     def connect(self, source: layout_object_id, input: layout_input_port) -> None:
         """
-        Connects an output to an ordered input, replacing the input's existing
-        source.
+        Connect a source to an input port, replacing any existing connection.
 
-        Port and identity checks precede mutation. Adjacency, clocking, and
-        geometry need not be valid during editing.
+        Args:
+            source: ID of the object supplying the signal.
+            input: Destination input port.
+
+        Raises:
+            ValueError: An object ID does not refer to a live object in this layout.
+            IndexError: The input index exceeds the destination's input range.
         """
 
     def disconnect(self, input: layout_input_port) -> None:
-        """Disconnects one input without changing the indices of other inputs."""
+        """
+        Remove the connection to an input port if present.
+
+        Args:
+            input: Destination input port.
+
+        Raises:
+            ValueError: An object ID does not refer to a live object in this layout.
+            IndexError: The input index exceeds the destination's input range.
+        """
 
     def remove(self, object: layout_object_id) -> None:
         """
-        Removes an object and disconnects all inputs and sinks.
+        Delete an object and its connections, invalidating its ID.
+
+        Args:
+            object: ID of the object in this layout.
 
         Raises:
-            ValueError: If the identity does not identify a live object in
-                        this layout.
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def move_object(
         self, object: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Moves an object without changing its identity or connections."""
+        """
+        Move an object without changing its ID or connections.
+
+        Args:
+            object: ID of the object in this layout.
+            t: Destination coordinate.
+
+        Returns:
+            The original object ID.
+
+        Raises:
+            ValueError: The ID is invalid or another object occupies the destination.
+        """
 
     def pi_at(self, index: int) -> layout_object_id:
-        """Returns a primary input in declared interface order."""
+        """
+        Look up a primary input by position.
+
+        Args:
+            index: Zero-based position in the declared input order.
+
+        Returns:
+            The input object ID.
+
+        Raises:
+            IndexError: The input index is out of range.
+        """
 
     def po_at(self, index: int) -> layout_object_id:
-        """Returns a primary output in declared interface order."""
+        """
+        Look up a primary output by position.
+
+        Args:
+            index: Zero-based position in the declared output order.
+
+        Returns:
+            The output object ID.
+
+        Raises:
+            IndexError: The output index is out of range.
+        """
 
     def set_input_order(self, order: Sequence[layout_object_id]) -> None:
         """
-        Sets the complete input permutation. Invalid orders reject without
-        mutation.
+        Set the declared primary input order.
+
+        Args:
+            order: Sequence containing each primary input ID exactly once.
+
+        Raises:
+            ValueError: The sequence is not a permutation of all primary input IDs.
         """
 
     def set_output_order(self, order: Sequence[layout_object_id]) -> None:
         """
-        Sets the complete output permutation. Invalid orders reject without
-        mutation.
+        Set the declared primary output order.
+
+        Args:
+            order: Sequence containing each primary output ID exactly once.
+
+        Raises:
+            ValueError: The sequence is not a permutation of all primary output IDs.
         """
 
     def set_name(self, object: layout_object_id, name: str) -> None:
-        """Sets an object's name."""
+        """
+        Rename a placed object.
+
+        Args:
+            object: ID of the object in this layout.
+            name: New name. Use an empty string to remove the name.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def inputs(self, object: layout_object_id) -> list[layout_object_id | None]:
         """
-        Returns input sources in port-index order, including None for disconnected ports.
+        List the sources connected to an object.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            A list of source IDs in port order, with None for each disconnected port.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def sinks(self, object: layout_object_id) -> list[layout_input_port]:
         """
-        Returns the destination input ports driven by this object's output. Each sink identifies the destination object and its input index. If the source drives several inputs of one destination, each input is a separate sink. Connections need not be physically legal; order is unspecified.
+        List the ports driven by an object, regardless of physical routing constraints.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            A list of destination input ports in unspecified order. Several ports can belong to one destination.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def clear_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
-        """Removes the occupant of a coordinate if present."""
+        """
+        Remove the occupant and all its connections if the tile is occupied.
+
+        Args:
+            t: Tile coordinate.
+        """
 
     def is_gate_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether the coordinate hosts a gate."""
+        """
+        Check a tile for logic.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if a logic gate occupies the tile.
+        """
 
     def is_wire_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether the coordinate hosts a wire."""
+        """
+        Check a tile for wiring.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if a wire occupies the tile.
+        """
 
     def is_empty_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether a coordinate has no occupant."""
+        """
+        Check a tile for occupancy.
 
-    def pis(self) -> list[layout_object_id]: ...
-    def pos(self) -> list[layout_object_id]: ...
-    def gates(self) -> list[layout_object_id]: ...
-    def wires(self) -> list[layout_object_id]: ...
-    def incoming_data_flow(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]: ...
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if the tile contains no object.
+        """
+
+    def pis(self) -> list[layout_object_id]:
+        """Return the list of primary input IDs in declared order."""
+
+    def pos(self) -> list[layout_object_id]:
+        """Return the list of primary output IDs in declared order."""
+
+    def gates(self) -> list[layout_object_id]:
+        """Return a list of logic gate IDs, excluding wires and terminals."""
+
+    def wires(self) -> list[layout_object_id]:
+        """Return a list of wire IDs, including branching wires."""
+
+    def incoming_data_flow(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
+        """
+        List physically adjacent sources that satisfy the clocking rules.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            A list of source coordinates in input order. Repeated connections give repeated coordinates.
+        """
+
     def outgoing_data_flow(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
         """
-        Returns adjacent, outgoing-clocked destination coordinates once per connected input port. Multiple connected inputs on one destination yield repeated coordinates; order is unspecified.
+        List physically adjacent destinations that satisfy the clocking rules.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            A list of destination coordinates in unspecified order, repeated once per connected input port.
         """
 
     def is_incoming_signal(
@@ -2827,149 +3501,114 @@ class cartesian_gate_layout(cartesian_layout):
         t: coordinate | tuple[int, int] | tuple[int, int, int],
         s: coordinate | tuple[int, int] | tuple[int, int, int] | None,
     ) -> bool:
-        """Checks for a physical incoming connection from the given x/y location."""
+        """
+        Check for an incoming signal with valid adjacency and clocking.
+
+        Args:
+            t: Tile coordinate.
+            s: Source coordinate to match. None never matches.
+
+        Returns:
+            True if a driver matches the given column and row and differs from s by at most one layer.
+        """
 
     def has_no_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has no incoming tiles.
+        Check for missing incoming signals.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `t` does not have incoming tiles.
+            True if no adjacent driver satisfies the clocking rules.
         """
 
     def has_northern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in northern
-        direction.
+        Check for a signal from the north.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north(t)` is incoming to `t`.
+            True if the northern neighbor drives the tile under the current clocking.
         """
 
     def has_north_eastern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in north-eastern
-        direction.
+        Check for a signal from the northeast.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north_east(t)` is incoming to `t`.
+            True if the northeastern neighbor drives the tile under the current clocking.
         """
 
     def has_eastern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in eastern
-        direction.
+        Check for a signal from the east.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `east(t)` is incoming to `t`.
+            True if the eastern neighbor drives the tile under the current clocking.
         """
 
     def has_south_eastern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in south-eastern
-        direction.
+        Check for a signal from the southeast.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south_east(t)` is incoming to `t`.
+            True if the southeastern neighbor drives the tile under the current clocking.
         """
 
     def has_southern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in southern
-        direction.
+        Check for a signal from the south.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south(t)` is incoming to `t`.
+            True if the southern neighbor drives the tile under the current clocking.
         """
 
     def has_south_western_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in south-western
-        direction.
+        Check for a signal from the southwest.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south_west(t)` is incoming to `t`.
+            True if the southwestern neighbor drives the tile under the current clocking.
         """
 
     def has_western_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in western
-        direction.
+        Check for a signal from the west.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `west(t)` is incoming to `t`.
+            True if the western neighbor drives the tile under the current clocking.
         """
 
     def has_north_western_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in north-western
-        direction.
+        Check for a signal from the northwest.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north_west(t)` is incoming to `t`.
+            True if the northwestern neighbor drives the tile under the current clocking.
         """
 
     def is_outgoing_signal(
@@ -2977,240 +3616,191 @@ class cartesian_gate_layout(cartesian_layout):
         t: coordinate | tuple[int, int] | tuple[int, int, int],
         s: coordinate | tuple[int, int] | tuple[int, int, int] | None,
     ) -> bool:
-        """Checks for a physical outgoing connection to the given x/y location."""
+        """
+        Check for an outgoing signal with valid adjacency and clocking.
+
+        Args:
+            t: Tile coordinate.
+            s: Destination coordinate to match. None never matches.
+
+        Returns:
+            True if a sink matches the given column and row and differs from s by at most one layer.
+        """
 
     def has_no_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has no outgoing tiles.
+        Check for missing outgoing signals.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `t` does not have outgoing tiles.
+            True if no adjacent sink satisfies the clocking rules.
         """
 
     def has_northern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in northern
-        direction.
+        Check for a signal to the north.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north(t)` is outgoing from `t`.
+            True if the tile drives its northern neighbor under the current clocking.
         """
 
     def has_north_eastern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in north-eastern
-        direction.
+        Check for a signal to the northeast.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north_east(t)` is outgoing from `t`.
+            True if the tile drives its northeastern neighbor under the current clocking.
         """
 
     def has_eastern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in eastern
-        direction.
+        Check for a signal to the east.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `east(t)` is outgoing from `t`.
+            True if the tile drives its eastern neighbor under the current clocking.
         """
 
     def has_south_eastern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in south-eastern
-        direction.
+        Check for a signal to the southeast.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south_east(t)` is outgoing from `t`.
+            True if the tile drives its southeastern neighbor under the current clocking.
         """
 
     def has_southern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in southern
-        direction.
+        Check for a signal to the south.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south(t)` is outgoing from `t`.
+            True if the tile drives its southern neighbor under the current clocking.
         """
 
     def has_south_western_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in south-western
-        direction.
+        Check for a signal to the southwest.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south_west(t)` is outgoing from `t`.
+            True if the tile drives its southwestern neighbor under the current clocking.
         """
 
     def has_western_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in western
-        direction.
+        Check for a signal to the west.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `west(t)` is outgoing from `t`.
+            True if the tile drives its western neighbor under the current clocking.
         """
 
     def has_north_western_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in north-western
-        direction.
+        Check for a signal to the northwest.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north_west(t)` is outgoing from `t`.
+            True if the tile drives its northwestern neighbor under the current clocking.
         """
 
     def bounding_box(self) -> tuple[coordinate | None, coordinate | None]:
         """
-        Returns the minimum and maximum corner of the bounding box.
-        A 2D bounding box object computes a minimum-sized box around all
-        non-empty coordinates in a given layout. Layouts can be of arbitrary
-        size and, thus, may be larger than their contained elements.
-        Sometimes, it might be necessary to know exactly which space the
-        associated layout internals occupy. A bounding box computes
-        coordinates that span a minimum-sized rectangle that encloses all non-
-        empty layout coordinates.
+        Find the smallest rectangle covering occupied positions on all layers, including those outside the grid.
 
         Returns:
-            The minimum  and maximum enclosing coordinate in the associated layout.
+            The inclusive minimum and maximum corners at z = 0, or (None, None) for an empty layout.
         """
 
     def assign_synchronization_element(
         self, coordinate: coordinate | tuple[int, int] | tuple[int, int, int], delay: int
     ) -> None:
         """
-        Assigns a synchronization element to the provided clock zone.
+        Extend the Hold phase of a clock zone.
 
         Args:
-            coordinate: Clock zone to turn into a synchronization element.
-            delay: Number of full clock cycles to extend `coordinate`'s Hold phase by. If
-                this value is 0, `coordinate` is turned back into a normal clock zone.
+            coordinate: Clock zone coordinate.
+            delay: Number of additional full clock cycles. Use zero to remove the synchronization element.
         """
 
     def is_synchronization_element(self, coordinate: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Check whether the provided clock zone is a synchronization element.
+        Check whether a zone has a synchronization element.
 
         Args:
-            coordinate: Clock zone to check.
+            coordinate: Clock zone coordinate.
 
         Returns:
-            `true` iff `coordinate` is a synchronization element.
+            True if the zone has a nonzero Hold extension.
         """
 
     def get_synchronization_element(self, coordinate: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the Hold phase extension in clock cycles of clock zone `coordinate`.
+        Look up the Hold extension of a clock zone.
 
         Args:
-            coordinate: Clock zone to check.
+            coordinate: Clock zone coordinate.
 
         Returns:
-            Synchronization element value, i.e., Hold phase extension, of
-            clock zone `coordinate`.
+            The number of extra clock cycles, or zero if no synchronization element is present.
         """
 
     def num_se(self) -> int:
-        """
-        Counts zones with a nonzero Hold-phase extension.
-
-        Returns:
-            Synchronization element count.
-        """
+        """Return the number of clock zones with a nonzero Hold extension."""
 
 class shifted_cartesian_gate_layout(shifted_cartesian_layout):
     """
-    Placed FCN objects, ordered ports, clocking, and obstructions.
+    A clocked grid of logic gates, wires, and primary inputs and outputs.
 
-    Objects have stable identities independent of their coordinates.
-    Connections describe declared topology; physical validation checks
-    adjacency, clocking, and geometry separately. Copies own independent
-    state. Operations that require an existing object throw `ValueError`
-    if an identity does not identify a live object in this layout. This
-    includes removed objects, mismatched generations, and out-of-range
-    slots. `contains` tests whether an identity identifies a live object
-    without throwing. A sink is a destination input port driven by a
-    source object's output. One destination object may receive the same
-    source at several input indices; each connected input port is a
-    distinct sink. Visitors may edit coordinates, names, and capabilities.
-    Object and terminal visitors must not create or remove objects, change
-    terminal order, or replace the layout during traversal. Connection
-    visitors must also preserve the traversed input or sink connections,
-    as specified on each visitor.
-
-    Template Args:
-        CoordinateLayout: Coordinate geometry used for placement. Defaults
-                          to `cartesian_layout`. Gate layouts cannot serve
-                          as coordinate geometries.
+    Use the object IDs returned by the creation methods to connect or move objects.
+    Input ports are numbered from zero in truth-table variable order. Editing the
+    connections does not enforce adjacency or clocking. The data flow methods
+    report only connections that satisfy both constraints.
     """
 
     @overload
-    def __init__(self, arrangement: arrangement) -> None: ...
+    def __init__(self, arrangement: arrangement) -> None:
+        """
+        Create an empty gate layout with open clocking.
+
+        Args:
+            arrangement: Which rows or columns to shift.
+        """
+
     @overload
     def __init__(self, arrangement: arrangement, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
-        """Creates an empty layout with shifted rows or columns."""
+        """
+        Create a gate layout with open clocking.
+
+        Args:
+            arrangement: Which rows or columns to shift.
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
+
+        Raises:
+            IndexError: The layout would have more than two layers.
+        """
 
     @overload
     def __init__(
@@ -3221,72 +3811,60 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         layout_name: str = "",
     ) -> None:
         """
-        Creates an empty layout with shifted rows or columns and clocking.
+        Create a gate layout with a predefined clocking scheme.
+
+        Args:
+            arrangement: Which rows or columns to shift.
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
+            clocking_scheme: Predefined scheme name. Defaults to 2DDWave for this overload.
+            layout_name: Name for the layout. Defaults to an empty string.
 
         Raises:
             ValueError: The clocking scheme name is unknown.
+            IndexError: The layout would have more than two layers.
         """
 
     def assign_clock_number(self, cz: coordinate | tuple[int, int] | tuple[int, int, int], cn: int) -> None:
         """
-        Overrides the clock number of a tile in the stored scheme. The clock
-        number applies to every layer of the tile, so the z-coordinate of `cz`
-        is ignored.
+        Override the phase of a clock zone.
 
         Args:
-            cz: Clock zone to override.
-            cn: New clock number for `cz`.
+            cz: Clock zone coordinate. The layer index is ignored.
+            cn: New clock number, reduced modulo the number of phases.
         """
 
     def get_clock_number(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the clock number of a tile. Every layer of a tile has the same
-        clock number, so the z-coordinate of `cz` is ignored.
+        Look up a clock phase.
 
         Args:
-            cz: Clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            Clock number of `cz`.
+            The clock number for this row and column, including any override.
         """
 
     def num_clocks(self) -> int:
-        """
-        Returns the number of clock phases in the layout. Each clock cycle is
-        divided into n phases. In QCA, the number of phases is usually 4. In
-        iNML it is 3. Clocking schemes support 3 or 4 phases.
-
-        Returns:
-            The number of different clock signals in the layout.
-        """
+        """Return the number of phases in the clocking scheme."""
 
     def is_regularly_clocked(self) -> bool:
         """
-        Returns whether the layout is clocked by a regular clocking scheme
-        with no overwritten zones.
-
-        Returns:
-            `true` iff the layout is clocked by a regular scheme and no zones
-            have been overwritten.
+        Return True if the scheme is regular and no clock numbers have been overridden.
         """
 
     def is_clocking_scheme(self, name: str) -> bool:
         """
-        Compares the stored clocking scheme against the provided name.
-        Predefined names are constants in `fiction::layouts::clocking`.
+        Check the active clocking scheme by name.
 
         Args:
-            name: Clocking scheme name.
+            name: Scheme name to compare.
 
         Returns:
-            `true` iff the layout is clocked by a clocking scheme of name
-            `name`.
+            True if the active scheme has this name.
         """
 
     def get_clocking_scheme_name(self) -> str:
-        """
-        Returns the name of the layout's clocking scheme, e.g., `2DDWave` or `USE`.
-        """
+        """Return the active clocking scheme name, such as 2DDWave or USE."""
 
     def is_incoming_clocked(
         self,
@@ -3294,17 +3872,14 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         cz2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Evaluates whether clock zone `cz2` feeds information to clock zone
-        `cz1`, i.e., whether `cz2` is clocked with a clock number that is
-        lower by 1 modulo `num_clocks()`, or either zone is a synchronization
-        element.
+        Check whether clocking permits flow from cz2 into cz1.
 
         Args:
-            cz1: Base clock zone.
-            cz2: Clock zone to check whether its clock number is lower by 1.
+            cz1: Receiving zone.
+            cz2: Sending zone.
 
         Returns:
-            `true` iff `cz2` can feed information to `cz1`.
+            True for distinct zones if cz1 follows cz2 in phase or either has a synchronization element.
         """
 
     def is_outgoing_clocked(
@@ -3313,88 +3888,88 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         cz2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Evaluates whether clock zone `cz2` accepts information from clock zone
-        `cz1`, i.e., whether `cz2` is clocked with a clock number that is
-        higher by 1 modulo `num_clocks()`, or either zone is a synchronization
-        element.
+        Check whether clocking permits flow from cz1 into cz2.
 
         Args:
-            cz1: Base clock zone.
-            cz2: Clock zone to check whether its clock number is higher by 1.
+            cz1: Sending zone.
+            cz2: Receiving zone.
 
         Returns:
-            `true` iff `cz2` can accept information from `cz1`.
+            True for distinct zones if cz2 follows cz1 in phase or either has a synchronization element.
         """
 
     def incoming_clocked_zones(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
         """
-        Returns a container with all clock zones that are incoming to the
-        given one.
+        Find neighbors that can drive this zone.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            A container with all clock zones that are incoming to `cz`.
+            A list of adjacent zones whose clocking permits incoming signals, regardless of occupancy.
         """
 
     def outgoing_clocked_zones(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
         """
-        Returns a container with all clock zones that are outgoing from the
-        given one.
+        Find neighbors that this zone can drive.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            A container with all clock zones that are outgoing from `cz`.
+            A list of adjacent zones whose clocking permits outgoing signals, regardless of occupancy.
         """
 
     def in_degree(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the number of incoming clock zones to the given one.
+        Count possible incoming directions.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            Number of `cz`'s incoming clock zones.
+            The number of adjacent zones that can drive this zone under the current clocking.
         """
 
     def out_degree(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the number of outgoing clock zones from the given one.
+        Count possible outgoing directions.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            Number of `cz`'s outgoing clock zones.
+            The number of adjacent zones this zone can drive under the current clocking.
         """
 
     def degree(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the number of distinct incoming or outgoing neighboring clock
-        zones.
+        Count distinct clock-compatible neighbors.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            Number of distinct clocked neighbors of `cz`.
+            The number of neighbors allowing flow in either direction. Bidirectional neighbors count once.
         """
 
     def replace_clocking_scheme(self, name: str) -> None:
         """
-        Replaces the clocking scheme by the predefined scheme of the given name. Clock-number overrides are discarded; synchronization elements are kept. Raises ValueError for an unknown name.
+        Change the scheme and discard clock number overrides. Synchronization elements stay in place.
+
+        Args:
+            name: Predefined clocking scheme name.
+
+        Raises:
+            ValueError: The clocking scheme name is unknown.
         """
 
     def obstruct_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Marks the given coordinate as obstructed.
+        Block a position for routing.
 
         Args:
-            c: clock_zone to obstruct.
+            c: Coordinate to block.
         """
 
     def obstruct_connection(
@@ -3403,25 +3978,19 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         tgt: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> None:
         """
-        Marks the connection from coordinate `src` to coordinate `tgt` as
-        obstructed.
+        Block a directed routing step without changing the reverse direction.
 
         Args:
-            src: Source coordinate.
-            tgt: Target coordinate.
-
-        Note:
-            clock_zones marked this way will not be crossed with wires by path
-            finding algorithms.
+            src: Starting coordinate.
+            tgt: Destination coordinate.
         """
 
     def clear_obstructed_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Clears the obstruction status of the given coordinate `c` if the
-        obstruction was manually marked via `obstruct_coordinate`.
+        Remove an explicit position restriction if present.
 
         Args:
-            c: clock_zone to clear.
+            c: Coordinate to unblock.
         """
 
     def clear_obstructed_connection(
@@ -3430,46 +3999,40 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         tgt: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> None:
         """
-        Clears the obstruction status of the connection from coordinate `src`
-        to coordinate `tgt` if the obstruction was manually marked via
-        `obstruct_connection`.
+        Remove an explicit directed restriction if present.
 
         Args:
-            src: Source coordinate.
-            tgt: Target coordinate.
+            src: Starting coordinate.
+            tgt: Destination coordinate.
         """
 
     def clear_obstructed_coordinates(self) -> None:
         """
-        Clears all obstructed coordinates that were manually marked via
-        `obstruct_coordinate`.
+        Remove all explicit position restrictions and leave connection restrictions in place.
         """
 
     def clear_obstructed_connections(self) -> None:
         """
-        Clears all obstructed connections that were manually marked via
-        `obstruct_connection`.
+        Remove all explicit connection restrictions and leave position restrictions in place.
         """
 
     def obstructed_coordinates(self) -> list[coordinate]:
-        """
-        Returns manual coordinate obstructions in unspecified order, without implicit occupancy.
-        """
+        """Return a list of explicitly blocked coordinates in unspecified order."""
 
     def obstructed_connections(self) -> list[tuple[coordinate, coordinate]]:
         """
-        Returns manual directed-connection obstructions in unspecified order, without physical connections.
+        Return a list of explicitly blocked (source, destination) pairs in unspecified order.
         """
 
     def is_obstructed_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks if the given coordinate is obstructed of some sort.
+        Check whether a tile is blocked for routing.
 
         Args:
-            c: Coordinate to check.
+            c: Tile coordinate.
 
         Returns:
-            `true` iff `c` is obstructed.
+            True if the tile is occupied or explicitly blocked.
         """
 
     def is_obstructed_connection(
@@ -3478,190 +4041,661 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         tgt: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Checks if the given coordinate-coordinate connection is obstructed of
-        some sort.
+        Check whether a directed step is blocked for routing.
 
         Args:
-            src: Source coordinate.
-            tgt: Target coordinate.
+            src: Starting coordinate.
+            tgt: Destination coordinate.
 
         Returns:
-            `true` iff the connection from `src` to `tgt` is obstructed.
+            True if the step is explicitly blocked or already carries a physical signal.
         """
 
     def create_pi(self, name: str, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> layout_object_id:
         """
-        Creates a primary input at `t`. Occupied coordinates reject without
-        mutation.
+        Place a primary input.
+
+        Args:
+            name: Input name.
+            t: Placement coordinate.
+
+        Returns:
+            The new input ID.
+
+        Raises:
+            ValueError: The tile is occupied.
         """
 
     @overload
     def create_po(
         self, s: layout_object_id, name: str, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a primary output driven by `s` at `t`."""
+        """
+        Place a primary output and connect its input.
+
+        Args:
+            s: ID of the object driving this output.
+            name: Output name.
+            t: Placement coordinate.
+
+        Returns:
+            The new output ID.
+
+        Raises:
+            ValueError: The tile is occupied or the source ID is invalid.
+        """
 
     @overload
     def create_po(self, name: str, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> layout_object_id:
-        """Creates a primary output with its input disconnected."""
+        """
+        Place a primary output with a disconnected input.
+
+        Args:
+            name: Output name.
+            t: Placement coordinate.
+
+        Returns:
+            The new output ID.
+
+        Raises:
+            ValueError: The tile is occupied.
+        """
 
     def is_pi(self, n: layout_object_id) -> bool:
-        """Returns whether an object is a primary input."""
+        """
+        Check whether an object is a primary input.
+
+        Args:
+            n: Object ID.
+
+        Returns:
+            True for an input terminal.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_po(self, n: layout_object_id) -> bool:
-        """Returns whether an object is a primary output."""
+        """
+        Check whether an object is a primary output.
+
+        Args:
+            n: Object ID.
+
+        Returns:
+            True for an output terminal.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_pi_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether the coordinate hosts a pi."""
+        """
+        Check a tile for a primary input.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if an input terminal occupies the tile.
+        """
 
     def is_po_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether the coordinate hosts a po."""
+        """
+        Check a tile for a primary output.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if an output terminal occupies the tile.
+        """
 
     def is_inv(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes INV."""
+        """
+        Check for an inverter.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object negates its input.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_and(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes AND."""
+        """
+        Check for an AND gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the conjunction of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_nand(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes NAND."""
+        """
+        Check for a NAND gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the negated conjunction of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_or(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes OR."""
+        """
+        Check for an OR gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the disjunction of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_nor(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes NOR."""
+        """
+        Check for a NOR gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the negated disjunction of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_xor(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes XOR."""
+        """
+        Check for an XOR gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the exclusive OR of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_xnor(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes XNOR."""
+        """
+        Check for an XNOR gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests its two inputs for equality.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_lt(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes LT."""
+        """
+        Check for a less-than gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests whether the second input is less than the first.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_le(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes LE."""
+        """
+        Check for a less-than-or-equal gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests whether the second input is at most the first.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_gt(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes GT."""
+        """
+        Check for a greater-than gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests whether the second input is greater than the first.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_ge(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes GE."""
+        """
+        Check for a greater-than-or-equal gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests whether the second input is at least the first.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_maj(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes MAJ."""
+        """
+        Check for a majority gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the majority of three inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_fanout(self, arg: layout_object_id, /) -> bool:
-        """Returns whether an identity object drives more than one input port."""
+        """
+        Check for a branching buffer.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the identity function and drives more than one input port.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_buf(self, arg: layout_object_id, /) -> bool:
-        """Returns whether an object computes the identity function."""
+        """
+        Check the buffer function.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object passes a single input through unchanged.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_wire(self, arg: layout_object_id, /) -> bool:
-        """Returns whether an object is a physical wire rather than a terminal."""
+        """
+        Check the object role.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object is a wire.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def set_layout_name(self, name: str) -> None:
-        """Sets the layout name."""
+        """
+        Rename the layout.
+
+        Args:
+            name: New layout name. Use an empty string to clear it.
+        """
 
     def get_layout_name(self) -> str:
-        """Returns the layout name."""
+        """Return the layout name, or an empty string if unnamed."""
 
     def clone(self) -> shifted_cartesian_gate_layout:
-        """Returns an independent value copy."""
+        """
+        Copy the grid, clocking, restrictions, and all placed objects.
+
+        Returns:
+            An independent layout with the same object IDs and connections.
+        """
 
     @override
     def __copy__(self) -> shifted_cartesian_gate_layout:
         """
-        Returns an independent layout copy, including placed objects and metadata.
+        Copy the layout and its contents.
+
+        Returns:
+            An independent layout.
         """
 
     @override
     def __deepcopy__(self, memo: dict[int, Any]) -> shifted_cartesian_gate_layout:
         """
-        Returns an independent layout copy, including placed objects and metadata.
+        Copy the layout and its contents.
+
+        Args:
+            memo: Dictionary supplied by copy.deepcopy.
+
+        Returns:
+            An independent layout.
         """
 
     def set_input_name(self, index: int, name: str) -> None:
-        """Sets the input name at an interface index."""
+        """
+        Rename a primary input.
+
+        Args:
+            index: Zero-based position in the declared input order.
+            name: New name. Use an empty string to remove the name.
+
+        Raises:
+            IndexError: The input index is out of range.
+        """
 
     def get_input_name(self, index: int) -> str:
-        """Returns the input name at an interface index."""
+        """
+        Look up a primary input name.
+
+        Args:
+            index: Zero-based position in the declared input order.
+
+        Returns:
+            The input name, or an empty string if unnamed.
+
+        Raises:
+            IndexError: The input index is out of range.
+        """
 
     def set_output_name(self, index: int, name: str) -> None:
-        """Sets the output name at an interface index."""
+        """
+        Rename a primary output.
+
+        Args:
+            index: Zero-based position in the declared output order.
+            name: New name. Use an empty string to remove the name.
+
+        Raises:
+            IndexError: The output index is out of range.
+        """
 
     def get_output_name(self, index: int) -> str:
-        """Returns the output name at an interface index."""
+        """
+        Look up a primary output name.
+
+        Args:
+            index: Zero-based position in the declared output order.
+
+        Returns:
+            The output name, or an empty string if unnamed.
+
+        Raises:
+            IndexError: The output index is out of range.
+        """
 
     def get_name(self, object: layout_object_id) -> str:
-        """Returns an object's name, or an empty string for an unnamed object."""
+        """
+        Look up a placed object by ID.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The object name, or an empty string if unnamed.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     @overload
     def create_buf(
         self, a: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a wire driven by `a`."""
+        """
+        Place a wire driven by an existing object.
+
+        Args:
+            a: Source object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new wire ID.
+
+        Raises:
+            ValueError: The tile is occupied or the source ID is invalid.
+        """
 
     @overload
     def create_buf(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> layout_object_id:
-        """Creates a wire with its input disconnected."""
+        """
+        Place a wire with a disconnected input.
+
+        Args:
+            t: Placement coordinate.
+
+        Returns:
+            The new wire ID.
+
+        Raises:
+            ValueError: The tile is occupied.
+        """
 
     def create_not(
         self, a: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a NOT gate."""
+        """
+        Place an inverter.
+
+        Args:
+            a: Input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new inverter ID.
+
+        Raises:
+            ValueError: The tile is occupied or the input ID is invalid.
+        """
 
     def create_and(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a AND gate."""
+        """
+        Place a two-input AND gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_nand(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a NAND gate."""
+        """
+        Place a two-input NAND gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_or(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a OR gate."""
+        """
+        Place a two-input OR gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_nor(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a NOR gate."""
+        """
+        Place a two-input NOR gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_xor(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a XOR gate."""
+        """
+        Place a two-input XOR gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_xnor(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a XNOR gate."""
+        """
+        Place a two-input XNOR gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_lt(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a LT gate."""
+        """
+        Place a gate that computes ``b < a``.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_le(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a LE gate."""
+        """
+        Place a gate that computes ``b <= a``.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_gt(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a GT gate."""
+        """
+        Place a gate that computes ``b > a``.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_ge(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a GE gate."""
+        """
+        Place a gate that computes ``b >= a``.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_maj(
         self,
@@ -3670,25 +4704,41 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         c: layout_object_id,
         t: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> layout_object_id:
-        """Creates a majority gate."""
+        """
+        Place a gate that outputs the majority of its three inputs.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            c: Third input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def num_pis(self) -> int:
-        """Counts primary inputs."""
+        """Return the number of primary inputs."""
 
     def num_pos(self) -> int:
-        """Counts primary outputs."""
+        """Return the number of primary outputs."""
 
     def num_gates(self) -> int:
-        """Counts logic gates, excluding wires and terminals."""
+        """Return the number of logic gates, excluding wires and terminals."""
 
     def num_wires(self) -> int:
-        """Counts physical wires, excluding primary inputs and outputs."""
+        """Return the number of wires, including branching wires."""
 
     def num_crossings(self) -> int:
-        """Counts crossing-layer wires above occupied ground-layer tiles."""
+        """
+        Return the number of wires on layer one directly above occupied ground tiles.
+        """
 
     def is_empty(self) -> bool:
-        """Returns whether the layout has no objects."""
+        """Return True if there are no placed objects."""
 
     def create_gate(
         self,
@@ -3697,130 +4747,348 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         t: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> layout_object_id:
         """
-        Creates a placed gate. Input indices follow truth-table variable order; trailing inputs may be disconnected.
+        Place a gate defined by a truth table.
+
+        Args:
+            inputs: Source IDs in truth-table variable order. Omitted trailing ports remain disconnected.
+            function: Truth table defining the gate function and the number of input ports.
+            t: Placement coordinate.
+
+        Returns:
+            The new object ID. The one-input identity function creates a wire.
+
+        Raises:
+            ValueError: The tile is occupied, an input ID is invalid, or there are too many inputs.
         """
 
     def object_function(self, object: layout_object_id) -> mnt.pyfiction.synthesis.dynamic_truth_table:
-        """Returns the object's truth table."""
+        """
+        Look up the Boolean function of an object.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The dynamic truth table for the object.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def size(self) -> int:
-        """Counts live objects."""
+        """
+        Return the number of placed objects, including gates, wires, and terminals.
+        """
 
     def fanin_size(self, object: layout_object_id) -> int:
-        """Counts connected input slots, irrespective of physical legality."""
+        """
+        Count connected input ports.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The number of connected inputs, counting repeated sources separately.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def fanout_size(self, object: layout_object_id) -> int:
         """
-        Counts destination input ports driven by this object's output.
+        Count the input ports driven by an object.
 
-        Each connected input port is a sink, including multiple ports on the
-        same destination object.
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The number of sinks, counting multiple ports on the same destination separately.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def input_count(self, object: layout_object_id) -> int:
-        """Returns the number of input slots, including disconnected slots."""
+        """
+        Look up the number of input ports.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The total number of ports, including disconnected ones.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def find_object(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> layout_object_id | None:
-        """Finds the object at a coordinate; empty coordinates have no identity."""
+        """
+        Look up a tile occupant.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            The object ID, or None if the tile is empty.
+        """
 
     def contains(self, object: layout_object_id) -> bool:
-        """Returns whether this identity names a live object."""
+        """
+        Check an object ID without raising an exception for a stale ID.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            True if the index and generation identify a live object in this layout.
+        """
 
     def get_tile(self, object: layout_object_id) -> coordinate:
         """
-        Returns the object's coordinate.
+        Locate a placed object.
 
         Args:
-            object: Object identity.
+            object: ID of the object in this layout.
 
         Returns:
-            Coordinate of the object.
+            The coordinate of the occupied tile.
 
         Raises:
-            ValueError: If the identity does not identify a live object in
-                        this layout.
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def source(self, input: layout_input_port) -> layout_object_id | None:
-        """Returns the declared source of an input, or no source if disconnected."""
+        """
+        Look up the driver of an input port.
+
+        Args:
+            input: Destination input port.
+
+        Returns:
+            The source object ID, or None if disconnected.
+
+        Raises:
+            ValueError: An object ID does not refer to a live object in this layout.
+            IndexError: The input index exceeds the destination's input range.
+        """
 
     def connect(self, source: layout_object_id, input: layout_input_port) -> None:
         """
-        Connects an output to an ordered input, replacing the input's existing
-        source.
+        Connect a source to an input port, replacing any existing connection.
 
-        Port and identity checks precede mutation. Adjacency, clocking, and
-        geometry need not be valid during editing.
+        Args:
+            source: ID of the object supplying the signal.
+            input: Destination input port.
+
+        Raises:
+            ValueError: An object ID does not refer to a live object in this layout.
+            IndexError: The input index exceeds the destination's input range.
         """
 
     def disconnect(self, input: layout_input_port) -> None:
-        """Disconnects one input without changing the indices of other inputs."""
+        """
+        Remove the connection to an input port if present.
+
+        Args:
+            input: Destination input port.
+
+        Raises:
+            ValueError: An object ID does not refer to a live object in this layout.
+            IndexError: The input index exceeds the destination's input range.
+        """
 
     def remove(self, object: layout_object_id) -> None:
         """
-        Removes an object and disconnects all inputs and sinks.
+        Delete an object and its connections, invalidating its ID.
+
+        Args:
+            object: ID of the object in this layout.
 
         Raises:
-            ValueError: If the identity does not identify a live object in
-                        this layout.
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def move_object(
         self, object: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Moves an object without changing its identity or connections."""
+        """
+        Move an object without changing its ID or connections.
+
+        Args:
+            object: ID of the object in this layout.
+            t: Destination coordinate.
+
+        Returns:
+            The original object ID.
+
+        Raises:
+            ValueError: The ID is invalid or another object occupies the destination.
+        """
 
     def pi_at(self, index: int) -> layout_object_id:
-        """Returns a primary input in declared interface order."""
+        """
+        Look up a primary input by position.
+
+        Args:
+            index: Zero-based position in the declared input order.
+
+        Returns:
+            The input object ID.
+
+        Raises:
+            IndexError: The input index is out of range.
+        """
 
     def po_at(self, index: int) -> layout_object_id:
-        """Returns a primary output in declared interface order."""
+        """
+        Look up a primary output by position.
+
+        Args:
+            index: Zero-based position in the declared output order.
+
+        Returns:
+            The output object ID.
+
+        Raises:
+            IndexError: The output index is out of range.
+        """
 
     def set_input_order(self, order: Sequence[layout_object_id]) -> None:
         """
-        Sets the complete input permutation. Invalid orders reject without
-        mutation.
+        Set the declared primary input order.
+
+        Args:
+            order: Sequence containing each primary input ID exactly once.
+
+        Raises:
+            ValueError: The sequence is not a permutation of all primary input IDs.
         """
 
     def set_output_order(self, order: Sequence[layout_object_id]) -> None:
         """
-        Sets the complete output permutation. Invalid orders reject without
-        mutation.
+        Set the declared primary output order.
+
+        Args:
+            order: Sequence containing each primary output ID exactly once.
+
+        Raises:
+            ValueError: The sequence is not a permutation of all primary output IDs.
         """
 
     def set_name(self, object: layout_object_id, name: str) -> None:
-        """Sets an object's name."""
+        """
+        Rename a placed object.
+
+        Args:
+            object: ID of the object in this layout.
+            name: New name. Use an empty string to remove the name.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def inputs(self, object: layout_object_id) -> list[layout_object_id | None]:
         """
-        Returns input sources in port-index order, including None for disconnected ports.
+        List the sources connected to an object.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            A list of source IDs in port order, with None for each disconnected port.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def sinks(self, object: layout_object_id) -> list[layout_input_port]:
         """
-        Returns the destination input ports driven by this object's output. Each sink identifies the destination object and its input index. If the source drives several inputs of one destination, each input is a separate sink. Connections need not be physically legal; order is unspecified.
+        List the ports driven by an object, regardless of physical routing constraints.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            A list of destination input ports in unspecified order. Several ports can belong to one destination.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def clear_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
-        """Removes the occupant of a coordinate if present."""
+        """
+        Remove the occupant and all its connections if the tile is occupied.
+
+        Args:
+            t: Tile coordinate.
+        """
 
     def is_gate_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether the coordinate hosts a gate."""
+        """
+        Check a tile for logic.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if a logic gate occupies the tile.
+        """
 
     def is_wire_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether the coordinate hosts a wire."""
+        """
+        Check a tile for wiring.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if a wire occupies the tile.
+        """
 
     def is_empty_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether a coordinate has no occupant."""
+        """
+        Check a tile for occupancy.
 
-    def pis(self) -> list[layout_object_id]: ...
-    def pos(self) -> list[layout_object_id]: ...
-    def gates(self) -> list[layout_object_id]: ...
-    def wires(self) -> list[layout_object_id]: ...
-    def incoming_data_flow(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]: ...
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if the tile contains no object.
+        """
+
+    def pis(self) -> list[layout_object_id]:
+        """Return the list of primary input IDs in declared order."""
+
+    def pos(self) -> list[layout_object_id]:
+        """Return the list of primary output IDs in declared order."""
+
+    def gates(self) -> list[layout_object_id]:
+        """Return a list of logic gate IDs, excluding wires and terminals."""
+
+    def wires(self) -> list[layout_object_id]:
+        """Return a list of wire IDs, including branching wires."""
+
+    def incoming_data_flow(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
+        """
+        List physically adjacent sources that satisfy the clocking rules.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            A list of source coordinates in input order. Repeated connections give repeated coordinates.
+        """
+
     def outgoing_data_flow(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
         """
-        Returns adjacent, outgoing-clocked destination coordinates once per connected input port. Multiple connected inputs on one destination yield repeated coordinates; order is unspecified.
+        List physically adjacent destinations that satisfy the clocking rules.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            A list of destination coordinates in unspecified order, repeated once per connected input port.
         """
 
     def is_incoming_signal(
@@ -3828,149 +5096,114 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         t: coordinate | tuple[int, int] | tuple[int, int, int],
         s: coordinate | tuple[int, int] | tuple[int, int, int] | None,
     ) -> bool:
-        """Checks for a physical incoming connection from the given x/y location."""
+        """
+        Check for an incoming signal with valid adjacency and clocking.
+
+        Args:
+            t: Tile coordinate.
+            s: Source coordinate to match. None never matches.
+
+        Returns:
+            True if a driver matches the given column and row and differs from s by at most one layer.
+        """
 
     def has_no_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has no incoming tiles.
+        Check for missing incoming signals.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `t` does not have incoming tiles.
+            True if no adjacent driver satisfies the clocking rules.
         """
 
     def has_northern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in northern
-        direction.
+        Check for a signal from the north.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north(t)` is incoming to `t`.
+            True if the northern neighbor drives the tile under the current clocking.
         """
 
     def has_north_eastern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in north-eastern
-        direction.
+        Check for a signal from the northeast.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north_east(t)` is incoming to `t`.
+            True if the northeastern neighbor drives the tile under the current clocking.
         """
 
     def has_eastern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in eastern
-        direction.
+        Check for a signal from the east.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `east(t)` is incoming to `t`.
+            True if the eastern neighbor drives the tile under the current clocking.
         """
 
     def has_south_eastern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in south-eastern
-        direction.
+        Check for a signal from the southeast.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south_east(t)` is incoming to `t`.
+            True if the southeastern neighbor drives the tile under the current clocking.
         """
 
     def has_southern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in southern
-        direction.
+        Check for a signal from the south.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south(t)` is incoming to `t`.
+            True if the southern neighbor drives the tile under the current clocking.
         """
 
     def has_south_western_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in south-western
-        direction.
+        Check for a signal from the southwest.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south_west(t)` is incoming to `t`.
+            True if the southwestern neighbor drives the tile under the current clocking.
         """
 
     def has_western_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in western
-        direction.
+        Check for a signal from the west.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `west(t)` is incoming to `t`.
+            True if the western neighbor drives the tile under the current clocking.
         """
 
     def has_north_western_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in north-western
-        direction.
+        Check for a signal from the northwest.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north_west(t)` is incoming to `t`.
+            True if the northwestern neighbor drives the tile under the current clocking.
         """
 
     def is_outgoing_signal(
@@ -3978,240 +5211,191 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         t: coordinate | tuple[int, int] | tuple[int, int, int],
         s: coordinate | tuple[int, int] | tuple[int, int, int] | None,
     ) -> bool:
-        """Checks for a physical outgoing connection to the given x/y location."""
+        """
+        Check for an outgoing signal with valid adjacency and clocking.
+
+        Args:
+            t: Tile coordinate.
+            s: Destination coordinate to match. None never matches.
+
+        Returns:
+            True if a sink matches the given column and row and differs from s by at most one layer.
+        """
 
     def has_no_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has no outgoing tiles.
+        Check for missing outgoing signals.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `t` does not have outgoing tiles.
+            True if no adjacent sink satisfies the clocking rules.
         """
 
     def has_northern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in northern
-        direction.
+        Check for a signal to the north.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north(t)` is outgoing from `t`.
+            True if the tile drives its northern neighbor under the current clocking.
         """
 
     def has_north_eastern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in north-eastern
-        direction.
+        Check for a signal to the northeast.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north_east(t)` is outgoing from `t`.
+            True if the tile drives its northeastern neighbor under the current clocking.
         """
 
     def has_eastern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in eastern
-        direction.
+        Check for a signal to the east.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `east(t)` is outgoing from `t`.
+            True if the tile drives its eastern neighbor under the current clocking.
         """
 
     def has_south_eastern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in south-eastern
-        direction.
+        Check for a signal to the southeast.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south_east(t)` is outgoing from `t`.
+            True if the tile drives its southeastern neighbor under the current clocking.
         """
 
     def has_southern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in southern
-        direction.
+        Check for a signal to the south.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south(t)` is outgoing from `t`.
+            True if the tile drives its southern neighbor under the current clocking.
         """
 
     def has_south_western_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in south-western
-        direction.
+        Check for a signal to the southwest.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south_west(t)` is outgoing from `t`.
+            True if the tile drives its southwestern neighbor under the current clocking.
         """
 
     def has_western_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in western
-        direction.
+        Check for a signal to the west.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `west(t)` is outgoing from `t`.
+            True if the tile drives its western neighbor under the current clocking.
         """
 
     def has_north_western_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in north-western
-        direction.
+        Check for a signal to the northwest.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north_west(t)` is outgoing from `t`.
+            True if the tile drives its northwestern neighbor under the current clocking.
         """
 
     def bounding_box(self) -> tuple[coordinate | None, coordinate | None]:
         """
-        Returns the minimum and maximum corner of the bounding box.
-        A 2D bounding box object computes a minimum-sized box around all
-        non-empty coordinates in a given layout. Layouts can be of arbitrary
-        size and, thus, may be larger than their contained elements.
-        Sometimes, it might be necessary to know exactly which space the
-        associated layout internals occupy. A bounding box computes
-        coordinates that span a minimum-sized rectangle that encloses all non-
-        empty layout coordinates.
+        Find the smallest rectangle covering occupied positions on all layers, including those outside the grid.
 
         Returns:
-            The minimum  and maximum enclosing coordinate in the associated layout.
+            The inclusive minimum and maximum corners at z = 0, or (None, None) for an empty layout.
         """
 
     def assign_synchronization_element(
         self, coordinate: coordinate | tuple[int, int] | tuple[int, int, int], delay: int
     ) -> None:
         """
-        Assigns a synchronization element to the provided clock zone.
+        Extend the Hold phase of a clock zone.
 
         Args:
-            coordinate: Clock zone to turn into a synchronization element.
-            delay: Number of full clock cycles to extend `coordinate`'s Hold phase by. If
-                this value is 0, `coordinate` is turned back into a normal clock zone.
+            coordinate: Clock zone coordinate.
+            delay: Number of additional full clock cycles. Use zero to remove the synchronization element.
         """
 
     def is_synchronization_element(self, coordinate: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Check whether the provided clock zone is a synchronization element.
+        Check whether a zone has a synchronization element.
 
         Args:
-            coordinate: Clock zone to check.
+            coordinate: Clock zone coordinate.
 
         Returns:
-            `true` iff `coordinate` is a synchronization element.
+            True if the zone has a nonzero Hold extension.
         """
 
     def get_synchronization_element(self, coordinate: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the Hold phase extension in clock cycles of clock zone `coordinate`.
+        Look up the Hold extension of a clock zone.
 
         Args:
-            coordinate: Clock zone to check.
+            coordinate: Clock zone coordinate.
 
         Returns:
-            Synchronization element value, i.e., Hold phase extension, of
-            clock zone `coordinate`.
+            The number of extra clock cycles, or zero if no synchronization element is present.
         """
 
     def num_se(self) -> int:
-        """
-        Counts zones with a nonzero Hold-phase extension.
-
-        Returns:
-            Synchronization element count.
-        """
+        """Return the number of clock zones with a nonzero Hold extension."""
 
 class hexagonal_gate_layout(hexagonal_layout):
     """
-    Placed FCN objects, ordered ports, clocking, and obstructions.
+    A clocked grid of logic gates, wires, and primary inputs and outputs.
 
-    Objects have stable identities independent of their coordinates.
-    Connections describe declared topology; physical validation checks
-    adjacency, clocking, and geometry separately. Copies own independent
-    state. Operations that require an existing object throw `ValueError`
-    if an identity does not identify a live object in this layout. This
-    includes removed objects, mismatched generations, and out-of-range
-    slots. `contains` tests whether an identity identifies a live object
-    without throwing. A sink is a destination input port driven by a
-    source object's output. One destination object may receive the same
-    source at several input indices; each connected input port is a
-    distinct sink. Visitors may edit coordinates, names, and capabilities.
-    Object and terminal visitors must not create or remove objects, change
-    terminal order, or replace the layout during traversal. Connection
-    visitors must also preserve the traversed input or sink connections,
-    as specified on each visitor.
-
-    Template Args:
-        CoordinateLayout: Coordinate geometry used for placement. Defaults
-                          to `cartesian_layout`. Gate layouts cannot serve
-                          as coordinate geometries.
+    Use the object IDs returned by the creation methods to connect or move objects.
+    Input ports are numbered from zero in truth-table variable order. Editing the
+    connections does not enforce adjacency or clocking. The data flow methods
+    report only connections that satisfy both constraints.
     """
 
     @overload
-    def __init__(self, arrangement: arrangement) -> None: ...
+    def __init__(self, arrangement: arrangement) -> None:
+        """
+        Create an empty gate layout with open clocking.
+
+        Args:
+            arrangement: Which rows or columns to shift.
+        """
+
     @overload
     def __init__(self, arrangement: arrangement, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
-        """Creates an empty layout with shifted rows or columns."""
+        """
+        Create a gate layout with open clocking.
+
+        Args:
+            arrangement: Which rows or columns to shift.
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
+
+        Raises:
+            IndexError: The layout would have more than two layers.
+        """
 
     @overload
     def __init__(
@@ -4222,72 +5406,60 @@ class hexagonal_gate_layout(hexagonal_layout):
         layout_name: str = "",
     ) -> None:
         """
-        Creates an empty layout with shifted rows or columns and clocking.
+        Create a gate layout with a predefined clocking scheme.
+
+        Args:
+            arrangement: Which rows or columns to shift.
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
+            clocking_scheme: Predefined scheme name. Defaults to 2DDWave for this overload.
+            layout_name: Name for the layout. Defaults to an empty string.
 
         Raises:
             ValueError: The clocking scheme name is unknown.
+            IndexError: The layout would have more than two layers.
         """
 
     def assign_clock_number(self, cz: coordinate | tuple[int, int] | tuple[int, int, int], cn: int) -> None:
         """
-        Overrides the clock number of a tile in the stored scheme. The clock
-        number applies to every layer of the tile, so the z-coordinate of `cz`
-        is ignored.
+        Override the phase of a clock zone.
 
         Args:
-            cz: Clock zone to override.
-            cn: New clock number for `cz`.
+            cz: Clock zone coordinate. The layer index is ignored.
+            cn: New clock number, reduced modulo the number of phases.
         """
 
     def get_clock_number(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the clock number of a tile. Every layer of a tile has the same
-        clock number, so the z-coordinate of `cz` is ignored.
+        Look up a clock phase.
 
         Args:
-            cz: Clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            Clock number of `cz`.
+            The clock number for this row and column, including any override.
         """
 
     def num_clocks(self) -> int:
-        """
-        Returns the number of clock phases in the layout. Each clock cycle is
-        divided into n phases. In QCA, the number of phases is usually 4. In
-        iNML it is 3. Clocking schemes support 3 or 4 phases.
-
-        Returns:
-            The number of different clock signals in the layout.
-        """
+        """Return the number of phases in the clocking scheme."""
 
     def is_regularly_clocked(self) -> bool:
         """
-        Returns whether the layout is clocked by a regular clocking scheme
-        with no overwritten zones.
-
-        Returns:
-            `true` iff the layout is clocked by a regular scheme and no zones
-            have been overwritten.
+        Return True if the scheme is regular and no clock numbers have been overridden.
         """
 
     def is_clocking_scheme(self, name: str) -> bool:
         """
-        Compares the stored clocking scheme against the provided name.
-        Predefined names are constants in `fiction::layouts::clocking`.
+        Check the active clocking scheme by name.
 
         Args:
-            name: Clocking scheme name.
+            name: Scheme name to compare.
 
         Returns:
-            `true` iff the layout is clocked by a clocking scheme of name
-            `name`.
+            True if the active scheme has this name.
         """
 
     def get_clocking_scheme_name(self) -> str:
-        """
-        Returns the name of the layout's clocking scheme, e.g., `2DDWave` or `USE`.
-        """
+        """Return the active clocking scheme name, such as 2DDWave or USE."""
 
     def is_incoming_clocked(
         self,
@@ -4295,17 +5467,14 @@ class hexagonal_gate_layout(hexagonal_layout):
         cz2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Evaluates whether clock zone `cz2` feeds information to clock zone
-        `cz1`, i.e., whether `cz2` is clocked with a clock number that is
-        lower by 1 modulo `num_clocks()`, or either zone is a synchronization
-        element.
+        Check whether clocking permits flow from cz2 into cz1.
 
         Args:
-            cz1: Base clock zone.
-            cz2: Clock zone to check whether its clock number is lower by 1.
+            cz1: Receiving zone.
+            cz2: Sending zone.
 
         Returns:
-            `true` iff `cz2` can feed information to `cz1`.
+            True for distinct zones if cz1 follows cz2 in phase or either has a synchronization element.
         """
 
     def is_outgoing_clocked(
@@ -4314,88 +5483,88 @@ class hexagonal_gate_layout(hexagonal_layout):
         cz2: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Evaluates whether clock zone `cz2` accepts information from clock zone
-        `cz1`, i.e., whether `cz2` is clocked with a clock number that is
-        higher by 1 modulo `num_clocks()`, or either zone is a synchronization
-        element.
+        Check whether clocking permits flow from cz1 into cz2.
 
         Args:
-            cz1: Base clock zone.
-            cz2: Clock zone to check whether its clock number is higher by 1.
+            cz1: Sending zone.
+            cz2: Receiving zone.
 
         Returns:
-            `true` iff `cz2` can accept information from `cz1`.
+            True for distinct zones if cz2 follows cz1 in phase or either has a synchronization element.
         """
 
     def incoming_clocked_zones(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
         """
-        Returns a container with all clock zones that are incoming to the
-        given one.
+        Find neighbors that can drive this zone.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            A container with all clock zones that are incoming to `cz`.
+            A list of adjacent zones whose clocking permits incoming signals, regardless of occupancy.
         """
 
     def outgoing_clocked_zones(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
         """
-        Returns a container with all clock zones that are outgoing from the
-        given one.
+        Find neighbors that this zone can drive.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            A container with all clock zones that are outgoing from `cz`.
+            A list of adjacent zones whose clocking permits outgoing signals, regardless of occupancy.
         """
 
     def in_degree(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the number of incoming clock zones to the given one.
+        Count possible incoming directions.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            Number of `cz`'s incoming clock zones.
+            The number of adjacent zones that can drive this zone under the current clocking.
         """
 
     def out_degree(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the number of outgoing clock zones from the given one.
+        Count possible outgoing directions.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            Number of `cz`'s outgoing clock zones.
+            The number of adjacent zones this zone can drive under the current clocking.
         """
 
     def degree(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the number of distinct incoming or outgoing neighboring clock
-        zones.
+        Count distinct clock-compatible neighbors.
 
         Args:
-            cz: Base clock zone.
+            cz: Clock zone coordinate.
 
         Returns:
-            Number of distinct clocked neighbors of `cz`.
+            The number of neighbors allowing flow in either direction. Bidirectional neighbors count once.
         """
 
     def replace_clocking_scheme(self, name: str) -> None:
         """
-        Replaces the clocking scheme by the predefined scheme of the given name. Clock-number overrides are discarded; synchronization elements are kept. Raises ValueError for an unknown name.
+        Change the scheme and discard clock number overrides. Synchronization elements stay in place.
+
+        Args:
+            name: Predefined clocking scheme name.
+
+        Raises:
+            ValueError: The clocking scheme name is unknown.
         """
 
     def obstruct_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Marks the given coordinate as obstructed.
+        Block a position for routing.
 
         Args:
-            c: clock_zone to obstruct.
+            c: Coordinate to block.
         """
 
     def obstruct_connection(
@@ -4404,25 +5573,19 @@ class hexagonal_gate_layout(hexagonal_layout):
         tgt: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> None:
         """
-        Marks the connection from coordinate `src` to coordinate `tgt` as
-        obstructed.
+        Block a directed routing step without changing the reverse direction.
 
         Args:
-            src: Source coordinate.
-            tgt: Target coordinate.
-
-        Note:
-            clock_zones marked this way will not be crossed with wires by path
-            finding algorithms.
+            src: Starting coordinate.
+            tgt: Destination coordinate.
         """
 
     def clear_obstructed_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Clears the obstruction status of the given coordinate `c` if the
-        obstruction was manually marked via `obstruct_coordinate`.
+        Remove an explicit position restriction if present.
 
         Args:
-            c: clock_zone to clear.
+            c: Coordinate to unblock.
         """
 
     def clear_obstructed_connection(
@@ -4431,46 +5594,40 @@ class hexagonal_gate_layout(hexagonal_layout):
         tgt: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> None:
         """
-        Clears the obstruction status of the connection from coordinate `src`
-        to coordinate `tgt` if the obstruction was manually marked via
-        `obstruct_connection`.
+        Remove an explicit directed restriction if present.
 
         Args:
-            src: Source coordinate.
-            tgt: Target coordinate.
+            src: Starting coordinate.
+            tgt: Destination coordinate.
         """
 
     def clear_obstructed_coordinates(self) -> None:
         """
-        Clears all obstructed coordinates that were manually marked via
-        `obstruct_coordinate`.
+        Remove all explicit position restrictions and leave connection restrictions in place.
         """
 
     def clear_obstructed_connections(self) -> None:
         """
-        Clears all obstructed connections that were manually marked via
-        `obstruct_connection`.
+        Remove all explicit connection restrictions and leave position restrictions in place.
         """
 
     def obstructed_coordinates(self) -> list[coordinate]:
-        """
-        Returns manual coordinate obstructions in unspecified order, without implicit occupancy.
-        """
+        """Return a list of explicitly blocked coordinates in unspecified order."""
 
     def obstructed_connections(self) -> list[tuple[coordinate, coordinate]]:
         """
-        Returns manual directed-connection obstructions in unspecified order, without physical connections.
+        Return a list of explicitly blocked (source, destination) pairs in unspecified order.
         """
 
     def is_obstructed_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks if the given coordinate is obstructed of some sort.
+        Check whether a tile is blocked for routing.
 
         Args:
-            c: Coordinate to check.
+            c: Tile coordinate.
 
         Returns:
-            `true` iff `c` is obstructed.
+            True if the tile is occupied or explicitly blocked.
         """
 
     def is_obstructed_connection(
@@ -4479,190 +5636,661 @@ class hexagonal_gate_layout(hexagonal_layout):
         tgt: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Checks if the given coordinate-coordinate connection is obstructed of
-        some sort.
+        Check whether a directed step is blocked for routing.
 
         Args:
-            src: Source coordinate.
-            tgt: Target coordinate.
+            src: Starting coordinate.
+            tgt: Destination coordinate.
 
         Returns:
-            `true` iff the connection from `src` to `tgt` is obstructed.
+            True if the step is explicitly blocked or already carries a physical signal.
         """
 
     def create_pi(self, name: str, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> layout_object_id:
         """
-        Creates a primary input at `t`. Occupied coordinates reject without
-        mutation.
+        Place a primary input.
+
+        Args:
+            name: Input name.
+            t: Placement coordinate.
+
+        Returns:
+            The new input ID.
+
+        Raises:
+            ValueError: The tile is occupied.
         """
 
     @overload
     def create_po(
         self, s: layout_object_id, name: str, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a primary output driven by `s` at `t`."""
+        """
+        Place a primary output and connect its input.
+
+        Args:
+            s: ID of the object driving this output.
+            name: Output name.
+            t: Placement coordinate.
+
+        Returns:
+            The new output ID.
+
+        Raises:
+            ValueError: The tile is occupied or the source ID is invalid.
+        """
 
     @overload
     def create_po(self, name: str, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> layout_object_id:
-        """Creates a primary output with its input disconnected."""
+        """
+        Place a primary output with a disconnected input.
+
+        Args:
+            name: Output name.
+            t: Placement coordinate.
+
+        Returns:
+            The new output ID.
+
+        Raises:
+            ValueError: The tile is occupied.
+        """
 
     def is_pi(self, n: layout_object_id) -> bool:
-        """Returns whether an object is a primary input."""
+        """
+        Check whether an object is a primary input.
+
+        Args:
+            n: Object ID.
+
+        Returns:
+            True for an input terminal.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_po(self, n: layout_object_id) -> bool:
-        """Returns whether an object is a primary output."""
+        """
+        Check whether an object is a primary output.
+
+        Args:
+            n: Object ID.
+
+        Returns:
+            True for an output terminal.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_pi_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether the coordinate hosts a pi."""
+        """
+        Check a tile for a primary input.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if an input terminal occupies the tile.
+        """
 
     def is_po_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether the coordinate hosts a po."""
+        """
+        Check a tile for a primary output.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if an output terminal occupies the tile.
+        """
 
     def is_inv(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes INV."""
+        """
+        Check for an inverter.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object negates its input.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_and(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes AND."""
+        """
+        Check for an AND gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the conjunction of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_nand(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes NAND."""
+        """
+        Check for a NAND gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the negated conjunction of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_or(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes OR."""
+        """
+        Check for an OR gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the disjunction of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_nor(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes NOR."""
+        """
+        Check for a NOR gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the negated disjunction of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_xor(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes XOR."""
+        """
+        Check for an XOR gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the exclusive OR of two inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_xnor(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes XNOR."""
+        """
+        Check for an XNOR gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests its two inputs for equality.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_lt(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes LT."""
+        """
+        Check for a less-than gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests whether the second input is less than the first.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_le(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes LE."""
+        """
+        Check for a less-than-or-equal gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests whether the second input is at most the first.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_gt(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes GT."""
+        """
+        Check for a greater-than gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests whether the second input is greater than the first.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_ge(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes GE."""
+        """
+        Check for a greater-than-or-equal gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object tests whether the second input is at least the first.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_maj(self, arg: layout_object_id, /) -> bool:
-        """Returns whether the object computes MAJ."""
+        """
+        Check for a majority gate.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the majority of three inputs.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_fanout(self, arg: layout_object_id, /) -> bool:
-        """Returns whether an identity object drives more than one input port."""
+        """
+        Check for a branching buffer.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object computes the identity function and drives more than one input port.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_buf(self, arg: layout_object_id, /) -> bool:
-        """Returns whether an object computes the identity function."""
+        """
+        Check the buffer function.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object passes a single input through unchanged.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def is_wire(self, arg: layout_object_id, /) -> bool:
-        """Returns whether an object is a physical wire rather than a terminal."""
+        """
+        Check the object role.
+
+        Args:
+            arg: Object ID, passed positionally.
+
+        Returns:
+            True if the object is a wire.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def set_layout_name(self, name: str) -> None:
-        """Sets the layout name."""
+        """
+        Rename the layout.
+
+        Args:
+            name: New layout name. Use an empty string to clear it.
+        """
 
     def get_layout_name(self) -> str:
-        """Returns the layout name."""
+        """Return the layout name, or an empty string if unnamed."""
 
     def clone(self) -> hexagonal_gate_layout:
-        """Returns an independent value copy."""
+        """
+        Copy the grid, clocking, restrictions, and all placed objects.
+
+        Returns:
+            An independent layout with the same object IDs and connections.
+        """
 
     @override
     def __copy__(self) -> hexagonal_gate_layout:
         """
-        Returns an independent layout copy, including placed objects and metadata.
+        Copy the layout and its contents.
+
+        Returns:
+            An independent layout.
         """
 
     @override
     def __deepcopy__(self, memo: dict[int, Any]) -> hexagonal_gate_layout:
         """
-        Returns an independent layout copy, including placed objects and metadata.
+        Copy the layout and its contents.
+
+        Args:
+            memo: Dictionary supplied by copy.deepcopy.
+
+        Returns:
+            An independent layout.
         """
 
     def set_input_name(self, index: int, name: str) -> None:
-        """Sets the input name at an interface index."""
+        """
+        Rename a primary input.
+
+        Args:
+            index: Zero-based position in the declared input order.
+            name: New name. Use an empty string to remove the name.
+
+        Raises:
+            IndexError: The input index is out of range.
+        """
 
     def get_input_name(self, index: int) -> str:
-        """Returns the input name at an interface index."""
+        """
+        Look up a primary input name.
+
+        Args:
+            index: Zero-based position in the declared input order.
+
+        Returns:
+            The input name, or an empty string if unnamed.
+
+        Raises:
+            IndexError: The input index is out of range.
+        """
 
     def set_output_name(self, index: int, name: str) -> None:
-        """Sets the output name at an interface index."""
+        """
+        Rename a primary output.
+
+        Args:
+            index: Zero-based position in the declared output order.
+            name: New name. Use an empty string to remove the name.
+
+        Raises:
+            IndexError: The output index is out of range.
+        """
 
     def get_output_name(self, index: int) -> str:
-        """Returns the output name at an interface index."""
+        """
+        Look up a primary output name.
+
+        Args:
+            index: Zero-based position in the declared output order.
+
+        Returns:
+            The output name, or an empty string if unnamed.
+
+        Raises:
+            IndexError: The output index is out of range.
+        """
 
     def get_name(self, object: layout_object_id) -> str:
-        """Returns an object's name, or an empty string for an unnamed object."""
+        """
+        Look up a placed object by ID.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The object name, or an empty string if unnamed.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     @overload
     def create_buf(
         self, a: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a wire driven by `a`."""
+        """
+        Place a wire driven by an existing object.
+
+        Args:
+            a: Source object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new wire ID.
+
+        Raises:
+            ValueError: The tile is occupied or the source ID is invalid.
+        """
 
     @overload
     def create_buf(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> layout_object_id:
-        """Creates a wire with its input disconnected."""
+        """
+        Place a wire with a disconnected input.
+
+        Args:
+            t: Placement coordinate.
+
+        Returns:
+            The new wire ID.
+
+        Raises:
+            ValueError: The tile is occupied.
+        """
 
     def create_not(
         self, a: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a NOT gate."""
+        """
+        Place an inverter.
+
+        Args:
+            a: Input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new inverter ID.
+
+        Raises:
+            ValueError: The tile is occupied or the input ID is invalid.
+        """
 
     def create_and(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a AND gate."""
+        """
+        Place a two-input AND gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_nand(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a NAND gate."""
+        """
+        Place a two-input NAND gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_or(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a OR gate."""
+        """
+        Place a two-input OR gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_nor(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a NOR gate."""
+        """
+        Place a two-input NOR gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_xor(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a XOR gate."""
+        """
+        Place a two-input XOR gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_xnor(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a XNOR gate."""
+        """
+        Place a two-input XNOR gate.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_lt(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a LT gate."""
+        """
+        Place a gate that computes ``b < a``.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_le(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a LE gate."""
+        """
+        Place a gate that computes ``b <= a``.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_gt(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a GT gate."""
+        """
+        Place a gate that computes ``b > a``.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_ge(
         self, a: layout_object_id, b: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Creates a GE gate."""
+        """
+        Place a gate that computes ``b >= a``.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def create_maj(
         self,
@@ -4671,25 +6299,41 @@ class hexagonal_gate_layout(hexagonal_layout):
         c: layout_object_id,
         t: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> layout_object_id:
-        """Creates a majority gate."""
+        """
+        Place a gate that outputs the majority of its three inputs.
+
+        Args:
+            a: First input object ID.
+            b: Second input object ID.
+            c: Third input object ID.
+            t: Placement coordinate.
+
+        Returns:
+            The new gate ID.
+
+        Raises:
+            ValueError: The tile is occupied or an input ID is invalid.
+        """
 
     def num_pis(self) -> int:
-        """Counts primary inputs."""
+        """Return the number of primary inputs."""
 
     def num_pos(self) -> int:
-        """Counts primary outputs."""
+        """Return the number of primary outputs."""
 
     def num_gates(self) -> int:
-        """Counts logic gates, excluding wires and terminals."""
+        """Return the number of logic gates, excluding wires and terminals."""
 
     def num_wires(self) -> int:
-        """Counts physical wires, excluding primary inputs and outputs."""
+        """Return the number of wires, including branching wires."""
 
     def num_crossings(self) -> int:
-        """Counts crossing-layer wires above occupied ground-layer tiles."""
+        """
+        Return the number of wires on layer one directly above occupied ground tiles.
+        """
 
     def is_empty(self) -> bool:
-        """Returns whether the layout has no objects."""
+        """Return True if there are no placed objects."""
 
     def create_gate(
         self,
@@ -4698,130 +6342,348 @@ class hexagonal_gate_layout(hexagonal_layout):
         t: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> layout_object_id:
         """
-        Creates a placed gate. Input indices follow truth-table variable order; trailing inputs may be disconnected.
+        Place a gate defined by a truth table.
+
+        Args:
+            inputs: Source IDs in truth-table variable order. Omitted trailing ports remain disconnected.
+            function: Truth table defining the gate function and the number of input ports.
+            t: Placement coordinate.
+
+        Returns:
+            The new object ID. The one-input identity function creates a wire.
+
+        Raises:
+            ValueError: The tile is occupied, an input ID is invalid, or there are too many inputs.
         """
 
     def object_function(self, object: layout_object_id) -> mnt.pyfiction.synthesis.dynamic_truth_table:
-        """Returns the object's truth table."""
+        """
+        Look up the Boolean function of an object.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The dynamic truth table for the object.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def size(self) -> int:
-        """Counts live objects."""
+        """
+        Return the number of placed objects, including gates, wires, and terminals.
+        """
 
     def fanin_size(self, object: layout_object_id) -> int:
-        """Counts connected input slots, irrespective of physical legality."""
+        """
+        Count connected input ports.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The number of connected inputs, counting repeated sources separately.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def fanout_size(self, object: layout_object_id) -> int:
         """
-        Counts destination input ports driven by this object's output.
+        Count the input ports driven by an object.
 
-        Each connected input port is a sink, including multiple ports on the
-        same destination object.
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The number of sinks, counting multiple ports on the same destination separately.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def input_count(self, object: layout_object_id) -> int:
-        """Returns the number of input slots, including disconnected slots."""
+        """
+        Look up the number of input ports.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            The total number of ports, including disconnected ones.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def find_object(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> layout_object_id | None:
-        """Finds the object at a coordinate; empty coordinates have no identity."""
+        """
+        Look up a tile occupant.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            The object ID, or None if the tile is empty.
+        """
 
     def contains(self, object: layout_object_id) -> bool:
-        """Returns whether this identity names a live object."""
+        """
+        Check an object ID without raising an exception for a stale ID.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            True if the index and generation identify a live object in this layout.
+        """
 
     def get_tile(self, object: layout_object_id) -> coordinate:
         """
-        Returns the object's coordinate.
+        Locate a placed object.
 
         Args:
-            object: Object identity.
+            object: ID of the object in this layout.
 
         Returns:
-            Coordinate of the object.
+            The coordinate of the occupied tile.
 
         Raises:
-            ValueError: If the identity does not identify a live object in
-                        this layout.
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def source(self, input: layout_input_port) -> layout_object_id | None:
-        """Returns the declared source of an input, or no source if disconnected."""
+        """
+        Look up the driver of an input port.
+
+        Args:
+            input: Destination input port.
+
+        Returns:
+            The source object ID, or None if disconnected.
+
+        Raises:
+            ValueError: An object ID does not refer to a live object in this layout.
+            IndexError: The input index exceeds the destination's input range.
+        """
 
     def connect(self, source: layout_object_id, input: layout_input_port) -> None:
         """
-        Connects an output to an ordered input, replacing the input's existing
-        source.
+        Connect a source to an input port, replacing any existing connection.
 
-        Port and identity checks precede mutation. Adjacency, clocking, and
-        geometry need not be valid during editing.
+        Args:
+            source: ID of the object supplying the signal.
+            input: Destination input port.
+
+        Raises:
+            ValueError: An object ID does not refer to a live object in this layout.
+            IndexError: The input index exceeds the destination's input range.
         """
 
     def disconnect(self, input: layout_input_port) -> None:
-        """Disconnects one input without changing the indices of other inputs."""
+        """
+        Remove the connection to an input port if present.
+
+        Args:
+            input: Destination input port.
+
+        Raises:
+            ValueError: An object ID does not refer to a live object in this layout.
+            IndexError: The input index exceeds the destination's input range.
+        """
 
     def remove(self, object: layout_object_id) -> None:
         """
-        Removes an object and disconnects all inputs and sinks.
+        Delete an object and its connections, invalidating its ID.
+
+        Args:
+            object: ID of the object in this layout.
 
         Raises:
-            ValueError: If the identity does not identify a live object in
-                        this layout.
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def move_object(
         self, object: layout_object_id, t: coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> layout_object_id:
-        """Moves an object without changing its identity or connections."""
+        """
+        Move an object without changing its ID or connections.
+
+        Args:
+            object: ID of the object in this layout.
+            t: Destination coordinate.
+
+        Returns:
+            The original object ID.
+
+        Raises:
+            ValueError: The ID is invalid or another object occupies the destination.
+        """
 
     def pi_at(self, index: int) -> layout_object_id:
-        """Returns a primary input in declared interface order."""
+        """
+        Look up a primary input by position.
+
+        Args:
+            index: Zero-based position in the declared input order.
+
+        Returns:
+            The input object ID.
+
+        Raises:
+            IndexError: The input index is out of range.
+        """
 
     def po_at(self, index: int) -> layout_object_id:
-        """Returns a primary output in declared interface order."""
+        """
+        Look up a primary output by position.
+
+        Args:
+            index: Zero-based position in the declared output order.
+
+        Returns:
+            The output object ID.
+
+        Raises:
+            IndexError: The output index is out of range.
+        """
 
     def set_input_order(self, order: Sequence[layout_object_id]) -> None:
         """
-        Sets the complete input permutation. Invalid orders reject without
-        mutation.
+        Set the declared primary input order.
+
+        Args:
+            order: Sequence containing each primary input ID exactly once.
+
+        Raises:
+            ValueError: The sequence is not a permutation of all primary input IDs.
         """
 
     def set_output_order(self, order: Sequence[layout_object_id]) -> None:
         """
-        Sets the complete output permutation. Invalid orders reject without
-        mutation.
+        Set the declared primary output order.
+
+        Args:
+            order: Sequence containing each primary output ID exactly once.
+
+        Raises:
+            ValueError: The sequence is not a permutation of all primary output IDs.
         """
 
     def set_name(self, object: layout_object_id, name: str) -> None:
-        """Sets an object's name."""
+        """
+        Rename a placed object.
+
+        Args:
+            object: ID of the object in this layout.
+            name: New name. Use an empty string to remove the name.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
+        """
 
     def inputs(self, object: layout_object_id) -> list[layout_object_id | None]:
         """
-        Returns input sources in port-index order, including None for disconnected ports.
+        List the sources connected to an object.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            A list of source IDs in port order, with None for each disconnected port.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def sinks(self, object: layout_object_id) -> list[layout_input_port]:
         """
-        Returns the destination input ports driven by this object's output. Each sink identifies the destination object and its input index. If the source drives several inputs of one destination, each input is a separate sink. Connections need not be physically legal; order is unspecified.
+        List the ports driven by an object, regardless of physical routing constraints.
+
+        Args:
+            object: ID of the object in this layout.
+
+        Returns:
+            A list of destination input ports in unspecified order. Several ports can belong to one destination.
+
+        Raises:
+            ValueError: The ID does not refer to a live object in this layout.
         """
 
     def clear_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
-        """Removes the occupant of a coordinate if present."""
+        """
+        Remove the occupant and all its connections if the tile is occupied.
+
+        Args:
+            t: Tile coordinate.
+        """
 
     def is_gate_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether the coordinate hosts a gate."""
+        """
+        Check a tile for logic.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if a logic gate occupies the tile.
+        """
 
     def is_wire_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether the coordinate hosts a wire."""
+        """
+        Check a tile for wiring.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if a wire occupies the tile.
+        """
 
     def is_empty_tile(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
-        """Returns whether a coordinate has no occupant."""
+        """
+        Check a tile for occupancy.
 
-    def pis(self) -> list[layout_object_id]: ...
-    def pos(self) -> list[layout_object_id]: ...
-    def gates(self) -> list[layout_object_id]: ...
-    def wires(self) -> list[layout_object_id]: ...
-    def incoming_data_flow(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]: ...
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            True if the tile contains no object.
+        """
+
+    def pis(self) -> list[layout_object_id]:
+        """Return the list of primary input IDs in declared order."""
+
+    def pos(self) -> list[layout_object_id]:
+        """Return the list of primary output IDs in declared order."""
+
+    def gates(self) -> list[layout_object_id]:
+        """Return a list of logic gate IDs, excluding wires and terminals."""
+
+    def wires(self) -> list[layout_object_id]:
+        """Return a list of wire IDs, including branching wires."""
+
+    def incoming_data_flow(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
+        """
+        List physically adjacent sources that satisfy the clocking rules.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            A list of source coordinates in input order. Repeated connections give repeated coordinates.
+        """
+
     def outgoing_data_flow(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
         """
-        Returns adjacent, outgoing-clocked destination coordinates once per connected input port. Multiple connected inputs on one destination yield repeated coordinates; order is unspecified.
+        List physically adjacent destinations that satisfy the clocking rules.
+
+        Args:
+            t: Tile coordinate.
+
+        Returns:
+            A list of destination coordinates in unspecified order, repeated once per connected input port.
         """
 
     def is_incoming_signal(
@@ -4829,149 +6691,114 @@ class hexagonal_gate_layout(hexagonal_layout):
         t: coordinate | tuple[int, int] | tuple[int, int, int],
         s: coordinate | tuple[int, int] | tuple[int, int, int] | None,
     ) -> bool:
-        """Checks for a physical incoming connection from the given x/y location."""
+        """
+        Check for an incoming signal with valid adjacency and clocking.
+
+        Args:
+            t: Tile coordinate.
+            s: Source coordinate to match. None never matches.
+
+        Returns:
+            True if a driver matches the given column and row and differs from s by at most one layer.
+        """
 
     def has_no_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has no incoming tiles.
+        Check for missing incoming signals.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `t` does not have incoming tiles.
+            True if no adjacent driver satisfies the clocking rules.
         """
 
     def has_northern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in northern
-        direction.
+        Check for a signal from the north.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north(t)` is incoming to `t`.
+            True if the northern neighbor drives the tile under the current clocking.
         """
 
     def has_north_eastern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in north-eastern
-        direction.
+        Check for a signal from the northeast.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north_east(t)` is incoming to `t`.
+            True if the northeastern neighbor drives the tile under the current clocking.
         """
 
     def has_eastern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in eastern
-        direction.
+        Check for a signal from the east.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `east(t)` is incoming to `t`.
+            True if the eastern neighbor drives the tile under the current clocking.
         """
 
     def has_south_eastern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in south-eastern
-        direction.
+        Check for a signal from the southeast.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south_east(t)` is incoming to `t`.
+            True if the southeastern neighbor drives the tile under the current clocking.
         """
 
     def has_southern_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in southern
-        direction.
+        Check for a signal from the south.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south(t)` is incoming to `t`.
+            True if the southern neighbor drives the tile under the current clocking.
         """
 
     def has_south_western_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in south-western
-        direction.
+        Check for a signal from the southwest.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south_west(t)` is incoming to `t`.
+            True if the southwestern neighbor drives the tile under the current clocking.
         """
 
     def has_western_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in western
-        direction.
+        Check for a signal from the west.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `west(t)` is incoming to `t`.
+            True if the western neighbor drives the tile under the current clocking.
         """
 
     def has_north_western_incoming_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an incoming one in north-western
-        direction.
+        Check for a signal from the northwest.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanins.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north_west(t)` is incoming to `t`.
+            True if the northwestern neighbor drives the tile under the current clocking.
         """
 
     def is_outgoing_signal(
@@ -4979,233 +6806,174 @@ class hexagonal_gate_layout(hexagonal_layout):
         t: coordinate | tuple[int, int] | tuple[int, int, int],
         s: coordinate | tuple[int, int] | tuple[int, int, int] | None,
     ) -> bool:
-        """Checks for a physical outgoing connection to the given x/y location."""
+        """
+        Check for an outgoing signal with valid adjacency and clocking.
+
+        Args:
+            t: Tile coordinate.
+            s: Destination coordinate to match. None never matches.
+
+        Returns:
+            True if a sink matches the given column and row and differs from s by at most one layer.
+        """
 
     def has_no_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has no outgoing tiles.
+        Check for missing outgoing signals.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `t` does not have outgoing tiles.
+            True if no adjacent sink satisfies the clocking rules.
         """
 
     def has_northern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in northern
-        direction.
+        Check for a signal to the north.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north(t)` is outgoing from `t`.
+            True if the tile drives its northern neighbor under the current clocking.
         """
 
     def has_north_eastern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in north-eastern
-        direction.
+        Check for a signal to the northeast.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north_east(t)` is outgoing from `t`.
+            True if the tile drives its northeastern neighbor under the current clocking.
         """
 
     def has_eastern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in eastern
-        direction.
+        Check for a signal to the east.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `east(t)` is outgoing from `t`.
+            True if the tile drives its eastern neighbor under the current clocking.
         """
 
     def has_south_eastern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in south-eastern
-        direction.
+        Check for a signal to the southeast.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south_east(t)` is outgoing from `t`.
+            True if the tile drives its southeastern neighbor under the current clocking.
         """
 
     def has_southern_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in southern
-        direction.
+        Check for a signal to the south.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south(t)` is outgoing from `t`.
+            True if the tile drives its southern neighbor under the current clocking.
         """
 
     def has_south_western_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in south-western
-        direction.
+        Check for a signal to the southwest.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `south_west(t)` is outgoing from `t`.
+            True if the tile drives its southwestern neighbor under the current clocking.
         """
 
     def has_western_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in western
-        direction.
+        Check for a signal to the west.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `west(t)` is outgoing from `t`.
+            True if the tile drives its western neighbor under the current clocking.
         """
 
     def has_north_western_outgoing_signal(self, t: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks whether the given tile has an outgoing one in north-western
-        direction.
+        Check for a signal to the northwest.
 
         Args:
-            t: Base tile.
-
-        Template Args:
-            RespectClocking: Flag to indicate that the underlying clocking is
-                             to be respected when evaluating fanouts.
+            t: Tile coordinate.
 
         Returns:
-            `true` iff `north_west(t)` is outgoing from `t`.
+            True if the tile drives its northwestern neighbor under the current clocking.
         """
 
     def bounding_box(self) -> tuple[coordinate | None, coordinate | None]:
         """
-        Returns the minimum and maximum corner of the bounding box.
-        A 2D bounding box object computes a minimum-sized box around all
-        non-empty coordinates in a given layout. Layouts can be of arbitrary
-        size and, thus, may be larger than their contained elements.
-        Sometimes, it might be necessary to know exactly which space the
-        associated layout internals occupy. A bounding box computes
-        coordinates that span a minimum-sized rectangle that encloses all non-
-        empty layout coordinates.
+        Find the smallest rectangle covering occupied positions on all layers, including those outside the grid.
 
         Returns:
-            The minimum  and maximum enclosing coordinate in the associated layout.
+            The inclusive minimum and maximum corners at z = 0, or (None, None) for an empty layout.
         """
 
     def assign_synchronization_element(
         self, coordinate: coordinate | tuple[int, int] | tuple[int, int, int], delay: int
     ) -> None:
         """
-        Assigns a synchronization element to the provided clock zone.
+        Extend the Hold phase of a clock zone.
 
         Args:
-            coordinate: Clock zone to turn into a synchronization element.
-            delay: Number of full clock cycles to extend `coordinate`'s Hold phase by. If
-                this value is 0, `coordinate` is turned back into a normal clock zone.
+            coordinate: Clock zone coordinate.
+            delay: Number of additional full clock cycles. Use zero to remove the synchronization element.
         """
 
     def is_synchronization_element(self, coordinate: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Check whether the provided clock zone is a synchronization element.
+        Check whether a zone has a synchronization element.
 
         Args:
-            coordinate: Clock zone to check.
+            coordinate: Clock zone coordinate.
 
         Returns:
-            `true` iff `coordinate` is a synchronization element.
+            True if the zone has a nonzero Hold extension.
         """
 
     def get_synchronization_element(self, coordinate: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        Returns the Hold phase extension in clock cycles of clock zone `coordinate`.
+        Look up the Hold extension of a clock zone.
 
         Args:
-            coordinate: Clock zone to check.
+            coordinate: Clock zone coordinate.
 
         Returns:
-            Synchronization element value, i.e., Hold phase extension, of
-            clock zone `coordinate`.
+            The number of extra clock cycles, or zero if no synchronization element is present.
         """
 
     def num_se(self) -> int:
-        """
-        Counts zones with a nonzero Hold-phase extension.
-
-        Returns:
-            Synchronization element count.
-        """
+        """Return the number of clock zones with a nonzero Hold extension."""
 
 class obstructions:
     """
-    Layout-independent coordinate and directed-connection constraints for
-    routing searches.
-
-    Gate layouts expose persistent obstruction methods directly. Routing
-    algorithms accept this separate object for temporary constraints and
-    combine it with the layout's persistent obstructions and occupancy.
-    Copies are independent. This object contains no layout or occupancy
-    information.
+    Explicit routing restrictions independent of any layout or its occupancy.
     """
 
     def __init__(self) -> None:
-        """Creates empty layout-independent routing-search constraints."""
+        """Start with no restrictions."""
 
     def obstruct_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Marks the given coordinate as obstructed.
+        Block a position for routing.
 
         Args:
-            c: Coordinate to obstruct.
-
-        Raises:
-            MemoryError: If allocation fails.
+            c: Coordinate to block.
         """
 
     def obstruct_connection(
@@ -5214,28 +6982,19 @@ class obstructions:
         tgt: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> None:
         """
-        Marks the connection from coordinate `src` to coordinate `tgt` as
-        obstructed.
+        Block a directed routing step without changing the reverse direction.
 
         Args:
-            src: Source coordinate.
-            tgt: Target coordinate.
-
-        Raises:
-            MemoryError: If allocation fails.
-
-        Note:
-            Coordinates marked this way will not be crossed with wires by path
-            finding algorithms.
+            src: Starting coordinate.
+            tgt: Destination coordinate.
         """
 
     def clear_obstructed_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Clears the obstruction status of the given coordinate `c` if the
-        obstruction was manually marked via `obstruct_coordinate`.
+        Remove an explicit position restriction if present.
 
         Args:
-            c: Coordinate to clear.
+            c: Coordinate to unblock.
         """
 
     def clear_obstructed_connection(
@@ -5244,44 +7003,40 @@ class obstructions:
         tgt: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> None:
         """
-        Clears the obstruction status of the connection from coordinate `src`
-        to coordinate `tgt` if the obstruction was manually marked via
-        `obstruct_connection`.
+        Remove an explicit directed restriction if present.
 
         Args:
-            src: Source coordinate.
-            tgt: Target coordinate.
+            src: Starting coordinate.
+            tgt: Destination coordinate.
         """
 
     def clear_obstructed_coordinates(self) -> None:
         """
-        Clears all obstructed coordinates that were manually marked via
-        `obstruct_coordinate`.
+        Remove all explicit position restrictions and leave connection restrictions in place.
         """
 
     def clear_obstructed_connections(self) -> None:
         """
-        Clears all obstructed connections that were manually marked via
-        `obstruct_connection`.
+        Remove all explicit connection restrictions and leave position restrictions in place.
         """
 
     def obstructed_coordinates(self) -> list[coordinate]:
-        """Returns explicit coordinate obstructions in unspecified order."""
+        """Return a list of explicitly blocked coordinates in unspecified order."""
 
     def obstructed_connections(self) -> list[tuple[coordinate, coordinate]]:
         """
-        Returns explicit directed-connection obstructions in unspecified order.
+        Return a list of explicitly blocked (source, destination) pairs in unspecified order.
         """
 
     def is_obstructed_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Checks if the given coordinate is obstructed of some sort.
+        Check for a position restriction.
 
         Args:
             c: Coordinate to check.
 
         Returns:
-            `true` iff `c` is obstructed.
+            True if the coordinate was explicitly blocked.
         """
 
     def is_obstructed_connection(
@@ -5290,15 +7045,14 @@ class obstructions:
         tgt: coordinate | tuple[int, int] | tuple[int, int, int],
     ) -> bool:
         """
-        Checks if the given coordinate-coordinate connection is obstructed of
-        some sort.
+        Check for a directed restriction.
 
         Args:
-            src: Source coordinate.
-            tgt: Target coordinate.
+            src: Starting coordinate.
+            tgt: Destination coordinate.
 
         Returns:
-            `true` iff the connection from `src` to `tgt` is obstructed.
+            True if the step from src to tgt was explicitly blocked.
         """
 
 @overload
@@ -5312,18 +7066,14 @@ def num_adjacent_coordinates(
 @overload
 def num_adjacent_coordinates(lyt: hexagonal_gate_layout, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
     """
-    Returns the number of adjacent coordinates of a given one. This is not
-    a constant value because `c` could be located at a layout border.
+    Count neighboring positions on the same layer.
 
     Args:
-        lyt: Layout.
-        c: Coordinate whose number of adjacencies are required.
-
-    Template Args:
-        Lyt: Layout type.
+        lyt: Gate layout defining the grid.
+        c: Center coordinate.
 
     Returns:
-        Number of `c`'s adjacent coordinates.
+        The number of in-bounds neighbors, whether occupied or empty.
     """
 
 @overload
@@ -5333,26 +7083,20 @@ def normalize_layout_coordinates(lyt: mnt.pyfiction.mol_qca.mol_qca_layout) -> m
 @overload
 def normalize_layout_coordinates(lyt: mnt.pyfiction.inml.inml_layout) -> mnt.pyfiction.inml.inml_layout:
     """
-    Returns a copy of the given cell grid layout whose cells are shifted
-    towards the origin, so that the smallest occupied x- and y-coordinates
-    become 0. Cell types, names, and, where the layout has them, cell
-    modes move with their cells. Layer coordinates, the layout name, and
-    the clocking stay unchanged. The extent preserves trailing padding and
-    encloses translated x/y coordinates and occupied nonnegative layers.
+    Translate the occupied cells so their minimum column and row indices are both zero.
+
+    Cell types, names, and modes move with the cells. Layers, clocking, the layout name,
+    and trailing padding are preserved.
 
     Args:
-        lyt: The layout to normalize.
-
-    Template Args:
-        Lyt: Cell grid layout type, e.g., `qca::layout`,
-             `mol_qca::layout`, or `inml::layout`.
+        lyt: QCA, molQCA, or iNML layout to copy.
 
     Returns:
-        Normalized copy of `lyt`.
+        A normalized copy. An empty layout keeps its original dimensions.
 
     Raises:
-        ValueError: If the normalized extent exceeds the signed coordinate
-                    domain.
+        ValueError: The translated dimensions exceed the coordinate range.
+        IndexError: The translated layout would require more than two layers.
     """
 
 def random_coordinate(
@@ -5360,17 +7104,12 @@ def random_coordinate(
     corner2: coordinate | tuple[int, int] | tuple[int, int, int],
 ) -> coordinate:
     """
-    Generates a random coordinate with each axis inside the inclusive
-    region spanned by two coordinates.
+    Sample a coordinate uniformly between two opposite corners.
 
     Args:
-        corner1: One corner of the region.
-        corner2: Opposite corner of the region; axes may appear in either
-                 order.
-
-    Template Args:
-        CoordinateType: Coordinate type to generate.
+        corner1: First corner of the bounding box.
+        corner2: Opposite corner. Either corner can have the larger index on each axis.
 
     Returns:
-        Random coordinate between the corresponding corner axes.
+        A coordinate drawn independently on each axis, including both endpoints.
     """

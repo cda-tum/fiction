@@ -43,7 +43,7 @@ void register_fcn_io(nb::module_& m);
 
 NB_MODULE(fcn, m)
 {
-    m.doc() = "Technology-independent FCN layout properties.";
+    m.doc() = R"doc(Physical dimensions of field-coupled nanocomputing layouts.)doc";
 
     // Registers the types this module names in signatures and default arguments.
     nb::module_::import_("mnt.pyfiction.qca");
@@ -52,6 +52,6 @@ NB_MODULE(fcn, m)
     nb::module_::import_("mnt.pyfiction.sidb");
 
     pyfiction::register_area(m);
-    auto io = pyfiction::def_submodule(m, "io", "Technology-independent readers and writers of cell-level layouts.");
+    auto io = pyfiction::def_submodule(m, "io", R"doc(Write cell layouts in QLL format for ToPoliNano and MagCAD.)doc");
     pyfiction::register_fcn_io(io);
 }

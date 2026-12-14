@@ -43,12 +43,12 @@ void register_mol_qca_io(nb::module_& m);
 
 NB_MODULE(mol_qca, m)
 {
-    m.doc() = "Molecular QCA cell-level layouts.";
+    m.doc() = R"doc(Molecular QCA layouts and cell-specific clock phases.)doc";
 
     // Registers the types this module names in signatures and default arguments.
     nb::module_::import_("mnt.pyfiction.layouts");
 
     pyfiction::register_mol_qca_layout(m);
-    auto io = pyfiction::def_submodule(m, "io", "Writers of molecular QCA cell-level layouts.");
+    auto io = pyfiction::def_submodule(m, "io", R"doc(Export molecular QCA layouts as SVG drawings.)doc");
     pyfiction::register_mol_qca_io(io);
 }

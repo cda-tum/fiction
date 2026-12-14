@@ -15,8 +15,6 @@
  * @author Benjamin Hien (hibenj)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/technology/fcn/io/write_qll_layout.hpp>
 #include <fiction/technology/inml/layout.hpp>
 #include <fiction/technology/mol_qca/layout.hpp>
@@ -57,7 +55,16 @@ void register_write_qll_layout(nb::module_& m)
           nb::overload_cast<const Lyt&, const std::string_view&, fiction::utils::progress_callback>(
               &fiction::fcn::io::write_qll_layout<Lyt>),
           nb::arg("layout"), nb::arg("filename"), nb::arg("on_progress").none() = nb::none(),
-          parameter_doc(DOC(fiction_fcn_io_write_qll_layout_2), {{"lyt", "layout"}}).c_str(),
+          R"doc(Write a QLL file for ToPoliNano and MagCAD.
+
+Args:
+    layout: QCA, molQCA, or iNML layout to save.
+    filename: Output path, conventionally ending in .qll.
+    on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
+
+Raises:
+    ValueError: An iNML pin is on the wrong border or a pin name contains invalid XML 1.0 text.
+    RuntimeError: The output file cannot be created, written, closed, or replaced.)doc",
           nb::call_guard<nb::gil_scoped_release>());
 }
 

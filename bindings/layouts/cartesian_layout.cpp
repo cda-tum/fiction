@@ -16,7 +16,6 @@
  */
 
 #include "fiction/layouts/layout_base.hpp"
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/types.hpp"
 
 #include <fiction/layouts/cartesian_layout.hpp>
@@ -60,86 +59,322 @@ void register_cartesian_layout(nb::module_& m, const char* name)
      * Cartesian layout.
      */
     // Keep the GIL for constant-time geometry access and mutation; releasing it costs more than these operations.
-    nb::class_<Lyt>(m, name, CARTESIAN_LAYOUT_DOC)
-        .def(nb::init<>(),
-             parameter_doc(DOC(fiction_layouts_cartesian_layout_cartesian_layout), {{"size", "extent"}}).c_str())
+    nb::class_<Lyt>(m, name, R"doc(A rectangular grid with four neighbors per interior position.
+
+Columns increase to the east and rows increase to the south. The origin is (0, 0, 0).
+A coordinate can also be given as an (x, y) or (x, y, z) tuple.)doc")
+        .def(nb::init<>(), R"doc(Create an empty Cartesian grid.)doc")
         .def(nb::init<const typename Lyt::extent&>(), nb::arg("extent"),
-             parameter_doc(DOC(fiction_layouts_cartesian_layout_cartesian_layout), {{"size", "extent"}}).c_str())
+             R"doc(Create a Cartesian grid of the given dimensions.
+
+Args:
+    extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
+
+Raises:
+    IndexError: The layout would have more than two layers.)doc")
         .def(
             "coord", [](const Lyt& layout, const int64_t x, const int64_t y, const int64_t z)
             { return layout.coord(coordinate_axis(x), coordinate_axis(y), coordinate_axis(z)); }, nb::arg("x"),
-            nb::arg("y"), nb::arg("z") = 0l, DOC(fiction_layouts_cartesian_layout_coord))
-        .def("width", &Lyt::width, "Returns the width count.")
-        .def("height", &Lyt::height, "Returns the height count.")
-        .def("layers", &Lyt::layers, "Returns the layers count.")
-        .def("get_extent", &Lyt::get_extent, "Returns the layout extent.")
-        .def("last_coordinate", &Lyt::last_coordinate, "Returns the last coordinate, or None for empty geometry.")
-        .def("contains_coordinate", &Lyt::contains_coordinate, nb::arg("c"), "Tests the half-open geometry bounds.")
-        .def("area", &Lyt::area, DOC(fiction_layouts_cartesian_layout_area))
+            nb::arg("y"), nb::arg("z") = 0l, R"doc(Create a coordinate without checking the layout bounds.
+
+Args:
+    x: Column index.
+    y: Row index.
+    z: Layer index. Defaults to 0.
+
+Returns:
+    A coordinate with the given axes.
+
+Raises:
+    TypeError: An axis is outside the signed 64-bit range.
+    OverflowError: A signed 64-bit axis does not fit in 32 signed bits.)doc")
+        .def("width", &Lyt::width, R"doc(Return the number of columns.)doc")
+        .def("height", &Lyt::height, R"doc(Return the number of rows.)doc")
+        .def("layers", &Lyt::layers, R"doc(Return the number of layers.)doc")
+        .def("get_extent", &Lyt::get_extent, R"doc(Return a copy of the layout dimensions.)doc")
+        .def("last_coordinate", &Lyt::last_coordinate,
+             R"doc(Return the coordinate with the largest indices, or None if any dimension is zero.)doc")
+        .def("contains_coordinate", &Lyt::contains_coordinate, nb::arg("c"),
+             R"doc(Check all three axes against the layout dimensions.
+
+Args:
+    c: Coordinate to check.
+
+Returns:
+    True if each index is nonnegative and smaller than its axis count.)doc")
+        .def("area", &Lyt::area, R"doc(Return the width times the height, independent of the number of layers.)doc")
         .def("resize", &Lyt::resize, nb::arg("extent"),
-             parameter_doc(DOC(fiction_layouts_cartesian_layout_resize), {{"size", "extent"}}).c_str())
+             R"doc(Change the layout dimensions in place. A failed resize leaves them unchanged.
 
-        .def("north", &Lyt::north, nb::arg("c"), DOC(fiction_layouts_cartesian_layout_north))
-        .def("north_east", &Lyt::north_east, nb::arg("c"), DOC(fiction_layouts_cartesian_layout_north_east))
-        .def("east", &Lyt::east, nb::arg("c"), DOC(fiction_layouts_cartesian_layout_east))
-        .def("south_east", &Lyt::south_east, nb::arg("c"), DOC(fiction_layouts_cartesian_layout_south_east))
-        .def("south", &Lyt::south, nb::arg("c"), DOC(fiction_layouts_cartesian_layout_south))
-        .def("south_west", &Lyt::south_west, nb::arg("c"), DOC(fiction_layouts_cartesian_layout_south_west))
-        .def("west", &Lyt::west, nb::arg("c"), DOC(fiction_layouts_cartesian_layout_west))
-        .def("north_west", &Lyt::north_west, nb::arg("c"), DOC(fiction_layouts_cartesian_layout_north_west))
-        .def("above", &Lyt::above, nb::arg("c"), DOC(fiction_layouts_cartesian_layout_above))
-        .def("below", &Lyt::below, nb::arg("c"), DOC(fiction_layouts_cartesian_layout_below))
+Args:
+    extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
 
-        .def("is_north_of", &Lyt::is_north_of, nb::arg("c1"), nb::arg("c2"),
-             DOC(fiction_layouts_cartesian_layout_is_north_of))
-        .def("is_east_of", &Lyt::is_east_of, nb::arg("c1"), nb::arg("c2"),
-             DOC(fiction_layouts_cartesian_layout_is_east_of))
-        .def("is_south_of", &Lyt::is_south_of, nb::arg("c1"), nb::arg("c2"),
-             DOC(fiction_layouts_cartesian_layout_is_south_of))
-        .def("is_west_of", &Lyt::is_west_of, nb::arg("c1"), nb::arg("c2"),
-             DOC(fiction_layouts_cartesian_layout_is_west_of))
-        .def("is_adjacent_of", &Lyt::is_adjacent_of, nb::arg("c1"), nb::arg("c2"),
-             DOC(fiction_layouts_cartesian_layout_is_adjacent_of))
+Raises:
+    IndexError: The layout would have more than two layers.)doc")
+
+        .def("north", &Lyt::north, nb::arg("c"), R"doc(Move one row north, keeping the column and layer fixed.
+
+Args:
+    c: Starting coordinate.
+
+Returns:
+    The new coordinate, or None if either position lies outside the layout.)doc")
+        .def("north_east", &Lyt::north_east, nb::arg("c"), R"doc(Step northeast on the same layer.
+
+Args:
+    c: Starting coordinate.
+
+Returns:
+    The new coordinate, or None if either position lies outside the layout.)doc")
+        .def("east", &Lyt::east, nb::arg("c"), R"doc(Move one column east, keeping the row and layer fixed.
+
+Args:
+    c: Starting coordinate.
+
+Returns:
+    The new coordinate, or None if either position lies outside the layout.)doc")
+        .def("south_east", &Lyt::south_east, nb::arg("c"), R"doc(Step southeast on the same layer.
+
+Args:
+    c: Starting coordinate.
+
+Returns:
+    The new coordinate, or None if either position lies outside the layout.)doc")
+        .def("south", &Lyt::south, nb::arg("c"), R"doc(Move one row south, keeping the column and layer fixed.
+
+Args:
+    c: Starting coordinate.
+
+Returns:
+    The new coordinate, or None if either position lies outside the layout.)doc")
+        .def("south_west", &Lyt::south_west, nb::arg("c"), R"doc(Step southwest on the same layer.
+
+Args:
+    c: Starting coordinate.
+
+Returns:
+    The new coordinate, or None if either position lies outside the layout.)doc")
+        .def("west", &Lyt::west, nb::arg("c"), R"doc(Move one column west, keeping the row and layer fixed.
+
+Args:
+    c: Starting coordinate.
+
+Returns:
+    The new coordinate, or None if either position lies outside the layout.)doc")
+        .def("north_west", &Lyt::north_west, nb::arg("c"), R"doc(Step northwest on the same layer.
+
+Args:
+    c: Starting coordinate.
+
+Returns:
+    The new coordinate, or None if either position lies outside the layout.)doc")
+        .def("above", &Lyt::above, nb::arg("c"), R"doc(Move up one layer at the same row and column.
+
+Args:
+    c: Starting coordinate.
+
+Returns:
+    The new coordinate, or None if either position lies outside the layout.)doc")
+        .def("below", &Lyt::below, nb::arg("c"), R"doc(Move down one layer at the same row and column.
+
+Args:
+    c: Starting coordinate.
+
+Returns:
+    The new coordinate, or None if either position lies outside the layout.)doc")
+
+        .def("is_north_of", &Lyt::is_north_of, nb::arg("c1"), nb::arg("c2"), R"doc(Check for a single step north.
+
+Args:
+    c1: Reference coordinate.
+    c2: Coordinate to compare with c1.
+
+Returns:
+    True if c2 is one row before c1 in the same column and layer.)doc")
+        .def("is_east_of", &Lyt::is_east_of, nb::arg("c1"), nb::arg("c2"), R"doc(Check for a single step east.
+
+Args:
+    c1: Reference coordinate.
+    c2: Coordinate to compare with c1.
+
+Returns:
+    True if c2 is one column after c1 in the same row and layer.)doc")
+        .def("is_south_of", &Lyt::is_south_of, nb::arg("c1"), nb::arg("c2"), R"doc(Check for a single step south.
+
+Args:
+    c1: Reference coordinate.
+    c2: Coordinate to compare with c1.
+
+Returns:
+    True if c2 is one row after c1 in the same column and layer.)doc")
+        .def("is_west_of", &Lyt::is_west_of, nb::arg("c1"), nb::arg("c2"), R"doc(Check for a single step west.
+
+Args:
+    c1: Reference coordinate.
+    c2: Coordinate to compare with c1.
+
+Returns:
+    True if c2 is one column before c1 in the same row and layer.)doc")
+        .def("is_adjacent_of", &Lyt::is_adjacent_of, nb::arg("c1"), nb::arg("c2"), R"doc(Check adjacency within a layer.
+
+Args:
+    c1: Reference coordinate.
+    c2: Coordinate to compare with c1.
+
+Returns:
+    True if c2 is directly north, east, south, or west of c1 on the same layer.)doc")
         .def("is_adjacent_elevation_of", &Lyt::is_adjacent_elevation_of, nb::arg("c1"), nb::arg("c2"),
-             DOC(fiction_layouts_cartesian_layout_is_adjacent_elevation_of))
-        .def("is_above", &Lyt::is_above, nb::arg("c1"), nb::arg("c2"), DOC(fiction_layouts_cartesian_layout_is_above))
-        .def("is_below", &Lyt::is_below, nb::arg("c1"), nb::arg("c2"), DOC(fiction_layouts_cartesian_layout_is_below))
+             R"doc(Check adjacency allowing a change of layer.
+
+Args:
+    c1: Reference coordinate.
+    c2: Coordinate to compare with c1.
+
+Returns:
+    True if the positions are neighbors in the plane and their layer indices differ by at most one.)doc")
+        .def("is_above", &Lyt::is_above, nb::arg("c1"), nb::arg("c2"), R"doc(Check for a single step up.
+
+Args:
+    c1: Reference coordinate.
+    c2: Coordinate to compare with c1.
+
+Returns:
+    True if c2 is one layer above c1 in the same row and column.)doc")
+        .def("is_below", &Lyt::is_below, nb::arg("c1"), nb::arg("c2"), R"doc(Check for a single step down.
+
+Args:
+    c1: Reference coordinate.
+    c2: Coordinate to compare with c1.
+
+Returns:
+    True if c2 is one layer below c1 in the same row and column.)doc")
         .def("is_northwards_of", &Lyt::is_northwards_of, nb::arg("c1"), nb::arg("c2"),
-             DOC(fiction_layouts_cartesian_layout_is_northwards_of))
+             R"doc(Check alignment to the north at any distance.
+
+Args:
+    c1: Reference coordinate.
+    c2: Coordinate to compare with c1.
+
+Returns:
+    True if c2 has a smaller row index and the same column and layer as c1.)doc")
         .def("is_eastwards_of", &Lyt::is_eastwards_of, nb::arg("c1"), nb::arg("c2"),
-             DOC(fiction_layouts_cartesian_layout_is_eastwards_of))
+             R"doc(Check alignment to the east at any distance.
+
+Args:
+    c1: Reference coordinate.
+    c2: Coordinate to compare with c1.
+
+Returns:
+    True if c2 has a larger column index and the same row and layer as c1.)doc")
         .def("is_southwards_of", &Lyt::is_southwards_of, nb::arg("c1"), nb::arg("c2"),
-             DOC(fiction_layouts_cartesian_layout_is_southwards_of))
+             R"doc(Check alignment to the south at any distance.
+
+Args:
+    c1: Reference coordinate.
+    c2: Coordinate to compare with c1.
+
+Returns:
+    True if c2 has a larger row index and the same column and layer as c1.)doc")
         .def("is_westwards_of", &Lyt::is_westwards_of, nb::arg("c1"), nb::arg("c2"),
-             DOC(fiction_layouts_cartesian_layout_is_westwards_of))
+             R"doc(Check alignment to the west at any distance.
 
-        .def("is_at_northern_border", &Lyt::is_at_northern_border, nb::arg("c"),
-             DOC(fiction_layouts_cartesian_layout_is_at_northern_border))
-        .def("is_at_eastern_border", &Lyt::is_at_eastern_border, nb::arg("c"),
-             DOC(fiction_layouts_cartesian_layout_is_at_eastern_border))
-        .def("is_at_southern_border", &Lyt::is_at_southern_border, nb::arg("c"),
-             DOC(fiction_layouts_cartesian_layout_is_at_southern_border))
-        .def("is_at_western_border", &Lyt::is_at_western_border, nb::arg("c"),
-             DOC(fiction_layouts_cartesian_layout_is_at_western_border))
-        .def("is_at_any_border", &Lyt::is_at_any_border, nb::arg("c"),
-             DOC(fiction_layouts_cartesian_layout_is_at_any_border))
+Args:
+    c1: Reference coordinate.
+    c2: Coordinate to compare with c1.
 
-        .def("northern_border_of", &Lyt::northern_border_of, nb::arg("c"),
-             DOC(fiction_layouts_cartesian_layout_northern_border_of))
-        .def("eastern_border_of", &Lyt::eastern_border_of, nb::arg("c"),
-             DOC(fiction_layouts_cartesian_layout_eastern_border_of))
-        .def("southern_border_of", &Lyt::southern_border_of, nb::arg("c"),
-             DOC(fiction_layouts_cartesian_layout_southern_border_of))
-        .def("western_border_of", &Lyt::western_border_of, nb::arg("c"),
-             DOC(fiction_layouts_cartesian_layout_western_border_of))
+Returns:
+    True if c2 has a smaller column index and the same row and layer as c1.)doc")
+
+        .def("is_at_northern_border", &Lyt::is_at_northern_border, nb::arg("c"), R"doc(Check the northern border.
+
+Args:
+    c: Coordinate to check.
+
+Returns:
+    True if c lies in the first row of the layout.)doc")
+        .def("is_at_eastern_border", &Lyt::is_at_eastern_border, nb::arg("c"), R"doc(Check the eastern border.
+
+Args:
+    c: Coordinate to check.
+
+Returns:
+    True if c lies in the last column of the layout.)doc")
+        .def("is_at_southern_border", &Lyt::is_at_southern_border, nb::arg("c"), R"doc(Check the southern border.
+
+Args:
+    c: Coordinate to check.
+
+Returns:
+    True if c lies in the last row of the layout.)doc")
+        .def("is_at_western_border", &Lyt::is_at_western_border, nb::arg("c"), R"doc(Check the western border.
+
+Args:
+    c: Coordinate to check.
+
+Returns:
+    True if c lies in the first column of the layout.)doc")
+        .def("is_at_any_border", &Lyt::is_at_any_border, nb::arg("c"), R"doc(Check all four borders.
+
+Args:
+    c: Coordinate to check.
+
+Returns:
+    True if c lies on the perimeter of its layer.)doc")
+
+        .def("northern_border_of", &Lyt::northern_border_of, nb::arg("c"), R"doc(Project onto the northern border.
+
+Args:
+    c: Coordinate to project.
+
+Returns:
+    The position in row zero with the same column and layer. Return None if the projected position is out of bounds.)doc")
+        .def("eastern_border_of", &Lyt::eastern_border_of, nb::arg("c"), R"doc(Project onto the eastern border.
+
+Args:
+    c: Coordinate to project.
+
+Returns:
+    The position in the last column with the same row and layer. Return None if the projected position is out of bounds.)doc")
+        .def("southern_border_of", &Lyt::southern_border_of, nb::arg("c"), R"doc(Project onto the southern border.
+
+Args:
+    c: Coordinate to project.
+
+Returns:
+    The position in the last row with the same column and layer. Return None if the projected position is out of bounds.)doc")
+        .def("western_border_of", &Lyt::western_border_of, nb::arg("c"), R"doc(Project onto the western border.
+
+Args:
+    c: Coordinate to project.
+
+Returns:
+    The position in column zero with the same row and layer. Return None if the projected position is out of bounds.)doc")
 
         .def("is_ground_layer", &Lyt::is_ground_layer, nb::arg("c"),
-             DOC(fiction_layouts_cartesian_layout_is_ground_layer))
+             R"doc(Check the layer index independently of the layout bounds.
+
+Args:
+    c: Coordinate to check.
+
+Returns:
+    True if the layer index is 0.)doc")
         .def("is_crossing_layer", &Lyt::is_crossing_layer, nb::arg("c"),
-             DOC(fiction_layouts_cartesian_layout_is_crossing_layer))
+             R"doc(Check the layer index independently of the layout bounds.
+
+Args:
+    c: Coordinate to check.
+
+Returns:
+    True if the layer index is 1.)doc")
 
         .def("is_within_bounds", &Lyt::is_within_bounds, nb::arg("c"),
-             DOC(fiction_layouts_cartesian_layout_is_within_bounds))
+             R"doc(Check whether the layout contains a position.
+
+Args:
+    c: Coordinate to check.
+
+Returns:
+    True if c is in bounds on all three axes.)doc")
 
         .def(
             "coordinates",
@@ -155,8 +390,14 @@ void register_cartesian_layout(nb::module_& m, const char* name)
                 return coords;
             },
             nb::arg("start") = nb::none(), nb::arg("stop") = nb::none(),
-            "Returns coordinates in z/y/x order from the inclusive start to the exclusive stop. None uses the frame "
-            "boundary.",
+            R"doc(List positions in layer, row, then column order.
+
+Args:
+    start: First coordinate to include. None starts at the origin.
+    stop: First coordinate to exclude. None runs to the end of the layout.
+
+Returns:
+    A list of coordinates with x changing fastest. An empty or reversed range gives an empty list.)doc",
             nb::call_guard<nb::gil_scoped_release>())
         .def(
             "ground_coordinates",
@@ -172,19 +413,47 @@ void register_cartesian_layout(nb::module_& m, const char* name)
                 return coords;
             },
             nb::arg("start") = nb::none(), nb::arg("stop") = nb::none(),
-            "Returns layer-zero coordinates from the inclusive start to the exclusive stop. None uses the frame "
-            "boundary. Bounds outside layer zero raise ValueError.",
+            R"doc(List positions on layer zero in row order.
+
+Args:
+    start: First coordinate to include. None starts at the origin.
+    stop: First coordinate to exclude. None runs to the end of layer zero.
+
+Returns:
+    A list of coordinates with x changing fastest.
+
+Raises:
+    ValueError: A range endpoint has a nonzero layer index.)doc",
             nb::call_guard<nb::gil_scoped_release>())
         .def("adjacent_coordinates", &Lyt::adjacent_coordinates, nb::arg("c"),
-             DOC(fiction_layouts_cartesian_layout_adjacent_coordinates))
+             R"doc(List the neighbors on the same layer.
+
+Args:
+    c: Center coordinate.
+
+Returns:
+    A list of up to four in-bounds coordinates in north, east, south, west order.)doc")
         .def("adjacent_opposite_coordinates", &Lyt::adjacent_opposite_coordinates, nb::arg("c"),
-             DOC(fiction_layouts_cartesian_layout_adjacent_opposite_coordinates))
+             R"doc(Find pairs of neighbors directly across from one another.
+
+Args:
+    c: Center coordinate.
+
+Returns:
+    A list of coordinate pairs. Each pair includes both neighbors, so borders can reduce the list.)doc")
 
         .def(
-            "__copy__", [](const Lyt& lyt) { return Lyt{lyt}; }, "Returns an independent geometry copy.")
+            "__copy__", [](const Lyt& lyt) { return Lyt{lyt}; },
+            R"doc(Return an independent copy of the grid geometry.)doc")
         .def(
             "__deepcopy__", [](const Lyt& lyt, const nb::dict&) { return Lyt{lyt}; }, nb::arg("memo"),
-            "Returns an independent geometry copy.")
+            R"doc(Copy the grid geometry.
+
+Args:
+    memo: Dictionary supplied by copy.deepcopy.
+
+Returns:
+    An independent grid with the same dimensions and topology.)doc")
 
         .def(
             "__repr__",
@@ -194,7 +463,7 @@ void register_cartesian_layout(nb::module_& m, const char* name)
                 fiction::layouts::io::print_layout(lyt, stream);
                 return stream.str();
             },
-            "Returns a string representation of the layout.", nb::call_guard<nb::gil_scoped_release>())
+            R"doc(Return a text drawing of the grid.)doc", nb::call_guard<nb::gil_scoped_release>())
 
         ;
 }

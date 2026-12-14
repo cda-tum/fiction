@@ -55,19 +55,16 @@ void register_write_mol_qca_layout_svg(nb::module_& m)
         },
         nb::arg("layout"), nb::arg("filename"), nb::kw_only(), nb::arg("on_progress").none() = nb::none(),
         nb::arg("simple") = write_mol_qca_layout_svg_options{}.simple,
-        R"doc(Write an SVG representation of the molQCA layout to the supplied filename.
-simple selects a compact drawing; on_progress reports writing progress.
+        R"doc(Draw a molecular QCA layout as an SVG file.
 
 Args:
-    layout: Layout to write.
-    filename: Output file path.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    simple: Limit details to create smaller file sizes.
+    layout: Molecular QCA layout to draw.
+    filename: Path to the SVG file.
+    on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
+    simple: Reduce drawing detail for a smaller file. Defaults to False.
 
 Raises:
-    RuntimeError: The file cannot be created, written, closed, or replaced, or the layout contains
-        an unsupported cell type.
-)doc");
+    RuntimeError: A cell type cannot be drawn or the output file cannot be created, written, closed, or replaced.)doc");
 }
 
 }  // namespace pyfiction

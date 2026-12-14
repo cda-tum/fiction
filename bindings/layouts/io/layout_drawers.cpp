@@ -115,20 +115,19 @@ void register_write_dot_layout(nb::module_& m)
         },
         nb::arg("layout"), nb::arg("filename"), nb::arg("clock_colors") = false, nb::arg("indexes") = false,
         nb::arg("on_progress").none() = nb::none(),
-        R"doc(Writes a gate-level layout to a DOT file. Terminal names use quoted DOT strings.
+        R"doc(Draw a gate layout in Graphviz DOT format using quoted terminal names.
 
-The writer borrows layout without taking a snapshot. The callback and other threads must not modify layout until the call returns.
+Keep the layout unchanged until the call returns, including during progress callbacks.
 
 Args:
-    layout: Gate-level layout to draw.
-    filename: Output file path.
-    clock_colors: Color tiles by clock number instead of gate type. Defaults to False.
-    indexes: Label tiles with object indices. Defaults to False.
-    on_progress: Receives completed drawing work. Defaults to None.
+    layout: Gate layout to draw.
+    filename: Path to the DOT file.
+    clock_colors: If True, color tiles by clock number. Defaults to False for coloring by gate type.
+    indexes: If True, label tiles with object indices. Defaults to False.
+    on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
 
 Raises:
-    RuntimeError: If the output file cannot be created or written.
-)doc",
+    RuntimeError: The output file cannot be created or written.)doc",
         nb::call_guard<nb::gil_scoped_release>());
 }
 

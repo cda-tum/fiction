@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Molecular QCA cell-level layouts."""
+"""Molecular QCA layouts and cell-specific clock phases."""
 
 import enum
 import sys
@@ -21,17 +21,10 @@ else:
     from typing_extensions import override
 
 class mol_qca_cell_type(enum.Enum):
-    """
-    Types of molecular Quantum-dot Cellular Automata (molQCA) cells. The
-    enumerators carry the symbols of their ASCII representation. A regular
-    cell is clocked individually: `NORMAL1` to `NORMAL4` place it in clock
-    phase 0 to 3, which is how the SCERPA simulator addresses clock
-    regions and how SIM(7) gates arrange several clock regions in one
-    tile.
-    """
+    """Role and clock phase of a molecular QCA cell."""
 
     EMPTY = 32
-    """No cell."""
+    """Vacant cell position."""
 
     NORMAL1 = 97
     """Regular cell in clock phase 0."""
@@ -52,217 +45,215 @@ class mol_qca_cell_type(enum.Enum):
     """Primary output cell."""
 
     CONST_0 = 48
-    """Cell with a fixed polarization of logic 0."""
+    """Cell with polarization fixed at logic 0."""
 
     CONST_1 = 49
-    """Cell with a fixed polarization of logic 1."""
+    """Cell with polarization fixed at logic 1."""
 
 def mol_qca_clock_number(ct: mol_qca_cell_type) -> int:
     """
-    The clock phase of a regular molQCA cell.
+    Decode the clock phase of a molecular QCA cell.
 
     Args:
-        ct: Cell type.
+        ct: Cell type to inspect.
 
     Returns:
-        Clock phase 0 to 3 of `NORMAL1` to `NORMAL4`; 0 for every other
-        type.
+        The phase from 0 to 3 for NORMAL1 through NORMAL4, or 0 for other types.
     """
 
 class mol_qca_layout(mnt.pyfiction.layouts.cartesian_layout):
     """
-    A molQCA layout: molecular QCA cells on a planar Cartesian grid. Each
-    cell carries a type, which includes the clock phase of regular cells,
-    and, for inputs and outputs, a name. The layout has no crossing layer,
-    no cell modes, and no tile-based clocking, since molQCA crossings are
-    coplanar and every cell names its own clock phase. The layout has
-    value semantics; copies are independent.
+    A planar molecular QCA grid where each regular cell type specifies its clock phase.
+
+    Construction preserves a layer count of zero. Requesting one or two
+    layers creates a single layer.
     """
 
     @overload
-    def __init__(self) -> None: ...
+    def __init__(self) -> None:
+        """Create a molecular QCA layout with all dimensions set to zero."""
+
     @overload
     def __init__(
         self, extent: mnt.pyfiction.layouts.extent | tuple[int, int] | tuple[int, int, int], layout_name: str = ""
     ) -> None:
         """
-        Creates an empty layout.
+        Create an empty molecular QCA grid.
 
         Args:
-            extent: Half-open cell sizes; a nonzero layer count selects one
-                  layer.
-            layout_name: Layout name.
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
+            layout_name: Name of the layout. Defaults to an empty string.
 
         Raises:
-            ValueError: If a size exceeds the coordinate domain.
+            IndexError: The layout would have more than two layers.
         """
 
     def get_cell_type(
         self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> mol_qca_cell_type:
         """
-        The cell type at a position.
+        Look up the cell type at a position.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            Cell type at `c`, `EMPTY` if no cell is there.
+            The technology-specific cell type, or EMPTY for a vacant position.
         """
 
     def is_empty_cell(self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Whether no cell sits at a position.
+        Check a position for occupancy.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            `true` iff `c` holds no cell.
+            True if no cell occupies the position.
         """
 
     def assign_cell_name(
         self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int], n: str
     ) -> None:
         """
-        Assigns a name to a cell. The empty string removes the name.
+        Name a cell.
 
         Args:
-            c: Cell position.
-            n: Cell name.
+            c: Cell coordinate.
+            n: New name. Use an empty string to remove the name.
         """
 
     def get_cell_name(self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]) -> str:
         """
-        The name of a cell.
+        Look up a cell name.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            Name of the cell at `c`, or the empty string if it has none.
+            The assigned name, or an empty string if unnamed.
         """
 
     def set_layout_name(self, name: str) -> None:
         """
-        Sets the layout name.
+        Rename the layout.
 
         Args:
-            name: Layout name.
+            name: New layout name. Use an empty string to clear it.
         """
 
     def get_layout_name(self) -> str:
-        """
-        The layout name.
-
-        Returns:
-            Layout name.
-        """
+        """Return the layout name, or an empty string if unnamed."""
 
     def num_cells(self) -> int:
-        """
-        Number of cells.
-
-        Returns:
-            Number of cells.
-        """
+        """Return the number of occupied positions."""
 
     def is_empty(self) -> bool:
-        """
-        Whether the grid holds no cell.
-
-        Returns:
-            `true` iff there is no cell.
-        """
+        """Return True if the grid contains no cells."""
 
     def num_pis(self) -> int:
-        """
-        Number of primary input cells.
-
-        Returns:
-            Number of input cells.
-        """
+        """Return the number of primary input cells."""
 
     def num_pos(self) -> int:
-        """
-        Number of primary output cells.
-
-        Returns:
-            Number of output cells.
-        """
+        """Return the number of primary output cells."""
 
     def is_pi(self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Whether a cell is a primary input, i.e., of type `INPUT`.
+        Check for a primary input.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            `true` iff `c` holds an input cell.
+            True if the position holds an input cell.
         """
 
     def is_po(self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Whether a cell is a primary output, i.e., of type `OUTPUT`.
+        Check for a primary output.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            `true` iff `c` holds an output cell.
+            True if the position holds an output cell.
         """
 
     def cells(self) -> list[mnt.pyfiction.layouts.coordinate]:
-        """Returns the positions of all cells, in unspecified order."""
+        """Return a list of all occupied coordinates in unspecified order."""
 
     def pis(self) -> list[mnt.pyfiction.layouts.coordinate]:
-        """Returns the positions of all input cells, in unspecified order."""
+        """Return a list of input cell coordinates in unspecified order."""
 
     def pos(self) -> list[mnt.pyfiction.layouts.coordinate]:
-        """Returns the positions of all output cells, in unspecified order."""
+        """Return a list of output cell coordinates in unspecified order."""
 
     def bounding_box(self) -> tuple[mnt.pyfiction.layouts.coordinate | None, mnt.pyfiction.layouts.coordinate | None]:
         """
-        Returns the minimum and maximum corner of the bounding box.
-        A 2D bounding box object computes a minimum-sized box around all
-        non-empty coordinates in a given layout. Layouts can be of arbitrary
-        size and, thus, may be larger than their contained elements.
-        Sometimes, it might be necessary to know exactly which space the
-        associated layout internals occupy. A bounding box computes
-        coordinates that span a minimum-sized rectangle that encloses all non-
-        empty layout coordinates.
+        Find the smallest rectangle covering occupied positions on all layers, including those outside the grid.
 
         Returns:
-            The minimum  and maximum enclosing coordinate in the associated layout.
+            The inclusive minimum and maximum corners at z = 0, or (None, None) for an empty layout.
         """
 
     @override
     def __copy__(self) -> mol_qca_layout:
-        """Returns an independent copy of the layout."""
+        """
+        Copy the layout and its contents.
+
+        Returns:
+            An independent layout.
+        """
 
     @override
     def __deepcopy__(self, memo: dict[int, Any]) -> mol_qca_layout:
-        """Returns an independent copy of the layout."""
+        """
+        Copy the layout and its contents.
+
+        Args:
+            memo: Dictionary supplied by copy.deepcopy.
+
+        Returns:
+            An independent layout.
+        """
 
     @override
-    def __eq__(self, arg: object, /) -> bool: ...
+    def __eq__(self, arg: object, /) -> bool:
+        """
+        Compare the two layouts. Clock overrides and synchronization delays are ignored.
+
+        Args:
+            arg: Layout to compare with this one.
+
+        Returns:
+            True if the dimensions, layout metadata, and cell data match.
+        """
+
     @override
-    def __ne__(self, arg: object, /) -> bool: ...
+    def __ne__(self, arg: object, /) -> bool:
+        """
+        Compare the two layouts. Clock overrides and synchronization delays are ignored.
+
+        Args:
+            arg: Layout to compare with this one.
+
+        Returns:
+            True if the dimensions, layout metadata, or cell data differ.
+        """
+
     @override
     def __hash__(self) -> int:
         """
-        Returns a hash value of the layout's name and cells that is consistent with equality. Mutating a layout changes its hash, so do not mutate a layout while it is a set element or dictionary key.
+        Return the layout hash. Keep the layout unchanged while using it as a dictionary key or set member.
         """
 
     def assign_cell_type(
         self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int], ct: mol_qca_cell_type
     ) -> None:
         """
-        Assigns a cell type to a position. Assigning `EMPTY` removes the cell
-        and its name.
+        Place or remove a molecular QCA cell.
 
         Args:
-            c: Cell position.
-            ct: Cell type.
+            c: Cell coordinate.
+            ct: New cell type. Use mol_qca_cell_type.EMPTY to remove the cell and its name.
         """
