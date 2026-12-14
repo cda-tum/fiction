@@ -113,7 +113,7 @@ struct post_layout_optimization_stats
      */
     uint64_t y_size_after{0ull};
     /**
-     * Area reduction (in %) after the post-layout optimization process.
+     * Area reduction in percent, rounded to two decimals. Zero if the original area was zero.
      */
     double_t area_improvement{0ull};
     /**

@@ -106,7 +106,7 @@ struct graph_oriented_layout_design_params
          * MAXIMUM_EFFORT mode builds upon HIGHEST_EFFORT by duplicating the 48 (60) search space graphs using
          * randomized fanout substitution strategies and topological orderings. If the cost objective involves layout
          * area, number of crossings, number of wire segments, or a combination of area and crossings, a total of 96
-         * search space graphs are generated. For a custom cost objective, an additional 12 graphs are created,
+         * search space graphs are generated. For a custom cost objective, an additional 24 graphs are created,
          * resulting in 120 graphs in total. This mode has a higher chance of finding optimal solutions but
          * significantly increases runtime.
          */

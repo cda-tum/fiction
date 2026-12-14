@@ -63,7 +63,7 @@ void register_plane(nb::module_& m)
         .def_ro("num_wires", &stats::num_wires,
                 R"doc(Number of wire segments, excluding primary inputs and outputs.)doc")
         .def_ro("num_crossings", &stats::num_crossings,
-                R"doc(Number of wires crossing occupied ground-layer tiles.)doc");
+                R"doc(Number of crossings. PLANE always returns a crossing-free layout, so this is zero.)doc");
 
     m.def(
         "plane",

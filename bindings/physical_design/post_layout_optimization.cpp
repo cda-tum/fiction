@@ -74,7 +74,7 @@ void register_post_layout_optimization(nb::module_& m)
         .def_ro("y_size_after", &fiction::physical_design::post_layout_optimization_stats::y_size_after,
                 R"doc(Height in tiles after optimization.)doc")
         .def_ro("area_improvement", &fiction::physical_design::post_layout_optimization_stats::area_improvement,
-                R"doc(Percentage reduction in layout area.)doc")
+                R"doc(Area reduction in percent, rounded to two decimals. Zero if the original area was zero.)doc")
         .def_ro("num_wires_before", &fiction::physical_design::post_layout_optimization_stats::num_wires_before,
                 R"doc(Original number of wire segments.)doc")
         .def_ro("num_wires_after", &fiction::physical_design::post_layout_optimization_stats::num_wires_after,
