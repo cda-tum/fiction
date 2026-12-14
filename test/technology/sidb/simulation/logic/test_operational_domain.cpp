@@ -46,6 +46,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <future>
 #include <limits>
@@ -2912,7 +2913,8 @@ TEST_CASE("Contour surface tracing propagates a worker's storage failure", "[ope
 
 TEST_CASE("Adaptive sampling of the BDL wire operational domain", "[operational-domain]")
 {
-    const auto lat = blueprints::bdl_wire();
+    const auto lat  = blueprints::bdl_wire();
+    const auto spec = std::vector{create_id_tt()};
 
     simulation_parameters sim_params{};
     sim_params.base = 2;
@@ -2923,15 +2925,22 @@ TEST_CASE("Adaptive sampling of the BDL wire operational domain", "[operational-
         .sweep_dimensions   = {{.dimension = sweep_parameter::EPSILON_R, .min = 0.5, .max = 4.25, .step = 0.25},
                                {.dimension = sweep_parameter::LAMBDA_TF, .min = 0.5, .max = 4.25, .step = 0.25}}};
 
-    const auto reference = operational_domain_grid_search(lat, std::vector{create_id_tt()}, params);
+    const auto reference = operational_domain_grid_search(lat, spec, params);
     REQUIRE(reference.size() == 256);
 
     operational_domain_stats stats{};
 
+    const auto sample = [&](const std::size_t threads, const std::uint64_t seed)
+    {
+        params.number_of_threads = threads;
+        stats                    = {};
+        sidb::simulation::logic::detail::operational_domain_impl<operational_domain> impl{lat, spec, params, stats};
+        return impl.adaptive_sampling(100, seed);
+    };
+
     SECTION("samples exactly the budget of distinct grid points with correct statuses")
     {
-        const auto op_domain =
-            operational_domain_adaptive_sampling(lat, std::vector{create_id_tt()}, 100, params, &stats);
+        const auto op_domain = operational_domain_adaptive_sampling(lat, spec, 100, params, &stats);
 
         CHECK(op_domain.size() == 100);
         CHECK(stats.num_evaluated_parameter_combinations == 100);
@@ -2941,23 +2950,30 @@ TEST_CASE("Adaptive sampling of the BDL wire operational domain", "[operational-
         op_domain.for_each([&reference](const auto& pp, const auto& status)
                            { CHECK(reference.contains(pp) == status); });
     }
+    SECTION("adaptive rounds select the same points with one or several workers")
+    {
+        // Eight workers exceed the five or six points per adaptive round on this grid.
+        const auto serial   = sample(1, 0);
+        const auto parallel = sample(8, 0);
+        REQUIRE(serial.size() == parallel.size());
+        serial.for_each([&parallel](const auto& pp, const auto& status) { CHECK(parallel.contains(pp) == status); });
+    }
     SECTION("samples denser in the operational domain than uniform sampling")
     {
-        // uniform sampling hits 80 / 256 = 31 % operational points, i.e., 155 of 500 samples, with a standard
-        // deviation of about 10. The adaptive sampler hits about 220; 185 is three deviations above uniform
+        // Five independent uniform draws of 100 distinct points each would yield 156.25 hits on average
+        // (standard deviation 8.11). Keep a margin above that baseline on this wire.
         std::size_t operational{};
-        for (auto run = 0; run < 5; ++run)
+        for (std::uint64_t seed = 0; seed < 5; ++seed)
         {
-            static_cast<void>(
-                operational_domain_adaptive_sampling(lat, std::vector{create_id_tt()}, 100, params, &stats));
+            static_cast<void>(sample(1, seed));
             operational += stats.num_operational_parameter_combinations;
         }
         CHECK(operational > 185);
     }
     SECTION("a budget covering the grid reproduces grid search")
     {
-        const auto op_domain = operational_domain_adaptive_sampling(
-            lat, std::vector{create_id_tt()}, std::numeric_limits<std::size_t>::max(), params, &stats);
+        const auto op_domain =
+            operational_domain_adaptive_sampling(lat, spec, std::numeric_limits<std::size_t>::max(), params, &stats);
 
         CHECK(op_domain.size() == 256);
         CHECK(stats.num_operational_parameter_combinations == 80);
@@ -2966,23 +2982,22 @@ TEST_CASE("Adaptive sampling of the BDL wire operational domain", "[operational-
     }
     SECTION("zero samples")
     {
-        CHECK(operational_domain_adaptive_sampling(lat, std::vector{create_id_tt()}, 0, params, &stats).empty());
+        CHECK(operational_domain_adaptive_sampling(lat, spec, 0, params, &stats).empty());
         CHECK(stats.num_evaluated_parameter_combinations == 0);
     }
     SECTION("one and three dimensions")
     {
         params.sweep_dimensions.resize(1);
-        CHECK(operational_domain_adaptive_sampling(lat, std::vector{create_id_tt()}, 10, params).size() == 10);
+        CHECK(operational_domain_adaptive_sampling(lat, spec, 10, params).size() == 10);
 
         params.sweep_dimensions = {{.dimension = sweep_parameter::EPSILON_R, .min = 0.5, .max = 4.25, .step = 0.25},
                                    {.dimension = sweep_parameter::LAMBDA_TF, .min = 0.5, .max = 4.25, .step = 0.25},
                                    {.dimension = sweep_parameter::MU_MINUS, .min = -0.35, .max = -0.29, .step = 0.01}};
-        CHECK(operational_domain_adaptive_sampling(lat, std::vector{create_id_tt()}, 50, params).size() == 50);
+        CHECK(operational_domain_adaptive_sampling(lat, spec, 50, params).size() == 50);
     }
     SECTION("invalid parameters")
     {
         params.sweep_dimensions.clear();
-        CHECK_THROWS_AS(operational_domain_adaptive_sampling(lat, std::vector{create_id_tt()}, 10, params),
-                        std::invalid_argument);
+        CHECK_THROWS_AS(operational_domain_adaptive_sampling(lat, spec, 10, params), std::invalid_argument);
     }
 }

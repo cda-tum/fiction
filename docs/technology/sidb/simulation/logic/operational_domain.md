@@ -44,9 +44,19 @@ Random sampling evaluates isolated points across the grid.
 :alt: SiQAD OR gate adaptive sampling with samples concentrated in and around the operational region.
 ```
 
-Adaptive sampling spends the same budget, but samples more densely around operational samples than
-uniform sampling does, while best-candidate selection keeps the samples apart. It outlines the shape of
-the operational region more sharply than random sampling without evaluating every point.
+Adaptive sampling starts with a Latin hypercube design for about a fifth of the budget. Several draws
+can map to the same grid point. The sampler spends the remaining budget in up to 16 rounds, updating
+the distribution after each round. The number of workers only affects how points in a round are
+evaluated. Small rounds can leave some workers idle.
+
+Until the sampler finds an operational point, it draws all candidates uniformly. After that, each
+candidate has a 10% chance of a uniform draw. The other candidates cluster around known operational
+points. The sampler selects the most distant of eight candidates from the points already sampled.
+If all eight are known, it scans from a random grid index to the next unknown point.
+
+The 10% probability applies to candidates. The fraction of evaluated points drawn uniformly varies
+with the domain. A sharper outline of one region can still miss a small, isolated region. Use grid
+search when every region must be found.
 
 ```{image} /_static/opdom_siqad_or_flood_fill.png
 :alt: SiQAD OR gate flood fill with samples covering the operational region.
