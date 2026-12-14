@@ -23989,6 +23989,7 @@ parallel before the next one is drawn.
 
 Args:
     samples: Maximum number of distinct grid points to evaluate.
+    seed: Seed for the initial design and subsequent candidate draws.
 
 Returns:
     The (partial) operational domain of the layout.
