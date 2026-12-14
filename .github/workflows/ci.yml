@@ -1,7 +1,6 @@
 name: CI
 
-# The thin caller. Every real job lives in a callable workflow beside this file; the only
-# work done here is deciding what runs and aggregating the outcome into `🚦 Check`.
+# Select jobs, aggregate their results into `🚦 Check`, and prune compiler caches on `main`.
 #
 # Deliberately no `on: paths:` filters. A workflow that `paths:` skips never reports a
 # status context, so it can never be required by branch protection — which is why
@@ -307,3 +306,27 @@ jobs:
             ${{ !fromJSON(needs.change-detection.outputs.run-workflows)
             && 'zizmor' || '' }}
           jobs: ${{ toJSON(needs) }}
+
+  prune-caches:
+    name: 🧹 Prune compiler caches
+    needs: required-checks-pass
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.required-checks-pass.result == 'success'
+    runs-on: ubuntu-slim
+    permissions:
+      actions: write # required to delete cache entries
+    steps:
+      - name: Keep the newest cache per compiler job and cache version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          gh cache list --ref refs/heads/main --limit 1000 --json id,key,version,createdAt --jq '
+            map(. + (.key | (capture("^(?<job>ccache-.+)-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"),
+                             capture("^(?<job>sccache-.+-python-tests)-[0-9]+$"))))
+            | group_by([.job, .version])[] | sort_by(.createdAt, .id) | .[:-1][].id' |
+            while read -r id; do
+              gh cache delete "$id" || echo "::warning::Could not delete cache $id"
+            done
