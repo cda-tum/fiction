@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Logic networks and their simulation."""
+"""Logic networks, node queries, and truth-table simulation."""
 
 from typing import overload
 
@@ -18,224 +18,788 @@ import mnt.pyfiction.sidb
 from mnt.pyfiction.networks import io as io
 
 class technology_network:
-    """
-    A `mockturtle` logic network type that extends `klut_network`. It
-    reimplements all node creation functions to disable structural
-    hashing. Furthermore, `create_buf` is overwritten such that it creates
-    real buffer nodes that count towards the size of the network and
-    compute the identity function. In the same way, a buffer with more
-    than one fanout node is considered a fanout node (or splitter in some
-    contexts) that copies an incoming signal to two or more data paths.
-
-    This network is used internally for most implemented FCN physical
-    design algorithms and extends `klut_network` by some further
-    convenience functions but is still fully compatible with the
-    mockturtle network API. The function convert_network can be used to
-    convert any other mockturtle network to this type.
-
-    Most functions in this class are borrowed and reimplemented directly
-    from `klut_network` and are, therefore, only sporadically documented
-    where their behavior might differ. For information consider
-    `mockturtle/networks/klut.hpp`.
-    """
+    """A logic network with explicit gates, buffers, and fanout nodes."""
 
     def __init__(self) -> None:
-        """Default constructor."""
+        """Create an empty logic network."""
 
-    def size(self) -> int: ...
-    def num_gates(self) -> int: ...
-    def num_pis(self) -> int: ...
-    def num_pos(self) -> int: ...
+    def size(self) -> int:
+        """Return the number of nodes, including inputs and constants."""
+
+    def num_gates(self) -> int:
+        """Return the number of logic gates."""
+
+    def num_pis(self) -> int:
+        """Return the number of primary inputs."""
+
+    def num_pos(self) -> int:
+        """Return the number of primary outputs."""
+
     def depth(self) -> int:
-        """Returns the number of gates on the longest input-to-output path."""
+        """Return the number of gates on the longest input-to-output path."""
 
-    def nodes(self) -> list[int]: ...
-    def gates(self) -> list[int]: ...
-    def pis(self) -> list[int]: ...
-    def pos(self) -> list[int]: ...
-    def fanins(self, n: int) -> list[int]: ...
-    def is_constant(self, n: int) -> bool: ...
-    def is_pi(self, n: int) -> bool: ...
-    def has_name(self, n: int) -> bool: ...
-    def get_name(self, n: int) -> str: ...
-    def set_name(self, n: int, name: str) -> None: ...
-    def has_output_name(self, index: int) -> bool: ...
-    def get_output_name(self, index: int) -> str: ...
-    def set_output_name(self, index: int, name: str) -> None: ...
-    def is_po(self, n: int) -> bool: ...
-    def is_buf(self, n: int) -> bool:
+    def nodes(self) -> list[int]:
+        """Return a list of integer node IDs, including inputs and constants."""
+
+    def gates(self) -> list[int]:
+        """Return the node IDs of the gates as a list."""
+
+    def pis(self) -> list[int]:
+        """Return the input node IDs in primary input order."""
+
+    def pos(self) -> list[int]:
+        """Return the node IDs driving the primary outputs in declaration order."""
+
+    def fanins(self, n: int) -> list[int]:
         """
-        Returns whether the given node `n` is a buffer node, i.e., whether `n`
-        computes the identity function and is not a PI. This also returns
-        `true` on fanout nodes.
+        List the nodes that drive a node's inputs.
 
         Args:
-            n: Node to consider.
+            n: Node ID.
 
         Returns:
-            `true` iff `n` is a buffer node.
+            A list of node IDs in input order. IDs do not encode edge polarity.
+        """
+
+    def is_constant(self, n: int) -> bool:
+        """
+        Test whether a node represents a constant.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is constant.
+        """
+
+    def is_pi(self, n: int) -> bool:
+        """
+        Test whether a node is a primary input.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is a primary input.
+        """
+
+    def has_name(self, n: int) -> bool:
+        """
+        Test whether a node has a signal name.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if a signal name is set.
+        """
+
+    def get_name(self, n: int) -> str:
+        """
+        Return the name of a node's signal.
+
+        Args:
+            n: Node ID.
+
+        Raises:
+            IndexError: No name is set for this signal.
+        """
+
+    def set_name(self, n: int, name: str) -> None:
+        """
+        Name a signal in place.
+
+        Args:
+            n: Node ID.
+            name: New name.
+        """
+
+    def has_output_name(self, index: int) -> bool:
+        """
+        Test whether a primary output has a name.
+
+        Args:
+            index: Zero-based primary output index.
+
+        Returns:
+            True if an output name is set.
+        """
+
+    def get_output_name(self, index: int) -> str:
+        """
+        Return a primary output name.
+
+        Args:
+            index: Zero-based primary output index.
+
+        Raises:
+            IndexError: No name is set for this output.
+        """
+
+    def set_output_name(self, index: int, name: str) -> None:
+        """
+        Name a primary output in place.
+
+        Args:
+            index: Zero-based primary output index.
+            name: New name.
+        """
+
+    def is_po(self, n: int) -> bool:
+        """
+        Test whether a node drives a primary output.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if at least one output uses this node.
+        """
+
+    def is_buf(self, n: int) -> bool:
+        """
+        Check for an identity buffer.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is an identity buffer.
         """
 
     def is_fanout(self, n: int) -> bool:
         """
-        Returns whether the given node `n` is a fanout node, i.e., whether `n`
-        is a buffer node and has more than one output signal.
+        Check for a buffer with more than one outgoing connection.
 
         Args:
-            n: Node to consider.
+            n: Node ID.
 
         Returns:
-            `true` iff `n` is a fanout node.
+            True if the node is a buffer with more than one outgoing connection.
         """
 
     def is_inv(self, n: int) -> bool:
         """
-        Returns whether the given node `n` is an inverter node.
+        Check for an inverter.
 
         Args:
-            n: Node to consider.
+            n: Node ID.
 
         Returns:
-            `true` iff `n` is an inverter node.
+            True if the node is an inverter.
         """
 
     def is_and(self, n: int) -> bool:
-        """Returns whether the node implements the AND function."""
+        """
+        Check for an AND gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is an AND gate.
+        """
 
     def is_or(self, n: int) -> bool:
-        """Returns whether the node implements the OR function."""
+        """
+        Check for an OR gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is an OR gate.
+        """
 
     def is_xor(self, n: int) -> bool:
-        """Returns whether the node implements the XOR function."""
+        """
+        Check for an XOR gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is an XOR gate.
+        """
 
     def is_maj(self, n: int) -> bool:
-        """Returns whether the node implements the MAJ function."""
+        """
+        Check for a majority gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is a majority gate.
+        """
 
     def is_nand(self, n: int) -> bool:
-        """Returns whether the node implements the NAND function."""
+        """
+        Check for a NAND gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is a NAND gate.
+        """
 
     def is_nor(self, n: int) -> bool:
-        """Returns whether the node implements the NOR function."""
+        """
+        Check for a NOR gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is a NOR gate.
+        """
 
     def is_xnor(self, n: int) -> bool:
-        """Returns whether the node implements the XNOR function."""
+        """
+        Check for an XNOR gate.
 
-    def po_index(self, n: int) -> int: ...
-    def po_at(self, index: int) -> int: ...
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is an XNOR gate.
+        """
+
+    def po_index(self, n: int) -> int:
+        """
+        Return the first output index driven by a node.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            The zero-based index, or 4294967295 if the node drives no output.
+        """
+
+    def po_at(self, index: int) -> int:
+        """
+        Return the node ID driving a primary output.
+
+        Args:
+            index: Zero-based primary output index.
+        """
 
 class aig_network:
     """An AND-inverter graph (AIG) with node and output names."""
 
     def __init__(self) -> None:
-        """Default constructor."""
+        """Create an empty logic network."""
 
-    def size(self) -> int: ...
-    def num_gates(self) -> int: ...
-    def num_pis(self) -> int: ...
-    def num_pos(self) -> int: ...
+    def size(self) -> int:
+        """Return the number of nodes, including inputs and constants."""
+
+    def num_gates(self) -> int:
+        """Return the number of logic gates."""
+
+    def num_pis(self) -> int:
+        """Return the number of primary inputs."""
+
+    def num_pos(self) -> int:
+        """Return the number of primary outputs."""
+
     def depth(self) -> int:
-        """Returns the number of gates on the longest input-to-output path."""
+        """Return the number of gates on the longest input-to-output path."""
 
-    def nodes(self) -> list[int]: ...
-    def gates(self) -> list[int]: ...
-    def pis(self) -> list[int]: ...
-    def pos(self) -> list[int]: ...
-    def fanins(self, n: int) -> list[int]: ...
-    def is_constant(self, n: int) -> bool: ...
-    def is_pi(self, n: int) -> bool: ...
-    def has_name(self, n: int) -> bool: ...
-    def get_name(self, n: int) -> str: ...
-    def set_name(self, n: int, name: str) -> None: ...
-    def has_output_name(self, index: int) -> bool: ...
-    def get_output_name(self, index: int) -> str: ...
-    def set_output_name(self, index: int, name: str) -> None: ...
+    def nodes(self) -> list[int]:
+        """Return a list of integer node IDs, including inputs and constants."""
+
+    def gates(self) -> list[int]:
+        """Return the node IDs of the gates as a list."""
+
+    def pis(self) -> list[int]:
+        """Return the input node IDs in primary input order."""
+
+    def pos(self) -> list[int]:
+        """Return the node IDs driving the primary outputs in declaration order."""
+
+    def fanins(self, n: int) -> list[int]:
+        """
+        List the nodes that drive a node's inputs.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            A list of node IDs in input order. IDs do not encode edge polarity.
+        """
+
+    def is_constant(self, n: int) -> bool:
+        """
+        Test whether a node represents a constant.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is constant.
+        """
+
+    def is_pi(self, n: int) -> bool:
+        """
+        Test whether a node is a primary input.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is a primary input.
+        """
+
+    def has_name(self, n: int) -> bool:
+        """
+        Test whether a node has a signal name.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if a signal name is set.
+        """
+
+    def get_name(self, n: int) -> str:
+        """
+        Return the name of a node's signal.
+
+        Args:
+            n: Node ID.
+
+        Raises:
+            IndexError: No name is set for this signal.
+        """
+
+    def set_name(self, n: int, name: str) -> None:
+        """
+        Name a signal in place.
+
+        Args:
+            n: Node ID.
+            name: New name.
+        """
+
+    def has_output_name(self, index: int) -> bool:
+        """
+        Test whether a primary output has a name.
+
+        Args:
+            index: Zero-based primary output index.
+
+        Returns:
+            True if an output name is set.
+        """
+
+    def get_output_name(self, index: int) -> str:
+        """
+        Return a primary output name.
+
+        Args:
+            index: Zero-based primary output index.
+
+        Raises:
+            IndexError: No name is set for this output.
+        """
+
+    def set_output_name(self, index: int, name: str) -> None:
+        """
+        Name a primary output in place.
+
+        Args:
+            index: Zero-based primary output index.
+            name: New name.
+        """
+
     def is_and(self, n: int) -> bool:
-        """Returns whether the node implements the AND function."""
+        """
+        Check for an AND gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is an AND gate.
+        """
 
     def is_or(self, n: int) -> bool:
-        """Returns whether the node implements the OR function."""
+        """
+        Check for an OR gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is an OR gate.
+        """
 
     def is_xor(self, n: int) -> bool:
-        """Returns whether the node implements the XOR function."""
+        """
+        Check for an XOR gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is an XOR gate.
+        """
 
     def is_maj(self, n: int) -> bool:
-        """Returns whether the node implements the MAJ function."""
+        """
+        Check for a majority gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is a majority gate.
+        """
 
 class xag_network:
     """An XOR-AND-inverter graph (XAG) with node and output names."""
 
     def __init__(self) -> None:
-        """Default constructor."""
+        """Create an empty logic network."""
 
-    def size(self) -> int: ...
-    def num_gates(self) -> int: ...
-    def num_pis(self) -> int: ...
-    def num_pos(self) -> int: ...
+    def size(self) -> int:
+        """Return the number of nodes, including inputs and constants."""
+
+    def num_gates(self) -> int:
+        """Return the number of logic gates."""
+
+    def num_pis(self) -> int:
+        """Return the number of primary inputs."""
+
+    def num_pos(self) -> int:
+        """Return the number of primary outputs."""
+
     def depth(self) -> int:
-        """Returns the number of gates on the longest input-to-output path."""
+        """Return the number of gates on the longest input-to-output path."""
 
-    def nodes(self) -> list[int]: ...
-    def gates(self) -> list[int]: ...
-    def pis(self) -> list[int]: ...
-    def pos(self) -> list[int]: ...
-    def fanins(self, n: int) -> list[int]: ...
-    def is_constant(self, n: int) -> bool: ...
-    def is_pi(self, n: int) -> bool: ...
-    def has_name(self, n: int) -> bool: ...
-    def get_name(self, n: int) -> str: ...
-    def set_name(self, n: int, name: str) -> None: ...
-    def has_output_name(self, index: int) -> bool: ...
-    def get_output_name(self, index: int) -> str: ...
-    def set_output_name(self, index: int, name: str) -> None: ...
+    def nodes(self) -> list[int]:
+        """Return a list of integer node IDs, including inputs and constants."""
+
+    def gates(self) -> list[int]:
+        """Return the node IDs of the gates as a list."""
+
+    def pis(self) -> list[int]:
+        """Return the input node IDs in primary input order."""
+
+    def pos(self) -> list[int]:
+        """Return the node IDs driving the primary outputs in declaration order."""
+
+    def fanins(self, n: int) -> list[int]:
+        """
+        List the nodes that drive a node's inputs.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            A list of node IDs in input order. IDs do not encode edge polarity.
+        """
+
+    def is_constant(self, n: int) -> bool:
+        """
+        Test whether a node represents a constant.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is constant.
+        """
+
+    def is_pi(self, n: int) -> bool:
+        """
+        Test whether a node is a primary input.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is a primary input.
+        """
+
+    def has_name(self, n: int) -> bool:
+        """
+        Test whether a node has a signal name.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if a signal name is set.
+        """
+
+    def get_name(self, n: int) -> str:
+        """
+        Return the name of a node's signal.
+
+        Args:
+            n: Node ID.
+
+        Raises:
+            IndexError: No name is set for this signal.
+        """
+
+    def set_name(self, n: int, name: str) -> None:
+        """
+        Name a signal in place.
+
+        Args:
+            n: Node ID.
+            name: New name.
+        """
+
+    def has_output_name(self, index: int) -> bool:
+        """
+        Test whether a primary output has a name.
+
+        Args:
+            index: Zero-based primary output index.
+
+        Returns:
+            True if an output name is set.
+        """
+
+    def get_output_name(self, index: int) -> str:
+        """
+        Return a primary output name.
+
+        Args:
+            index: Zero-based primary output index.
+
+        Raises:
+            IndexError: No name is set for this output.
+        """
+
+    def set_output_name(self, index: int, name: str) -> None:
+        """
+        Name a primary output in place.
+
+        Args:
+            index: Zero-based primary output index.
+            name: New name.
+        """
+
     def is_and(self, n: int) -> bool:
-        """Returns whether the node implements the AND function."""
+        """
+        Check for an AND gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is an AND gate.
+        """
 
     def is_or(self, n: int) -> bool:
-        """Returns whether the node implements the OR function."""
+        """
+        Check for an OR gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is an OR gate.
+        """
 
     def is_xor(self, n: int) -> bool:
-        """Returns whether the node implements the XOR function."""
+        """
+        Check for an XOR gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is an XOR gate.
+        """
 
     def is_maj(self, n: int) -> bool:
-        """Returns whether the node implements the MAJ function."""
+        """
+        Check for a majority gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is a majority gate.
+        """
 
 class mig_network:
     """A majority-inverter graph (MIG) with node and output names."""
 
     def __init__(self) -> None:
-        """Default constructor."""
+        """Create an empty logic network."""
 
-    def size(self) -> int: ...
-    def num_gates(self) -> int: ...
-    def num_pis(self) -> int: ...
-    def num_pos(self) -> int: ...
+    def size(self) -> int:
+        """Return the number of nodes, including inputs and constants."""
+
+    def num_gates(self) -> int:
+        """Return the number of logic gates."""
+
+    def num_pis(self) -> int:
+        """Return the number of primary inputs."""
+
+    def num_pos(self) -> int:
+        """Return the number of primary outputs."""
+
     def depth(self) -> int:
-        """Returns the number of gates on the longest input-to-output path."""
+        """Return the number of gates on the longest input-to-output path."""
 
-    def nodes(self) -> list[int]: ...
-    def gates(self) -> list[int]: ...
-    def pis(self) -> list[int]: ...
-    def pos(self) -> list[int]: ...
-    def fanins(self, n: int) -> list[int]: ...
-    def is_constant(self, n: int) -> bool: ...
-    def is_pi(self, n: int) -> bool: ...
-    def has_name(self, n: int) -> bool: ...
-    def get_name(self, n: int) -> str: ...
-    def set_name(self, n: int, name: str) -> None: ...
-    def has_output_name(self, index: int) -> bool: ...
-    def get_output_name(self, index: int) -> str: ...
-    def set_output_name(self, index: int, name: str) -> None: ...
+    def nodes(self) -> list[int]:
+        """Return a list of integer node IDs, including inputs and constants."""
+
+    def gates(self) -> list[int]:
+        """Return the node IDs of the gates as a list."""
+
+    def pis(self) -> list[int]:
+        """Return the input node IDs in primary input order."""
+
+    def pos(self) -> list[int]:
+        """Return the node IDs driving the primary outputs in declaration order."""
+
+    def fanins(self, n: int) -> list[int]:
+        """
+        List the nodes that drive a node's inputs.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            A list of node IDs in input order. IDs do not encode edge polarity.
+        """
+
+    def is_constant(self, n: int) -> bool:
+        """
+        Test whether a node represents a constant.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is constant.
+        """
+
+    def is_pi(self, n: int) -> bool:
+        """
+        Test whether a node is a primary input.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is a primary input.
+        """
+
+    def has_name(self, n: int) -> bool:
+        """
+        Test whether a node has a signal name.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if a signal name is set.
+        """
+
+    def get_name(self, n: int) -> str:
+        """
+        Return the name of a node's signal.
+
+        Args:
+            n: Node ID.
+
+        Raises:
+            IndexError: No name is set for this signal.
+        """
+
+    def set_name(self, n: int, name: str) -> None:
+        """
+        Name a signal in place.
+
+        Args:
+            n: Node ID.
+            name: New name.
+        """
+
+    def has_output_name(self, index: int) -> bool:
+        """
+        Test whether a primary output has a name.
+
+        Args:
+            index: Zero-based primary output index.
+
+        Returns:
+            True if an output name is set.
+        """
+
+    def get_output_name(self, index: int) -> str:
+        """
+        Return a primary output name.
+
+        Args:
+            index: Zero-based primary output index.
+
+        Raises:
+            IndexError: No name is set for this output.
+        """
+
+    def set_output_name(self, index: int, name: str) -> None:
+        """
+        Name a primary output in place.
+
+        Args:
+            index: Zero-based primary output index.
+            name: New name.
+        """
+
     def is_and(self, n: int) -> bool:
-        """Returns whether the node implements the AND function."""
+        """
+        Check for an AND gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is an AND gate.
+        """
 
     def is_or(self, n: int) -> bool:
-        """Returns whether the node implements the OR function."""
+        """
+        Check for an OR gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is an OR gate.
+        """
 
     def is_xor(self, n: int) -> bool:
-        """Returns whether the node implements the XOR function."""
+        """
+        Check for an XOR gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is an XOR gate.
+        """
 
     def is_maj(self, n: int) -> bool:
-        """Returns whether the node implements the MAJ function."""
+        """
+        Check for a majority gate.
+
+        Args:
+            n: Node ID.
+
+        Returns:
+            True if the node is a majority gate.
+        """
 
 @overload
 def get_name(ntk_or_lyt: mnt.pyfiction.layouts.cartesian_gate_layout) -> str: ...
@@ -260,17 +824,13 @@ def get_name(ntk_or_lyt: xag_network) -> str: ...
 @overload
 def get_name(ntk_or_lyt: mig_network) -> str:
     """
-    Helper function to conveniently fetch the name from a layout or
-    network as they use different function names for the same purpose.
+    Look up the name of a network or layout.
 
     Args:
-        ntk_or_lyt: Network or layout object.
-
-    Template Args:
-        NtkOrLyt: Network or layout type.
+        ntk_or_lyt: Network or layout to inspect.
 
     Returns:
-        Name of given network or layout.
+        The name as a string, or an empty string if no name is set.
     """
 
 @overload
@@ -296,43 +856,32 @@ def set_name(ntk_or_lyt: xag_network, name: str) -> None: ...
 @overload
 def set_name(ntk_or_lyt: mig_network, name: str) -> None:
     """
-    Helper function to conveniently assign a name to a layout or network
-    as they use different function names for the same purpose.
+    Rename a network or layout in place.
 
     Args:
-        ntk_or_lyt: Network or layout object.
-        name: Name to assign to given network or layout.
-
-    Template Args:
-        NtkOrLyt: Network or layout type.
+        ntk_or_lyt: Network or layout to rename.
+        name: New name.
     """
 
-class high_degree_fanin_exception(ValueError): ...
+class high_degree_fanin_exception(ValueError):
+    """A node has more nonconstant inputs than the algorithm supports."""
 
 def has_high_degree_fanin_nodes(ntk: technology_network, threshold: int = 2) -> bool:
     """
-    Checks if a given network exceeds a given fanin threshold in any of
-    its nodes.
+    Check the number of nonconstant inputs to each node.
 
     Args:
-        ntk: Network to check.
-        threshold: Maximum number of legal fanins.
-
-    Template Args:
-        Ntk: `mockturtle` network type.
+        ntk: Technology network to inspect.
+        threshold: Maximum allowed fanin per node. Defaults to two.
 
     Returns:
-        `true` iff any node in `ntk` exceeds `threshold` fanins.
+        True if any node exceeds the threshold.
     """
 
 @overload
 def random_network(
     inputs: int, gates: int, seed: int, *, network_type: type[technology_network] = ...
-) -> technology_network:
-    """
-    Generate directly in the selected network representation. network_type defaults to technology_network. Require at least two inputs and one gate; use the seed as the network name.
-    """
-
+) -> technology_network: ...
 @overload
 def random_network(inputs: int, gates: int, seed: int, *, network_type: type[aig_network]) -> aig_network: ...
 @overload
@@ -346,7 +895,24 @@ def random_network(
     seed: int,
     *,
     network_type: type[technology_network | aig_network | xag_network | mig_network],
-) -> technology_network | aig_network | xag_network | mig_network: ...
+) -> technology_network | aig_network | xag_network | mig_network:
+    """
+    Generate a seeded random network.
+
+    Args:
+        inputs: Number of primary inputs, at least two.
+        gates: Requested number of gates, at least one.
+        seed: Integer seed for the generator.
+        network_type: Network class to construct. Defaults to ``technology_network``.
+
+    Returns:
+        A network of the selected type named after the seed.
+
+    Raises:
+        ValueError: There are fewer than two inputs or no gates.
+        TypeError: The requested network class is unsupported.
+    """
+
 @overload
 def simulate_outputs(network: technology_network) -> list[tuple[str, list[bool]]]: ...
 @overload
@@ -354,7 +920,24 @@ def simulate_outputs(network: aig_network) -> list[tuple[str, list[bool]]]: ...
 @overload
 def simulate_outputs(network: xag_network) -> list[tuple[str, list[bool]]]: ...
 @overload
-def simulate_outputs(network: mig_network) -> list[tuple[str, list[bool]]]: ...
+def simulate_outputs(network: mig_network) -> list[tuple[str, list[bool]]]:
+    """
+    Simulate every output in declaration order.
+
+    Bits run from the highest input assignment to zero. The first input is
+    the least significant bit. Memory use doubles with each additional input.
+
+    Args:
+        network: Logic network to simulate.
+
+    Returns:
+        A list of (name, bits) tuples, preserving duplicate names.
+        Unnamed outputs use names such as ``po0``.
+
+    Raises:
+        ValueError: The network has at least 38 inputs.
+    """
+
 @overload
 def simulate_outputs(layout: mnt.pyfiction.layouts.cartesian_gate_layout) -> list[tuple[str, list[bool]]]: ...
 @overload
@@ -362,7 +945,21 @@ def simulate_outputs(layout: mnt.pyfiction.layouts.shifted_cartesian_gate_layout
 @overload
 def simulate_outputs(layout: mnt.pyfiction.layouts.hexagonal_gate_layout) -> list[tuple[str, list[bool]]]:
     """
-    Return (name, bits) pairs in output declaration order, preserving duplicate labels. Each truth table lists bits from the highest input assignment to the lowest. The first primary input is the least significant bit of each assignment. Truth-table storage grows exponentially with the input count; fewer than 38 inputs is a representation bound, not a memory guarantee.
+    Simulate every output in declaration order.
+
+    Bits run from the highest input assignment to zero. The first input is
+    the least significant bit. Memory use doubles with each additional input.
+
+    Args:
+        layout: Gate-level layout to simulate.
+
+    Returns:
+        A list of (name, bits) tuples, preserving duplicate names.
+        Unnamed outputs use names such as ``po0``.
+
+    Raises:
+        ValueError: An output depends on a cycle or disconnected input, or the layout
+            has at least 38 inputs.
     """
 
 @overload
@@ -372,7 +969,25 @@ def simulate(network: aig_network) -> dict[str, list[bool]]: ...
 @overload
 def simulate(network: xag_network) -> dict[str, list[bool]]: ...
 @overload
-def simulate(network: mig_network) -> dict[str, list[bool]]: ...
+def simulate(network: mig_network) -> dict[str, list[bool]]:
+    """
+    Simulate all input combinations and look up outputs by name.
+
+    Bits run from the highest input assignment to zero. The first input is
+    the least significant bit. Memory use doubles with each additional input.
+
+    Args:
+        network: Logic network to simulate.
+
+    Returns:
+        A dictionary mapping names to lists of booleans. Later outputs replace
+        earlier ones of the same name. Use ``simulate_outputs`` to keep duplicates.
+        Unnamed outputs use names such as ``po0``.
+
+    Raises:
+        ValueError: The network has at least 38 inputs.
+    """
+
 @overload
 def simulate(layout: mnt.pyfiction.layouts.cartesian_gate_layout) -> dict[str, list[bool]]: ...
 @overload
@@ -380,5 +995,20 @@ def simulate(layout: mnt.pyfiction.layouts.shifted_cartesian_gate_layout) -> dic
 @overload
 def simulate(layout: mnt.pyfiction.layouts.hexagonal_gate_layout) -> dict[str, list[bool]]:
     """
-    Return output truth tables by name; later outputs replace earlier ones with the same name. Key order is unspecified; use simulate_outputs for declaration order. Bits run from the highest input assignment to the lowest, with the first primary input as the least significant bit of each assignment.
+    Simulate all input combinations and look up outputs by name.
+
+    Bits run from the highest input assignment to zero. The first input is
+    the least significant bit. Memory use doubles with each additional input.
+
+    Args:
+        layout: Gate-level layout to simulate.
+
+    Returns:
+        A dictionary mapping names to lists of booleans. Later outputs replace
+        earlier ones of the same name. Use ``simulate_outputs`` to keep duplicates.
+        Unnamed outputs use names such as ``po0``.
+
+    Raises:
+        ValueError: An output depends on a cycle or disconnected input, or the layout
+            has at least 38 inputs.
     """

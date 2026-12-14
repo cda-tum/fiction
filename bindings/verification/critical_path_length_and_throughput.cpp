@@ -47,22 +47,22 @@ void register_critical_path_length_and_throughput_impl(nb::module_& m)
             return {result.critical_path_length, result.throughput};
         },
         nb::arg("layout"), nb::call_guard<nb::gil_scoped_release>(),
-        R"doc(Return the critical path length and throughput denominator of a gate-level layout.
-The critical path counts every placed object on the longest path to a primary
-output, including wires and terminals. Only output dependencies enter the
-analysis. Traversal follows declared input ports, independent of physical
-adjacency and clocking legality; zero-input functions act as path sources.
-The throughput is one result per returned denominator of full clock cycles.
+        R"doc(Measure the longest output path and the clock cycles needed per result.
+
+The analysis follows declared input ports backward from primary outputs.
+It counts wires and terminals and treats zero-input functions as sources.
+It does not check physical adjacency or clocking legality.
 
 Args:
     layout: Gate-level layout to analyze.
 
 Returns:
-    A tuple (critical_path_length, throughput_denominator).
+    A tuple (critical_path_length, throughput_denominator). The first value
+    counts placed objects on the longest path. The second gives the number
+    of full clock cycles for which to hold the primary inputs constant.
 
 Raises:
-    ValueError: An output dependency has a disconnected input or a cycle.
-)doc");
+    ValueError: If an output depends on a disconnected input or a cycle.)doc");
 }
 
 }  // namespace detail

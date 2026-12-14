@@ -14,8 +14,6 @@
  * @author Benjamin Hien (hibenj)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/networks/views/mutable_rank_view.hpp>
 #include <fiction/synthesis/network_balancing.hpp>
 #include <fiction/synthesis/node_duplication_planarization.hpp>
@@ -56,48 +54,47 @@ void register_planarization(nb::module_& m)
     // the keyword defaults are those of the pipeline, which differ from the duplication stage's own (strategy)
     const auto defaults = fiction::synthesis::planarization_params{};
 
-    nb::enum_<params::planarization_strategy>(
-        m, "planarization_strategy",
-        DOC(fiction_synthesis_node_duplication_planarization_params_planarization_strategy))
+    nb::enum_<params::planarization_strategy>(m, "planarization_strategy",
+                                              R"doc(How to remove crossings between adjacent levels.)doc")
         .value("DUPLICATION", params::planarization_strategy::DUPLICATION,
-               DOC(fiction_synthesis_node_duplication_planarization_params_planarization_strategy_DUPLICATION))
+               R"doc(Resolve crossings by duplicating nodes.)doc")
         .value("HYBRID", params::planarization_strategy::HYBRID,
-               DOC(fiction_synthesis_node_duplication_planarization_params_planarization_strategy_HYBRID));
+               R"doc(Choose between duplication and crossing gates at each level.)doc");
 
-    nb::enum_<params::decision_criterion>(
-        m, "decision_criterion", DOC(fiction_synthesis_node_duplication_planarization_params_decision_criterion))
+    nb::enum_<params::decision_criterion>(m, "decision_criterion",
+                                          R"doc(How the hybrid strategy estimates duplication cost.)doc")
         .value("WEIGHTED_CONE", params::decision_criterion::WEIGHTED_CONE,
-               DOC(fiction_synthesis_node_duplication_planarization_params_decision_criterion_WEIGHTED_CONE))
+               R"doc(Estimate cost from weighted nodes in the input cone.)doc")
         .value("LOOKAHEAD", params::decision_criterion::LOOKAHEAD,
-               DOC(fiction_synthesis_node_duplication_planarization_params_decision_criterion_LOOKAHEAD));
+               R"doc(Try a bounded duplication before deciding.)doc");
 
-    nb::enum_<params::output_order>(m, "output_order",
-                                    DOC(fiction_synthesis_node_duplication_planarization_params_output_order))
-        .value("KEEP_PO_ORDER", params::output_order::KEEP_PO_ORDER,
-               DOC(fiction_synthesis_node_duplication_planarization_params_output_order_KEEP_PO_ORDER))
+    nb::enum_<params::output_order>(m, "output_order", R"doc(Order of primary outputs used to start planarization.)doc")
+        .value("KEEP_PO_ORDER", params::output_order::KEEP_PO_ORDER, R"doc(Start with the original output order.)doc")
         .value("RANDOM_PO_ORDER", params::output_order::RANDOM_PO_ORDER,
-               DOC(fiction_synthesis_node_duplication_planarization_params_output_order_RANDOM_PO_ORDER));
+               R"doc(Shuffle the outputs before planarization.)doc");
 
-    nb::class_<stats>(m, "planarization_stats", DOC(fiction_synthesis_planarization_stats))
-        .def(nb::init<>(), "Default constructor.")
-        .def_ro("time_total", &stats::time_total, DOC(fiction_synthesis_planarization_stats_time_total))
+    nb::class_<stats>(m, "planarization_stats", R"doc(Timing and node counts recorded by planarization.)doc")
+        .def(nb::init<>(), R"doc(Create an empty planarization report.)doc")
+        .def_ro("time_total", &stats::time_total, R"doc(Elapsed time for all stages as a timedelta.)doc")
         .def_prop_ro(
             "num_duplications", [](const stats& st) { return st.duplication.num_duplications; },
-            DOC(fiction_synthesis_node_duplication_planarization_stats_num_duplications))
+            R"doc(Net increase in node count during duplication.)doc")
         .def_prop_ro(
             "num_crossing_levels", [](const stats& st) { return st.duplication.num_crossing_levels; },
-            DOC(fiction_synthesis_node_duplication_planarization_stats_num_crossing_levels))
+            R"doc(Number of levels left for crossing gates by the hybrid strategy.)doc")
         .def_prop_ro(
             "num_crossings", [](const stats& st) { return st.crossing_gates.num_crossings; },
-            DOC(fiction_synthesis_crossing_gate_planarization_stats_num_crossings))
-        .def_ro("num_nodes", &stats::num_nodes, DOC(fiction_synthesis_planarization_stats_num_nodes))
-        .def("__repr__",
-             [](const stats& st)
-             {
-                 std::ostringstream os{};
-                 st.report(os);
-                 return os.str();
-             });
+            R"doc(Number of crossings replaced by gates.)doc")
+        .def_ro("num_nodes", &stats::num_nodes, R"doc(Number of nodes in the final network.)doc")
+        .def(
+            "__repr__",
+            [](const stats& st)
+            {
+                std::ostringstream os{};
+                st.report(os);
+                return os.str();
+            },
+            R"doc(Return a summary of the planarization results.)doc");
 
     m.def(
         "planarization",
@@ -159,44 +156,42 @@ void register_planarization(nb::module_& m)
         nb::arg("max_duplications")        = defaults.duplication.max_duplications,
         nb::arg("po_order") = defaults.duplication.po_order, nb::arg("seed") = defaults.duplication.seed,
         nb::arg("fanout_degree") = defaults.fanout_degree, nb::arg("statistics") = nullptr,
-        R"doc(Planarizes a balanced technology network with unified outputs: node duplication with the chosen
-strategy, crossing gates for the levels the hybrid strategy left crossed, planar fanout substitution, and planar
-rebalancing. See `network_balancing` for the precondition. Gates that no output reaches are dropped. The function
-checks the result for crossings and for balance with unified outputs; `is_fanout_substituted` checks its fanout degree.
+        R"doc(Remove crossings and rebalance a technology network.
+
+Start with a balanced network whose outputs have equal depth. Gates that
+cannot reach an output are discarded. Duplication can grow exponentially
+with network depth.
 
 Args:
-    network: Balanced technology network with unified outputs.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    strategy: Planarization strategy: duplicate every level, or decide per level (hybrid).
-    criterion: How the hybrid strategy estimates the cost of duplicating a level.
-    xor_gates: Whether the crossing gates consist of XOR gates, which are smaller and shallower than the
-        AND-OR-NOT crossing gates.
-    max_swaps: Maximum number of adjacent swaps per level that the hybrid strategy tries to reduce crossings.
-    max_crossings_per_level: Levels with more crossings are always duplicated; the crossing gates reject such levels.
-    node_weight: Weight of a gate in the duplication cost model of the hybrid strategy.
-    buffer_weight: Weight of a buffer or inverter chain node in the duplication cost model.
-    depth_growth: Growth of the duplication cost per level in the duplication cost model.
-    lookahead_budget: Nodes a lookahead may create before it is cut off; must be positive.
-    max_duplications: Abort once more than this many nodes are duplicated at once; 0 lifts the limit.
-    po_order: Primary output order used to seed the first level.
-    seed: Seed of the random primary output order; None draws a random seed.
-    fanout_degree: Maximum output degree of the fanout nodes in the result; at least 2.
-    statistics: Statistics object filled by the pipeline; None discards statistics.
+    network: Technology network prepared with ``network_balancing``.
+    on_progress: Optional callback receiving (task, completed, total).
+    strategy: Duplicate nodes everywhere or choose per level.
+    criterion: Cost estimate to use with the hybrid strategy.
+    xor_gates: Use XOR gates for crossings instead of AND, OR, and NOT.
+    max_swaps: Adjacent swaps to try per level before resolving crossings.
+    max_crossings_per_level: Crossing limit above which duplication is required.
+    node_weight: Cost per duplicated gate.
+    buffer_weight: Cost per buffer or inverter in a chain.
+    depth_growth: Finite, positive growth factor per level.
+    lookahead_budget: Positive node budget for trial duplication.
+    max_duplications: Maximum nodes duplicated at once. Zero removes the limit.
+    po_order: Initial order of primary outputs.
+    seed: Seed for shuffled outputs. None selects a fresh seed.
+    fanout_degree: Maximum loads per fanout, at least two.
+    statistics: Optional planarization_stats object to populate in place.
 
 Returns:
-    A pair of the planar, balanced, fanout-substituted network in rank order and, for every input of that
-    network, the index of the input of `network` it stands for. A duplicated input appears several times, each
-    copy named after the input it stands for; tie those inputs together when simulating or checking equivalence.
+    A tuple containing the planar network in rank order and a list mapping
+    each new input to its original index. Drive copies of the same input
+    together when simulating or checking equivalence.
 
 Raises:
-    ValueError: If `network` is not balanced with unified outputs, if a gate has only constant fanins, if
-        `fanout_degree` is below 2, or if the duplication options are invalid (a lookahead budget of zero, a
-        negative or non-finite cost weight).
-    RuntimeError: If more than `max_duplications` nodes were duplicated, if two adjacent
-        levels have more than `max_crossings_per_level` crossings, or if a stage cannot keep its contract.
-        `max_duplications = 0` lifts the limit, and node duplication can grow exponentially with the depth of the
-        network.
-)doc");
+    ValueError: The network lacks balance or unified outputs, a gate has
+        only constant inputs, the fanout degree is too small, the budget
+        is zero, a weight is negative, depth growth is not positive, or
+        a cost parameter is not finite.
+    RuntimeError: A duplication or crossing limit is exceeded, or the
+        result still has crossings or unequal path lengths.)doc");
 }
 
 }  // namespace pyfiction

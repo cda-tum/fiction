@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Python types shared by native binding signatures."""
+r"""Keyword options shared by the Python bindings."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typing import TypedDict
 
 
 class TechnologyMappingOptions(TypedDict):
-    """Complete boolean keyword dictionary returned by gate-set factories."""
+    r"""Boolean options to unpack into ``technology_mapping`` with ``**options``."""
 
     decay: bool
     inv: bool

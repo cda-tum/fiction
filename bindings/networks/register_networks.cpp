@@ -58,7 +58,7 @@ void register_networks_io(nb::module_& m);
 
 NB_MODULE(networks, m)
 {
-    m.doc() = "Logic networks and their simulation.";
+    m.doc() = R"doc(Logic networks, node queries, and truth-table simulation.)doc";
 
     // Registers the types this module names in signatures and default arguments.
     nb::module_::import_("mnt.pyfiction.layouts");
@@ -70,6 +70,6 @@ NB_MODULE(networks, m)
     pyfiction::register_name_utils(m);
     pyfiction::register_network_utils(m);
     pyfiction::register_logic_simulation(m);
-    auto io = pyfiction::def_submodule(m, "io", "Readers, writers, and drawers of logic networks.");
+    auto io = pyfiction::def_submodule(m, "io", R"doc(Read, write, and visualize logic networks.)doc");
     pyfiction::register_networks_io(io);
 }
