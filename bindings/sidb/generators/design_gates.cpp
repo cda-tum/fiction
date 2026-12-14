@@ -57,7 +57,10 @@ void register_design_gates(nb::module_& m)
     using fiction::sidb::generators::design_gates_stats;
 
     nb::class_<design_gates_stats>(m, "design_sidb_gates_stats",
-                                   R"doc(Search statistics collected by ``design_sidb_gates``.)doc")
+                                   R"doc(Search statistics collected by ``design_sidb_gates``.
+
+The report shows total search time in seconds, including any pruning.
+Random search leaves this time at zero.)doc")
         .def(nb::init<>(), R"doc(Create an empty gate design report.)doc")
         .def(
             "__repr__",
@@ -67,7 +70,7 @@ void register_design_gates(nb::module_& m)
                 stats.report(stream);
                 return stream.str();
             },
-            R"doc(Return a text report of the gate search statistics.)doc");
+            R"doc(Return the total search time in seconds as a text report.)doc");
 
     /**
      * Design approach selector type.
@@ -78,7 +81,7 @@ void register_design_gates(nb::module_& m)
                R"doc(Prune candidates with QuickCell and simulate the survivors.)doc")
         .value("AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER",
                design_gates_options::design_gates_mode::AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER,
-               R"doc(Simulate candidate placements without pruning.)doc")
+               R"doc(Enumerate placements and check each with the selected operational strategy.)doc")
         .value("RANDOM", design_gates_options::design_gates_mode::RANDOM,
                R"doc(Sample placements until a gate is found or the attempt limit is reached.)doc")
         .value("PRUNING_ONLY", design_gates_options::design_gates_mode::PRUNING_ONLY,
@@ -175,47 +178,60 @@ void register_design_gates(nb::module_& m)
         nb::arg("on_progress").none() = nb::none(), nb::arg("stats") = nullptr,
         R"doc(Add logic SiDBs to a gate skeleton to implement the requested truth tables.
 
-The search works on a copy of the skeleton. Deadline checks are cooperative,
-so setup and cleanup can extend the elapsed time beyond the budget.
+The search places logic dots on empty, defect-free sites of a copy of the
+skeleton. Random search also skips sites affected by neutral defects.
+It samples placements directly. Other modes enumerate the combinations
+before checking them, which can require substantial memory.
+
+Deadline checks are cooperative. Setup and cleanup can exceed the budget.
+Worker exceptions propagate after all workers finish.
 
 Args:
     skeleton: SiDB layout containing the input and output wires.
-    spec: Nonempty sequence of truth tables, one per output.
-    timeout: Budget for setup and search in milliseconds. Unlimited by default.
+    spec: Nonempty sequence of truth tables, one per output wire. Each
+        table must have one variable per input wire.
+    timeout: Budget for setup and search in milliseconds. Zero expires
+        immediately. The default ``2**64 - 1`` means unlimited.
     base: Use 2 for negative and neutral states or 3 to include positive states.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening distance in nm, or ``math.inf`` for no screening.
-    sim_engine: Simulation engine for operational checks. ClusterComplete
-        requires an unlimited deadline.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use ``math.inf``
+        to disable screening.
+    sim_engine: Operational simulation engine, defaulting to QuickExact.
+        QuickSim requires base 2 and does not support charged defects.
+        ClusterComplete requires an unlimited deadline.
     threshold_bdl_interdistance: Adjacent binary-dot logic (BDL) pairs must be
         closer than this distance in nm to form a wire.
-    minimum_distance: Minimum SiDB separation within a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation within a BDL pair in nm.
-    input_bdl_config: Encode inputs by perturber presence or distance.
-    op_condition: Condition a gate must satisfy for each input pattern.
-    strategy_to_analyze_operational_status: Strategy for evaluating the
-        operational condition.
+    minimum_distance: Inclusive lower bound on SiDB separation in a BDL pair, in nm.
+    maximum_distance: Inclusive upper bound in nm, at least ``minimum_distance``.
+    input_bdl_config: Encode inputs by perturber distance (default) or presence.
+    op_condition: Whether to tolerate (default) or reject kinks on I/O wires.
+    strategy_to_analyze_operational_status: Use simulation alone (default),
+        filtering alone, or filtering followed by simulation. Filtering
+        alone can accept false positives and requires kink rejection
+        and logic dots. Otherwise the check falls back to simulation.
     design_mode: Gate search algorithm. Defaults to exhaustive simulation.
-    canvas: Opposite lattice-site corners of the gate design area.
+    canvas: Opposite corners of the inclusive gate design area. Defaults
+        to ``site_at_row(24, 17)`` and ``site_at_row(34, 28)``.
     number_of_canvas_sidbs: Number of SiDBs to place in the canvas.
     maximal_random_design_attempts: Limit on random candidates across all
         search threads.
-    termination_cond: Stop at the first solution or enumerate combinations
-        when the search mode supports it.
+    termination_cond: Stop at the first solution (default) or enumerate all
+        placements in exhaustive and QuickCell searches. Random search stops
+        on success and pruning alone returns all survivors.
     on_progress: Optional callable receiving ``(task, completed, total)``
-        during gate design.
+        during gate design. A total of zero means the work count is unknown.
     stats: Optional ``design_sidb_gates_stats`` object to update on completion.
 
 Returns:
-    A list of gate layouts, empty if the search finds none. In
-    ``PRUNING_ONLY`` mode the list contains candidates that passed the
-    filters without a final simulation.
+    A list of gate layouts. The list is empty if the search finds none
+    or ``number_of_canvas_sidbs`` is zero. In ``PRUNING_ONLY`` mode,
+    candidates pass the filters without a final simulation.
 
 Raises:
     ValueError: If ``spec`` is empty, the input count disagrees with the
         skeleton, the physical or BDL parameters are invalid, or the
-        engine does not support a finite deadline.
+        engine does not support the base, defects, or deadline.
     TimeoutError: If the budget expires. Partial results are discarded.)doc");
 }
 

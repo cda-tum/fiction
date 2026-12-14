@@ -49,6 +49,12 @@ void register_read_sqd_layout(nb::module_& m)
           nb::arg("filename"), nb::arg("layout_name") = "",
           R"doc(Load a SiQAD design from an SQD file.
 
+The file must have one ``siqad`` root, no text outside it, and no NUL
+bytes. Explicit geometry requires two lattice vectors and two basis
+sites with finite coordinates in angstroms. Without geometry, the reader
+accepts ``Si(100) 2x1`` and ``Si(111) 1x1`` and defaults to the former
+if the name is absent.
+
 Args:
     filename: Path to the SQD file.
     layout_name: Name to assign to the layout. Defaults to an empty string.

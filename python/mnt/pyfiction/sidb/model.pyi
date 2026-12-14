@@ -20,7 +20,7 @@ else:
     from typing_extensions import override
 
 class sidb_defect_type(enum.Enum):
-    """Kinds of defects on a hydrogen-passivated silicon surface."""
+    """Defect types on H-Si(100)-2x1 as classified by Croshaw et al. (2020)."""
 
     NONE = 0
     """A defect-free site."""
@@ -65,7 +65,12 @@ class sidb_defect_type(enum.Enum):
     """A defect of unknown type."""
 
 class sidb_defect:
-    """A surface defect with a fixed type, charge, and screening parameters."""
+    """
+    A defect on H-Si(100)-2x1 with a fixed type, charge, and screening parameters.
+
+    The charge, relative permittivity, and screening length follow the
+    SiQAD model described by Ng et al. in IEEE Transactions on Nanotechnology.
+    """
 
     def __init__(
         self,
@@ -80,8 +85,10 @@ class sidb_defect:
         Args:
             defect_type: Kind of defect, defaulting to ``sidb_defect_type.UNKNOWN``.
             electric_charge: Signed number of elementary charges. Defaults to zero.
-            relative_permittivity: Nonnegative relative permittivity. Defaults to zero.
-            screening_distance: Nonnegative screening distance in nm. Defaults to zero.
+            relative_permittivity: Nonnegative relative permittivity (dimensionless).
+                Defaults to zero.
+            screening_distance: Nonnegative Thomas-Fermi screening length in nm.
+                Defaults to zero.
         """
 
     @property
@@ -94,7 +101,7 @@ class sidb_defect:
 
     @property
     def epsilon_r(self) -> float:
-        """Relative permittivity of the defect."""
+        """Relative permittivity of the defect (dimensionless)."""
 
     @property
     def lambda_tf(self) -> float:
@@ -192,6 +199,10 @@ def defect_extent(
     """
     Determine how far a defect affects neighboring lattice sites.
 
+    The extents count unit cells in both directions along each lattice
+    vector, keeping the basis index fixed. Each extent must be an integer
+    from 0 to 65535.
+
     Args:
         defect: Surface defect to classify.
         charged_defect_spacing_overwrite: Pair of extents for charged defects,
@@ -202,6 +213,9 @@ def defect_extent(
     Returns:
         The horizontal and vertical extents in unit cells as a tuple.
         A defect-free site with zero charge gives ``(0, 0)``.
+
+    Raises:
+        TypeError: If an extent is outside the allowed range.
     """
 
 class sidb_charge_state(enum.Enum):
@@ -233,6 +247,9 @@ def sidb_charge_states_for_base_number(base: int) -> list[sidb_charge_state]:
     Returns:
         A list containing the negative and neutral states for base 2.
         Every other base also includes the positive state.
+
+    Raises:
+        TypeError: If ``base`` is outside the range 0 to 255.
     """
 
 def charge_state_to_sign(cs: sidb_charge_state) -> int:
@@ -257,6 +274,9 @@ def sign_to_charge_state(sg: int) -> sidb_charge_state:
     Returns:
         The negative, neutral, or positive state for -1, 0, or 1, respectively.
         Other values map to ``sidb_charge_state.NONE``.
+
+    Raises:
+        TypeError: If ``sg`` is outside the range -128 to 127.
     """
 
 def charge_configuration_to_string(cc: Sequence[sidb_charge_state]) -> str:
@@ -289,20 +309,22 @@ class sidb_simulation_parameters:
             base_number: Use 2 for negative and neutral states or 3 (the default)
                 to include positive states.
             mu_minus: Finite neutral-to-negative transition energy in eV.
-                Defaults to -0.32.
-            relative_permittivity: Positive, finite relative permittivity.
+                Defaults to -0.32 eV.
+            relative_permittivity: Positive, finite relative permittivity (dimensionless).
                 Defaults to 5.6.
             screening_distance: Positive Thomas-Fermi screening distance in nm.
-                Defaults to 5.0. Use ``math.inf`` to disable screening.
+                Defaults to 5.0 nm. Use ``math.inf`` to disable screening.
 
         Raises:
-            ValueError: If any parameter is outside its allowed range.
+            TypeError: If ``base_number`` is outside the range 0 to 255.
+            ValueError: If a physical parameter is invalid or ``base_number`` is
+                representable but neither 2 nor 3.
         """
 
     @property
     def epsilon_r(self) -> float:
         """
-        Relative permittivity of the silicon surface.
+        Relative permittivity of the silicon surface (dimensionless).
 
         Raises:
             ValueError: If assigned a nonpositive or nonfinite value.
@@ -335,10 +357,12 @@ class sidb_simulation_parameters:
     @property
     def base(self) -> int:
         """
-        Number of charge states per SiDB.
+        Number of charge states per SiDB. Use 2 for negative and neutral
+        states or 3 to include positive states.
 
         Raises:
-            ValueError: If assigned a value other than 2 or 3.
+            TypeError: If the value is outside the range 0 to 255.
+            ValueError: If the value is in that range but is neither 2 nor 3.
         """
 
     @base.setter
@@ -363,7 +387,8 @@ def potential_to_distance_conversion(
     """
     Find the distance at which one elementary charge produces a given potential.
 
-    The inverse screened Coulomb potential is rounded upward to the requested
+    The search bisects an interval of distances until it locates the inverse
+    of the screened Coulomb potential. The result rounds upward to the requested
     precision. Floating-point resolution can limit the accuracy.
 
     Args:
@@ -371,9 +396,9 @@ def potential_to_distance_conversion(
         precision: Number of decimal places in the distance, from 0 to 15.
         base: Number of charge states, either 2 or 3.
         mu_minus: Finite neutral-to-negative charge transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening distance in nm, or ``math.inf`` to disable
-            screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use ``math.inf``
+            to disable screening.
 
     Returns:
         The distance in nm, with a minimum of ``10 ** -precision`` for very large

@@ -53,7 +53,8 @@ void register_potential_to_distance_conversion(nb::module_& m)
         nb::arg("lambda_tf") = simulation_model{}.lambda_tf,
         R"doc(Find the distance at which one elementary charge produces a given potential.
 
-The inverse screened Coulomb potential is rounded upward to the requested
+The search bisects an interval of distances until it locates the inverse
+of the screened Coulomb potential. The result rounds upward to the requested
 precision. Floating-point resolution can limit the accuracy.
 
 Args:
@@ -61,9 +62,9 @@ Args:
     precision: Number of decimal places in the distance, from 0 to 15.
     base: Number of charge states, either 2 or 3.
     mu_minus: Finite neutral-to-negative charge transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening distance in nm, or ``math.inf`` to disable
-        screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use ``math.inf``
+        to disable screening.
 
 Returns:
     The distance in nm, with a minimum of ``10 ** -precision`` for very large
