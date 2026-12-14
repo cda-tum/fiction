@@ -18,7 +18,14 @@ import mnt.pyfiction.sidb
 from mnt.pyfiction.networks import io as io
 
 class technology_network:
-    """A logic network with explicit gates, buffers, and fanout nodes."""
+    """
+    A logic network with explicit gates, buffers, and fanout nodes.
+
+    Identical gates can remain separate nodes because the network disables
+    structural hashing. Buffers compute the identity function and count
+    toward the network size. A buffer with multiple loads acts as a fanout.
+    Use ``synthesis.convert_network`` to convert another network to this type.
+    """
 
     def __init__(self) -> None:
         """Create an empty logic network."""
@@ -164,7 +171,8 @@ class technology_network:
             n: Node ID.
 
         Returns:
-            True if the node is an identity buffer.
+            True for identity buffers, including fanout nodes. Primary inputs
+            are not buffers.
         """
 
     def is_fanout(self, n: int) -> bool:
@@ -925,7 +933,8 @@ def simulate_outputs(network: mig_network) -> list[tuple[str, list[bool]]]:
     Simulate every output in declaration order.
 
     Bits run from the highest input assignment to zero. The first input is
-    the least significant bit. Memory use doubles with each additional input.
+    the least significant bit. Truth table storage doubles with each additional
+    input and may exhaust memory even below the limit of 38 inputs.
 
     Args:
         network: Logic network to simulate.
@@ -948,7 +957,8 @@ def simulate_outputs(layout: mnt.pyfiction.layouts.hexagonal_gate_layout) -> lis
     Simulate every output in declaration order.
 
     Bits run from the highest input assignment to zero. The first input is
-    the least significant bit. Memory use doubles with each additional input.
+    the least significant bit. Truth table storage doubles with each additional
+    input and may exhaust memory even below the limit of 38 inputs.
 
     Args:
         layout: Gate-level layout to simulate.
@@ -974,14 +984,16 @@ def simulate(network: mig_network) -> dict[str, list[bool]]:
     Simulate all input combinations and look up outputs by name.
 
     Bits run from the highest input assignment to zero. The first input is
-    the least significant bit. Memory use doubles with each additional input.
+    the least significant bit. Truth table storage doubles with each additional
+    input and may exhaust memory even below the limit of 38 inputs.
 
     Args:
         network: Logic network to simulate.
 
     Returns:
         A dictionary mapping names to lists of booleans. Later outputs replace
-        earlier ones of the same name. Use ``simulate_outputs`` to keep duplicates.
+        earlier ones of the same name. Key order is unspecified. Use
+        ``simulate_outputs`` to preserve declaration order and duplicate names.
         Unnamed outputs use names such as ``po0``.
 
     Raises:
@@ -998,14 +1010,16 @@ def simulate(layout: mnt.pyfiction.layouts.hexagonal_gate_layout) -> dict[str, l
     Simulate all input combinations and look up outputs by name.
 
     Bits run from the highest input assignment to zero. The first input is
-    the least significant bit. Memory use doubles with each additional input.
+    the least significant bit. Truth table storage doubles with each additional
+    input and may exhaust memory even below the limit of 38 inputs.
 
     Args:
         layout: Gate-level layout to simulate.
 
     Returns:
         A dictionary mapping names to lists of booleans. Later outputs replace
-        earlier ones of the same name. Use ``simulate_outputs`` to keep duplicates.
+        earlier ones of the same name. Key order is unspecified. Use
+        ``simulate_outputs`` to preserve declaration order and duplicate names.
         Unnamed outputs use names such as ``po0``.
 
     Raises:

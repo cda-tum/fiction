@@ -260,12 +260,12 @@ class high_degree_fanin_exception : public std::invalid_argument
     {}
 };
 /**
- * Checks if a given network exceeds a given fanin threshold in any of its nodes.
+ * Checks whether any nonconstant node exceeds the fanin threshold, excluding constant inputs.
  *
  * @tparam Ntk `mockturtle` network type.
  * @param ntk Network to check.
- * @param threshold Maximum number of legal fanins.
- * @return `true` iff any node in `ntk` exceeds `threshold` fanins.
+ * @param threshold Maximum number of nonconstant fanins, defaulting to two.
+ * @return `true` iff any node in `ntk` has more than `threshold` nonconstant fanins.
  */
 template <typename Ntk>
     requires mockturtle::has_foreach_node_v<Ntk> && mockturtle::has_is_constant_v<Ntk> &&

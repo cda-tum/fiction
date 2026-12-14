@@ -63,8 +63,10 @@ Args:
     network: Technology network to balance.
     on_progress: Optional callback receiving (task, completed, total).
     unify_outputs: Also bring primary outputs to the same depth.
-    buffer_constant_outputs: Include constant-driven outputs when
-        unifying output depths.
+        Defaults to False.
+    buffer_constant_outputs: Add buffer chains to constant-driven outputs
+        when unifying output depths. Set this to False for flows that
+        ignore constant outputs, and use the same setting in ``is_balanced``.
 
 Returns:
     A new, logically equivalent technology network.)doc");

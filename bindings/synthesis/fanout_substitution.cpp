@@ -80,9 +80,9 @@ void register_fanout_substitution(nb::module_& m)
 Args:
     network: Technology network to transform.
     on_progress: Optional callback receiving (task, completed, total).
-    strategy: How to build each buffer tree.
-    degree: Maximum number of loads per fanout buffer.
-    threshold: Maximum number of loads before a node needs substitution.
+    strategy: How to build each buffer tree. Defaults to breadth-first.
+    degree: Maximum loads per fanout buffer. Must be at least two.
+    threshold: Maximum loads before substitution. Must be at least one.
     seed: Seed for the random strategy. None selects a fresh seed.
 
 Returns:
