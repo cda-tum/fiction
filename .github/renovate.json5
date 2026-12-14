@@ -210,10 +210,7 @@
       automerge: true
     },
     {
-      // This rule is intentionally last: packageRules are applied in order and
-      // later rules override earlier ones, so this re-asserts automerge: false
-      // for CMake dependencies after the "patch versions" rule above would otherwise
-      // auto-merge patch-level CMake tag bumps unattended.
+      // Keep this rule after "patch versions" so CMake updates require review.
       matchManagers: [
         "custom.regex"
       ],
@@ -233,6 +230,12 @@
       prBodyNotes: [
         "⚠️ If this bump touches a `*_VERSION` variable in `cmake/Dependencies.cmake`, the matching `*_SHA256` is now stale and CMake will fail with `Hash mismatch`. Run `python3 scripts/update_dependency_hashes.py` and commit the result."
       ],
+    },
+    {
+      matchDepNames: [
+        "marcelwa/mockturtle"
+      ],
+      commitMessagePrefix: "⬆️🐢",
     }
   ]
 }
