@@ -88,29 +88,30 @@ void register_area(nb::module_& m)
     constexpr auto cell_grid_doc =
         R"doc(Measure the footprint of a cell grid, including vacant positions and gaps between neighboring cells.
 
-All lengths are in nanometers. The defaults depend on the layout technology.
+The defaults match QCADesigner for QCA, SIM(7) for molQCA, and NMLSim for iNML.
 
 Args:
     layout: QCA, molQCA, or iNML layout to measure.
-    width: Cell width. Defaults to 18 for QCA, 2 for molQCA, and 50 for iNML.
-    height: Cell height. Defaults to 18 for QCA, 2 for molQCA, and 100 for iNML.
-    hspace: Column spacing. Defaults to 2 for QCA, 0 for molQCA, and 10 for iNML.
-    vspace: Row spacing. Defaults to 2 for QCA, 0 for molQCA, and 25 for iNML.
+    width: Cell width in nanometers. Defaults to 18 for QCA, 2 for molQCA, and 50 for iNML.
+    height: Cell height in nanometers. Defaults to 18 for QCA, 2 for molQCA, and 100 for iNML.
+    hspace: Horizontal gap in nanometers. Defaults to 2 for QCA, 0 for molQCA, and 10 for iNML.
+    vspace: Vertical gap in nanometers. Defaults to 2 for QCA, 0 for molQCA, and 25 for iNML.
 
 Returns:
     The grid area in square nanometers, independent of the layer count.)doc";
     /** @brief Area documentation for the occupied SiDB bounding box. */
     constexpr auto sidb_doc = R"doc(Measure the bounding rectangle of all SiDBs and defects.
 
-All lengths are in nanometers. The calculation counts single-SiDB rows and
-includes the gaps between neighboring columns and rows.
+The defaults treat SiDBs as points and use SiQAD spacing. The calculation
+counts individual SiDB rows and uses the same average gap between all rows,
+even though SiDBs on the same dimer row are closer together.
 
 Args:
     layout: SiDB layout to measure.
-    width: Column width. Defaults to 0.
-    height: Row height. Defaults to 0.
-    hspace: Column spacing. Defaults to 0.384.
-    vspace: Row spacing. Defaults to 0.384.
+    width: Column width in nanometers. Defaults to 0.
+    height: Height of one SiDB row in nanometers. Defaults to 0.
+    hspace: Horizontal gap between columns in nanometers. Defaults to 0.384.
+    vspace: Average vertical gap between SiDB rows in nanometers. Defaults to 0.384.
 
 Returns:
     The area in square nanometers, or 0.0 if the layout is empty.)doc";

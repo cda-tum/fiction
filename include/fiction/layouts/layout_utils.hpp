@@ -249,6 +249,7 @@ port_direction_to_coordinate(const Lyt& lyt, const fiction::layouts::layout_base
  * @param lyt The layout to normalize.
  * @return Normalized copy of `lyt`.
  * @throws std::invalid_argument If the normalized extent exceeds the signed coordinate domain.
+ * @throws std::out_of_range If the normalized extent requires more than two layers.
  */
 template <typename Lyt>
     requires std::derived_from<Lyt, cartesian_layout>

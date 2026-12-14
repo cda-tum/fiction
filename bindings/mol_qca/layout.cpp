@@ -43,7 +43,10 @@ void register_mol_qca_layout(nb::module_& m)
     using fiction::mol_qca::cell_type;
     using fiction::mol_qca::layout;
 
-    nb::enum_<cell_type>(m, "mol_qca_cell_type", R"doc(Role and clock phase of a molecular QCA cell.)doc")
+    nb::enum_<cell_type>(m, "mol_qca_cell_type", R"doc(Role and clock phase of a molecular QCA cell.
+
+``NORMAL1`` through ``NORMAL4`` select phases 0 through 3 for individual
+cells, as used by SCERPA and by SIM(7) gates with multiple phases per tile.)doc")
         .value("EMPTY", cell_type::EMPTY, R"doc(Vacant cell position.)doc")
         .value("NORMAL1", cell_type::NORMAL1, R"doc(Regular cell in clock phase 0.)doc")
         .value("NORMAL2", cell_type::NORMAL2, R"doc(Regular cell in clock phase 1.)doc")
@@ -67,8 +70,10 @@ Returns:
         m, "mol_qca_layout",
         R"doc(A planar molecular QCA grid where each regular cell type specifies its clock phase.
 
-Construction preserves a layer count of zero. Requesting one or two
-layers creates a single layer.)doc");
+Inputs and outputs can carry names. Crossings are coplanar. The grid has
+no cell modes or tile-based clocking. Construction preserves a layer count
+of zero. Requesting one or two layers creates a single layer. Copies of a
+layout are independent.)doc");
 
     cls.def(nb::init<>(), R"doc(Create a molecular QCA layout with all dimensions set to zero.)doc")
         .def(nb::init<const layout::extent&, std::string>(), nb::arg("extent"), nb::arg("layout_name") = "",

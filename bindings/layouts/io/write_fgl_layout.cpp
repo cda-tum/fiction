@@ -47,6 +47,10 @@ void register_write_fgl_layout(nb::module_& m)
         nb::arg("on_progress").none() = nb::none(),
         R"doc(Write a finished gate layout in FGL version 2 with dimension counts and declared terminal order.
 
+The file includes all placed objects, even those that do not drive an output.
+It preserves source indices, clock overrides, synchronization elements, explicit
+routing restrictions, and whitespace in names.
+
 Args:
     layout: Gate layout to save.
     filename: Output path, conventionally ending in .fgl.

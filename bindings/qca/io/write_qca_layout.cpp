@@ -58,9 +58,12 @@ void register_write_qca_layout(nb::module_& m)
         nb::arg("create_inter_layer_via_cells") = write_qca_layout_options{}.create_inter_layer_via_cells,
         R"doc(Export a QCA layout for QCADesigner.
 
+Cells outside the layout bounds are skipped. Within each layer, cells are
+written in row order, then by column.
+
 Args:
     layout: QCA layout to save.
-    filename: Path to the output file.
+    filename: Output path, conventionally ending in .qca.
     on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
     create_inter_layer_via_cells: Insert via cells between layers. Defaults to True.
 

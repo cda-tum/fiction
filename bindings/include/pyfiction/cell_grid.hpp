@@ -174,22 +174,28 @@ Returns:
             nb::call_guard<nb::gil_scoped_release>())
         // NOLINTBEGIN(misc-redundant-expression): nanobind compares placeholders to register same-type operators.
         .def(nb::self == nb::self,
-             R"doc(Compare the two layouts. Clock overrides and synchronization delays are ignored.
+             R"doc(Compare the two layouts.
+
+For tile-based clocking, only tile dimensions and the scheme name matter.
+Phase counts, clock overrides, and synchronization delays are ignored.
 
 Args:
     arg: Layout to compare with this one.
 
 Returns:
-    True if the dimensions, layout metadata, and cell data match.)doc",
+    True if the extent, layout name, cell types, names, modes, and tile clocking match where applicable.)doc",
              nb::call_guard<nb::gil_scoped_release>())
         .def(nb::self != nb::self,
-             R"doc(Compare the two layouts. Clock overrides and synchronization delays are ignored.
+             R"doc(Compare the two layouts.
+
+For tile-based clocking, only tile dimensions and the scheme name matter.
+Phase counts, clock overrides, and synchronization delays are ignored.
 
 Args:
     arg: Layout to compare with this one.
 
 Returns:
-    True if the dimensions, layout metadata, or cell data differ.)doc",
+    True if the extent, layout name, cell types, names, modes, or tile clocking differ where applicable.)doc",
              nb::call_guard<nb::gil_scoped_release>())
         // NOLINTEND(misc-redundant-expression)
         .def(
@@ -205,7 +211,9 @@ Returns:
             R"doc(Return a text drawing of the cell layout.)doc", nb::call_guard<nb::gil_scoped_release>())
         .def(
             "__hash__", [](const Lyt& lyt) { return std::hash<Lyt>{}(lyt); },
-            R"doc(Return the layout hash. Keep the layout unchanged while using it as a dictionary key or set member.)doc",
+            R"doc(Hash the layout name and the positions and types of occupied cells.
+
+Keep the layout unchanged while using it as a dictionary key or set member.)doc",
             nb::call_guard<nb::gil_scoped_release>());
 }
 /**
@@ -222,31 +230,38 @@ void register_tile_clocking(nb::class_<Lyt, fiction::layouts::cartesian_layout>&
         .def("set_tile_size_x", &Lyt::set_tile_size_x, nb::arg("size"), R"doc(Set the width of each clock zone.
 
 Args:
-    size: Number of cell columns per zone.
+    size: Number of cell columns per zone, from 1 to 65535.
 
 Raises:
-    ValueError: The width is zero.)doc")
+    ValueError: The width is zero.
+    TypeError: The width is negative or exceeds 65535.)doc")
         .def("get_tile_size_y", &Lyt::get_tile_size_y, R"doc(Return the height of one clock zone in cells.)doc")
         .def("set_tile_size_y", &Lyt::set_tile_size_y, nb::arg("size"), R"doc(Set the height of each clock zone.
 
 Args:
-    size: Number of cell rows per zone.
+    size: Number of cell rows per zone, from 1 to 65535.
 
 Raises:
-    ValueError: The height is zero.)doc")
+    ValueError: The height is zero.
+    TypeError: The height is negative or exceeds 65535.)doc")
         .def("get_clock_zone", &Lyt::get_clock_zone, nb::arg("c"), R"doc(Locate the clock zone containing a cell.
 
 Args:
     c: Cell coordinate.
 
 Returns:
-    The zone coordinate obtained by floor-dividing the column and row by the tile dimensions.)doc")
+    The zone on layer zero. Divide the column and row by their respective
+    tile dimensions and round down, including for negative indices.)doc")
         .def("assign_clock_number", &Lyt::assign_clock_number, nb::arg("cz"), nb::arg("cn"),
              R"doc(Override the phase of a clock zone.
 
 Args:
     cz: Clock zone coordinate. The layer index is ignored.
-    cn: New clock number, reduced modulo the number of phases.)doc")
+    cn: Clock number from 0 to 255, reduced modulo the number of phases.
+
+Raises:
+    TypeError: The clock number is outside the range 0 to 255.
+    MemoryError: The clock override cannot be allocated.)doc")
         .def("get_clock_number", &Lyt::get_clock_number, nb::arg("c"), R"doc(Look up the clock phase at a cell.
 
 Args:
@@ -254,20 +269,23 @@ Args:
 
 Returns:
     The clock number of the zone containing the cell.)doc")
-        .def("num_clocks", &Lyt::num_clocks, R"doc(Return the number of phases in the clocking scheme.)doc")
+        .def("num_clocks", &Lyt::num_clocks, R"doc(Return the number of clock phases per cycle, either 3 or 4.)doc")
         .def("is_regularly_clocked", &Lyt::is_regularly_clocked,
              R"doc(Return True if the scheme is regular and no clock numbers have been overridden.)doc")
         .def("is_clocking_scheme", &Lyt::is_clocking_scheme, nb::arg("name"),
              R"doc(Check the active clocking scheme by name.
 
 Args:
-    name: Scheme name to compare.
+    name: Exact uppercase scheme name without a phase suffix, such as ``2DDWAVE``.
 
 Returns:
     True if the active scheme has this name.)doc")
         .def(
             "get_clocking_scheme_name", [](const Lyt& lyt) { return std::string{lyt.get_clocking_scheme().name()}; },
-            R"doc(Return the active clocking scheme name, such as 2DDWave or USE.)doc")
+            R"doc(Return the uppercase scheme name without a phase suffix, such as ``2DDWAVE`` or ``USE``.
+
+Raises:
+    MemoryError: The clocking scheme cannot be copied.)doc")
         .def(
             "replace_clocking_scheme",
             [](Lyt& lyt, const std::string& name)
@@ -283,11 +301,16 @@ Returns:
             },
             nb::arg("name"), R"doc(Apply a predefined clocking scheme and discard clock number overrides.
 
+Any synchronization elements stay in place.
+
 Args:
-    name: Name of the new scheme.
+    name: Case-insensitive scheme name. Append 3 or 4 to select a supported
+        phase count. BANCS defaults to 3 phases and other schemes to 4.
+        ``2DDWAVEHEX`` selects ``2DDWAVE`` on a cell grid.
 
 Raises:
-    ValueError: The scheme name is unknown.)doc");
+    ValueError: The scheme name or requested phase count is unsupported.
+    MemoryError: The new scheme cannot be allocated.)doc");
 }
 /**
  * @brief Binds the constructors of a cell grid layout with tile-based clocking: an empty layout, a layout of the given
@@ -300,8 +323,11 @@ template <typename Lyt>
 void register_clocked_constructors(nb::class_<Lyt, fiction::layouts::cartesian_layout>& cls)
 {
     // Keep the GIL for construction and clocking validation; these create no cells.
-    cls.def(nb::init<>(), R"doc(Create an empty cell grid with open clocking.)doc")
-        .def(nb::init<const typename Lyt::extent&>(), nb::arg("extent"), R"doc(Create a cell grid with open clocking.
+    cls.def(nb::init<>(), R"doc(Create an empty cell grid with four-phase open clocking and one cell per zone.)doc")
+        .def(nb::init<const typename Lyt::extent&>(), nb::arg("extent"),
+             R"doc(Create a cell grid with four-phase open clocking and one cell per zone.
+
+Every zone starts at phase zero. Use ``assign_clock_number`` to set individual phases.
 
 Args:
     extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
@@ -327,13 +353,15 @@ Raises:
 
 Args:
     extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
-    clocking_scheme: Name of the scheme. Defaults to 2DDWave for this overload.
+    clocking_scheme: Case-insensitive scheme name, optionally ending in 3 or 4 to
+        select the phase count. Defaults to 2DDWave for this overload.
     layout_name: Name of the new layout. Defaults to an empty string.
-    tile_size_x: Cell columns per clock zone. Defaults to 1.
-    tile_size_y: Cell rows per clock zone. Defaults to 1.
+    tile_size_x: Cell columns per clock zone, from 1 to 65535. Defaults to 1.
+    tile_size_y: Cell rows per clock zone, from 1 to 65535. Defaults to 1.
 
 Raises:
-    ValueError: The scheme name is unknown or a tile dimension is zero.
+    ValueError: The scheme name or phase count is unsupported, or a tile dimension is zero.
+    TypeError: A tile dimension is negative or exceeds 65535.
     IndexError: The layout would have more than two layers.)doc");
 }
 

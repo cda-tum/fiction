@@ -58,8 +58,10 @@ void register_inml_layout(nb::module_& m)
         m, "inml_layout",
         R"doc(A planar grid of in-plane nanomagnets with tile-based clocking and coplanar crossings.
 
-Construction preserves a layer count of zero. Requesting one or two
-layers creates a single layer.)doc");
+Clock zones group magnets into tiles. Inputs and outputs can carry names.
+Cross-wire magnets connect paths on the same layer. Construction preserves
+a layer count of zero. Requesting one or two layers creates a single layer.
+Copies of a layout are independent.)doc");
 
     detail::register_clocked_constructors(cls);
     detail::register_cell_grid(cls);

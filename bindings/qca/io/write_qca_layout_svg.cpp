@@ -58,11 +58,14 @@ void register_write_qca_layout_svg(nb::module_& m)
         },
         nb::arg("layout"), nb::arg("filename"), nb::kw_only(), nb::arg("on_progress").none() = nb::none(),
         nb::arg("simple") = write_qca_layout_svg_options{}.simple,
-        R"doc(Draw a QCA layout as an SVG file.
+        R"doc(Draw a QCA layout as an SVG file using QCADesigner colors.
+
+The drawing supports individual cells and clock zones of 5 by 5 cells.
+It skips cells outside the layout bounds and draws lower layers first.
 
 Args:
     layout: QCA layout to draw.
-    filename: Path to the SVG file.
+    filename: Output path, conventionally ending in .svg.
     on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
     simple: Reduce drawing detail for a smaller file. Defaults to False.
 

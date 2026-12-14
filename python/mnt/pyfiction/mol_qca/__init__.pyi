@@ -21,7 +21,12 @@ else:
     from typing_extensions import override
 
 class mol_qca_cell_type(enum.Enum):
-    """Role and clock phase of a molecular QCA cell."""
+    """
+    Role and clock phase of a molecular QCA cell.
+
+    ``NORMAL1`` through ``NORMAL4`` select phases 0 through 3 for individual
+    cells, as used by SCERPA and by SIM(7) gates with multiple phases per tile.
+    """
 
     EMPTY = 32
     """Vacant cell position."""
@@ -65,8 +70,10 @@ class mol_qca_layout(mnt.pyfiction.layouts.cartesian_layout):
     """
     A planar molecular QCA grid where each regular cell type specifies its clock phase.
 
-    Construction preserves a layer count of zero. Requesting one or two
-    layers creates a single layer.
+    Inputs and outputs can carry names. Crossings are coplanar. The grid has
+    no cell modes or tile-based clocking. Construction preserves a layer count
+    of zero. Requesting one or two layers creates a single layer. Copies of a
+    layout are independent.
     """
 
     @overload
@@ -220,31 +227,39 @@ class mol_qca_layout(mnt.pyfiction.layouts.cartesian_layout):
     @override
     def __eq__(self, arg: object, /) -> bool:
         """
-        Compare the two layouts. Clock overrides and synchronization delays are ignored.
+        Compare the two layouts.
+
+        For tile-based clocking, only tile dimensions and the scheme name matter.
+        Phase counts, clock overrides, and synchronization delays are ignored.
 
         Args:
             arg: Layout to compare with this one.
 
         Returns:
-            True if the dimensions, layout metadata, and cell data match.
+            True if the extent, layout name, cell types, names, modes, and tile clocking match where applicable.
         """
 
     @override
     def __ne__(self, arg: object, /) -> bool:
         """
-        Compare the two layouts. Clock overrides and synchronization delays are ignored.
+        Compare the two layouts.
+
+        For tile-based clocking, only tile dimensions and the scheme name matter.
+        Phase counts, clock overrides, and synchronization delays are ignored.
 
         Args:
             arg: Layout to compare with this one.
 
         Returns:
-            True if the dimensions, layout metadata, or cell data differ.
+            True if the extent, layout name, cell types, names, modes, or tile clocking differ where applicable.
         """
 
     @override
     def __hash__(self) -> int:
         """
-        Return the layout hash. Keep the layout unchanged while using it as a dictionary key or set member.
+        Hash the layout name and the positions and types of occupied cells.
+
+        Keep the layout unchanged while using it as a dictionary key or set member.
         """
 
     def assign_cell_type(

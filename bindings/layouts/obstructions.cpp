@@ -41,18 +41,27 @@ void register_obstructions(nb::module_& m)
 
     // Keep the GIL for individual obstruction lookups and mutations; a release adds overhead.
     nb::class_<data>(m, "obstructions",
-                     R"doc(Explicit routing restrictions independent of any layout or its occupancy.)doc")
+                     R"doc(Temporary routing restrictions independent of any layout or its occupancy.
+
+Routing algorithms combine these restrictions with the gate layout's
+persistent obstructions and occupied tiles.)doc")
         .def(nb::init<>(), R"doc(Start with no restrictions.)doc")
         .def("obstruct_coordinate", &data::obstruct_coordinate, nb::arg("c"), R"doc(Block a position for routing.
 
 Args:
-    c: Coordinate to block.)doc")
+    c: Coordinate to block.
+
+Raises:
+    MemoryError: The restriction cannot be allocated.)doc")
         .def("obstruct_connection", &data::obstruct_connection, nb::arg("src"), nb::arg("tgt"),
              R"doc(Block a directed routing step without changing the reverse direction.
 
 Args:
     src: Starting coordinate.
-    tgt: Destination coordinate.)doc")
+    tgt: Destination coordinate.
+
+Raises:
+    MemoryError: The restriction cannot be allocated.)doc")
         .def("clear_obstructed_coordinate", &data::clear_obstructed_coordinate, nb::arg("c"),
              R"doc(Remove an explicit position restriction if present.
 

@@ -30,10 +30,12 @@ def write_qll_layout(
     on_progress: Callable[[str, int, int], None] | None = None,
 ) -> None:
     """
-    Write a QLL file for ToPoliNano and MagCAD.
+    Write a QLL file for ToPoliNano, MagCAD, or the molQCA simulator SCERPA.
 
     Args:
-        layout: QCA, molQCA, or iNML layout to save.
+        layout: QCA, molQCA, or iNML layout to save. For iNML, inputs must be in the
+            leftmost occupied column. Counting from that column as zero, outputs
+            must be in column ``max(0, layout.width() - 1)``.
         filename: Output path, conventionally ending in .qll.
         on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
 

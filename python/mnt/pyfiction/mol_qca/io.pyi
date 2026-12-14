@@ -20,11 +20,11 @@ def write_mol_qca_layout_svg(
     simple: bool = False,
 ) -> None:
     """
-    Draw a molecular QCA layout as an SVG file.
+    Draw a molecular QCA layout as an SVG file, coloring regular cells by clock phase.
 
     Args:
         layout: Molecular QCA layout to draw.
-        filename: Path to the SVG file.
+        filename: Output path, conventionally ending in .svg.
         on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
         simple: Reduce drawing detail for a smaller file. Defaults to False.
 
