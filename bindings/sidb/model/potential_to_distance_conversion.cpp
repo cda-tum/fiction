@@ -51,22 +51,29 @@ void register_potential_to_distance_conversion(nb::module_& m)
         nb::arg("potential"), nb::arg("precision"), nb::kw_only(), nb::arg("base") = simulation_model{}.base,
         nb::arg("mu_minus") = simulation_model{}.mu_minus, nb::arg("epsilon_r") = simulation_model{}.epsilon_r,
         nb::arg("lambda_tf") = simulation_model{}.lambda_tf,
-        R"doc(Compute the distance corresponding to the potential with the requested precision.
-The physical model is supplied by the scalar keyword values.
-Zero potential returns positive infinity; positive infinite potential returns the minimum distance.
-Precision must be an integer from 0 to 15. The search bisects the distance bracket;
-floating-point resolution limits the effective precision.
-Positive infinite screening distance selects the unscreened Coulomb potential.
+        R"doc(Find the distance at which one elementary charge produces a given potential.
 
-Raises:
-    ValueError: Invalid physical parameters, potential, or precision.
+The inverse screened Coulomb potential is rounded upward to the requested
+precision. Floating-point resolution can limit the accuracy.
 
 Args:
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-)doc");
+    potential: Nonnegative potential magnitude in volts.
+    precision: Number of decimal places in the distance, from 0 to 15.
+    base: Number of charge states, either 2 or 3.
+    mu_minus: Finite neutral-to-negative charge transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening distance in nm, or ``math.inf`` to disable
+        screening.
+
+Returns:
+    The distance in nm, with a minimum of ``10 ** -precision`` for very large
+    or infinite potentials. Zero potential or a distance too large to
+    represent gives ``math.inf``.
+
+Raises:
+    TypeError: If ``precision`` is negative.
+    ValueError: If ``potential`` is negative or NaN, ``precision`` exceeds 15,
+        or a physical parameter is outside its allowed range.)doc");
 }
 
 }  // namespace pyfiction

@@ -15,8 +15,6 @@
  * @author Jan Drewniok (Drewniok)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/technology/sidb/model/defect.hpp>
 
 #include <cstdint>
@@ -42,73 +40,133 @@ namespace pyfiction
 void register_defect(nb::module_& m)
 {
     // Keep the GIL for defect properties and scalar predicates; these calls do no substantial native work.
-    nb::enum_<fiction::sidb::model::defect_type>(m, "sidb_defect_type", DOC(fiction_sidb_model_defect_type))
-        .value("NONE", fiction::sidb::model::defect_type::NONE, DOC(fiction_sidb_model_defect_type_NONE))
-        .value("DB", fiction::sidb::model::defect_type::DB, DOC(fiction_sidb_model_defect_type_DB))
-        .value("SI_VACANCY", fiction::sidb::model::defect_type::SI_VACANCY,
-               DOC(fiction_sidb_model_defect_type_SI_VACANCY))
+    nb::enum_<fiction::sidb::model::defect_type>(m, "sidb_defect_type",
+                                                 R"doc(Kinds of defects on a hydrogen-passivated silicon surface.)doc")
+        .value("NONE", fiction::sidb::model::defect_type::NONE, R"doc(A defect-free site.)doc")
+        .value("DB", fiction::sidb::model::defect_type::DB, R"doc(A stray dangling bond.)doc")
+        .value("SI_VACANCY", fiction::sidb::model::defect_type::SI_VACANCY, R"doc(A missing silicon atom.)doc")
         .value("SINGLE_DIHYDRIDE", fiction::sidb::model::defect_type::SINGLE_DIHYDRIDE,
-               DOC(fiction_sidb_model_defect_type_SINGLE_DIHYDRIDE))
+               R"doc(A silicon atom passivated by two hydrogen atoms.)doc")
         .value("DIHYDRIDE_PAIR", fiction::sidb::model::defect_type::DIHYDRIDE_PAIR,
-               DOC(fiction_sidb_model_defect_type_DIHYDRIDE_PAIR))
+               R"doc(Two dihydrides at a missing bond.)doc")
         .value("ONE_BY_ONE", fiction::sidb::model::defect_type::ONE_BY_ONE,
-               DOC(fiction_sidb_model_defect_type_ONE_BY_ONE))
+               R"doc(A group of dihydride pairs in a 1x1 reconstruction.)doc")
         .value("THREE_BY_ONE", fiction::sidb::model::defect_type::THREE_BY_ONE,
-               DOC(fiction_sidb_model_defect_type_THREE_BY_ONE))
-        .value("SILOXANE", fiction::sidb::model::defect_type::SILOXANE, DOC(fiction_sidb_model_defect_type_SILOXANE))
-        .value("RAISED_SI", fiction::sidb::model::defect_type::RAISED_SI, DOC(fiction_sidb_model_defect_type_RAISED_SI))
-        .value("MISSING_DIMER", fiction::sidb::model::defect_type::MISSING_DIMER,
-               DOC(fiction_sidb_model_defect_type_MISSING_DIMER))
-        .value("ETCH_PIT", fiction::sidb::model::defect_type::ETCH_PIT, DOC(fiction_sidb_model_defect_type_ETCH_PIT))
-        .value("STEP_EDGE", fiction::sidb::model::defect_type::STEP_EDGE, DOC(fiction_sidb_model_defect_type_STEP_EDGE))
-        .value("GUNK", fiction::sidb::model::defect_type::GUNK, DOC(fiction_sidb_model_defect_type_GUNK))
-        .value("UNKNOWN", fiction::sidb::model::defect_type::UNKNOWN, DOC(fiction_sidb_model_defect_type_UNKNOWN))
+               R"doc(A group of 1x1 regions in a 3x1 reconstruction.)doc")
+        .value("SILOXANE", fiction::sidb::model::defect_type::SILOXANE, R"doc(An oxidized silicon dimer.)doc")
+        .value("RAISED_SI", fiction::sidb::model::defect_type::RAISED_SI,
+               R"doc(A silicon dimer raised above the surface.)doc")
+        .value("MISSING_DIMER", fiction::sidb::model::defect_type::MISSING_DIMER, R"doc(A missing silicon dimer.)doc")
+        .value("ETCH_PIT", fiction::sidb::model::defect_type::ETCH_PIT, R"doc(A cluster of missing dimers.)doc")
+        .value("STEP_EDGE", fiction::sidb::model::defect_type::STEP_EDGE,
+               R"doc(A step interrupting the surface reconstruction.)doc")
+        .value("GUNK", fiction::sidb::model::defect_type::GUNK, R"doc(Residual material on the surface.)doc")
+        .value("UNKNOWN", fiction::sidb::model::defect_type::UNKNOWN, R"doc(A defect of unknown type.)doc")
 
         ;
 
-    nb::class_<fiction::sidb::model::defect>(m, "sidb_defect", DOC(fiction_sidb_model_defect))
+    nb::class_<fiction::sidb::model::defect>(
+        m, "sidb_defect", R"doc(A surface defect with a fixed type, charge, and screening parameters.)doc")
         .def(nb::init<const fiction::sidb::model::defect_type, const int64_t, const double, const double>(),
              nb::arg("defect_type") = fiction::sidb::model::defect_type::UNKNOWN, nb::arg("electric_charge") = 0,
-             nb::arg("relative_permittivity") = 0.0, nb::arg("screening_distance") = 0.0)
+             nb::arg("relative_permittivity") = 0.0, nb::arg("screening_distance") = 0.0,
+             R"doc(Describe a defect independently of its location on the surface.
 
-        .def_ro("type", &fiction::sidb::model::defect::type, DOC(fiction_sidb_model_defect_type))
-        .def_ro("charge", &fiction::sidb::model::defect::charge, DOC(fiction_sidb_model_defect_charge))
-        .def_ro("epsilon_r", &fiction::sidb::model::defect::epsilon_r, DOC(fiction_sidb_model_defect_epsilon_r))
-        .def_ro("lambda_tf", &fiction::sidb::model::defect::lambda_tf, DOC(fiction_sidb_model_defect_lambda_tf))
+Args:
+    defect_type: Kind of defect, defaulting to ``sidb_defect_type.UNKNOWN``.
+    electric_charge: Signed number of elementary charges. Defaults to zero.
+    relative_permittivity: Nonnegative relative permittivity. Defaults to zero.
+    screening_distance: Nonnegative screening distance in nm. Defaults to zero.)doc")
+
+        .def_ro("type", &fiction::sidb::model::defect::type, R"doc(Kind of surface defect.)doc")
+        .def_ro("charge", &fiction::sidb::model::defect::charge,
+                R"doc(Signed charge in units of the elementary charge.)doc")
+        .def_ro("epsilon_r", &fiction::sidb::model::defect::epsilon_r, R"doc(Relative permittivity of the defect.)doc")
+        .def_ro("lambda_tf", &fiction::sidb::model::defect::lambda_tf,
+                R"doc(Thomas-Fermi screening distance in nm.)doc")
 
         // NOLINTNEXTLINE(misc-redundant-expression)
-        .def(nb::self == nb::self, nb::arg("rhs"), DOC(fiction_sidb_model_defect_operator_eq))
-        // `operator!=` is compiler-synthesized from the defaulted `operator==` (C++20 rewritten candidates), so
-        // `pybind11_mkdoc` no longer generates a docstring symbol for it; the docstring is inlined instead.
+        .def(nb::self == nb::self, nb::arg("rhs"), R"doc(Compare the properties of two defects.
+
+Args:
+    rhs: Defect to compare.
+
+Returns:
+    True if the type, charge, permittivity, and screening distance match.)doc")
         // NOLINTNEXTLINE(misc-redundant-expression)
         .def(nb::self != nb::self, nb::arg("rhs"),
-             "This operator compares two `sidb_defect` instances for inequality. It uses the `operator==` to "
-             "check if the two instances are equal and returns the negation of the result.\n\n"
-             "Parameter ``rhs``:\n"
-             "    `sidb_defect` instance to compare against.")
+             R"doc(Check whether two defects differ.
+
+Args:
+    rhs: Defect to compare.
+
+Returns:
+    True if the type, charge, permittivity, or screening distance differs.)doc")
         // Defects are immutable in Python, so equal defects can share a value hash.
         .def(
             "__hash__",
             [](const fiction::sidb::model::defect& d) { return std::hash<fiction::sidb::model::defect>{}(d); },
-            "Returns a hash value of the defect that is consistent with equality.")
+            R"doc(Return a hash of the defect properties.)doc")
 
         ;
 
     m.def("is_charged_defect_type", &fiction::sidb::model::is_charged_defect_type, nb::arg("defect"),
-          DOC(fiction_sidb_model_is_charged_defect_type));
+          R"doc(Check whether a defect requires the spacing for charged defects.
+
+Args:
+    defect: Surface defect to classify.
+
+Returns:
+    True for any nonzero charge, stray dangling bond, silicon vacancy,
+    or ionized arsenic defect.)doc");
     m.def("is_neutral_defect_type", &fiction::sidb::model::is_neutral_defect_type, nb::arg("defect"),
-          DOC(fiction_sidb_model_is_neutral_defect_type));
+          R"doc(Check whether a defect uses the spacing for neutral defects.
+
+Args:
+    defect: Surface defect to classify.
+
+Returns:
+    True if the defect is present and ``is_charged_defect_type`` is False.)doc");
 
     m.def("is_positively_charged_defect", &fiction::sidb::model::is_positively_charged_defect, nb::arg("defect"),
-          DOC(fiction_sidb_model_is_positively_charged_defect));
+          R"doc(Check the charge independently of the defect type.
+
+Args:
+    defect: Surface defect to inspect.
+
+Returns:
+    True if ``defect.charge`` is positive.)doc");
     m.def("is_negatively_charged_defect", &fiction::sidb::model::is_negatively_charged_defect, nb::arg("defect"),
-          DOC(fiction_sidb_model_is_negatively_charged_defect));
+          R"doc(Check the charge independently of the defect type.
+
+Args:
+    defect: Surface defect to inspect.
+
+Returns:
+    True if ``defect.charge`` is negative.)doc");
     m.def("is_neutrally_charged_defect", &fiction::sidb::model::is_neutrally_charged_defect, nb::arg("defect"),
-          DOC(fiction_sidb_model_is_neutrally_charged_defect));
+          R"doc(Check the charge independently of the defect type.
+
+Args:
+    defect: Surface defect to inspect.
+
+Returns:
+    True if ``defect.charge`` is zero, even for a charged defect type.)doc");
 
     m.def("defect_extent", &fiction::sidb::model::defect_extent, nb::arg("defect"),
           nb::arg("charged_defect_spacing_overwrite"), nb::arg("neutral_defect_spacing_overwrite"),
-          DOC(fiction_sidb_model_defect_extent));
+          R"doc(Determine how far a defect affects neighboring lattice sites.
+
+Args:
+    defect: Surface defect to classify.
+    charged_defect_spacing_overwrite: Pair of extents for charged defects,
+        or None to use ``(26, 13)``.
+    neutral_defect_spacing_overwrite: Pair of extents for neutral defects,
+        or None to use ``(1, 0)``.
+
+Returns:
+    The horizontal and vertical extents in unit cells as a tuple.
+    A defect-free site with zero charge gives ``(0, 0)``.)doc");
 }
 
 }  // namespace pyfiction

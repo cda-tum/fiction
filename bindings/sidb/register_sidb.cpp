@@ -105,7 +105,7 @@ void register_sidb_generators(nb::module_& m);
 
 NB_MODULE(sidb, m)
 {
-    m.doc() = "Silicon Dangling Bond (SiDB) lattices, layouts, charge distributions, and simulation.";
+    m.doc() = R"doc(Silicon dangling bond (SiDB) lattices, layouts, charge distributions, and simulations.)doc";
 
     pyfiction::register_execution_timeout();
 
@@ -113,27 +113,31 @@ NB_MODULE(sidb, m)
     nb::module_::import_("mnt.pyfiction.layouts");
     nb::module_::import_("mnt.pyfiction.synthesis");
 
-    auto model = pyfiction::def_submodule(m, "model", "Physical models and parameters of SiDB systems.");
+    auto model = pyfiction::def_submodule(
+        m, "model", R"doc(Charge states, defect types, and physical parameters for SiDB simulation.)doc");
     pyfiction::register_sidb_model(model);
     pyfiction::register_lattice(m);
     pyfiction::register_layout(m);
     pyfiction::register_charge_distribution(m);
-    auto simulation =
-        pyfiction::def_submodule(m, "simulation", "SiDB simulation engines, results, and their analysis.");
+    auto simulation = pyfiction::def_submodule(
+        m, "simulation", R"doc(Simulation engines, results, and analysis tools for SiDB layouts.)doc");
     pyfiction::register_sidb_simulation(simulation);
-    auto io = pyfiction::def_submodule(m, "io", "Readers and writers of SiDB layouts.");
+    auto io = pyfiction::def_submodule(m, "io", R"doc(Read, write, and render SiDB layouts and surface defects.)doc");
     pyfiction::register_sidb_io(io);
-    auto simulation_io = pyfiction::def_submodule(simulation, "io", "Readers and writers of SiDB simulation results.");
+    auto simulation_io = pyfiction::def_submodule(simulation, "io", R"doc(Read and write SiDB simulation results.)doc");
     pyfiction::register_sidb_simulation_io(simulation_io);
-    auto engines = pyfiction::def_submodule(simulation, "engines", "Physical simulation engines for SiDB layouts.");
+    auto engines =
+        pyfiction::def_submodule(simulation, "engines", R"doc(Simulate the charge configurations of SiDB layouts.)doc");
     pyfiction::register_sidb_simulation_engines(engines);
-    auto logic = pyfiction::def_submodule(simulation, "logic", "Operational analysis of SiDB logic.");
+    auto logic = pyfiction::def_submodule(simulation, "logic",
+                                          R"doc(Analyze the logical behavior of SiDB gates and circuits.)doc");
     pyfiction::register_sidb_simulation_logic(logic);
-    auto analysis =
-        pyfiction::def_submodule(simulation, "analysis", "Physical analyses of SiDB layouts built on simulation.");
+    auto analysis = pyfiction::def_submodule(simulation, "analysis",
+                                             R"doc(Analyze physical properties of simulated SiDB layouts.)doc");
     pyfiction::register_sidb_simulation_analysis(analysis);
-    auto defects = pyfiction::def_submodule(simulation, "defects", "Influence of atomic defects on SiDB layouts.");
+    auto defects =
+        pyfiction::def_submodule(simulation, "defects", R"doc(Evaluate how surface defects affect SiDB operation.)doc");
     pyfiction::register_sidb_simulation_defects(defects);
-    auto generators = pyfiction::def_submodule(m, "generators", "Generators of SiDB layouts and circuits.");
+    auto generators = pyfiction::def_submodule(m, "generators", R"doc(Generate SiDB layouts, gates, and circuits.)doc");
     pyfiction::register_sidb_generators(generators);
 }

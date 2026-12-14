@@ -14,8 +14,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/technology/sidb/lattice.hpp>
 
 #include <array>
@@ -47,16 +45,37 @@ namespace pyfiction
 void register_lattice(nb::module_& m)
 {
     // Keep the GIL for scalar lattice arithmetic and properties; releasing it costs more than these operations.
-    nb::class_<fiction::sidb::lattice_site>(m, "lattice_site", DOC(fiction_sidb_lattice_site))
-        .def(nb::init<>(), DOC(fiction_sidb_lattice_site_lattice_site))
+    nb::class_<fiction::sidb::lattice_site>(m, "lattice_site",
+                                            R"doc(A site on the silicon surface, identified by ``(x, y, z)``.
+
+The first two coordinates select a unit cell. The third picks one of its
+two basis sites. Sorting sites gives raster order by ``y``, then ``z``, then ``x``.)doc")
+        .def(nb::init<>(), R"doc(Create the site at the origin, ``(0, 0, 0)``.)doc")
         .def(nb::init<int32_t, int32_t, int8_t>(), nb::arg("x"), nb::arg("y"), nb::arg("z"),
-             parameter_doc(DOC(fiction_sidb_lattice_site_lattice_site_2),
-                           {{"x_coord", "x"}, {"y_coord", "y"}, {"basis_site", "z"}})
-                 .c_str())
+             R"doc(Select a basis site in a unit cell.
+
+Args:
+    x: Steps along the first lattice vector.
+    y: Steps along the second lattice vector.
+    z: Basis index, either 0 or 1.
+
+Raises:
+    TypeError: The x or y value does not fit in 32 signed bits, or z
+        does not fit in 8 signed bits.
+    IndexError: The signed 8-bit basis index is neither 0 nor 1.)doc")
         .def(nb::init<int32_t, int32_t>(), nb::arg("x"), nb::arg("y"),
-             parameter_doc(DOC(fiction_sidb_lattice_site_lattice_site_3), {{"x_coord", "x"}, {"y_coord", "y"}}).c_str())
-        .def_rw("x", &fiction::sidb::lattice_site::x, DOC(fiction_sidb_lattice_site_x))
-        .def_rw("y", &fiction::sidb::lattice_site::y, DOC(fiction_sidb_lattice_site_y))
+             R"doc(Select the first basis site of a unit cell.
+
+Args:
+    x: Steps along the first lattice vector.
+    y: Steps along the second lattice vector.
+
+Raises:
+    TypeError: A coordinate is outside the signed 32-bit range.)doc")
+        .def_rw("x", &fiction::sidb::lattice_site::x,
+                R"doc(Signed 32-bit step count along the first lattice vector.)doc")
+        .def_rw("y", &fiction::sidb::lattice_site::y,
+                R"doc(Signed 32-bit step count along the second lattice vector.)doc")
         .def_prop_rw(
             "z", [](const fiction::sidb::lattice_site& s) { return s.z; },
             [](fiction::sidb::lattice_site& s, const int64_t z)
@@ -67,49 +86,183 @@ void register_lattice(nb::module_& m)
                 }
                 s.z = static_cast<int8_t>(z);
             },
-            DOC(fiction_sidb_lattice_site_z))
+            R"doc(Basis index within the unit cell.
+
+Raises:
+    TypeError: The value is outside the signed 64-bit range.
+    IndexError: The signed 64-bit index is neither 0 nor 1.)doc")
         // NOLINTBEGIN(misc-redundant-expression): nanobind operator bindings intentionally compare placeholder objects.
-        .def(nb::self == nb::self, DOC(fiction_sidb_lattice_site_operator_eq))
-        .def(nb::self != nb::self)
-        .def(nb::self < nb::self, DOC(fiction_sidb_lattice_site_operator_le))
-        .def(nb::self <= nb::self)
-        .def(nb::self > nb::self)
-        .def(nb::self >= nb::self)
-        .def(nb::self + nb::self, DOC(fiction_sidb_lattice_site_operator_add))
-        .def(nb::self - nb::self, DOC(fiction_sidb_lattice_site_operator_sub))
+        .def(nb::self == nb::self, R"doc(Compare all three coordinates.
+
+Args:
+    arg: Site to compare.
+
+Returns:
+    True if both sites have the same coordinates.)doc")
+        .def(nb::self != nb::self, R"doc(Check whether two sites differ.
+
+Args:
+    arg: Site to compare.
+
+Returns:
+    True if any coordinate differs.)doc")
+        .def(nb::self < nb::self, R"doc(Compare sites in raster order.
+
+Args:
+    arg: Site to compare.
+
+Returns:
+    True if this site comes before ``arg``.)doc")
+        .def(nb::self <= nb::self, R"doc(Compare sites in raster order.
+
+Args:
+    arg: Site to compare.
+
+Returns:
+    True if this site comes before or equals ``arg``.)doc")
+        .def(nb::self > nb::self, R"doc(Compare sites in raster order.
+
+Args:
+    arg: Site to compare.
+
+Returns:
+    True if this site comes after ``arg``.)doc")
+        .def(nb::self >= nb::self, R"doc(Compare sites in raster order.
+
+Args:
+    arg: Site to compare.
+
+Returns:
+    True if this site comes after or equals ``arg``.)doc")
+        .def(nb::self + nb::self, R"doc(Add the column and row coordinates of two sites.
+
+Args:
+    arg: Site to add.
+
+Returns:
+    A new site, carrying a sum of two basis indices of 1 into the next unit cell.
+
+Raises:
+    IndexError: If the resulting unit cell exceeds the signed 32-bit range.)doc")
+        .def(nb::self - nb::self, R"doc(Subtract the column and row coordinates of two sites.
+
+Args:
+    arg: Site to subtract.
+
+Returns:
+    A new site, borrowing from the previous unit cell when needed.
+
+Raises:
+    IndexError: If the resulting unit cell exceeds the signed 32-bit range.)doc")
         // NOLINTEND(misc-redundant-expression)
-        .def("__hash__",
-             [](const fiction::sidb::lattice_site& s) { return std::hash<fiction::sidb::lattice_site>{}(s); })
-        .def("__repr__", &fiction::sidb::lattice_site::str, DOC(fiction_sidb_lattice_site_str))
+        .def(
+            "__hash__",
+            [](const fiction::sidb::lattice_site& s) { return std::hash<fiction::sidb::lattice_site>{}(s); },
+            R"doc(Return a hash of the current coordinates.)doc")
+        .def("__repr__", &fiction::sidb::lattice_site::str, R"doc(Return the site as ``(x,y,z)``.)doc")
 
         ;
 
     m.def("row_of", &fiction::sidb::row_of, nb::arg("site"),
-          parameter_doc(DOC(fiction_sidb_row_of), {{"s", "site"}}).c_str());
-    m.def("site_at_row", &fiction::sidb::site_at_row, nb::arg("x"), nb::arg("row"), DOC(fiction_sidb_site_at_row));
-    m.def("sites_in_area", &fiction::sidb::sites_in_area, nb::call_guard<nb::gil_scoped_release>(),
-          nb::arg("first_corner"), nb::arg("second_corner"), DOC(fiction_sidb_sites_in_area));
+          R"doc(Convert a lattice site to its raster row.
 
-    nb::class_<fiction::sidb::lattice>(m, "lattice", DOC(fiction_sidb_lattice))
-        .def(nb::init<>(), "Default constructor.")
+Args:
+    site: Site on the two-site lattice.
+
+Returns:
+    The signed row number ``2 * site.y + site.z``.)doc");
+    m.def("site_at_row", &fiction::sidb::site_at_row, nb::arg("x"), nb::arg("row"),
+          R"doc(Convert a column and raster row to a lattice site.
+
+Args:
+    x: Column along the first lattice vector.
+    row: Signed row number, including the basis offset.
+
+Returns:
+    The site at ``(x, row // 2, row % 2)``.
+
+Raises:
+    IndexError: If ``row // 2`` is outside the signed 32-bit range.)doc");
+    m.def("sites_in_area", &fiction::sidb::sites_in_area, nb::call_guard<nb::gil_scoped_release>(),
+          nb::arg("first_corner"), nb::arg("second_corner"), R"doc(List all lattice sites in an inclusive rectangle.
+
+Args:
+    first_corner: One corner of the rectangle.
+    second_corner: Diagonally opposite corner, in either direction.
+
+Returns:
+    A list of sites ordered by raster row and then column.
+
+Raises:
+    ValueError: If the rectangle contains too many sites to represent.
+    MemoryError: If there is insufficient memory to store the sites.)doc");
+
+    nb::class_<fiction::sidb::lattice>(m, "lattice", R"doc(Geometry of a silicon surface with two sites per unit cell.
+
+Lattice vectors and basis offsets are in angstroms. The position and
+distance methods convert the resulting coordinates to nanometers.)doc")
+        .def(nb::init<>(), R"doc(Create an unnamed lattice with all vectors and offsets set to zero.)doc")
         .def(nb::init<const std::string&, const fiction::sidb::lattice::vector&, const fiction::sidb::lattice::vector&,
                       const std::array<fiction::sidb::lattice::vector, 2>&>(),
-             nb::arg("name"), nb::arg("a1"), nb::arg("a2"), nb::arg("basis"), DOC(fiction_sidb_lattice))
-        .def_static("si_100_2x1", &fiction::sidb::lattice::si_100_2x1, DOC(fiction_sidb_lattice_si_100_2x1))
-        .def_static("si_111_1x1", &fiction::sidb::lattice::si_111_1x1, DOC(fiction_sidb_lattice_si_111_1x1))
-        .def_rw("name", &fiction::sidb::lattice::name, DOC(fiction_sidb_lattice_name))
-        .def_rw("a1", &fiction::sidb::lattice::a1, DOC(fiction_sidb_lattice_a1))
-        .def_rw("a2", &fiction::sidb::lattice::a2, DOC(fiction_sidb_lattice_a2))
-        .def_rw("basis", &fiction::sidb::lattice::basis, DOC(fiction_sidb_lattice_basis))
+             nb::arg("name"), nb::arg("a1"), nb::arg("a2"), nb::arg("basis"),
+             R"doc(Define a custom two-site surface lattice.
+
+Args:
+    name: Reconstruction name as used in SQD files.
+    a1: First lattice vector as an ``(x, y)`` pair in angstroms.
+    a2: Second lattice vector in the same units.
+    basis: Two ``(x, y)`` offsets from the cell origin in angstroms.)doc")
+        .def_static("si_100_2x1", &fiction::sidb::lattice::si_100_2x1,
+                    R"doc(Return the H-Si(100)-2x1 lattice with dimer rows 7.68 angstroms apart.)doc")
+        .def_static("si_111_1x1", &fiction::sidb::lattice::si_111_1x1,
+                    R"doc(Return the H-Si(111)-1x1 lattice with a staggered two-site basis.)doc")
+        .def_rw("name", &fiction::sidb::lattice::name, R"doc(Reconstruction name used in SQD files.)doc")
+        .def_rw("a1", &fiction::sidb::lattice::a1, R"doc(First lattice vector as an ``(x, y)`` pair in angstroms.)doc")
+        .def_rw("a2", &fiction::sidb::lattice::a2, R"doc(Second lattice vector as an ``(x, y)`` pair in angstroms.)doc")
+        .def_rw("basis", &fiction::sidb::lattice::basis,
+                R"doc(Offsets of the two basis sites from the cell origin in angstroms.)doc")
         .def("nm_position", &fiction::sidb::lattice::nm_position, nb::arg("site"),
-             parameter_doc(DOC(fiction_sidb_lattice_nm_position), {{"s", "site"}}).c_str())
+             R"doc(Convert lattice coordinates to a physical position.
+
+Args:
+    site: Lattice site to locate.
+
+Returns:
+    An ``(x, y)`` pair in nanometers.
+
+Raises:
+    IndexError: If the site has an invalid basis index.)doc")
         .def("nm_distance", &fiction::sidb::lattice::nm_distance, nb::arg("source"), nb::arg("target"),
-             DOC(fiction_sidb_lattice_nm_distance))
+             R"doc(Measure the straight-line distance between two sites.
+
+Args:
+    source: First site on this lattice.
+    target: Second site on this lattice.
+
+Returns:
+    The distance in nanometers.
+
+Raises:
+    IndexError: If either site has an invalid basis index.)doc")
         // NOLINTBEGIN(misc-redundant-expression): nanobind operator bindings intentionally compare placeholder objects.
-        .def(nb::self == nb::self, DOC(fiction_sidb_lattice_operator_eq))
-        .def(nb::self != nb::self)
+        .def(nb::self == nb::self, R"doc(Compare two named surface lattices.
+
+Args:
+    arg: Lattice to compare.
+
+Returns:
+    True if their names, lattice vectors, and basis offsets match.)doc")
+        .def(nb::self != nb::self, R"doc(Check for differences between two named surface lattices.
+
+Args:
+    arg: Lattice to compare.
+
+Returns:
+    True if their names, lattice vectors, or basis offsets differ.)doc")
         // NOLINTEND(misc-redundant-expression)
-        .def("__repr__", [](const fiction::sidb::lattice& lat) { return lat.name; })
+        .def(
+            "__repr__", [](const fiction::sidb::lattice& lat) { return lat.name; },
+            R"doc(Return the name of the surface reconstruction.)doc")
         // Mutable lattices compare by value, so they must not be hashable.
         .attr("__hash__") = nb::none();
 }

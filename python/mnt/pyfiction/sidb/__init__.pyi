@@ -7,7 +7,7 @@
 # Licensed under the MIT License
 
 """
-Silicon Dangling Bond (SiDB) lattices, layouts, charge distributions, and simulation.
+Silicon dangling bond (SiDB) lattices, layouts, charge distributions, and simulations.
 """
 
 import enum
@@ -27,374 +27,381 @@ else:
 
 class lattice_site:
     """
-    A site of the H-Si surface lattice. Site `(x, y, z)` is the `z`-th
-    basis site of the unit cell reached by `x` steps along the first and
-    `y` steps along the second lattice vector of a `lattice`. This is the
-    `(n, m, l)` lattice coordinate of SiQAD's SQD files. Both supported
-    reconstructions have a two-site basis, so `z` is either 0 or 1.
+    A site on the silicon surface, identified by ``(x, y, z)``.
 
-    Sites order in raster order: by `y`, then by `z`, then by `x`.
+    The first two coordinates select a unit cell. The third picks one of its
+    two basis sites. Sorting sites gives raster order by ``y``, then ``z``, then ``x``.
     """
 
     @overload
     def __init__(self) -> None:
-        """Default constructor. Creates the site `(0, 0, 0)`."""
+        """Create the site at the origin, ``(0, 0, 0)``."""
 
     @overload
     def __init__(self, x: int, y: int, z: int) -> None:
         """
-        Creates the site `(x, y, z)`. Coordinates must be representable by the
-        parameter types before the call.
+        Select a basis site in a unit cell.
 
         Args:
             x: Steps along the first lattice vector.
             y: Steps along the second lattice vector.
-            z: Basis site, 0 or 1.
+            z: Basis index, either 0 or 1.
 
         Raises:
-            IndexError: if the basis index is not 0 or 1.
+            TypeError: The x or y value does not fit in 32 signed bits, or z
+                does not fit in 8 signed bits.
+            IndexError: The signed 8-bit basis index is neither 0 nor 1.
         """
 
     @overload
     def __init__(self, x: int, y: int) -> None:
         """
-        Creates the site `(x, y, 0)`.
+        Select the first basis site of a unit cell.
 
         Args:
             x: Steps along the first lattice vector.
             y: Steps along the second lattice vector.
+
+        Raises:
+            TypeError: A coordinate is outside the signed 32-bit range.
         """
 
     @property
     def x(self) -> int:
-        """Steps along the first lattice vector. Defaults to 0."""
+        """Signed 32-bit step count along the first lattice vector."""
 
     @x.setter
     def x(self, arg: int, /) -> None: ...
     @property
     def y(self) -> int:
-        """Steps along the second lattice vector. Defaults to 0."""
+        """Signed 32-bit step count along the second lattice vector."""
 
     @y.setter
     def y(self, arg: int, /) -> None: ...
     @property
     def z(self) -> int:
-        """Basis site within the unit cell, 0 or 1."""
+        """
+        Basis index within the unit cell.
+
+        Raises:
+            TypeError: The value is outside the signed 64-bit range.
+            IndexError: The signed 64-bit index is neither 0 nor 1.
+        """
 
     @z.setter
     def z(self, arg: int, /) -> None: ...
     @override
     def __eq__(self, arg: object, /) -> bool:
         """
-        Compares two sites for equality.
+        Compare all three coordinates.
 
         Args:
-            other: Right-hand side site.
+            arg: Site to compare.
 
         Returns:
-            `true` iff both sites are identical.
+            True if both sites have the same coordinates.
         """
 
     @override
-    def __ne__(self, arg: object, /) -> bool: ...
+    def __ne__(self, arg: object, /) -> bool:
+        """
+        Check whether two sites differ.
+
+        Args:
+            arg: Site to compare.
+
+        Returns:
+            True if any coordinate differs.
+        """
+
     def __lt__(self, arg: lattice_site, /) -> bool:
         """
-        Orders two sites in raster order: by `y`, then by `z`, then by `x`.
+        Compare sites in raster order.
 
         Args:
-            other: Right-hand side site.
+            arg: Site to compare.
 
         Returns:
-            The ordering of this site relative to `other`.
+            True if this site comes before ``arg``.
         """
 
-    def __le__(self, arg: lattice_site, /) -> bool: ...
-    def __gt__(self, arg: lattice_site, /) -> bool: ...
-    def __ge__(self, arg: lattice_site, /) -> bool: ...
+    def __le__(self, arg: lattice_site, /) -> bool:
+        """
+        Compare sites in raster order.
+
+        Args:
+            arg: Site to compare.
+
+        Returns:
+            True if this site comes before or equals ``arg``.
+        """
+
+    def __gt__(self, arg: lattice_site, /) -> bool:
+        """
+        Compare sites in raster order.
+
+        Args:
+            arg: Site to compare.
+
+        Returns:
+            True if this site comes after ``arg``.
+        """
+
+    def __ge__(self, arg: lattice_site, /) -> bool:
+        """
+        Compare sites in raster order.
+
+        Args:
+            arg: Site to compare.
+
+        Returns:
+            True if this site comes after or equals ``arg``.
+        """
+
     def __add__(self, arg: lattice_site, /) -> lattice_site:
         """
-        Adds another site to this one, carrying an overflowing basis index
-        into the next unit cell along the second lattice vector. Does not
-        modify this site.
+        Add the column and row coordinates of two sites.
 
         Args:
-            other: Site to add.
+            arg: Site to add.
 
         Returns:
-            Sum of both sites.
+            A new site, carrying a sum of two basis indices of 1 into the next unit cell.
 
         Raises:
-            IndexError: if a basis index is invalid or a result coordinate
-                        exceeds the lattice-site range.
+            IndexError: If the resulting unit cell exceeds the signed 32-bit range.
         """
 
     def __sub__(self, arg: lattice_site, /) -> lattice_site:
         """
-        Subtracts another site from this one, borrowing from the previous unit
-        cell along the second lattice vector when the basis index underflows.
-        Does not modify this site.
+        Subtract the column and row coordinates of two sites.
 
         Args:
-            other: Site to subtract.
+            arg: Site to subtract.
 
         Returns:
-            Difference of both sites.
+            A new site, borrowing from the previous unit cell when needed.
 
         Raises:
-            IndexError: if a basis index is invalid or a result coordinate
-                        exceeds the lattice-site range.
+            IndexError: If the resulting unit cell exceeds the signed 32-bit range.
         """
 
     @override
-    def __hash__(self) -> int: ...
+    def __hash__(self) -> int:
+        """Return a hash of the current coordinates."""
 
 def row_of(site: lattice_site) -> int:
     """
-    The row of a site counted in single SiDB rows: `2 * y + z`. SiDB gate
-    libraries describe their gates on a grid of such rows.
+    Convert a lattice site to its raster row.
 
     Args:
-        site: Site.
+        site: Site on the two-site lattice.
 
     Returns:
-        Row of `site`.
+        The signed row number ``2 * site.y + site.z``.
     """
 
 def site_at_row(x: int, row: int) -> lattice_site:
     """
-    The site at a given column and single-SiDB row, the inverse of
-    `row_of`. Negative rows map to the unit cell below them, so `(x, -1)`
-    is `(x, -1, 1)`.
+    Convert a column and raster row to a lattice site.
 
     Args:
-        x: Column.
-        row: Row counted in single SiDB rows.
+        x: Column along the first lattice vector.
+        row: Signed row number, including the basis offset.
 
     Returns:
-        The site `(x, floor(row / 2), row mod 2)`.
+        The site at ``(x, row // 2, row % 2)``.
 
     Raises:
-        IndexError: if the row exceeds the range of lattice sites.
+        IndexError: If ``row // 2`` is outside the signed 32-bit range.
     """
 
 def sites_in_area(first_corner: lattice_site, second_corner: lattice_site) -> list[lattice_site]:
     """
-    All sites in the rectangle spanned by two corner sites, in raster
-    order (top to bottom, left to right), both corners included. The
-    corners may be given in any order.
+    List all lattice sites in an inclusive rectangle.
 
     Args:
         first_corner: One corner of the rectangle.
-        second_corner: The opposite corner.
+        second_corner: Diagonally opposite corner, in either direction.
 
     Returns:
-        The sites in the rectangle in raster order.
+        A list of sites ordered by raster row and then column.
 
     Raises:
-        ValueError: if the rectangle exceeds the maximum vector size.
+        ValueError: If the rectangle contains too many sites to represent.
+        MemoryError: If there is insufficient memory to store the sites.
     """
 
 class lattice:
     """
-    A hydrogen-passivated silicon surface lattice: a Bravais lattice given
-    by two lattice vectors plus a two-site basis. Site `(x, y, z)` lies at
-    `x * a1 + y * a2 + basis[z]`. The vectors are stored in ångström, as
-    SiQAD stores them; positions are reported in nanometers. The two
-    reconstructions SiQAD defines are available as `si_100_2x1()` and
-    `si_111_1x1()`; any other reconstruction with a two-site basis can be
-    described by setting the vectors directly.
+    Geometry of a silicon surface with two sites per unit cell.
+
+    Lattice vectors and basis offsets are in angstroms. The position and
+    distance methods convert the resulting coordinates to nanometers.
     """
 
     @overload
     def __init__(self) -> None:
-        """Default constructor."""
+        """Create an unnamed lattice with all vectors and offsets set to zero."""
 
     @overload
     def __init__(
         self, name: str, a1: tuple[float, float], a2: tuple[float, float], basis: Sequence[tuple[float, float]]
     ) -> None:
         """
-        A hydrogen-passivated silicon surface lattice: a Bravais lattice given
-        by two lattice vectors plus a two-site basis. Site `(x, y, z)` lies at
-        `x * a1 + y * a2 + basis[z]`. The vectors are stored in ångström, as
-        SiQAD stores them; positions are reported in nanometers. The two
-        reconstructions SiQAD defines are available as `si_100_2x1()` and
-        `si_111_1x1()`; any other reconstruction with a two-site basis can be
-        described by setting the vectors directly.
+        Define a custom two-site surface lattice.
+
+        Args:
+            name: Reconstruction name as used in SQD files.
+            a1: First lattice vector as an ``(x, y)`` pair in angstroms.
+            a2: Second lattice vector in the same units.
+            basis: Two ``(x, y)`` offsets from the cell origin in angstroms.
         """
 
     @staticmethod
     def si_100_2x1() -> lattice:
-        """
-        The H-Si(100)-2x1 surface: dimer rows 7.68 Å apart, dimer atoms 3.84 Å
-        apart along the row and 2.25 Å apart across it.
-
-        Returns:
-            The H-Si(100)-2x1 lattice.
-        """
+        """Return the H-Si(100)-2x1 lattice with dimer rows 7.68 angstroms apart."""
 
     @staticmethod
     def si_111_1x1() -> lattice:
-        """
-        The H-Si(111)-1x1 surface: a hexagonal arrangement with 3.84 Å between
-        neighboring sites, described by a rectangular 6.65 Å × 3.84 Å cell
-        with a centered second site.
-
-        Returns:
-            The H-Si(111)-1x1 lattice.
-        """
+        """Return the H-Si(111)-1x1 lattice with a staggered two-site basis."""
 
     @property
     def name(self) -> str:
-        """
-        Name of the reconstruction as SiQAD spells it in SQD files, e.g.,
-        `"Si(100) 2x1"`. Defaults to an empty string.
-        """
+        """Reconstruction name used in SQD files."""
 
     @name.setter
     def name(self, arg: str, /) -> None: ...
     @property
     def a1(self) -> tuple[float, float]:
-        """First lattice vector (unit: Å). Defaults to `(0, 0)`."""
+        """First lattice vector as an ``(x, y)`` pair in angstroms."""
 
     @a1.setter
     def a1(self, arg: tuple[float, float], /) -> None: ...
     @property
     def a2(self) -> tuple[float, float]:
-        """Second lattice vector (unit: Å). Defaults to `(0, 0)`."""
+        """Second lattice vector as an ``(x, y)`` pair in angstroms."""
 
     @a2.setter
     def a2(self, arg: tuple[float, float], /) -> None: ...
     @property
     def basis(self) -> list[tuple[float, float]]:
-        """
-        The two basis sites of the unit cell (unit: Å). The first one is the
-        origin. Both sites default to `(0, 0)`.
-        """
+        """Offsets of the two basis sites from the cell origin in angstroms."""
 
     @basis.setter
     def basis(self, arg: Sequence[tuple[float, float]], /) -> None: ...
     def nm_position(self, site: lattice_site) -> tuple[float, float]:
         """
-        The position of a site relative to the site `(0, 0, 0)`.
+        Convert lattice coordinates to a physical position.
 
         Args:
-            site: Site.
+            site: Lattice site to locate.
 
         Returns:
-            The `(x, y)` position of `site` (unit: nm).
+            An ``(x, y)`` pair in nanometers.
 
         Raises:
-            IndexError: if the basis index is not 0 or 1.
+            IndexError: If the site has an invalid basis index.
         """
 
     def nm_distance(self, source: lattice_site, target: lattice_site) -> float:
         """
-        The Euclidean distance between two sites.
+        Measure the straight-line distance between two sites.
 
         Args:
-            source: First site.
-            target: Second site.
+            source: First site on this lattice.
+            target: Second site on this lattice.
 
         Returns:
-            Distance between `source` and `target` (unit: nm).
+            The distance in nanometers.
 
         Raises:
-            IndexError: if either basis index is not 0 or 1.
+            IndexError: If either site has an invalid basis index.
         """
 
     @override
     def __eq__(self, arg: object, /) -> bool:
         """
-        Compares two lattices for equality.
+        Compare two named surface lattices.
 
         Args:
-            other: Right-hand side lattice.
+            arg: Lattice to compare.
 
         Returns:
-            `true` iff name, vectors, and basis are identical.
+            True if their names, lattice vectors, and basis offsets match.
         """
 
     @override
-    def __ne__(self, arg: object, /) -> bool: ...
+    def __ne__(self, arg: object, /) -> bool:
+        """
+        Check for differences between two named surface lattices.
+
+        Args:
+            arg: Lattice to compare.
+
+        Returns:
+            True if their names, lattice vectors, or basis offsets differ.
+        """
 
     __hash__: None = None
 
 class sidb_dot_tag(enum.Enum):
-    """
-    Tags describing the role of a silicon dangling bond. EMPTY denotes an
-    unoccupied site.
-    """
+    """Role of an SiDB in a layout, including an empty site."""
 
     EMPTY = 32
-    """Unoccupied lattice site."""
+    """No SiDB occupies this site."""
 
     NORMAL = 120
-    """Untagged dot."""
+    """An SiDB without a special role."""
 
     INPUT = 105
-    """Primary input dot."""
+    """A primary input SiDB."""
 
     OUTPUT = 111
-    """Primary output dot."""
+    """A primary output SiDB."""
 
     LOGIC = 108
-    """Logic dot (e.g., a canvas SiDB)."""
+    """An SiDB used for logic, such as a dot in a gate design canvas."""
 
 class sidb_layout:
     """
-    An SiDB layout: tagged SiDBs and surface defects placed on lattice
-    sites of one H-Si lattice. The layout has value semantics; copies are
-    independent.
+    Tagged SiDBs and surface defects on a silicon lattice.
 
-    Dots and defects are kept sorted in raster order, so `sidbs()` is the
-    canonical SiDB order that index-based structures such as charge
-    distributions refer to, and every `foreach_*` traversal is
-    deterministic.
+    The layout lists SiDBs and defects in raster order. Adding or removing
+    an SiDB can change the indices of sites that follow it.
     """
 
     @overload
     def __init__(self) -> None:
-        """Creates an empty layout on the H-Si(100)-2x1 lattice."""
+        """Create an unnamed, empty layout on the H-Si(100)-2x1 lattice."""
 
     @overload
     def __init__(self, lattice: lattice, name: str = "") -> None:
         """
-        Creates an empty layout on the given lattice.
+        Create an empty layout on a chosen surface.
 
         Args:
-            lattice: Lattice of the surface.
-            name: Layout name.
+            lattice: Surface geometry for the SiDBs and defects.
+            name: Optional layout name. The default is an empty string.
         """
 
     def get_lattice(self) -> lattice:
-        """
-        The lattice of the surface.
-
-        Returns:
-            The lattice.
-        """
+        """Return the surface lattice used to locate dots and defects."""
 
     def set_lattice(self, lattice: lattice) -> None:
         """
-        Reassigns the lattice. Sites are kept as they are; only their physical
-        positions change.
+        Change the surface geometry while keeping all lattice coordinates.
 
         Args:
-            lattice: New lattice.
+            lattice: New lattice for converting sites to physical positions.
         """
 
     def get_layout_name(self) -> str:
-        """
-        The layout name.
-
-        Returns:
-            Layout name.
-        """
+        """Return the layout name, or an empty string for an unnamed layout."""
 
     def set_layout_name(self, name: str) -> None:
         """
-        Sets the layout name.
+        Rename the layout.
 
         Args:
             name: New layout name.
@@ -402,224 +409,163 @@ class sidb_layout:
 
     def assign_sidb(self, site: lattice_site, dot_tag: sidb_dot_tag = ...) -> None:
         """
-        Assigns an SiDB to a lattice site with the given tag, or
-        `dot_tag::NORMAL` by default. Reassigning an occupied site updates its
-        tag. Assigning `dot_tag::EMPTY` removes the SiDB. Allocation failure
-        leaves the dots unchanged.
+        Place, retag, or remove an SiDB.
 
         Args:
-            site: Site.
-            dot_tag: Dot tag to assign; defaults to `dot_tag::NORMAL`.
+            site: Lattice site to update.
+            dot_tag: New role, defaulting to ``sidb_dot_tag.NORMAL``. Use
+                ``sidb_dot_tag.EMPTY`` to remove the SiDB.
         """
 
     def get_dot_tag(self, site: lattice_site) -> sidb_dot_tag:
         """
-        The dot tag at a site.
+        Look up the role of an SiDB.
 
         Args:
-            site: Site.
+            site: Lattice site to inspect.
 
         Returns:
-            Dot tag at `site`, `dot_tag::EMPTY` if no SiDB is there.
+            The dot tag, or ``sidb_dot_tag.EMPTY`` if the site has no SiDB.
         """
 
     def is_empty_site(self, site: lattice_site) -> bool:
         """
-        Whether no SiDB sits at a site.
+        Check whether a site is free of SiDBs.
 
         Args:
-            site: Site.
+            site: Lattice site to inspect.
 
         Returns:
-            `true` iff `site` holds no SiDB.
+            True if the site has no SiDB, even if it has a defect.
         """
 
     def is_empty(self) -> bool:
-        """
-        Whether the layout holds no SiDB. Defects do not count.
-
-        Returns:
-            `true` iff there is no SiDB.
-        """
+        """Return True if the layout contains no SiDBs, regardless of defects."""
 
     def num_dots(self) -> int:
-        """
-        Number of SiDBs.
-
-        Returns:
-            Number of SiDBs.
-        """
+        """Return the number of SiDBs in the layout."""
 
     def num_dots_with_tag(self, dot_tag: sidb_dot_tag) -> int:
         """
-        Number of tagged SiDBs.
+        Count SiDBs with a given role.
 
         Args:
-            dot_tag: Dot tag.
+            dot_tag: Role to count.
 
         Returns:
-            Number of SiDBs with tag `dot_tag`.
+            The number of matching SiDBs. Empty sites never count.
         """
 
     def dots_with_tag(self, dot_tag: sidb_dot_tag) -> list[lattice_site]:
         """
-        All sites holding an SiDB of a given dot tag, in raster order.
+        Find SiDBs with a given role.
 
         Args:
-            dot_tag: Dot tag.
+            dot_tag: Role to select.
 
         Returns:
-            Sites with tag `dot_tag`.
+            A list of matching sites in raster order. Empty sites are omitted.
         """
 
     def sidbs(self) -> list[lattice_site]:
-        """
-        All sites holding an SiDB, in raster order. This is the canonical SiDB
-        order that index-based structures refer to.
-
-        Returns:
-            Sorted SiDB sites.
-        """
+        """Return all SiDB sites in raster order, sorted by row and then column."""
 
     def index_of(self, site: lattice_site) -> int | None:
         """
-        The index of a site in `sidbs()`.
+        Find the position of an SiDB in raster order.
 
         Args:
-            site: Site.
+            site: Lattice site to locate.
 
         Returns:
-            Index of `site`, or `std::nullopt` (`None` in Python) if `site` holds no
-            SiDB.
+            The zero-based index in ``sidbs()``, or None if the site has no SiDB.
         """
 
     def num_pis(self) -> int:
-        """
-        Number of input SiDBs.
-
-        Returns:
-            Number of input SiDBs.
-        """
+        """Return the number of primary input SiDBs."""
 
     def num_pos(self) -> int:
-        """
-        Number of output SiDBs.
-
-        Returns:
-            Number of output SiDBs.
-        """
+        """Return the number of primary output SiDBs."""
 
     def is_pi(self, site: lattice_site) -> bool:
         """
-        Whether a site holds an input SiDB.
+        Check for a primary input.
 
         Args:
-            site: Site.
+            site: Lattice site to inspect.
 
         Returns:
-            `true` iff `site` holds an input SiDB.
+            True if the SiDB at this site has the input tag.
         """
 
     def is_po(self, site: lattice_site) -> bool:
         """
-        Whether a site holds an output SiDB.
+        Check for a primary output.
 
         Args:
-            site: Site.
+            site: Lattice site to inspect.
 
         Returns:
-            `true` iff `site` holds an output SiDB.
+            True if the SiDB at this site has the output tag.
         """
 
     def pis(self) -> list[lattice_site]:
-        """Returns the sites of all input SiDBs."""
+        """Return the list of primary input sites in raster order."""
 
     def pos(self) -> list[lattice_site]:
-        """Returns the sites of all output SiDBs."""
+        """Return the list of primary output sites in raster order."""
 
     def assign_defect(self, site: lattice_site, defect: model.sidb_defect) -> None:
         """
-        Places a surface defect at a site. A defect of type
-        `defect_type::NONE` removes the defect from the site.
+        Place, replace, or remove a surface defect.
 
         Args:
-            site: Site.
-            defect: Defect to place.
+            site: Lattice site to update.
+            defect: Defect to place. A defect of type ``sidb_defect_type.NONE``
+                removes the current defect.
         """
 
     def move_defect(self, source: lattice_site, target: lattice_site) -> None:
         """
-        Moves the defect at one site to another, replacing whatever defect the
-        target site held. An empty source or identical source and target
-        leaves the defects unchanged.
+        Move a surface defect, replacing any defect at the destination.
 
         Args:
-            source: Site holding the defect.
-            target: Site to move the defect to.
+            source: Site of the defect. If absent, the layout stays unchanged.
+            target: Destination site. Moving a defect to its own site has no effect.
         """
 
     def get_defect(self, site: lattice_site) -> model.sidb_defect:
         """
-        The defect at a site.
+        Look up a surface defect.
 
         Args:
-            site: Site.
+            site: Lattice site to inspect.
 
         Returns:
-            Defect at `site`, or a defect of type `defect_type::NONE` if there is
-            none.
+            The defect at this site, or a defect of type ``sidb_defect_type.NONE``.
         """
 
     def num_defects(self) -> int:
-        """
-        Number of surface defects.
-
-        Returns:
-            Number of defects.
-        """
+        """Return the number of surface defects."""
 
     def num_positively_charged_defects(self) -> int:
-        """
-        Number of positively charged defects.
-
-        Returns:
-            Number of defects with positive charge.
-        """
+        """Return the number of defects with positive charge."""
 
     def num_negatively_charged_defects(self) -> int:
-        """
-        Number of negatively charged defects.
-
-        Returns:
-            Number of defects with negative charge.
-        """
+        """Return the number of defects with negative charge."""
 
     def num_charged_defects(self) -> int:
         """
-        Number of defects classified as charged by
-        `model::is_charged_defect_type`. Includes `DB`, `SI_VACANCY`, and
-        `ARSENIC` even at zero charge; these defects also contribute to
-        `num_neutral_defects`.
-
-        Returns:
-            Number of defects with non-zero charge or a charged defect type.
+        Return the number of defects with nonzero charge or a charged defect type.
         """
 
     def num_neutral_defects(self) -> int:
         """
-        Number of neutral defects.
-
-        Returns:
-            Number of defects with zero charge.
+        Return the number of defects with zero charge, including charged types.
         """
 
     def defects(self) -> list[tuple[lattice_site, model.sidb_defect]]:
-        """
-        All defects with their sites, in raster order.
-
-        Returns:
-            Site-defect pairs.
-        """
+        """Return a list of ``(site, defect)`` pairs in raster order."""
 
     def affected_sidbs(
         self,
@@ -628,28 +574,20 @@ class sidb_layout:
         neutral_defect_spacing_overwrite: tuple[int, int] | None = None,
     ) -> set[lattice_site]:
         """
-        The sites whose SiDBs the defect at a given site would influence: the
-        rectangle around the defect spanned by `model::defect_extent`, counted
-        in unit cells along the lattice vectors and keeping the defect's basis
-        site. The rectangle is clipped to the representable lattice-site
-        coordinates.
+        Find the lattice sites within the reach of one defect.
+
+        The result includes unoccupied sites and can be large. Each site has
+        the same basis index as the defect.
 
         Args:
-            site: Site of the defect.
-            charged_defect_spacing_overwrite: Horizontal and vertical extent
-                                              to use for charged defects
-                                              instead of the default.
-            neutral_defect_spacing_overwrite: Horizontal and vertical extent
-                                              to use for neutral defects
-                                              instead of the default.
+            site: Location of the defect.
+            charged_defect_spacing_overwrite: Horizontal and vertical extents in
+                unit cells for charged defects. None selects ``(26, 13)``.
+            neutral_defect_spacing_overwrite: Extents for neutral defects.
+                None selects ``(1, 0)``.
 
         Returns:
-            Sites influenced by the defect at `site`; empty if `site` holds no
-            defect.
-
-        Note:
-            The result materializes every influenced site and may require
-            substantial memory.
+            A set of affected sites, empty if the site has no defect.
         """
 
     def all_affected_sidbs(
@@ -658,267 +596,234 @@ class sidb_layout:
         neutral_defect_spacing_overwrite: tuple[int, int] | None = None,
     ) -> set[lattice_site]:
         """
-        The union of `affected_sidbs` over every defect.
+        Find the sites within reach of any surface defect.
 
         Args:
-            charged_defect_spacing_overwrite: Horizontal and vertical extent
-                                              to use for charged defects
-                                              instead of the default.
-            neutral_defect_spacing_overwrite: Horizontal and vertical extent
-                                              to use for neutral defects
-                                              instead of the default.
+            charged_defect_spacing_overwrite: Horizontal and vertical extents in
+                unit cells for charged defects. None selects ``(26, 13)``.
+            neutral_defect_spacing_overwrite: Extents for neutral defects.
+                None selects ``(1, 0)``.
 
         Returns:
-            Sites influenced by any defect.
-
-        Note:
-            The result materializes every influenced site and may require
-            substantial memory.
+            The union of the sets from ``affected_sidbs()``, including empty sites.
         """
 
     def bounding_box(self) -> tuple[lattice_site, lattice_site]:
         """
-        The smallest rectangle of sites containing every SiDB and every
-        defect. The corners are the north-western and south-eastern site; an
-        empty layout yields `{(0,0,0), (0,0,0)}`.
+        Return the smallest rectangle covering all SiDBs and defects.
 
         Returns:
-            North-western and south-eastern corner.
+            A pair of sites at the northwest and southeast corners. Both are
+            the origin if there are no SiDBs or defects.
         """
 
     @override
     def __eq__(self, arg: object, /) -> bool:
         """
-        Compares two layouts for equality: same lattice, name, SiDBs, and
-        defects.
+        Compare the contents of two layouts.
 
         Args:
-            other: Right-hand side layout.
+            arg: Layout to compare.
 
         Returns:
-            `true` iff both layouts are identical.
+            True if the lattices, names, tagged SiDBs, and defects match.
         """
 
     @override
-    def __ne__(self, arg: object, /) -> bool: ...
+    def __ne__(self, arg: object, /) -> bool:
+        """
+        Check whether two layouts differ.
+
+        Args:
+            arg: Layout to compare.
+
+        Returns:
+            True if the lattices, names, tagged SiDBs, or defects differ.
+        """
+
     @override
-    def __hash__(self) -> int: ...
+    def __hash__(self) -> int:
+        """Return a hash of the current SiDB sites and tags."""
 
 class charge_distribution:
     """
-    A charge distribution assigns one charge state to every SiDB of a
-    layout, in the layout's canonical raster order (`layout::sidbs()`),
-    and carries the electrostatic potential energy of that assignment. The
-    site list is shared by every distribution of one simulation result, so
-    a distribution costs one byte per SiDB.
+    Charge states and electrostatic energy for the SiDBs of a layout.
+
+    The sites are fixed when the distribution is created. Use the same index
+    in ``sites()`` and ``charge_states()`` to pair a site with its charge state.
+    Changing charge states leaves the stored energy unchanged.
     """
 
     @overload
     def __init__(self) -> None:
-        """Creates a distribution over no SiDBs."""
+        """Create an empty distribution with zero energy."""
 
     @overload
     def __init__(self, layout: sidb_layout, charge_state: model.sidb_charge_state = ...) -> None:
         """
-        Creates a distribution over the SiDBs of a layout with every SiDB in
-        one charge state.
+        Give every SiDB the same initial charge state and set the energy to zero.
 
         Args:
-            layout: Layout whose SiDBs the distribution covers.
-            charge_state: Charge state of every SiDB.
+            layout: Layout whose current SiDB sites to copy in raster order.
+            charge_state: Initial state, defaulting to ``sidb_charge_state.NEGATIVE``.
         """
 
     def sites(self) -> list[lattice_site]:
-        """
-        The sites the distribution covers, in raster order.
-
-        Returns:
-            The sites.
-        """
+        """Return the list of SiDB sites in raster order."""
 
     def size(self) -> int:
-        """
-        Number of SiDBs.
-
-        Returns:
-            Number of SiDBs.
-        """
+        """Return the number of SiDBs in the distribution."""
 
     def empty(self) -> bool:
-        """
-        Whether the distribution covers no SiDB.
-
-        Returns:
-            `true` iff there is no SiDB.
-        """
+        """Return True if the distribution contains no SiDBs."""
 
     def index_of(self, site: lattice_site) -> int | None:
         """
-        The index of a site in the distribution.
+        Look up an SiDB by lattice site.
 
         Args:
-            site: Site.
+            site: Lattice site to locate.
 
         Returns:
-            Index of `site`, or `std::nullopt` (`None` in Python) if the
-            distribution covers no SiDB at `site`.
+            The zero-based index in ``sites()``, or None if the site is absent.
         """
 
     def get_charge_state(self, site: lattice_site) -> model.sidb_charge_state:
         """
-        The charge state of the SiDB at a site.
+        Look up the charge state at a lattice site.
 
         Args:
-            site: Site.
+            site: Lattice site to inspect.
 
         Returns:
-            Charge state at `site`, `charge_state::NONE` if the distribution
-            covers no SiDB at `site`.
+            The assigned state, or ``sidb_charge_state.NONE`` if the site is absent.
         """
 
     def get_charge_state_by_index(self, index: int) -> model.sidb_charge_state:
         """
-        The charge state of the SiDB at an index.
+        Look up a charge state in raster order.
 
         Args:
-            index: Index in raster order.
+            index: Nonnegative position in ``sites()``, starting at zero.
 
         Returns:
-            Charge state at `index`, `charge_state::NONE` if the index is out
-            of range.
+            The assigned state, or ``sidb_charge_state.NONE`` past the last site.
         """
 
     def assign_charge_state(self, site: lattice_site, charge_state: model.sidb_charge_state) -> None:
         """
-        Assigns the charge state of the SiDB at a site. A site the
-        distribution does not cover is ignored.
+        Change the charge at a site if the distribution includes it.
 
         Args:
-            site: Site.
-            charge_state: Charge state to assign.
+            site: Lattice site to update. An absent site is ignored.
+            charge_state: New state of the SiDB.
         """
 
     def assign_charge_state_by_index(self, index: int, charge_state: model.sidb_charge_state) -> None:
         """
-        Assigns the charge state of the SiDB at an index.
+        Change a charge state by position in raster order.
 
         Args:
-            index: Index in raster order.
-            charge_state: Charge state to assign.
+            index: Nonnegative position in ``sites()``, starting at zero.
+            charge_state: New state of the SiDB.
 
         Raises:
-            IndexError: if the index is out of range.
+            IndexError: If ``index`` is at least the number of SiDBs.
         """
 
     def assign_all_charge_states(self, charge_state: model.sidb_charge_state) -> None:
         """
-        Assigns one charge state to every SiDB.
+        Set all SiDBs to the same charge state.
 
         Args:
-            charge_state: Charge state to assign.
+            charge_state: State to assign to each SiDB.
         """
 
     def charge_states(self) -> list[model.sidb_charge_state]:
-        """
-        All charge states in raster order.
-
-        Returns:
-            The charge states.
-        """
+        """Return the list of charge states in the order of ``sites()``."""
 
     def energy(self) -> float:
-        """
-        The electrostatic potential energy of the distribution.
-
-        Returns:
-            Energy (unit: eV).
-        """
+        """Return the stored electrostatic energy in eV."""
 
     def assign_energy(self, energy: float) -> None:
         """
-        Sets the electrostatic potential energy of the distribution.
+        Record the electrostatic energy of the distribution.
 
         Args:
-            energy: Energy (unit: eV).
+            energy: New energy in eV.
         """
 
     def charge_exists(self, charge_state: model.sidb_charge_state) -> bool:
         """
-        Whether any SiDB has a given charge state.
+        Check whether any SiDB has a particular charge state.
 
         Args:
-            charge_state: Charge state.
+            charge_state: State to look for.
 
         Returns:
-            `true` iff at least one SiDB is in state `charge_state`.
+            True if at least one SiDB has this state.
         """
 
     def num_negative_sidbs(self) -> int:
-        """
-        Number of negatively charged SiDBs.
-
-        Returns:
-            Number of negatively charged SiDBs.
-        """
+        """Return the number of negatively charged SiDBs."""
 
     def num_neutral_sidbs(self) -> int:
-        """
-        Number of neutrally charged SiDBs.
-
-        Returns:
-            Number of neutrally charged SiDBs.
-        """
+        """Return the number of neutral SiDBs."""
 
     def num_positive_sidbs(self) -> int:
-        """
-        Number of positively charged SiDBs.
-
-        Returns:
-            Number of positively charged SiDBs.
-        """
+        """Return the number of positively charged SiDBs."""
 
     def charge_index(self, base: int) -> int:
         """
-        The charge index: the distribution read as a number in the given base
-        with the first SiDB as the most significant digit and digit `sign + 1`
-        per SiDB. The index wraps around past 64 base-2 digits, so it
-        identifies distributions uniquely only for layouts of at most 64 (base
-        2) or 40 (base 3) SiDBs.
+        Encode the charge states as digits in raster order.
+
+        Negative, neutral, and positive states map to 0, 1, and 2. The first
+        SiDB gives the most significant digit.
 
         Args:
-            base: Base of the index, 2 or 3.
+            base: Use 2 for negative and neutral states or 3 to include positive states.
 
         Returns:
-            The charge index.
+            The index modulo ``2**64``. It uniquely identifies configurations of up
+            to 64 SiDBs in base 2 or 40 SiDBs in base 3.
         """
 
     def same_charge_states(self, other: charge_distribution) -> bool:
         """
-        Compares two distributions for equal charge states, ignoring the
-        energy.
+        Compare the ordered charge states, ignoring sites and energy.
 
         Args:
-            other: Right-hand side distribution.
+            other: Distribution to compare with this one.
 
         Returns:
-            `true` iff both assign the same charge states to the same number
-            of SiDBs.
+            True if both lists of charge states match.
         """
 
     @override
     def __eq__(self, arg: object, /) -> bool:
         """
-        Compares two distributions: same charge states and same energy.
+        Compare the charge states and stored energy.
 
         Args:
-            other: Right-hand side distribution.
+            arg: Distribution to compare with this one.
 
         Returns:
-            `true` iff charge states and energy are equal.
+            True if the ordered states and energy match, regardless of site coordinates.
         """
 
     @override
-    def __ne__(self, arg: object, /) -> bool: ...
-    def __len__(self) -> int: ...
+    def __ne__(self, arg: object, /) -> bool:
+        """
+        Check for different charge states or energies.
+
+        Args:
+            arg: Distribution to compare with this one.
+
+        Returns:
+            True if the ordered states or energy differ.
+        """
+
+    def __len__(self) -> int:
+        """Return the number of charge states in the distribution."""
 
     __hash__: None = None

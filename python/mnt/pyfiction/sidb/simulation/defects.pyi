@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Influence of atomic defects on SiDB layouts."""
+"""Evaluate how surface defects affect SiDB operation."""
 
 import datetime as dt
 import enum

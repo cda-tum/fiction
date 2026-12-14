@@ -15,7 +15,6 @@
  * @author Simon Hofmann (simon1hofmann)
  */
 
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/operational_parameters.hpp"
 
 #include <fiction/technology/sidb/generators/design_gates.hpp>
@@ -57,8 +56,9 @@ void register_design_gates(nb::module_& m)
 
     using fiction::sidb::generators::design_gates_stats;
 
-    nb::class_<design_gates_stats>(m, "design_sidb_gates_stats", DOC(fiction_sidb_generators_design_gates_stats))
-        .def(nb::init<>(), "Default constructor.")
+    nb::class_<design_gates_stats>(m, "design_sidb_gates_stats",
+                                   R"doc(Search statistics collected by ``design_sidb_gates``.)doc")
+        .def(nb::init<>(), R"doc(Create an empty gate design report.)doc")
         .def(
             "__repr__",
             [](const design_gates_stats& stats)
@@ -67,29 +67,32 @@ void register_design_gates(nb::module_& m)
                 stats.report(stream);
                 return stream.str();
             },
-            "Returns a string representation of the statistics.");
+            R"doc(Return a text report of the gate search statistics.)doc");
 
     /**
      * Design approach selector type.
      */
     nb::enum_<design_gates_options::design_gates_mode>(
-        m, "design_sidb_gates_mode", DOC(fiction_sidb_generators_design_gates_params_design_gates_mode))
+        m, "design_sidb_gates_mode", R"doc(Strategy for finding SiDB placements on the gate canvas.)doc")
         .value("QUICKCELL", design_gates_options::design_gates_mode::QUICKCELL,
-               DOC(fiction_sidb_generators_design_gates_params_design_gates_mode_QUICKCELL))
+               R"doc(Prune candidates with QuickCell and simulate the survivors.)doc")
         .value("AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER",
                design_gates_options::design_gates_mode::AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER,
-               DOC(fiction_sidb_generators_design_gates_params_design_gates_mode_AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER))
+               R"doc(Simulate candidate placements without pruning.)doc")
         .value("RANDOM", design_gates_options::design_gates_mode::RANDOM,
-               DOC(fiction_sidb_generators_design_gates_params_design_gates_mode_RANDOM))
+               R"doc(Sample placements until a gate is found or the attempt limit is reached.)doc")
         .value("PRUNING_ONLY", design_gates_options::design_gates_mode::PRUNING_ONLY,
-               DOC(fiction_sidb_generators_design_gates_params_design_gates_mode_PRUNING_ONLY));
+               R"doc(Return candidates that survive pruning without simulating them.)doc");
 
     /**
      * Termination condition selector type.
      */
-    nb::enum_<design_gates_options::termination_condition>(m, "termination_condition")
-        .value("AFTER_FIRST_SOLUTION", design_gates_options::termination_condition::AFTER_FIRST_SOLUTION)
-        .value("ALL_COMBINATIONS_ENUMERATED", design_gates_options::termination_condition::ALL_COMBINATIONS_ENUMERATED);
+    nb::enum_<design_gates_options::termination_condition>(m, "termination_condition",
+                                                           R"doc(When to stop enumerating gate placements.)doc")
+        .value("AFTER_FIRST_SOLUTION", design_gates_options::termination_condition::AFTER_FIRST_SOLUTION,
+               R"doc(Stop searching once a solution is found.)doc")
+        .value("ALL_COMBINATIONS_ENUMERATED", design_gates_options::termination_condition::ALL_COMBINATIONS_ENUMERATED,
+               R"doc(Search every combination of SiDB placements on the canvas.)doc");
     m.def(
         "design_sidb_gates",
         // NOLINTNEXTLINE(performance-unnecessary-value-param): Copy Python inputs before releasing the GIL.
@@ -170,31 +173,50 @@ void register_design_gates(nb::module_& m)
         nb::arg("maximal_random_design_attempts") = design_gates_options{}.maximal_random_design_attempts,
         nb::arg("termination_cond")               = design_gates_options{}.termination_cond,
         nb::arg("on_progress").none() = nb::none(), nb::arg("stats") = nullptr,
-        R"doc(Design SiDB gates implementing the supplied truth tables within the canvas.
-The keyword options select physical values, BDL detection, the design mode, and termination.
-Expiration raises TimeoutError; on_progress reports completed search work.
+        R"doc(Add logic SiDBs to a gate skeleton to implement the requested truth tables.
+
+The search works on a copy of the skeleton. Deadline checks are cooperative,
+so setup and cleanup can extend the elapsed time beyond the budget.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    threshold_bdl_interdistance: Maximum separation between BDL pairs in one wire in nm.
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-    input_bdl_config: Input encoding: perturber absence or perturber distance.
-    design_mode: Gate-design approach: QUICKCELL, AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER, RANDOM, or PRUNING_ONLY.
-    canvas: The canvas: the area canvas SiDBs are placed in, as two opposite corners.
-    number_of_canvas_sidbs: Number of canvas SiDBs.
-    maximal_random_design_attempts: Maximum number of layouts evaluated by random gate design across all threads.
-    termination_cond: When to stop.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    stats: Statistics object filled by the algorithm; None discards statistics.
-    sim_engine: SiDB simulation engine used for operational analysis.
-    op_condition: Require the selected operational condition for every input pattern.
-    strategy_to_analyze_operational_status: Operational-status analysis strategy.
-)doc");
+    skeleton: SiDB layout containing the input and output wires.
+    spec: Nonempty sequence of truth tables, one per output.
+    timeout: Budget for setup and search in milliseconds. Unlimited by default.
+    base: Use 2 for negative and neutral states or 3 to include positive states.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening distance in nm, or ``math.inf`` for no screening.
+    sim_engine: Simulation engine for operational checks. ClusterComplete
+        requires an unlimited deadline.
+    threshold_bdl_interdistance: Adjacent binary-dot logic (BDL) pairs must be
+        closer than this distance in nm to form a wire.
+    minimum_distance: Minimum SiDB separation within a BDL pair in nm.
+    maximum_distance: Maximum SiDB separation within a BDL pair in nm.
+    input_bdl_config: Encode inputs by perturber presence or distance.
+    op_condition: Condition a gate must satisfy for each input pattern.
+    strategy_to_analyze_operational_status: Strategy for evaluating the
+        operational condition.
+    design_mode: Gate search algorithm. Defaults to exhaustive simulation.
+    canvas: Opposite lattice-site corners of the gate design area.
+    number_of_canvas_sidbs: Number of SiDBs to place in the canvas.
+    maximal_random_design_attempts: Limit on random candidates across all
+        search threads.
+    termination_cond: Stop at the first solution or enumerate combinations
+        when the search mode supports it.
+    on_progress: Optional callable receiving ``(task, completed, total)``
+        during gate design.
+    stats: Optional ``design_sidb_gates_stats`` object to update on completion.
+
+Returns:
+    A list of gate layouts, empty if the search finds none. In
+    ``PRUNING_ONLY`` mode the list contains candidates that passed the
+    filters without a final simulation.
+
+Raises:
+    ValueError: If ``spec`` is empty, the input count disagrees with the
+        skeleton, the physical or BDL parameters are invalid, or the
+        engine does not support a finite deadline.
+    TimeoutError: If the budget expires. Partial results are discarded.)doc");
 }
 
 }  // namespace pyfiction

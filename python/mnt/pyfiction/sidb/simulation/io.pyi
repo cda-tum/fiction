@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Readers and writers of SiDB simulation results."""
+"""Read and write SiDB simulation results."""
 
 import enum
 
