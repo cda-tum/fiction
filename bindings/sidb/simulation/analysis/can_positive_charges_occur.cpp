@@ -50,14 +50,22 @@ void register_can_positive_charges_occur(nb::module_& m)
         nb::arg("lyt"), nb::kw_only(), nb::arg("base") = simulation_model{}.base,
         nb::arg("mu_minus") = simulation_model{}.mu_minus, nb::arg("epsilon_r") = simulation_model{}.epsilon_r,
         nb::arg("lambda_tf") = simulation_model{}.lambda_tf,
-        R"doc(Check whether positively charged SiDBs can occur under the scalar physical model.
+        R"doc(Check whether any SiDB can carry positive charge.
 
 Args:
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-)doc");
+    lyt: SiDB layout to inspect.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+
+Returns:
+    True if at least one SiDB can become positively charged, otherwise False.
+
+Raises:
+    ValueError: If base is not 2 or 3, mu_minus is nonfinite, epsilon_r is nonpositive
+        or nonfinite, or lambda_tf is nonpositive or NaN.
+    IndexError: If a site has an invalid lattice basis index.)doc");
 }
 
 }  // namespace pyfiction

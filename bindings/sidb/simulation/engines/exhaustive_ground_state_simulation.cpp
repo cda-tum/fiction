@@ -55,16 +55,25 @@ void register_exhaustive_ground_state_simulation(nb::module_& m)
         nb::arg("lyt"), nb::kw_only(), nb::arg("base") = simulation_model{}.base,
         nb::arg("mu_minus") = simulation_model{}.mu_minus, nb::arg("epsilon_r") = simulation_model{}.epsilon_r,
         nb::arg("lambda_tf") = simulation_model{}.lambda_tf, nb::arg("on_progress").none() = nb::none(),
-        R"doc(Find all physically valid charge distributions by exhaustive simulation.
-The physical model is supplied by the scalar keyword values.
+        R"doc(Enumerate all charge configurations and keep the physically valid ones.
+
+The search space grows exponentially with the number of SiDBs.
 
 Args:
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-)doc");
+    lyt: SiDB layout to simulate.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    on_progress: Callback called with (task, completed, total), or None to skip progress reports.
+
+Returns:
+    A simulation result containing all valid distributions and their energies.
+
+Raises:
+    ValueError: If base is not 2 or 3, mu_minus is nonfinite, epsilon_r is nonpositive
+        or nonfinite, or lambda_tf is nonpositive or NaN.
+    IndexError: If a site has an invalid lattice basis index.)doc");
 }
 
 }  // namespace pyfiction

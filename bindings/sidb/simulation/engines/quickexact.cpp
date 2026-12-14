@@ -15,7 +15,6 @@
  * @author Willem Lambooy (wlambooy)
  */
 
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/simulation_parameters.hpp"
 
 #include <fiction/technology/sidb/layout.hpp>
@@ -50,12 +49,11 @@ void register_quickexact(nb::module_& m)
 {
 
     nb::enum_<quickexact_options::automatic_base_number_detection>(
-        m, "automatic_base_number_detection",
-        DOC(fiction_sidb_simulation_engines_quickexact_params_automatic_base_number_detection))
+        m, "automatic_base_number_detection", R"doc(How QuickExact selects the number of charge states.)doc")
         .value("ON", quickexact_options::automatic_base_number_detection::ON,
-               DOC(fiction_sidb_simulation_engines_quickexact_params_automatic_base_number_detection_ON))
+               R"doc(Use three states if positive charges are possible and two otherwise.)doc")
         .value("OFF", quickexact_options::automatic_base_number_detection::OFF,
-               DOC(fiction_sidb_simulation_engines_quickexact_params_automatic_base_number_detection_OFF));
+               R"doc(Use the requested base without checking for positive charges.)doc");
     m.def(
         "quickexact",
         [](const fiction::sidb::layout& lyt, const decltype(quickexact_options{}.sim_params.base) base,
@@ -84,20 +82,26 @@ void register_quickexact(nb::module_& m)
         nb::arg("base_number_detection")    = quickexact_options{}.base_number_detection,
         nb::arg("local_external_potential") = nb::none(),
         nb::arg("global_potential") = quickexact_options{}.global_potential, nb::arg("on_progress").none() = nb::none(),
-        R"doc(Simulate the SiDB layout with QuickExact.
-The keyword options select physical values, base detection, external potentials, and progress reporting.
-Raises ValueError when base is neither 2 nor 3.
+        R"doc(Find all physically valid charge distributions with QuickExact.
 
 Args:
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    base_number_detection: ON detects whether positive charges can occur; OFF uses base unchanged.
-    local_external_potential: External electrostatic potential per lattice site in V; None uses an empty map.
-    global_potential: External electrostatic potential applied to every SiDB in V.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-)doc");
+    lyt: SiDB layout to simulate.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    base_number_detection: Set to automatic_base_number_detection.OFF to force the requested base.
+    local_external_potential: Mapping from lattice sites to applied potentials in V, or None for no local bias.
+    global_potential: Additional potential in V at every SiDB.
+    on_progress: Callback called with (task, completed, total), or None to skip progress reports.
+
+Returns:
+    A simulation result containing all valid distributions and their energies.
+
+Raises:
+    ValueError: If base is not 2 or 3, mu_minus is nonfinite, epsilon_r is nonpositive
+        or nonfinite, or lambda_tf is nonpositive or NaN.
+    IndexError: If a site has an invalid lattice basis index.)doc");
 }
 
 }  // namespace pyfiction

@@ -79,23 +79,31 @@ void register_quicksim(nb::module_& m)
         nb::arg("iteration_steps") = quicksim_options{}.iteration_steps, nb::arg("alpha") = quicksim_options{}.alpha,
         nb::arg("number_threads") = nb::none(), nb::arg("timeout") = quicksim_options{}.timeout,
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        R"doc(Search for low-energy distributions of negative and neutral charges with QuickSim.
-The keyword options select physical values, iterations, threads, runtime, and progress callbacks.
-Returns None when the heuristic search finds no physically valid charge distribution.
-Raises ValueError when base is neither 2 nor 3.
+        R"doc(Search for low-energy charge distributions with the QuickSim heuristic.
 
 Args:
-    base: Accepts 2 or 3; QuickSim searches negative and neutral charge states for either value.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    iteration_steps: Number of iterations to run the simulation for.
-    alpha: `alpha` parameter for the *QuickSim* algorithm.
-    number_threads: Number of QuickSim workers; None uses the available hardware threads.
-    timeout: Execution budget in milliseconds.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
-)doc");
+    lyt: SiDB layout to simulate.
+    base: Accepts 2 or 3. QuickSim searches only negative and neutral states in either case.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    iteration_steps: Number of search iterations.
+    alpha: Minimum distance from negative SiDBs as a fraction of the largest candidate distance.
+    number_threads: Number of workers, or None to use the available hardware threads.
+    timeout: Time budget in milliseconds.
+    on_progress: Callback called with (task, completed, total), or None to skip progress reports.
+    on_worker_progress: Callback called with (worker, count, description, completed, total, active),
+        or None to skip worker reports.
+
+Returns:
+    A simulation result with the physically valid distributions found, or None
+    if the layout is empty or has charged defects, iteration_steps is zero,
+    the search times out, or no valid distribution is found.
+
+Raises:
+    ValueError: If base is not 2 or 3, mu_minus is nonfinite, epsilon_r is nonpositive
+        or nonfinite, or lambda_tf is nonpositive or NaN.
+    IndexError: If a site has an invalid lattice basis index.)doc");
 }
 
 }  // namespace pyfiction

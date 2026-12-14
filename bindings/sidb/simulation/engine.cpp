@@ -16,8 +16,6 @@
  * @author Willem Lambooy (wlambooy)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/technology/sidb/simulation/engine.hpp>
 
 #include <string_view>
@@ -48,7 +46,13 @@ void register_sidb_simulation_engine_name_impl(nb::module_& m)
     m.def(
         "sidb_simulation_engine_name",
         [](const EngineType& engine) -> std::string_view { return fiction::sidb::simulation::engine_name(engine); },
-        nb::arg("engine"), parameter_doc(DOC(fiction_sidb_simulation_engine_name), {{"eng", "engine"}}).c_str());
+        nb::arg("engine"), R"doc(Look up the display name of a simulation engine.
+
+Args:
+    engine: A member of any SiDB simulation engine enum.
+
+Returns:
+    The engine name as a string.)doc");
 }
 
 }  // namespace detail
@@ -60,34 +64,38 @@ void register_sidb_simulation_engine_name_impl(nb::module_& m)
 void register_engine(nb::module_& m)
 {
     // Keep the GIL for engine-name lookups; releasing it costs more than the lookup.
-    nb::enum_<fiction::sidb::simulation::engine>(m, "sidb_simulation_engine", DOC(fiction_sidb_simulation_engine))
-        .value("EXGS", fiction::sidb::simulation::engine::EXGS, DOC(fiction_sidb_simulation_engine_EXGS))
-        .value("QUICKSIM", fiction::sidb::simulation::engine::QUICKSIM, DOC(fiction_sidb_simulation_engine_QUICKSIM))
+    nb::enum_<fiction::sidb::simulation::engine>(m, "sidb_simulation_engine",
+                                                 R"doc(Available SiDB simulation algorithms.)doc")
+        .value("EXGS", fiction::sidb::simulation::engine::EXGS,
+               R"doc(Search all charge configurations for ground states.)doc")
+        .value("QUICKSIM", fiction::sidb::simulation::engine::QUICKSIM,
+               R"doc(Estimate ground states with the QuickSim heuristic.)doc")
         .value("QUICKEXACT", fiction::sidb::simulation::engine::QUICKEXACT,
-               DOC(fiction_sidb_simulation_engine_QUICKEXACT))
+               R"doc(Find physically valid charge distributions with QuickExact.)doc")
 #if (FICTION_ALGLIB_ENABLED)
         .value("CLUSTERCOMPLETE", fiction::sidb::simulation::engine::CLUSTERCOMPLETE,
-               DOC(fiction_sidb_simulation_engine_CLUSTERCOMPLETE))
+               R"doc(Find ground states by solving coupled clusters with ClusterComplete.)doc")
 #endif  // FICTION_ALGLIB_ENABLED
 
         ;
 
-    nb::enum_<fiction::sidb::simulation::exact_engine>(m, "exact_sidb_simulation_engine",
-                                                       DOC(fiction_sidb_simulation_exact_engine))
-        .value("EXGS", fiction::sidb::simulation::exact_engine::EXGS, DOC(fiction_sidb_simulation_exact_engine_EXGS))
+    nb::enum_<fiction::sidb::simulation::exact_engine>(
+        m, "exact_sidb_simulation_engine", R"doc(SiDB simulation algorithms that perform an exact search.)doc")
+        .value("EXGS", fiction::sidb::simulation::exact_engine::EXGS,
+               R"doc(Search all charge configurations for ground states.)doc")
         .value("QUICKEXACT", fiction::sidb::simulation::exact_engine::QUICKEXACT,
-               DOC(fiction_sidb_simulation_exact_engine_QUICKEXACT))
+               R"doc(Find physically valid charge distributions with QuickExact.)doc")
 #if (FICTION_ALGLIB_ENABLED)
         .value("CLUSTERCOMPLETE", fiction::sidb::simulation::exact_engine::CLUSTERCOMPLETE,
-               DOC(fiction_sidb_simulation_exact_engine_CLUSTERCOMPLETE))
+               R"doc(Find ground states by solving coupled clusters with ClusterComplete.)doc")
 #endif  // FICTION_ALGLIB_ENABLED
 
         ;
 
-    nb::enum_<fiction::sidb::simulation::heuristic_engine>(m, "heuristic_sidb_simulation_engine",
-                                                           DOC(fiction_sidb_simulation_heuristic_engine))
+    nb::enum_<fiction::sidb::simulation::heuristic_engine>(
+        m, "heuristic_sidb_simulation_engine", R"doc(SiDB simulation algorithms that use a heuristic search.)doc")
         .value("QUICKSIM", fiction::sidb::simulation::heuristic_engine::QUICKSIM,
-               DOC(fiction_sidb_simulation_heuristic_engine_QUICKSIM))
+               R"doc(Estimate ground states with the QuickSim heuristic.)doc")
 
         ;
 

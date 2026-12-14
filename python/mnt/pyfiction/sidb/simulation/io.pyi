@@ -15,38 +15,28 @@ import mnt.pyfiction.sidb.simulation.logic
 
 def write_sqd_sim_result(sim_result: mnt.pyfiction.sidb.simulation.sidb_simulation_result, filename: str) -> None:
     """
-    Writes a simulation result as a SiQAD simulation result file. Invalid
-    input preserves an existing file. Charge distributions follow
-    `std::weak_order` on their energies. Equivalent energies have no
-    specified relative order.
+    Save a simulation result in SiQAD XML format.
+
+    Distributions are ordered by energy. Invalid input leaves an existing file unchanged.
 
     Args:
-        sim_result: Result to write.
-        filename: File to write into.
+        sim_result: Simulation result to export.
+        filename: Path of the SiQAD result file.
 
     Raises:
-        RuntimeError: If creating, writing, closing, or replacing the
-                      output file fails.
-        ValueError: If a distribution has different sites from the result
-                    layout, a parameter name contains invalid XML name
-                    characters, or metadata contains invalid UTF-8, an
-                    illegal XML character, or a null C string.
+        ValueError: If distribution sites differ from the layout, a parameter name is
+            invalid for XML, or the metadata contains invalid UTF-8 or XML characters.
+        RuntimeError: If the output file cannot be created, written, closed, or replaced.
     """
 
 class sample_writing_mode(enum.Enum):
-    """Mode selector for writing samples to file."""
+    """Select which domain samples to include in CSV output."""
 
     ALL_SAMPLES = 0
-    """
-    Write all samples, including non-operational ones. This may lead to
-    large file sizes.
-    """
+    """Include every sampled parameter combination."""
 
     OPERATIONAL_ONLY = 1
-    """
-    Write operational samples only. This can drastically reduce file size
-    and help with visibility in 3D plots.
-    """
+    """Include only combinations for which the layout operates correctly."""
 
 def write_operational_domain(
     opdom: mnt.pyfiction.sidb.simulation.logic.operational_domain,
@@ -57,20 +47,18 @@ def write_operational_domain(
     writing_mode: sample_writing_mode = ...,
 ) -> None:
     """
-    Write the operational domain to the supplied filename as CSV.
-    CSV columns hold the sweep-parameter values followed by the operational-status tag.
-    The keyword options select status tags and which samples to write.
+    Write sweep values and operational status to a CSV file.
 
     Args:
-        opdom: Domain samples to write.
-        filename: Output CSV file path.
-        operational_tag: The tag used to represent the operational value of a parameter set.
-        non_operational_tag: The tag used to represent the non-operational value of a parameter set.
-        writing_mode: Write all samples or only operational samples.
+        opdom: Operational domain to export.
+        filename: Path of the CSV file.
+        operational_tag: Label for an operational sample.
+        non_operational_tag: Label for a non-operational sample.
+        writing_mode: Set to sample_writing_mode.OPERATIONAL_ONLY to omit non-operational samples.
 
     Raises:
-        ValueError: The domain does not have one to three sweep dimensions.
-        RuntimeError: The file cannot be created, written, closed, or replaced.
+        ValueError: If the domain has fewer than one or more than three sweep dimensions.
+        RuntimeError: If the output file cannot be created, written, closed, or replaced.
     """
 
 def write_operational_domain_to_string(
@@ -81,21 +69,20 @@ def write_operational_domain_to_string(
     writing_mode: sample_writing_mode = ...,
 ) -> str:
     """
-    Return the domain CSV with a header and one row per selected sample.
-    Columns hold the sweep-parameter values and operational-status tag; temperature domains add critical temperature.
-    The keyword options select status tags and which samples to write.
+    Format sampled parameter values and operational status as CSV.
 
     Args:
-        opdom: Domain samples to write.
-        operational_tag: The tag used to represent the operational value of a parameter set.
-        non_operational_tag: The tag used to represent the non-operational value of a parameter set.
-        writing_mode: Write all samples or only operational samples.
+        opdom: Operational or critical temperature domain to export.
+        operational_tag: Label for an operational sample.
+        non_operational_tag: Label for a non-operational sample.
+        writing_mode: Set to sample_writing_mode.OPERATIONAL_ONLY to omit non-operational samples.
 
     Returns:
-        CSV text for the domain.
+        A string with a header and one row per selected sample. Critical temperature
+        domains include an additional temperature column.
 
     Raises:
-        ValueError: The domain does not have one to three sweep dimensions.
+        ValueError: If the domain has fewer than one or more than three sweep dimensions.
     """
 
 def write_critical_temperature_domain(
@@ -107,20 +94,18 @@ def write_critical_temperature_domain(
     writing_mode: sample_writing_mode = ...,
 ) -> None:
     """
-    Write critical-temperature samples to a CSV file.
-    CSV columns hold sweep-parameter values, the operational-status tag, and critical temperature.
-    The keyword options select status tags and which samples to write.
+    Write sweep values, operational status, and critical temperatures to a CSV file.
 
     Args:
-        opdom: Domain samples to write.
-        filename: Output CSV file path.
-        operational_tag: The tag used to represent the operational value of a parameter set.
-        non_operational_tag: The tag used to represent the non-operational value of a parameter set.
-        writing_mode: Write all samples or only operational samples.
+        opdom: Critical temperature domain to export.
+        filename: Path of the CSV file.
+        operational_tag: Label for an operational sample.
+        non_operational_tag: Label for a non-operational sample.
+        writing_mode: Set to sample_writing_mode.OPERATIONAL_ONLY to omit non-operational samples.
 
     Raises:
-        ValueError: The domain does not have one to three sweep dimensions.
-        RuntimeError: The file cannot be created, written, closed, or replaced.
+        ValueError: If the domain has fewer than one or more than three sweep dimensions.
+        RuntimeError: If the output file cannot be created, written, closed, or replaced.
     """
 
 def write_critical_temperature_domain_to_string(
@@ -131,39 +116,37 @@ def write_critical_temperature_domain_to_string(
     writing_mode: sample_writing_mode = ...,
 ) -> str:
     """
-    Return the domain CSV with a header and one row per selected sample.
-    Columns hold the sweep-parameter values and operational-status tag; temperature domains add critical temperature.
-    The keyword options select status tags and which samples to write.
+    Format sampled parameter values and operational status as CSV.
 
     Args:
-        opdom: Domain samples to write.
-        operational_tag: The tag used to represent the operational value of a parameter set.
-        non_operational_tag: The tag used to represent the non-operational value of a parameter set.
-        writing_mode: Write all samples or only operational samples.
+        opdom: Operational or critical temperature domain to export.
+        operational_tag: Label for an operational sample.
+        non_operational_tag: Label for a non-operational sample.
+        writing_mode: Set to sample_writing_mode.OPERATIONAL_ONLY to omit non-operational samples.
 
     Returns:
-        CSV text for the domain.
+        A string with a header and one row per selected sample. Critical temperature
+        domains include an additional temperature column.
 
     Raises:
-        ValueError: The domain does not have one to three sweep dimensions.
+        ValueError: If the domain has fewer than one or more than three sweep dimensions.
     """
 
 def write_location_and_ground_state(
     sim_result: mnt.pyfiction.sidb.simulation.sidb_simulation_result, filename: str
 ) -> None:
     """
-    Writes SiDB positions and minimum-energy charge distributions as CSV.
+    Write SiDB positions in nm and ground-state charges as semicolon-separated CSV.
 
-    Preserves input order and duplicate minimum-energy entries. Invalid
-    input preserves an existing file.
+    Each ground state gets a column. Duplicate states and their order are preserved.
+    Invalid input leaves an existing file unchanged.
 
     Args:
-        sim_result: Result to write.
-        filename: File to write into.
+        sim_result: Simulation result to export.
+        filename: Path of the CSV file.
 
     Raises:
-        RuntimeError: If creating, writing, closing, or replacing the
-                      output file fails.
-        ValueError: If a distribution has different sites from the result
-                    layout or a nonfinite energy.
+        ValueError: If a distribution has nonfinite energy or its sites differ from the layout.
+        IndexError: If a site has an invalid lattice basis index.
+        RuntimeError: If the output file cannot be created, written, closed, or replaced.
     """

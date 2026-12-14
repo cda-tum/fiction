@@ -14,8 +14,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/technology/sidb/simulation/check_simulation_results_for_equivalence.hpp>
 
 #include <nanobind/nanobind.h>
@@ -38,7 +36,15 @@ void register_check_simulation_results_for_equivalence(nb::module_& m)
     m.def("check_simulation_results_for_equivalence",
           &fiction::sidb::simulation::check_simulation_results_for_equivalence,
           nb::call_guard<nb::gil_scoped_release>(), nb::arg("result1"), nb::arg("result2"),
-          DOC(fiction_sidb_simulation_check_simulation_results_for_equivalence));
+          R"doc(Compare two simulations independent of the order of their charge distributions.
+
+Args:
+    result1: First simulation result.
+    result2: Second result for the same layout.
+
+Returns:
+    True if the sites and charge states agree and energies match within numerical
+    tolerance. A repeated charge configuration in either result gives False.)doc");
 }
 
 }  // namespace pyfiction

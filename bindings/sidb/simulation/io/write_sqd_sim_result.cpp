@@ -14,8 +14,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/technology/sidb/simulation/io/write_sqd_sim_result.hpp>
 #include <fiction/technology/sidb/simulation/result.hpp>
 
@@ -42,7 +40,18 @@ void register_write_sqd_sim_result(nb::module_& m)
           nb::overload_cast<const fiction::sidb::simulation::result&, const std::string_view&>(
               &fiction::sidb::simulation::io::write_sqd_sim_result),
           nb::call_guard<nb::gil_scoped_release>(), nb::arg("sim_result"), nb::arg("filename"),
-          DOC(fiction_sidb_simulation_io_write_sqd_sim_result_2));
+          R"doc(Save a simulation result in SiQAD XML format.
+
+Distributions are ordered by energy. Invalid input leaves an existing file unchanged.
+
+Args:
+    sim_result: Simulation result to export.
+    filename: Path of the SiQAD result file.
+
+Raises:
+    ValueError: If distribution sites differ from the layout, a parameter name is
+        invalid for XML, or the metadata contains invalid UTF-8 or XML characters.
+    RuntimeError: If the output file cannot be created, written, closed, or replaced.)doc");
 }
 
 }  // namespace pyfiction

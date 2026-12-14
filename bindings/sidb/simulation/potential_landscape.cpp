@@ -14,7 +14,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/simulation_parameters.hpp"
 
 #include <fiction/technology/sidb/charge_distribution.hpp>
@@ -53,21 +52,25 @@ void register_potential_landscape(nb::module_& m)
     using fiction::sidb::simulation::potential_landscape;
 
     nb::enum_<fiction::sidb::simulation::charge_transition_threshold_bounds>(
-        m, "charge_transition_threshold_bounds", DOC(fiction_sidb_simulation_charge_transition_threshold_bounds))
+        m, "charge_transition_threshold_bounds",
+        R"doc(Indices of the four effective charge transition thresholds for a single SiDB.)doc")
         .value("NEGATIVE_UPPER_BOUND",
                fiction::sidb::simulation::charge_transition_threshold_bounds::NEGATIVE_UPPER_BOUND,
-               DOC(fiction_sidb_simulation_charge_transition_threshold_bounds_NEGATIVE_UPPER_BOUND))
+               R"doc(Upper limit for a negative SiDB.)doc")
         .value("POSITIVE_LOWER_BOUND",
                fiction::sidb::simulation::charge_transition_threshold_bounds::POSITIVE_LOWER_BOUND,
-               DOC(fiction_sidb_simulation_charge_transition_threshold_bounds_POSITIVE_LOWER_BOUND))
+               R"doc(Lower limit for a positive SiDB.)doc")
         .value("NEUTRAL_LOWER_BOUND",
                fiction::sidb::simulation::charge_transition_threshold_bounds::NEUTRAL_LOWER_BOUND,
-               DOC(fiction_sidb_simulation_charge_transition_threshold_bounds_NEUTRAL_LOWER_BOUND))
+               R"doc(Lower limit for a neutral SiDB.)doc")
         .value("NEUTRAL_UPPER_BOUND",
                fiction::sidb::simulation::charge_transition_threshold_bounds::NEUTRAL_UPPER_BOUND,
-               DOC(fiction_sidb_simulation_charge_transition_threshold_bounds_NEUTRAL_UPPER_BOUND));
+               R"doc(Upper limit for a neutral SiDB.)doc");
 
-    nb::class_<potential_landscape>(m, "potential_landscape", DOC(fiction_sidb_simulation_potential_landscape))
+    nb::class_<potential_landscape>(m, "potential_landscape",
+                                    R"doc(Static electrostatics shared by the charge distributions of one SiDB layout.
+
+SiDB indices refer to the zero-based raster order returned by sites().)doc")
         .def(
             "__init__",
             [](potential_landscape* self, const fiction::sidb::layout& layout,
@@ -88,56 +91,157 @@ void register_potential_landscape(nb::module_& m)
             nb::arg("mu_minus") = simulation_model{}.mu_minus, nb::arg("epsilon_r") = simulation_model{}.epsilon_r,
             nb::arg("lambda_tf") = simulation_model{}.lambda_tf, nb::arg("local_external_potential") = nb::none(),
             nb::arg("global_external_potential") = 0.0,
-            R"doc(Construct the electrostatic potential landscape for the SiDB layout.
+            R"doc(Precompute pairwise potentials, defect contributions, and transition thresholds.
 
 Args:
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    local_external_potential: External electrostatic potential per lattice site in V; None uses an empty map.
-    global_external_potential: External electrostatic potential applied to every SiDB in V.
-)doc")
+    layout: SiDB layout including any surface defects.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    local_external_potential: Mapping from lattice sites to applied potentials in V, or None for no local bias.
+    global_external_potential: Additional potential in V at every SiDB.
+
+Raises:
+    ValueError: If base is not 2 or 3, mu_minus is nonfinite, epsilon_r is nonpositive
+        or nonfinite, or lambda_tf is nonpositive or NaN.
+    IndexError: If an SiDB or defect has an invalid lattice basis index.)doc")
         .def("get_layout", &potential_landscape::get_layout,
-             DOC(fiction_sidb_simulation_potential_landscape_get_layout))
-        .def("params", &potential_landscape::params, DOC(fiction_sidb_simulation_potential_landscape_params))
-        .def("num_sidbs", &potential_landscape::num_sidbs, DOC(fiction_sidb_simulation_potential_landscape_num_sidbs))
+             R"doc(Return the SiDB layout used to build the landscape.)doc")
+        .def("params", &potential_landscape::params,
+             R"doc(Return the physical simulation parameters used to compute the potentials.)doc")
+        .def("num_sidbs", &potential_landscape::num_sidbs, R"doc(Return the number of SiDBs in the landscape.)doc")
         .def(
             "sites", [](const potential_landscape& land) { return *land.sites(); },
             nb::call_guard<nb::gil_scoped_release>(),
-            R"doc(Returns a copy of the SiDB sites in raster order.
+            R"doc(Return a copy of the list of SiDB sites in raster order.)doc")
+        .def("defects", &potential_landscape::defects,
+             R"doc(Return a list of (site, defect) pairs for the charged defects in the landscape.)doc")
+        .def("nm_distance", &potential_landscape::nm_distance, nb::arg("i"), nb::arg("j"),
+             R"doc(Measure the separation between two SiDBs.
+
+Args:
+    i: Index of the first SiDB.
+    j: Index of the second SiDB.
 
 Returns:
-    A Python list of lattice sites. Changing the list does not change the landscape.
-)doc")
-        .def("defects", &potential_landscape::defects, DOC(fiction_sidb_simulation_potential_landscape_defects))
-        .def("nm_distance", &potential_landscape::nm_distance, nb::arg("i"), nb::arg("j"),
-             DOC(fiction_sidb_simulation_potential_landscape_nm_distance))
+    The distance in nm.
+
+Raises:
+    IndexError: If either index is at least the number of SiDBs.)doc")
         .def("chargeless_potential", &potential_landscape::chargeless_potential, nb::arg("i"), nb::arg("j"),
-             DOC(fiction_sidb_simulation_potential_landscape_chargeless_potential))
+             R"doc(Look up the screened potential between two SiDBs for a unit charge.
+
+Args:
+    i: Index of the SiDB where the potential is measured.
+    j: Index of the SiDB carrying the unit charge.
+
+Returns:
+    The potential in V, or 0.0 if the indices are equal.
+
+Raises:
+    IndexError: If either index is at least the number of SiDBs.)doc")
         .def("local_external_potential", &potential_landscape::local_external_potential, nb::arg("i"),
-             DOC(fiction_sidb_simulation_potential_landscape_local_external_potential))
+             R"doc(Look up the applied potential at one SiDB.
+
+Args:
+    i: SiDB index.
+
+Returns:
+    The sum of the local and global external potentials in V.
+
+Raises:
+    IndexError: If i is at least the number of SiDBs.)doc")
         .def("local_potential_caused_by_defects", &potential_landscape::local_potential_caused_by_defects, nb::arg("i"),
-             DOC(fiction_sidb_simulation_potential_landscape_local_potential_caused_by_defects))
+             R"doc(Look up the contribution from charged surface defects.
+
+Args:
+    i: SiDB index.
+
+Returns:
+    The potential in V induced at this SiDB by all charged defects.
+
+Raises:
+    IndexError: If i is at least the number of SiDBs.)doc")
         .def("effective_charge_transition_thresholds", &potential_landscape::effective_charge_transition_thresholds,
-             nb::arg("i"), DOC(fiction_sidb_simulation_potential_landscape_effective_charge_transition_thresholds))
+             nb::arg("i"), R"doc(Look up the stability bounds for one SiDB.
+
+Args:
+    i: SiDB index.
+
+Returns:
+    A list of four thresholds in V, in charge_transition_threshold_bounds order.
+
+Raises:
+    IndexError: If i is at least the number of SiDBs.)doc")
         .def("chargeless_potential_at_distance", &potential_landscape::chargeless_potential_at_distance,
-             nb::arg("distance"), DOC(fiction_sidb_simulation_potential_landscape_chargeless_potential_at_distance))
+             nb::arg("distance"), R"doc(Compute the screened potential of a unit charge at a given distance.
+
+Args:
+    distance: Separation in nm.
+
+Returns:
+    The potential in V, or 0.0 at zero distance.)doc")
         .def("local_internal_potentials", &potential_landscape::local_internal_potentials,
              nb::call_guard<nb::gil_scoped_release>(), nb::arg("cd"),
-             DOC(fiction_sidb_simulation_potential_landscape_local_internal_potentials))
+             R"doc(Compute the potentials due to SiDB charges and charged defects.
+
+Args:
+    cd: Charge distribution over the SiDBs in this landscape.
+
+Returns:
+    A list of internal potentials in V in raster order.
+
+Raises:
+    ValueError: If the sites of cd differ from the landscape's sites.)doc")
         .def("local_potentials", &potential_landscape::local_potentials, nb::call_guard<nb::gil_scoped_release>(),
-             nb::arg("cd"), DOC(fiction_sidb_simulation_potential_landscape_local_potentials))
+             nb::arg("cd"), R"doc(Compute the total potential at each SiDB, including external sources.
+
+Args:
+    cd: Charge distribution over the SiDBs in this landscape.
+
+Returns:
+    A list of total potentials in V in raster order.
+
+Raises:
+    ValueError: If the sites of cd differ from the landscape's sites.)doc")
         .def(
             "energy", [](const potential_landscape& land, const fiction::sidb::charge_distribution& cd)
             { return land.energy(cd); }, nb::call_guard<nb::gil_scoped_release>(), nb::arg("cd"),
-            DOC(fiction_sidb_simulation_potential_landscape_energy_2))
+            R"doc(Compute the electrostatic energy including defects and external sources.
+
+Args:
+    cd: Charge distribution over the SiDBs in this landscape.
+
+Returns:
+    The energy in eV.
+
+Raises:
+    ValueError: If the sites of cd differ from the landscape's sites.)doc")
         .def(
             "is_physically_valid", [](const potential_landscape& land, const fiction::sidb::charge_distribution& cd)
             { return land.is_physically_valid(cd); }, nb::call_guard<nb::gil_scoped_release>(), nb::arg("cd"),
-            DOC(fiction_sidb_simulation_potential_landscape_is_physically_valid_2))
+            R"doc(Check population and configuration stability.
+
+Args:
+    cd: Charge distribution over the SiDBs in this landscape.
+
+Returns:
+    True if the distribution satisfies both stability conditions, otherwise False.
+
+Raises:
+    ValueError: If the sites of cd differ from the landscape's sites.)doc")
         .def("evaluate", &potential_landscape::evaluate, nb::call_guard<nb::gil_scoped_release>(), nb::arg("cd"),
-             DOC(fiction_sidb_simulation_potential_landscape_evaluate))
+             R"doc(Evaluate a charge distribution without modifying it.
+
+Args:
+    cd: Charge distribution over the SiDBs in this landscape.
+
+Returns:
+    A copy of cd with its energy set to the computed value in eV.
+
+Raises:
+    ValueError: If the sites of cd differ from the landscape's sites.)doc")
 
         ;
 }

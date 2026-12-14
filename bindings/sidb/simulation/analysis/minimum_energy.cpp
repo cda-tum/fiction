@@ -45,14 +45,13 @@ void register_minimum_energy(nb::module_& m)
                                                                        charge_distributions.cend());
         },
         nb::call_guard<nb::gil_scoped_release>(), nb::arg("charge_distributions"),
-        R"doc(Computes the minimum energy of a sequence of charge distributions.
+        R"doc(Find the lowest energy in a simulation.
 
 Args:
-    charge_distributions: Charge distributions to examine.
+    charge_distributions: Sequence of charge distributions to compare.
 
 Returns:
-    Minimum energy in eV, or positive infinity if the sequence is empty.
-)doc");
+    The lowest energy in eV, or math.inf for an empty sequence.)doc");
 }
 
 }  // namespace pyfiction

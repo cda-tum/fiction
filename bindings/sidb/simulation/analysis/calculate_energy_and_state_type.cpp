@@ -15,8 +15,6 @@
  * @author Jan Drewniok (Drewniok)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/technology/sidb/simulation/analysis/calculate_energy_and_state_type.hpp>
 
 #include <nanobind/nanobind.h>
@@ -38,28 +36,52 @@ namespace pyfiction
  */
 void register_calculate_energy_and_state_type(nb::module_& m)
 {
-    nb::enum_<fiction::sidb::simulation::analysis::state_type>(m, "state_type",
-                                                               DOC(fiction_sidb_simulation_analysis_state_type))
+    nb::enum_<fiction::sidb::simulation::analysis::state_type>(
+        m, "state_type", R"doc(Classification of a charge configuration for a given input pattern.)doc")
         .value("ACCEPTED", fiction::sidb::simulation::analysis::state_type::ACCEPTED,
-               DOC(fiction_sidb_simulation_analysis_state_type_ACCEPTED))
+               R"doc(The configuration implements the specified outputs under the selected kink policy.)doc")
         .value("REJECTED", fiction::sidb::simulation::analysis::state_type::REJECTED,
-               DOC(fiction_sidb_simulation_analysis_state_type_REJECTED));
+               R"doc(An output is wrong or the configuration contains a forbidden wire kink.)doc");
 
     m.def("calculate_energy_and_state_type_with_kinks_accepted",
           &fiction::sidb::simulation::analysis::calculate_energy_and_state_type_with_kinks_accepted,
           nb::call_guard<nb::gil_scoped_release>(), nb::arg("energy_distribution"),
           nb::arg("valid_charge_distributions"), nb::arg("output_bdl_pairs"), nb::arg("spec"), nb::arg("input_index"),
-          parameter_doc(DOC(fiction_sidb_simulation_analysis_calculate_energy_and_state_type_with_kinks_accepted),
-                        {{"energy_dist", "energy_distribution"}})
-              .c_str());
+          R"doc(Classify charge distributions by their outputs while tolerating wire kinks.
+
+Args:
+    energy_distribution: Energy levels to consider.
+    valid_charge_distributions: Physically valid configurations for the input pattern.
+    output_bdl_pairs: Output pairs in the same order as the truth tables.
+    spec: One truth table per output pair.
+    input_index: Zero-based input pattern index, valid for every truth table.
+
+Returns:
+    A list of (energy in eV, state_type) pairs in ascending energy order,
+    one per matching distribution. An empty list means no energies matched.)doc");
     m.def("calculate_energy_and_state_type_with_kinks_rejected",
           &fiction::sidb::simulation::analysis::calculate_energy_and_state_type_with_kinks_rejected,
           nb::call_guard<nb::gil_scoped_release>(), nb::arg("lyt"), nb::arg("energy_distribution"),
           nb::arg("valid_charge_distributions"), nb::arg("spec"), nb::arg("input_index"), nb::arg("input_bdl_wires"),
           nb::arg("output_bdl_wires"),
-          parameter_doc(DOC(fiction_sidb_simulation_analysis_calculate_energy_and_state_type_with_kinks_rejected),
-                        {{"energy_dist", "energy_distribution"}})
-              .c_str());
+          R"doc(Classify charge distributions and reject wire kinks even when the outputs match.
+
+Args:
+    lyt: SiDB layout for the simulated input pattern.
+    energy_distribution: Energy levels to consider.
+    valid_charge_distributions: Physically valid configurations for the input pattern.
+    spec: Expected output truth tables with the same number of inputs.
+    input_index: Zero-based input pattern index.
+    input_bdl_wires: Input wires of the layout.
+    output_bdl_wires: Output wires in the same order as the truth tables.
+
+Returns:
+    A list of (energy in eV, state_type) pairs in ascending energy order,
+    one per matching distribution. An empty list means no energies matched.
+
+Raises:
+    ValueError: If logic validation encounters an empty spec or inconsistent input counts.
+    IndexError: If the input index or a lattice basis index is out of range during validation.)doc");
 }
 
 }  // namespace pyfiction

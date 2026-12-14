@@ -14,7 +14,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/simulation_parameters.hpp"
 
 #include <fiction/technology/sidb/layout.hpp>
@@ -63,8 +62,9 @@ void register_time_to_solution(nb::module_& m)
      * Statistics.
      */
     nb::class_<fiction::sidb::simulation::analysis::time_to_solution_stats>(
-        m, "time_to_solution_stats", DOC(fiction_sidb_simulation_analysis_time_to_solution_stats))
-        .def(nb::init<>(), "Default constructor.")
+        m, "time_to_solution_stats",
+        R"doc(Accuracy and runtime of a heuristic simulation compared with an exact reference.)doc")
+        .def(nb::init<>(), R"doc(Create an empty set of timing statistics.)doc")
         .def(
             "__repr__",
             [](const fiction::sidb::simulation::analysis::time_to_solution_stats& stats)
@@ -73,19 +73,19 @@ void register_time_to_solution(nb::module_& m)
                 stats.report(stream);
                 return stream.str();
             },
-            "Returns a string representation of the statistics.")
+            R"doc(Return a report of accuracy and simulation times.)doc")
         .def_ro("time_to_solution", &fiction::sidb::simulation::analysis::time_to_solution_stats::time_to_solution,
-                DOC(fiction_sidb_simulation_analysis_time_to_solution_stats_time_to_solution))
+                R"doc(Estimated seconds to reach the requested confidence, or math.inf if no attempt succeeded.)doc")
         .def_ro("acc", &fiction::sidb::simulation::analysis::time_to_solution_stats::acc,
-                DOC(fiction_sidb_simulation_analysis_time_to_solution_stats_acc))
+                R"doc(Percentage of attempts that found the complete set of reference ground states.)doc")
         .def_ro("mean_single_runtime",
                 &fiction::sidb::simulation::analysis::time_to_solution_stats::mean_single_runtime,
-                DOC(fiction_sidb_simulation_analysis_time_to_solution_stats_mean_single_runtime))
+                R"doc(Mean heuristic runtime in seconds, including unsuccessful attempts.)doc")
         .def_ro("single_runtime_exact",
                 &fiction::sidb::simulation::analysis::time_to_solution_stats::single_runtime_exact,
-                DOC(fiction_sidb_simulation_analysis_time_to_solution_stats_single_runtime_exact))
+                R"doc(Runtime of the exact reference simulation in seconds.)doc")
         .def_ro("algorithm", &fiction::sidb::simulation::analysis::time_to_solution_stats::algorithm,
-                DOC(fiction_sidb_simulation_analysis_time_to_solution_stats_algorithm))
+                R"doc(Name of the exact reference algorithm.)doc")
 
         ;
 
@@ -140,30 +140,37 @@ void register_time_to_solution(nb::module_& m)
         nb::arg("repetitions")        = time_to_solution_options{}.repetitions,
         nb::arg("confidence_level")   = time_to_solution_options{}.confidence_level,
         nb::arg("on_progress").none() = nb::none(), nb::arg("ps") = nullptr,
-        R"doc(Compute QuickSim time-to-solution from one exact run and repetitions heuristic runs.
-quicksim_timeout bounds each heuristic run; timeout bounds the complete evaluation.
-Failed attempts contribute elapsed wall time, while successful attempts retain the engine runtime.
-ps receives completed statistics; expiration of the complete evaluation raises TimeoutError.
-Raises ValueError for confidence outside (0, 1) or ClusterComplete with a finite timeout.
+        R"doc(Estimate QuickSim time to solution using one exact run and repeated heuristic runs.
+
+Pass a statistics object as ps to read the result. Unsuccessful attempts count
+toward the mean runtime using elapsed wall time.
 
 Args:
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    number_threads: Number of QuickSim workers; None uses the available hardware threads.
-    quicksim_timeout: Execution budget for each heuristic run in milliseconds.
-    quicksim_on_progress: Progress callback for heuristic iterations; None disables these reports.
-    on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
-    timeout: Execution budget in milliseconds.
-    engine: Exhaustive simulation algorithm used to simulate the ground state as reference.
-    repetitions: Number of iterations of the heuristic algorithm used to determine the simulation accuracy (`repetitions = 100` means that accuracy is precise to 1 %).
-    confidence_level: Probability of finding the ground state used to compute time-to-solution, between 0 and 1.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    ps: Statistics object filled by the algorithm; None discards statistics.
-    iteration_steps: Number of QuickSim iterations.
-    alpha: QuickSim heuristic alpha parameter.
-)doc");
+    lyt: SiDB layout to benchmark.
+    base: Charge states for the reference run, either 2 or 3. QuickSim always uses two states.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    iteration_steps: Number of search iterations per QuickSim run.
+    alpha: Minimum distance from negative SiDBs as a fraction of the largest candidate distance.
+    number_threads: Number of QuickSim workers, or None to use the available hardware threads.
+    quicksim_timeout: Time budget per QuickSim run in milliseconds.
+    quicksim_on_progress: Callback called with (task, completed, total) for QuickSim iterations,
+        or None to skip these reports.
+    on_worker_progress: Callback called with (worker, count, description, completed, total, active),
+        or None to skip worker reports.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    engine: Exact simulation engine for the reference run.
+    repetitions: Number of QuickSim attempts.
+    confidence_level: Target probability of at least one success, strictly between 0 and 1.
+    on_progress: Callback called with (task, completed, total), or None to skip progress reports.
+    ps: A time_to_solution_stats object to fill in place, or None to discard the statistics.
+
+Raises:
+    ValueError: If the physical parameters or confidence level violate the stated
+        bounds, or ClusterComplete is selected with a finite total budget.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
     m.def(
         "time_to_solution_for_given_simulation_results",
         [](const fiction::sidb::simulation::result&              results_exact,
@@ -177,11 +184,19 @@ Args:
         },
         nb::arg("results_exact"), nb::arg("results_heuristic"), nb::kw_only(), nb::arg("confidence_level") = 0.997,
         nb::arg("ps") = nullptr,
-        R"doc(Evaluate heuristic time-to-solution against an exact simulation result.
-confidence_level must be strictly between 0 and 1; invalid values raise ValueError.
-ps receives accuracy, runtimes, and time-to-solution statistics.
-Empty heuristic results yield zero accuracy and infinite time-to-solution.
-)doc");
+        R"doc(Estimate time to solution from existing simulations.
+
+An attempt succeeds when it recovers the complete nonempty set of reference
+ground states. With no successful runs, the estimated time is math.inf.
+
+Args:
+    results_exact: Exact reference result.
+    results_heuristic: Sequence of heuristic results for the same layout.
+    confidence_level: Target probability of at least one success.
+    ps: A time_to_solution_stats object to fill in place, or None to discard the statistics.
+
+Raises:
+    ValueError: If confidence_level is not strictly between 0 and 1.)doc");
 }
 
 }  // namespace pyfiction

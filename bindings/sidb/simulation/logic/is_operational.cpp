@@ -15,7 +15,6 @@
  * @author Jan Drewniok (Drewniok)
  */
 
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/operational_parameters.hpp"
 
 #include <fiction/technology/sidb/layout.hpp>
@@ -106,28 +105,36 @@ inline void register_is_operational_functions(nb::module_& m)
         nb::arg("op_condition")     = is_operational_options{}.op_condition,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
-        R"doc(Determine whether the SiDB layout implements the supplied truth tables for every input pattern.
-The keyword options select physical values, simulation, BDL encoding, and operational analysis.
-Overloads accept supplied wires or one layout per input pattern.
+        R"doc(Check the gate against its truth tables for every input pattern.
+
+The layout supplies the BDL wires and logic sites for filtering.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    sim_engine: SiDB simulation engine used for operational analysis.
-    threshold_bdl_interdistance: Maximum separation between BDL pairs in one wire in nm.
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-    input_bdl_config: Input encoding: perturber absence or perturber distance.
-    op_condition: Condition used to decide whether the layout is operational.
-    strategy_to_analyze_operational_status: Operational-status analysis strategy.
+    lyt: SiDB gate layout to check.
+    spec: One truth table per output, all with the same number of inputs.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+    threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+    input_bdl_config: Encode input bits by perturber presence or distance.
+    op_condition: Whether to tolerate or reject kinks along BDL wires.
+    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+
+Returns:
+    A tuple of the operational status and the number of simulator invocations.
 
 Raises:
-    ValueError: If spec is empty, truth-table variable counts differ, QuickSim encounters charged defects, or
-        a QuickSim simulation requests base 3.
-)doc");
+    ValueError: If spec is empty or has inconsistent input counts, physical parameters
+        are invalid, distance bounds are NaN or reversed, or ClusterComplete has
+        a finite budget. QuickSim rejects charged defects and requires base 2
+        for operational simulation.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
     m.def(
         "is_operational",
         [](const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const wires& in, const wires& out,
@@ -174,29 +181,38 @@ Raises:
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         nb::arg("canvas_lyt") = std::nullopt,
-        R"doc(Determine whether the SiDB layout implements the supplied truth tables for every input pattern.
-The keyword options select physical values, simulation, BDL encoding, and operational analysis.
-Overloads accept supplied wires or one layout per input pattern.
+        R"doc(Check gate operation for all inputs using precomputed BDL wires.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    sim_engine: SiDB simulation engine used for operational analysis.
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-    input_bdl_config: Input encoding: perturber absence or perturber distance.
-    op_condition: Condition used to decide whether the layout is operational.
-    canvas_lyt: Optional canvas layout for operational analysis.
-    strategy_to_analyze_operational_status: Operational-status analysis strategy.
+    lyt: SiDB gate layout to check.
+    spec: One truth table per output, all with the same number of inputs.
+    input_bdl_wire: Sequence of input wires in input bit order.
+    output_bdl_wire: Sequence of output wires in truth table order.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+    input_bdl_config: Encode input bits by perturber presence or distance.
+    op_condition: Whether to tolerate or reject kinks along BDL wires.
+    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+    canvas_lyt: Optional layout of the logic sites to use for filtering.
+        None selects the logic sites in lyt.
+
+Returns:
+    A tuple of the operational status and the number of simulator invocations.
 
 Raises:
-    ValueError: If spec is empty, truth-table variable counts differ, QuickSim encounters charged defects, or
-        a QuickSim simulation requests base 3, or filtering with rejected kinks encounters a canvas site
-        absent from the layout.
-)doc");
+    ValueError: If spec is empty or has inconsistent input counts, physical parameters
+        are invalid, distance bounds are NaN or reversed, or ClusterComplete has
+        a finite budget. QuickSim rejects charged defects and requires base 2
+        for operational simulation.
+        Filtering with kink rejection also fails if a canvas site is absent from the layout.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
     m.def(
         "is_operational",
         [](const std::vector<layout>& input_pattern_layouts, const std::vector<kitty::dynamic_truth_table>& spec,
@@ -244,29 +260,39 @@ Raises:
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         nb::arg("canvas_lyt") = std::nullopt,
-        R"doc(Determine whether the SiDB layout implements the supplied truth tables for every input pattern.
-The keyword options select physical values, simulation, BDL encoding, and operational analysis.
-Overloads accept supplied wires or one layout per input pattern.
+        R"doc(Check gate operation using a layout for each input pattern.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    sim_engine: SiDB simulation engine used for operational analysis.
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-    input_bdl_config: Input encoding: perturber absence or perturber distance.
-    op_condition: Condition used to decide whether the layout is operational.
-    canvas_lyt: Optional canvas layout for operational analysis.
-    strategy_to_analyze_operational_status: Operational-status analysis strategy.
+    input_pattern_layouts: Layouts ordered by the input pattern index.
+    spec: One truth table per output, all with the same number of inputs.
+    input_bdl_wire: Sequence of input wires in input bit order.
+    output_bdl_wire: Sequence of output wires in truth table order.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+    input_bdl_config: Encode input bits by perturber presence or distance.
+    op_condition: Whether to tolerate or reject kinks along BDL wires.
+    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+    canvas_lyt: Optional layout of the logic sites to use for filtering.
+        None selects the logic sites in the first layout.
+
+Returns:
+    A tuple of the operational status and the number of simulator invocations.
 
 Raises:
-    ValueError: If spec is empty, truth-table variable counts differ, QuickSim encounters charged defects, a
-        QuickSim simulation requests base 3, the layout count does not match the number of input patterns, or
-        filtering with rejected kinks encounters a canvas site absent from the layout.
-)doc");
+    ValueError: If spec is empty or has inconsistent input counts, physical parameters
+        are invalid, distance bounds are NaN or reversed, or ClusterComplete has
+        a finite budget. QuickSim rejects charged defects and requires base 2
+        for operational simulation.
+        Filtering with kink rejection also fails if a canvas site is absent from the layout.
+        The layout count must equal the number of input patterns.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
     m.def(
         "operational_input_patterns",
         [](const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
@@ -314,27 +340,34 @@ Raises:
         nb::arg("op_condition")     = is_operational_options{}.op_condition,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
-        R"doc(Return the input patterns for which the SiDB layout implements the truth tables.
-The keyword options select physical values, simulation, BDL encoding, and operational analysis.
+        R"doc(Find the input patterns that produce the specified outputs.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    sim_engine: SiDB simulation engine used for operational analysis.
-    threshold_bdl_interdistance: Maximum separation between BDL pairs in one wire in nm.
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-    input_bdl_config: Input encoding: perturber absence or perturber distance.
-    op_condition: Condition used to decide whether the layout is operational.
-    strategy_to_analyze_operational_status: Operational-status analysis strategy.
+    lyt: SiDB gate layout to check.
+    spec: One truth table per output, all with the same number of inputs.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+    threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+    input_bdl_config: Encode input bits by perturber presence or distance.
+    op_condition: Whether to tolerate or reject kinks along BDL wires.
+    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+
+Returns:
+    A set of zero-based pattern indices for which the gate operates correctly.
 
 Raises:
-    ValueError: If spec is empty, truth-table variable counts differ, QuickSim encounters charged defects, or
-        a QuickSim simulation requests base 3.
-)doc");
+    ValueError: If spec is empty or has inconsistent input counts, physical parameters
+        are invalid, distance bounds are NaN or reversed, or ClusterComplete has
+        a finite budget. QuickSim rejects charged defects and requires base 2
+        for operational simulation.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
     m.def(
         "operational_input_patterns",
         [](const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const wires& in, const wires& out,
@@ -381,27 +414,36 @@ Raises:
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         nb::arg("canvas_lyt") = std::nullopt,
-        R"doc(Return the input patterns for which the SiDB layout implements the truth tables.
-The keyword options select physical values, simulation, BDL encoding, and operational analysis.
+        R"doc(Find the operational input patterns using precomputed BDL wires.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    sim_engine: SiDB simulation engine used for operational analysis.
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-    input_bdl_config: Input encoding: perturber absence or perturber distance.
-    op_condition: Condition used to decide whether the layout is operational.
-    canvas_lyt: Optional canvas layout for operational analysis.
-    strategy_to_analyze_operational_status: Operational-status analysis strategy.
+    lyt: SiDB gate layout to check.
+    spec: One truth table per output, all with the same number of inputs.
+    input_bdl_wire: Sequence of input wires in input bit order.
+    output_bdl_wire: Sequence of output wires in truth table order.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+    input_bdl_config: Encode input bits by perturber presence or distance.
+    op_condition: Whether to tolerate or reject kinks along BDL wires.
+    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+    canvas_lyt: Optional layout of the logic sites to use for filtering.
+
+Returns:
+    A set of zero-based pattern indices for which the gate operates correctly.
 
 Raises:
-    ValueError: If spec is empty, truth-table variable counts differ, QuickSim encounters charged defects, or
-        a QuickSim simulation requests base 3.
-)doc");
+    ValueError: If spec is empty or has inconsistent input counts, physical parameters
+        are invalid, distance bounds are NaN or reversed, or ClusterComplete has
+        a finite budget. QuickSim rejects charged defects and requires base 2
+        for operational simulation.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
     m.def(
         "kink_induced_non_operational_input_patterns",
         [](const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
@@ -449,27 +491,34 @@ Raises:
         nb::arg("op_condition")     = is_operational_options{}.op_condition,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
-        R"doc(Return the input patterns for which kinks render the SiDB layout non-operational.
-The keyword options select physical values, simulation, BDL encoding, and operational analysis.
+        R"doc(Identify input patterns that fail because of wire kinks.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    sim_engine: SiDB simulation engine used for operational analysis.
-    threshold_bdl_interdistance: Maximum separation between BDL pairs in one wire in nm.
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-    input_bdl_config: Input encoding: perturber absence or perturber distance.
-    op_condition: Condition used to decide whether the layout is operational.
-    strategy_to_analyze_operational_status: Operational-status analysis strategy.
+    lyt: SiDB gate layout to check.
+    spec: One truth table per output, all with the same number of inputs.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+    threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+    input_bdl_config: Encode input bits by perturber presence or distance.
+    op_condition: Ignored for this check, which always rejects kinks.
+    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+
+Returns:
+    A set of zero-based input indices for which a wire kink causes failure.
 
 Raises:
-    ValueError: If spec is empty, truth-table variable counts differ, QuickSim encounters charged defects, or
-        a QuickSim simulation requests base 3.
-)doc");
+    ValueError: If spec is empty or has inconsistent input counts, physical parameters
+        are invalid, distance bounds are NaN or reversed, or ClusterComplete has
+        a finite budget. QuickSim rejects charged defects and requires base 2
+        for operational simulation.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
     m.def(
         "kink_induced_non_operational_input_patterns",
         [](const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const wires& in, const wires& out,
@@ -517,27 +566,36 @@ Raises:
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         nb::arg("canvas_lyt") = std::nullopt,
-        R"doc(Return the input patterns for which kinks render the SiDB layout non-operational.
-The keyword options select physical values, simulation, BDL encoding, and operational analysis.
+        R"doc(Identify input patterns that fail because of kinks on the supplied wires.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    sim_engine: SiDB simulation engine used for operational analysis.
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-    input_bdl_config: Input encoding: perturber absence or perturber distance.
-    op_condition: Condition used to decide whether the layout is operational.
-    canvas_lyt: Optional canvas layout for operational analysis.
-    strategy_to_analyze_operational_status: Operational-status analysis strategy.
+    lyt: SiDB gate layout to check.
+    spec: One truth table per output, all with the same number of inputs.
+    input_bdl_wire: Sequence of input wires in input bit order.
+    output_bdl_wire: Sequence of output wires in truth table order.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+    input_bdl_config: Encode input bits by perturber presence or distance.
+    op_condition: Ignored for this check, which always rejects kinks.
+    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+    canvas_lyt: Optional layout of the logic sites to use for filtering.
+
+Returns:
+    A set of zero-based input indices for which a wire kink causes failure.
 
 Raises:
-    ValueError: If spec is empty, truth-table variable counts differ, QuickSim encounters charged defects, or
-        a QuickSim simulation requests base 3.
-)doc");
+    ValueError: If spec is empty or has inconsistent input counts, physical parameters
+        are invalid, distance bounds are NaN or reversed, or ClusterComplete has
+        a finite budget. QuickSim rejects charged defects and requires base 2
+        for operational simulation.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
     m.def(
         "is_kink_induced_non_operational",
         [](const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
@@ -585,27 +643,34 @@ Raises:
         nb::arg("op_condition")     = is_operational_options{}.op_condition,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
-        R"doc(Check whether kinks cause the SiDB layout to be non-operational.
-The keyword options select physical values, simulation, BDL encoding, and operational analysis.
+        R"doc(Check whether a wire kink causes the gate to fail.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    sim_engine: SiDB simulation engine used for operational analysis.
-    threshold_bdl_interdistance: Maximum separation between BDL pairs in one wire in nm.
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-    input_bdl_config: Input encoding: perturber absence or perturber distance.
-    op_condition: Condition used to decide whether the layout is operational.
-    strategy_to_analyze_operational_status: Operational-status analysis strategy.
+    lyt: SiDB gate layout to check.
+    spec: One truth table per output, all with the same number of inputs.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+    threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+    input_bdl_config: Encode input bits by perturber presence or distance.
+    op_condition: Ignored for this check, which always rejects kinks.
+    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+
+Returns:
+    True if the operational check reports a kink as the reason for failure, otherwise False.
 
 Raises:
-    ValueError: If spec is empty, truth-table variable counts differ, QuickSim encounters charged defects, or
-        a QuickSim simulation requests base 3.
-)doc");
+    ValueError: If spec is empty or has inconsistent input counts, physical parameters
+        are invalid, distance bounds are NaN or reversed, or ClusterComplete has
+        a finite budget. QuickSim rejects charged defects and requires base 2
+        for operational simulation.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
     m.def(
         "is_kink_induced_non_operational",
         [](const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const wires& in, const wires& out,
@@ -652,27 +717,37 @@ Raises:
         nb::arg("op_condition")     = is_operational_options{}.op_condition,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
-        nb::arg("canvas_lyt") = std::nullopt, R"doc(Check whether kinks cause the SiDB layout to be non-operational.
-The keyword options select physical values, simulation, BDL encoding, and operational analysis.
+        nb::arg("canvas_lyt") = std::nullopt, R"doc(Check whether a kink on the supplied wires causes the gate to fail.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    sim_engine: SiDB simulation engine used for operational analysis.
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-    input_bdl_config: Input encoding: perturber absence or perturber distance.
-    op_condition: Condition used to decide whether the layout is operational.
-    canvas_lyt: Optional canvas layout for operational analysis.
-    strategy_to_analyze_operational_status: Operational-status analysis strategy.
+    lyt: SiDB gate layout to check.
+    spec: One truth table per output, all with the same number of inputs.
+    input_bdl_wire: Sequence of input wires in input bit order.
+    output_bdl_wire: Sequence of output wires in truth table order.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+    input_bdl_config: Encode input bits by perturber presence or distance.
+    op_condition: Ignored for this check, which always rejects kinks.
+    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+    canvas_lyt: Optional layout of the logic sites to use for filtering.
+
+Returns:
+    True if the operational check reports a kink as the reason for failure, otherwise False.
 
 Raises:
-    ValueError: If spec is empty, truth-table variable counts differ, QuickSim encounters charged defects, or
-        a QuickSim simulation requests base 3, or filtering encounters a canvas site absent from the layout.
-)doc");
+    ValueError: If spec is empty or has inconsistent input counts, physical parameters
+        are invalid, distance bounds are NaN or reversed, or ClusterComplete has
+        a finite budget. QuickSim rejects charged defects and requires base 2
+        for operational simulation.
+        Filtering with kink rejection also fails if a canvas site is absent from the layout.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
 }
 
 }  // namespace detail
@@ -683,30 +758,31 @@ Raises:
  */
 void register_is_operational(nb::module_& m)
 {
-    nb::enum_<fiction::sidb::simulation::logic::operational_status>(
-        m, "operational_status", DOC(fiction_sidb_simulation_logic_operational_status))
+    nb::enum_<fiction::sidb::simulation::logic::operational_status>(m, "operational_status",
+                                                                    R"doc(Outcome of an operational check.)doc")
         .value("OPERATIONAL", fiction::sidb::simulation::logic::operational_status::OPERATIONAL,
-               DOC(fiction_sidb_simulation_logic_operational_status_OPERATIONAL))
+               R"doc(The gate passes the selected check for every input.)doc")
         .value("NON_OPERATIONAL", fiction::sidb::simulation::logic::operational_status::NON_OPERATIONAL,
-               DOC(fiction_sidb_simulation_logic_operational_status_NON_OPERATIONAL));
+               R"doc(The gate fails the selected check.)doc");
 
-    nb::enum_<is_operational_options::operational_condition>(
-        m, "operational_condition", DOC(fiction_sidb_simulation_logic_is_operational_params_operational_condition))
+    nb::enum_<is_operational_options::operational_condition>(m, "operational_condition",
+                                                             R"doc(How wire kinks affect the operational check.)doc")
         .value("TOLERATE_KINKS", is_operational_options::operational_condition::TOLERATE_KINKS,
-               DOC(fiction_sidb_simulation_logic_is_operational_params_operational_condition_TOLERATE_KINKS))
+               R"doc(Accept correct outputs even if a wire contains a kink.)doc")
         .value("REJECT_KINKS", is_operational_options::operational_condition::REJECT_KINKS,
-               DOC(fiction_sidb_simulation_logic_is_operational_params_operational_condition_REJECT_KINKS));
+               R"doc(Reject a configuration with a kink even if its outputs are correct.)doc");
 
     nb::enum_<is_operational_options::operational_analysis_strategy>(
-        m, "operational_analysis_strategy",
-        DOC(fiction_sidb_simulation_logic_is_operational_params_operational_analysis_strategy))
+        m, "operational_analysis_strategy", R"doc(How to decide whether an SiDB gate is operational.)doc")
         .value("SIMULATION_ONLY", is_operational_options::operational_analysis_strategy::SIMULATION_ONLY,
-               DOC(fiction_sidb_simulation_logic_is_operational_params_operational_analysis_strategy_SIMULATION_ONLY))
+               R"doc(Check the gate by physical simulation without preliminary filtering.)doc")
         .value("FILTER_ONLY", is_operational_options::operational_analysis_strategy::FILTER_ONLY,
-               DOC(fiction_sidb_simulation_logic_is_operational_params_operational_analysis_strategy_FILTER_ONLY))
-        .value(
-            "FILTER_THEN_SIMULATION", is_operational_options::operational_analysis_strategy::FILTER_THEN_SIMULATION,
-            DOC(fiction_sidb_simulation_logic_is_operational_params_operational_analysis_strategy_FILTER_THEN_SIMULATION));
+               R"doc(Approximate operation by accepting any layout that passes the filters.
+
+Filtering requires kink rejection and logic sites. This shortcut can
+classify a non-operational gate as operational.)doc")
+        .value("FILTER_THEN_SIMULATION", is_operational_options::operational_analysis_strategy::FILTER_THEN_SIMULATION,
+               R"doc(Filter out failing layouts when possible and simulate the remaining candidates.)doc");
 
     detail::register_is_operational_functions(m);
 }

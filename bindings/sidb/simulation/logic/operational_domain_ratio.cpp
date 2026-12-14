@@ -133,27 +133,44 @@ void register_operational_domain_ratio(nb::module_& m)
                 .op_domain_params.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        R"doc(Compute the fraction of operational parameter points surrounding the given point.
-The keyword options select the sweep, sampling, physical values, operational analysis, and progress.
+        R"doc(Measure the fraction of the grid reached by flooding an operational region.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    threshold_bdl_interdistance: Maximum separation between BDL pairs in one wire in nm.
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-    input_bdl_config: Input encoding: perturber absence or perturber distance.
-    sweep_dimensions: Ordered parameter ranges; None sweeps relative permittivity and screening distance with the native ranges.
-    number_of_threads: Number of workers; None uses the native default.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
-    sim_engine: SiDB simulation engine used for operational analysis.
-    op_condition: Require the selected operational condition for every input pattern.
-    strategy_to_analyze_operational_status: Operational-status analysis strategy.
-)doc");
+    lyt: SiDB gate layout to check.
+    spec: One truth table per output, all with the same number of inputs.
+    pp: Seed point with one coordinate per sweep dimension, in sweep order.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+    threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+    input_bdl_config: Encode input bits by perturber presence or distance.
+    op_condition: Whether to tolerate or reject kinks along BDL wires.
+    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+    sweep_dimensions: Ordered ranges. None sweeps relative permittivity and screening length
+        from 1.0 to 10.0 in steps of 0.1.
+    number_of_threads: Worker count, or None to use the available hardware threads.
+    on_progress: Callback called with (task, completed, total), or None to skip progress reports.
+    on_worker_progress: Callback called with (worker, count, description, completed, total, active),
+        or None to skip worker reports.
+
+Returns:
+    The number of operational points found by flood fill from pp divided by
+    the total number of grid points, including unevaluated points.
+
+Raises:
+    ValueError: If the specification, physical parameters, BDL bounds, or sweep dimensions
+        are invalid, the grid is too large, or sweep coordinates coincide after rounding.
+        QuickSim requires base 2 for simulation and rejects charged defects. ClusterComplete
+        requires an unlimited budget.
+        Flood fill needs at least two dimensions and a finite seed inside the
+        grid with the correct number of coordinates.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
 }
 
 }  // namespace pyfiction
