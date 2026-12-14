@@ -170,6 +170,11 @@ Write executable Python examples as top-level
 `{code-cell} ipython3` blocks with the setup, output, and assertions readers need. Use the {doc}`Getting Started notebook
 <getting_started>` and the {ref}`PLANE fixture setup <plane>` as examples.
 
+For APIs exposed in both languages, update the Doxygen comments in `include/fiction/` and the Python docstrings
+in `bindings/` together, whichever you edit first. Check that units, defaults, limits, and failure conditions
+agree. Describe any conversions made by the binding in Python terms and regenerate the stubs with
+`uvx nox -s stubs`.
+
 Keep installation and environment instructions in project guides such as {doc}`getting_started`. Usage pages
 describe inputs, results, and how to use the feature.
 

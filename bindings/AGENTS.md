@@ -54,3 +54,6 @@ A new binding:
   manual edits and post-processing out of the generated stubs.
 - Write Google-style Python docstrings as raw string literals in the bindings.
   Match each overload's Python keywords, return values, and exceptions.
+- Check the corresponding C++ Doxygen comments whenever you edit Python help
+  and vice versa. Update both in the same change for shared behavior, including
+  units, defaults, valid ranges, side effects, and failure conditions.
