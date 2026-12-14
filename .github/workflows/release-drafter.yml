@@ -16,7 +16,7 @@ jobs:
   update_release_draft:
     permissions:
       contents: write # required to create/update the draft release
-      pull-requests: write # required to label pull requests based on release-drafter.yml rules
+      pull-requests: read
 
     runs-on: ubuntu-slim
     name: Draft Release
