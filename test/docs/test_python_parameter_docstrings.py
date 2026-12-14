@@ -16,7 +16,7 @@ from pathlib import Path
 
 
 def test_python_parameter_docstrings() -> None:
-    """Keep extracted C++ parameter names out of Python keyword documentation."""
+    """Check each documented argument against its Python signature."""
     package = Path(__file__).resolve().parents[2] / "python/mnt/pyfiction"
     mismatches = []
     for path in sorted(package.rglob("*.pyi")):
