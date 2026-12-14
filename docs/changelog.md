@@ -146,6 +146,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Python bindings:
 
+  - Python help and type stubs now describe each overload's arguments, results, and exceptions.
   - **Breaking:** Import bound names from their `mnt.pyfiction` submodules. Pass algorithm options
     as keyword arguments in place of parameter objects.
   - **Breaking:** Use `network_type` or `layout_type` to select variants of readers and design algorithms.
@@ -286,10 +287,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Equal `sidb_defect` objects and QCA, iNML, and molQCA layouts now hash alike. `lattice`, `bdl_wire`,
     and `bdl_input_iterator` are now unhashable; key collections by their fields instead.
 
-- Tooling:
-
-  - Local docstring generation now preserves spaces in include paths, compiler definitions, and header names.
-
 ## v0.8.0 - 2026-09-02
 
 :::{epigraph}
@@ -424,8 +421,6 @@ Fiction when we're not together; Mistaken for a vision, something of my own crea
 
 - Continuous integration:
 
-  - The docstring generator now parses with a pinned libclang, `-std=c++20`, and a configured
-    build's include paths and defines, which drops parse errors from about 180 to zero
   - The twelve workflows are consolidated into `ci.yml` and `cd.yml` over a set of callable
     workflows. Change detection decides what runs, and a single `🚦 Check` job aggregates the
     outcome
@@ -442,8 +437,6 @@ Fiction when we're not together; Mistaken for a vision, something of my own crea
   - The wheel builds now run the `pyfiction` test suite against the repaired wheel instead of
     only smoke-testing the import
   - Prek runs independent checks concurrently, cutting a warm `prek run -a` by about 18%
-  - The docstring generator is now a `🐍 Docstrings` check that uploads the regenerated header as
-    an artifact and fails when the committed one differs, instead of committing it itself
   - The 🐧 Test jobs build with Z3 on `ubuntu-24.04-arm` as well. `cda-tum/setup-z3` does
     serve an `arm64` archive, so the `-DFICTION_Z3=OFF` override those jobs carried is gone
 
@@ -468,9 +461,6 @@ Fiction when we're not together; Mistaken for a vision, something of my own crea
 
 - Python bindings:
 
-  - **Breaking:** generated docstring symbols are now named `mkd_doc_*` instead of the reserved
-    `__doc_*`. `DOC(...)` is unchanged; a hand-written docstring that defines such a symbol
-    must be renamed
   - Adopted nanobind's split mode, so one `abi3` wheel per platform now covers Python 3.10 and
     up instead of four. `mnt.pyfiction` gains a `nanobind-backend` runtime dependency
   - The `pyfiction` extension no longer re-exports the internals of the `tinyxml2`,
@@ -583,10 +573,7 @@ Fiction when we're not together; Mistaken for a vision, something of my own crea
 
 - Python bindings:
 
-  - Fixed the `sidb_defect` `operator!=` binding, which referenced a docstring symbol that is no
-    longer emitted now that the operator is compiler-synthesized
-  - Fixed nine `DOC(...)` references that named symbols the broken parse had invented; the
-    `*_stats` runtime members are now documented under their real names
+  - Fixed the `sidb_defect` inequality binding and the documentation of runtime statistics.
   - Fixed pytest collection of the BDL input iterator tests
 
 ## v0.7.0 - 2026-07-31
@@ -1189,7 +1176,6 @@ _When it comes to the past, everyone writes fiction._ --- Stephen King
 
   - Added a workflow to build and test the Python bindings
   - Added a workflow to publish the Python bindings to [PyPI](https://pypi.org/project/mnt.pyfiction/)
-  - Added a workflow to extract the docstrings from C++ to make them available in Python
   - Added a [CodeCov](https://about.codecov.io/) configuration file
   - Setup [pre-commit](https://pre-commit.com/) checks for code formatting and linting
 

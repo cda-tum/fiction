@@ -159,16 +159,6 @@ jobs:
     if: fromJSON(needs.change-detection.outputs.run-python-linter)
     uses: $/.github/workflows/python-linter.yml
 
-  # Regenerates the docstring header and fails if the committed one differs. It cannot commit
-  # the regeneration itself; `docstrings.yml` explains why.
-  docstrings:
-    name: 🐍 Docstrings
-    permissions:
-      contents: read # required to check out the repository
-    needs: change-detection
-    if: fromJSON(needs.change-detection.outputs.run-docstrings)
-    uses: $/.github/workflows/docstrings.yml
-
   # `nox -s tests` across every supported interpreter and `nox -s minimums` on Python 3.11, both
   # building the extension from source outside the wheel jobs' `cibuildwheel` path. The caller
   # job's name is the group its checks appear under, so it stays a short label: GitHub appends
@@ -271,7 +261,6 @@ jobs:
       - cpp-coverage
       - codeql
       - python-linter
-      - docstrings
       - python-tests
       - python-coverage
       - packaging-sdist
@@ -295,8 +284,6 @@ jobs:
             && 'codeql,' || '' }}
             ${{ !fromJSON(needs.change-detection.outputs.run-python-linter)
             && 'python-linter,' || '' }}
-            ${{ !fromJSON(needs.change-detection.outputs.run-docstrings)
-            && 'docstrings,' || '' }}
             ${{ !fromJSON(needs.change-detection.outputs.run-python-tests)
             && 'python-tests,python-coverage,' || '' }}
             ${{ !fromJSON(needs.change-detection.outputs.run-packaging)

@@ -34,23 +34,10 @@ Keep Python objects and callback wrappers alive until the GIL is reacquired.
 
 ### Docstrings
 
-Edit Doxygen comments in `include/fiction/` and include `pyfiction/documentation.hpp` in the bindings.
-If CI reports stale docstrings, replace `bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp`
-with the `pyfiction-docstrings` artifact and commit it.
+Write a Google-style docstring directly in each nanobind registration as a
+`R"doc(...)doc"` raw string. Start with a short summary. Use `Args:` for the
+Python parameters in signature order, including keyword-only options. Omit
+`self`. Describe the result in `Returns:` and list exceptions by their Python
+names in `Raises:` when applicable. Document each overload separately.
 
-For local regeneration on Linux, install LLVM 18 and `libclang-18-dev`, then run this from the checkout.
-
-```bash
-(
-  set -euo pipefail
-  uv sync --locked --inexact --no-dev --group build --no-install-project
-  uv run --no-sync cmake --preset pyfiction
-  LIBCLANG_PATH="$(llvm-config-18 --libdir)/libclang.so" \
-  uv run --no-project --with pybind11_mkdoc==3.0.0 --with clang==18.1.8 .github/scripts/generate_docstrings.py \
-    -o bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp \
-    -std=c++20 \
-    "-resource-dir=$(llvm-config-18 --libdir)/clang/18"
-)
-```
-
-The compile flags let libclang parse the headers as C++20. Sorting keeps generated symbol numbering stable.
+Check the result with `help()` in Python and review the regenerated stubs.
