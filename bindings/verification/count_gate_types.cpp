@@ -48,16 +48,16 @@ void register_count_gate_types(nb::module_& m)
             return stats;
         },
         nb::arg("ntk_or_lyt"), nb::call_guard<nb::gil_scoped_release>(),
-        R"doc(Return gate-type counts for a logic network or gate-level layout.
-Primary terminals and network constants do not enter the counts. Placed wires
-count as fanouts when they drive multiple inputs, or as buffers otherwise.
+        R"doc(Count gates and wires by type.
+
+Primary terminals and network constants are excluded. A placed wire
+driving multiple inputs counts as a fanout. Other wires count as buffers.
 
 Args:
-    ntk_or_lyt: Network or gate-level layout to inspect.
+    ntk_or_lyt: Logic network or gate-level layout to inspect.
 
 Returns:
-    A count_gate_types_stats object containing the counts.
-)doc");
+    A count_gate_types_stats object with a separate count for each gate type.)doc");
 }
 
 }  // namespace detail
@@ -70,8 +70,8 @@ void register_count_gate_types(nb::module_& m)
 
     // Keep the GIL for statistics construction, field access, and bounded report formatting.
     nb::class_<stats>(m, "count_gate_types_stats",
-                      "Counts logic gates and placed wires, excluding primary terminals and network constants.")
-        .def(nb::init<>(), "Default constructor.")
+                      R"doc(Gate and wire counts for a logic network or gate-level layout.)doc")
+        .def(nb::init<>(), R"doc(Initialize all gate and wire counts to zero.)doc")
         .def(
             "report",
             [](const stats& st, const bool detailed)
@@ -83,34 +83,35 @@ void register_count_gate_types(nb::module_& m)
             nb::arg("detailed") = false, R"doc(Return the gate-count report as a string.
 
 Args:
-    detailed: List every gate type when True; otherwise combine less-common types under other. Defaults to False.
+    detailed: Set to True to list every gate type separately. By default,
+        the report groups less common types under "other".
 
 Returns:
-    The formatted report.
-)doc")
-        .def_ro("num_fanout", &stats::num_fanout)
-        .def_ro("num_buf", &stats::num_buf)
-        .def_ro("num_inv", &stats::num_inv)
-        .def_ro("num_and2", &stats::num_and2)
-        .def_ro("num_or2", &stats::num_or2)
-        .def_ro("num_nand2", &stats::num_nand2)
-        .def_ro("num_nor2", &stats::num_nor2)
-        .def_ro("num_xor2", &stats::num_xor2)
-        .def_ro("num_xnor2", &stats::num_xnor2)
-        .def_ro("num_lt2", &stats::num_lt2)
-        .def_ro("num_gt2", &stats::num_gt2)
-        .def_ro("num_le2", &stats::num_le2)
-        .def_ro("num_ge2", &stats::num_ge2)
-        .def_ro("num_and3", &stats::num_and3)
-        .def_ro("num_xor_and", &stats::num_xor_and)
-        .def_ro("num_or_and", &stats::num_or_and)
-        .def_ro("num_onehot", &stats::num_onehot)
-        .def_ro("num_maj3", &stats::num_maj3)
-        .def_ro("num_gamble", &stats::num_gamble)
-        .def_ro("num_dot", &stats::num_dot)
-        .def_ro("num_mux", &stats::num_mux)
-        .def_ro("num_and_xor", &stats::num_and_xor)
-        .def_ro("num_other", &stats::num_other);
+    The formatted counts and their total.)doc")
+        .def_ro("num_fanout", &stats::num_fanout,
+                R"doc(Number of fanouts, including wires that drive multiple inputs.)doc")
+        .def_ro("num_buf", &stats::num_buf, R"doc(Number of buffers, including wires that drive at most one input.)doc")
+        .def_ro("num_inv", &stats::num_inv, R"doc(Number of inverters.)doc")
+        .def_ro("num_and2", &stats::num_and2, R"doc(Number of two-input AND gates.)doc")
+        .def_ro("num_or2", &stats::num_or2, R"doc(Number of two-input OR gates.)doc")
+        .def_ro("num_nand2", &stats::num_nand2, R"doc(Number of two-input NAND gates.)doc")
+        .def_ro("num_nor2", &stats::num_nor2, R"doc(Number of two-input NOR gates.)doc")
+        .def_ro("num_xor2", &stats::num_xor2, R"doc(Number of two-input XOR gates.)doc")
+        .def_ro("num_xnor2", &stats::num_xnor2, R"doc(Number of two-input XNOR gates.)doc")
+        .def_ro("num_lt2", &stats::num_lt2, R"doc(Number of less-than comparators.)doc")
+        .def_ro("num_gt2", &stats::num_gt2, R"doc(Number of greater-than comparators.)doc")
+        .def_ro("num_le2", &stats::num_le2, R"doc(Number of less-than-or-equal comparators.)doc")
+        .def_ro("num_ge2", &stats::num_ge2, R"doc(Number of greater-than-or-equal comparators.)doc")
+        .def_ro("num_and3", &stats::num_and3, R"doc(Number of three-input AND gates.)doc")
+        .def_ro("num_xor_and", &stats::num_xor_and, R"doc(Number of XOR-AND gates.)doc")
+        .def_ro("num_or_and", &stats::num_or_and, R"doc(Number of OR-AND gates.)doc")
+        .def_ro("num_onehot", &stats::num_onehot, R"doc(Number of one-hot gates.)doc")
+        .def_ro("num_maj3", &stats::num_maj3, R"doc(Number of three-input majority gates.)doc")
+        .def_ro("num_gamble", &stats::num_gamble, R"doc(Number of Gamble gates.)doc")
+        .def_ro("num_dot", &stats::num_dot, R"doc(Number of Dot gates.)doc")
+        .def_ro("num_mux", &stats::num_mux, R"doc(Number of multiplexers.)doc")
+        .def_ro("num_and_xor", &stats::num_and_xor, R"doc(Number of AND-XOR gates.)doc")
+        .def_ro("num_other", &stats::num_other, R"doc(Number of gates outside the recognized categories.)doc");
 
     detail::register_count_gate_types<fiction::networks::named_technology_network>(m);
     detail::register_count_gate_types<fiction::networks::named_aig_network>(m);

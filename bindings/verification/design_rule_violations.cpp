@@ -15,8 +15,6 @@
  * @author Simon Hofmann (simon1hofmann)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/layouts/gate_layout.hpp>
 #include <fiction/verification/design_rule_violations.hpp>
 
@@ -100,22 +98,25 @@ void register_gate_level_drvs_impl(nb::module_& m)
         nb::arg("clocked_data_flow")        = gate_level_drv_options{}.clocked_data_flow,
         nb::arg("has_io") = gate_level_drv_options{}.has_io, nb::arg("border_io") = gate_level_drv_options{}.border_io,
         nb::arg("print_report") = false, nb::arg("statistics") = nullptr,
-        R"doc(Count design-rule violations in the gate-level layout.
-Returns (warnings, drvs); statistics receives their counts.
-The keyword options select which checks run.
+        R"doc(Check the selected design rules on a gate-level layout.
+
+All checks run by default. Set an individual check to False to skip it.
 
 Args:
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    non_adjacent_connections: Check for nodes that are connected to non-adjacent ones.
-    missing_connections: Check for nodes without connections.
-    crossing_gates: Check for wires that are crossing gates.
-    clocked_data_flow: Check if all node connections obey the clocking scheme data flow.
-    has_io: Check if the layout has I/Os.
-    border_io: Check whether primary inputs and outputs lie on the layout border.
-    print_report: Print the design-rule report to Python stdout.
-    statistics: Statistics object filled by the algorithm; None discards statistics.
-    outside_extent: Check that every live object lies within the layout extent.
-)doc");
+    layout: Gate-level layout to inspect.
+    on_progress: Callback called with (task, completed, total), or None to skip progress reports.
+    outside_extent: Check that all placed objects lie within the layout bounds.
+    non_adjacent_connections: Check that connected objects are adjacent.
+    missing_connections: Flag disconnected inputs and dangling outputs.
+    crossing_gates: Require wires on both layers of every crossing.
+    clocked_data_flow: Check that connections follow the clocking scheme.
+    has_io: Require a primary input and a primary output in a nonempty layout.
+    border_io: Warn about primary inputs or outputs away from the border.
+    print_report: Print the report to Python's standard output.
+    statistics: A gate_level_drv_stats object to fill in place, or None to discard the report.
+
+Returns:
+    A tuple (warnings, drvs) with the warning count followed by the violation count.)doc");
 }
 
 }  // namespace detail
@@ -125,17 +126,17 @@ void register_design_rule_violations(nb::module_& m)
 {
 
     // Keep the GIL for statistics construction and field access; conversions can create Python objects.
-    nb::class_<fiction::verification::gate_level_drv_stats>(m, "gate_level_drv_stats",
-                                                            DOC(fiction_verification_gate_level_drv_stats))
-        .def(nb::init<>(), "Default constructor.")
+    nb::class_<fiction::verification::gate_level_drv_stats>(
+        m, "gate_level_drv_stats", R"doc(Design rule violations, warnings, and the full report for a layout.)doc")
+        .def(nb::init<>(), R"doc(Initialize both counts to zero.)doc")
         .def_ro("drvs", &fiction::verification::gate_level_drv_stats::drvs,
-                DOC(fiction_verification_gate_level_drv_stats_drvs))
+                R"doc(Number of design rule violations, excluding warnings.)doc")
         .def_ro("warnings", &fiction::verification::gate_level_drv_stats::warnings,
-                DOC(fiction_verification_gate_level_drv_stats_warnings))
+                R"doc(Number of warnings reported by the selected checks.)doc")
         .def_prop_ro(
             "report", [](const fiction::verification::gate_level_drv_stats& stats) { return stats.report.dump(); },
             nb::for_getter(nb::call_guard<nb::gil_scoped_release>()),
-            "The full design rule check report as a JSON string.")
+            R"doc(Full design rule report as a JSON string. Use json.loads() to inspect its fields.)doc")
 
         ;
 

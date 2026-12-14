@@ -16,8 +16,6 @@
  * @author Simon Hofmann (simon1hofmann)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/synthesis/fanout_substitution.hpp>
 #include <fiction/types.hpp>
 
@@ -43,13 +41,13 @@ namespace pyfiction
 void register_fanout_substitution(nb::module_& m)
 {
     nb::enum_<fiction::synthesis::fanout_substitution_params::substitution_strategy>(
-        m, "substitution_strategy", DOC(fiction_synthesis_fanout_substitution_params_substitution_strategy))
+        m, "substitution_strategy", R"doc(How to distribute loads across a tree of buffers.)doc")
         .value("BREADTH", fiction::synthesis::fanout_substitution_params::substitution_strategy::BREADTH,
-               DOC(fiction_synthesis_fanout_substitution_params_substitution_strategy_BREADTH))
+               R"doc(Fill each level before adding the next.)doc")
         .value("DEPTH", fiction::synthesis::fanout_substitution_params::substitution_strategy::DEPTH,
-               DOC(fiction_synthesis_fanout_substitution_params_substitution_strategy_DEPTH))
+               R"doc(Build a chain of buffers.)doc")
         .value("RANDOM", fiction::synthesis::fanout_substitution_params::substitution_strategy::RANDOM,
-               DOC(fiction_synthesis_fanout_substitution_params_substitution_strategy_RANDOM))
+               R"doc(Choose buffer positions randomly.)doc")
 
         ;
 
@@ -77,16 +75,21 @@ void register_fanout_substitution(nb::module_& m)
         nb::arg("degree")    = fiction::synthesis::fanout_substitution_params{}.degree,
         nb::arg("threshold") = fiction::synthesis::fanout_substitution_params{}.threshold,
         nb::arg("seed")      = fiction::synthesis::fanout_substitution_params{}.seed,
-        R"doc(Insert identity nodes so the network respects the keyword fanout limits.
-Returns a fresh technology network that is logically equivalent to the input.
+        R"doc(Insert buffers to limit the number of loads driven by each node.
 
 Args:
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    strategy: Substitution strategy of high-degree fanout networks (depth-first vs. breadth-first).
-    degree: Maximum output degree of each fan-out node. Must be at least two.
-    threshold: Maximum number of outputs any gate is allowed to have before substitution applies. Must be at least one.
-    seed: Random seed; None selects a fresh random seed.
-)doc");
+    network: Technology network to transform.
+    on_progress: Optional callback receiving (task, completed, total).
+    strategy: How to build each buffer tree.
+    degree: Maximum number of loads per fanout buffer.
+    threshold: Maximum number of loads before a node needs substitution.
+    seed: Seed for the random strategy. None selects a fresh seed.
+
+Returns:
+    A new, logically equivalent technology network.
+
+Raises:
+    ValueError: The degree is below two or the threshold is zero.)doc");
 
     m.def(
         "is_fanout_substituted",
@@ -111,15 +114,18 @@ Args:
         nb::arg("degree")    = fiction::synthesis::fanout_substitution_params{}.degree,
         nb::arg("threshold") = fiction::synthesis::fanout_substitution_params{}.threshold,
         nb::arg("seed")      = fiction::synthesis::fanout_substitution_params{}.seed,
-        R"doc(Check whether nonconstant network nodes respect the keyword fanout limits.
+        R"doc(Check fanout limits on nonconstant nodes.
 
 Args:
-    on_progress: Accepted without emitting progress reports.
-    strategy: Accepted without affecting this check.
-    degree: Maximum output degree of each fanout node.
-    threshold: Maximum output degree of each non-fanout node.
-    seed: Accepted without affecting this check.
-)doc");
+    network: Technology network to inspect.
+    on_progress: Accepted for compatibility. No progress events are sent.
+    strategy: Tree construction strategy, ignored by this check.
+    degree: Maximum number of loads per fanout buffer.
+    threshold: Maximum number of loads per other nonconstant node.
+    seed: Random seed, ignored by this check.
+
+Returns:
+    True if all checked nodes stay within their limits.)doc");
 }
 
 }  // namespace pyfiction

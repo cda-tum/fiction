@@ -98,11 +98,35 @@ void register_logic_simulation_impl(nb::module_& m, const std::string& type_name
         return result;
     };
     m.def("simulate_outputs", outputs, nb::arg(type_name.c_str()),
-          "Return (name, bits) pairs in output declaration order, preserving duplicate labels. "
-          "Each truth table lists bits from the highest input assignment to the lowest. "
-          "The first primary input is the least significant bit of each assignment. "
-          "Truth-table storage grows exponentially with the input count; fewer than 38 inputs "
-          "is a representation bound, not a memory guarantee.",
+          type_name == "layout" ? R"doc(Simulate every output in declaration order.
+
+Bits run from the highest input assignment to zero. The first input is
+the least significant bit. Memory use doubles with each additional input.
+
+Args:
+    layout: Gate-level layout to simulate.
+
+Returns:
+    A list of (name, bits) tuples, preserving duplicate names.
+    Unnamed outputs use names such as ``po0``.
+
+Raises:
+    ValueError: An output depends on a cycle or disconnected input, or the layout
+        has at least 38 inputs.)doc" :
+                                  R"doc(Simulate every output in declaration order.
+
+Bits run from the highest input assignment to zero. The first input is
+the least significant bit. Memory use doubles with each additional input.
+
+Args:
+    network: Logic network to simulate.
+
+Returns:
+    A list of (name, bits) tuples, preserving duplicate names.
+    Unnamed outputs use names such as ``po0``.
+
+Raises:
+    ValueError: The network has at least 38 inputs.)doc",
           nb::call_guard<nb::gil_scoped_release>());
     m.def(
         "simulate",
@@ -116,9 +140,37 @@ void register_logic_simulation_impl(nb::module_& m, const std::string& type_name
             return result;
         },
         nb::arg(type_name.c_str()),
-        "Return output truth tables by name; later outputs replace earlier ones with the same name. Key order is "
-        "unspecified; use simulate_outputs for declaration order. Bits run from the highest input assignment to the "
-        "lowest, with the first primary input as the least significant bit of each assignment.",
+        type_name == "layout" ? R"doc(Simulate all input combinations and look up outputs by name.
+
+Bits run from the highest input assignment to zero. The first input is
+the least significant bit. Memory use doubles with each additional input.
+
+Args:
+    layout: Gate-level layout to simulate.
+
+Returns:
+    A dictionary mapping names to lists of booleans. Later outputs replace
+    earlier ones of the same name. Use ``simulate_outputs`` to keep duplicates.
+    Unnamed outputs use names such as ``po0``.
+
+Raises:
+    ValueError: An output depends on a cycle or disconnected input, or the layout
+        has at least 38 inputs.)doc" :
+                                R"doc(Simulate all input combinations and look up outputs by name.
+
+Bits run from the highest input assignment to zero. The first input is
+the least significant bit. Memory use doubles with each additional input.
+
+Args:
+    network: Logic network to simulate.
+
+Returns:
+    A dictionary mapping names to lists of booleans. Later outputs replace
+    earlier ones of the same name. Use ``simulate_outputs`` to keep duplicates.
+    Unnamed outputs use names such as ``po0``.
+
+Raises:
+    ValueError: The network has at least 38 inputs.)doc",
         nb::call_guard<nb::gil_scoped_release>());
 }
 
