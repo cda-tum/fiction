@@ -14,8 +14,6 @@
  * @author Benjamin Hien (hibenj)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/physical_design/plane.hpp>
 #include <fiction/types.hpp>
 
@@ -47,8 +45,8 @@ void register_plane(nb::module_& m)
     using stats = fiction::physical_design::plane_stats;
 
     // Keep the GIL for statistics construction, field access, and bounded report formatting.
-    nb::class_<stats>(m, "plane_stats", DOC(fiction_physical_design_plane_stats))
-        .def(nb::init<>(), "Default constructor.")
+    nb::class_<stats>(m, "plane_stats", R"doc(Placement and routing statistics from ``plane``.)doc")
+        .def(nb::init<>(), R"doc(Create an empty statistics object to pass as ``statistics``.)doc")
         .def(
             "__repr__",
             [](const stats& st)
@@ -57,13 +55,15 @@ void register_plane(nb::module_& m)
                 st.report(stream);
                 return stream.str();
             },
-            "Returns a string representation of the statistics.")
-        .def_ro("time_total", &stats::time_total, DOC(fiction_physical_design_plane_stats_time_total))
-        .def_ro("x_size", &stats::x_size, DOC(fiction_physical_design_plane_stats_x_size))
-        .def_ro("y_size", &stats::y_size, DOC(fiction_physical_design_plane_stats_y_size))
-        .def_ro("num_gates", &stats::num_gates, DOC(fiction_physical_design_plane_stats_num_gates))
-        .def_ro("num_wires", &stats::num_wires, DOC(fiction_physical_design_plane_stats_num_wires))
-        .def_ro("num_crossings", &stats::num_crossings, DOC(fiction_physical_design_plane_stats_num_crossings));
+            R"doc(Return a text report of the collected statistics.)doc")
+        .def_ro("time_total", &stats::time_total, R"doc(Elapsed time as a ``datetime.timedelta``.)doc")
+        .def_ro("x_size", &stats::x_size, R"doc(Width of the resulting layout in tiles.)doc")
+        .def_ro("y_size", &stats::y_size, R"doc(Height of the resulting layout in tiles.)doc")
+        .def_ro("num_gates", &stats::num_gates, R"doc(Number of logic gates, excluding primary inputs and outputs.)doc")
+        .def_ro("num_wires", &stats::num_wires,
+                R"doc(Number of wire segments, excluding primary inputs and outputs.)doc")
+        .def_ro("num_crossings", &stats::num_crossings,
+                R"doc(Number of wires crossing occupied ground-layer tiles.)doc");
 
     m.def(
         "plane",
@@ -92,24 +92,27 @@ void register_plane(nb::module_& m)
         nb::sig("def plane(network: mnt.pyfiction.networks.technology_network, *, statistics: plane_stats | None = "
                 "None, number_of_clock_phases: num_clks = ..., on_progress: Callable[[str, int, int], None] | None = "
                 "...) -> mnt.pyfiction.layouts.cartesian_gate_layout"),
-        R"doc(Place and route a planar technology network without wire crossings (PLANE).
-The network is the first element of the pair that `planarization` returns: its node order is the planar rank order,
-which the layout preserves. Every level is placed on one anti-diagonal of a 2DDWave-clocked Cartesian gate layout.
+        R"doc(Place and route a planar network with PLANE.
+
+Pass the first item returned by ``planarization``. PLANE preserves its rank
+order and places each level on one anti-diagonal of a 2DDWave layout.
 
 Args:
-    network: Planar, balanced, fanout-substituted technology network from `planarization`.
-    statistics: Statistics object filled by the algorithm; None discards statistics.
-    number_of_clock_phases: Number of clock phases of the 2DDWave clocking. 3 and 4 are supported.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
+    network: Balanced, fanout-substituted technology network in planar order.
+    statistics: Optional ``plane_stats`` object to update.
+    number_of_clock_phases: Use ``num_clks.THREE`` or ``num_clks.FOUR`` (default).
+    on_progress: Optional callable receiving ``(task, completed, total)``.
 
 Returns:
-    A crossing-free Cartesian gate layout that implements `network`.
+    A crossing-free Cartesian gate layout.
 
 Raises:
-    ValueError: If a gate of `network` is reached by no output, if `network` has no primary inputs, if a node drives
-        more than two fanouts, if a gate has repeated non-constant fanins or unsupported constant fanins,
-        if `network` is not balanced, if an output is driven from above the last level, or if its node order has crossings.
-    high_degree_fanin_exception: If a node has more than two non-constant fanins.)doc");
+    ValueError: If the network lacks primary inputs, has a fanout above two,
+        contains a gate reaching no output, has repeated nonconstant inputs
+        or unsupported constants, is unbalanced, drives an output from
+        before the final level, or has crossings in rank order.
+    networks.high_degree_fanin_exception: If a node has more than two nonconstant inputs.
+    RuntimeError: If placement or routing fails to preserve planarity.)doc");
 }
 
 }  // namespace pyfiction
