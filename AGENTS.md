@@ -28,12 +28,12 @@ nanocomputing design automation.
 Read the applicable file when your tool has not loaded it. A task can need more
 than one file.
 
-| Work                                                                                           | Instructions                         |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Nanobind sources, public `mnt.pyfiction` module wiring, stubs, or generated binding docstrings | [Bindings](bindings/AGENTS.md)       |
-| Tests                                                                                          | [Tests](test/AGENTS.md)              |
-| Documentation or changelog                                                                     | [Docs](docs/AGENTS.md)               |
-| Published reproductions and other C++ experiments                                              | [Experiments](experiments/AGENTS.md) |
+| Work                                                                                 | Instructions                         |
+| ------------------------------------------------------------------------------------ | ------------------------------------ |
+| Nanobind sources, public `mnt.pyfiction` module wiring, stubs, or binding docstrings | [Bindings](bindings/AGENTS.md)       |
+| Tests                                                                                | [Tests](test/AGENTS.md)              |
+| Documentation or changelog                                                           | [Docs](docs/AGENTS.md)               |
+| Published reproductions and other C++ experiments                                    | [Experiments](experiments/AGENTS.md) |
 
 ## Code and public contracts
 
@@ -63,8 +63,7 @@ than one file.
 - Document every new or edited C++ symbol with `/** ... */` and appropriate Doxygen
   commands. Start C++ files with the `license-tools` copyright block at offset zero
   followed by the Doxygen file block. Let the hook manage copyright text. Follow
-  the [file header convention](docs/contributing.md#c-file-headers) for authors and
-  the generated-header exception.
+  the [file header convention](docs/contributing.md#c-file-headers) for authors.
 - Use `snake_case` for Python functions and variables, `PascalCase` for new classes,
   type hints on all function arguments and returns, and Google-style docstrings.
 - Use short, direct sentences and established terms such as SiDB, defect, gate

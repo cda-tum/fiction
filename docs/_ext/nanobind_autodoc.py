@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Render nanobind methods and generated Markdown docstrings with autodoc."""
+"""Render nanobind methods and Google-style docstrings with autodoc."""
 
 from __future__ import annotations
 
@@ -88,7 +88,7 @@ def _inline_markup(match: re.Match[str]) -> str:
 
 
 def prepare_docstring(_app: Sphinx, _what: str, name: str, _obj: object, _options: Options, lines: list[str]) -> None:
-    """Translate generated code markup before Napoleon parses Google sections."""
+    """Format overloads and code examples before Napoleon parses Google sections."""
     if not name.startswith("mnt.pyfiction."):
         return
     result = []
@@ -166,7 +166,7 @@ def register_documenters(app: Sphinx, _config: Config) -> None:
 
 
 def setup(app: Sphinx) -> ExtensionMetadata:
-    """Register the bound-method documenter and generated-docstring adapter.
+    """Register the nanobind documenters and overload formatting.
 
     Returns:
         Parallel-build support for the stateless extension.
