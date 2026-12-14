@@ -124,12 +124,12 @@ std::pair<std::optional<bool>, std::string> layout_equivalent(const Ntk& ntk, co
  * table shows them as unchecked and the summary line counts them.
  *
  * Command-line Options:
- *   <filter>      Runs only the benchmarks whose name contains the given text; "" runs all of them.
+ *   <filter>      Matches a substring of the default benchmark names. An empty filter matches the full set.
  *   xor           Builds the crossing gates from XOR gates instead of AND, OR, and NOT gates.
  *   --help, -h    Prints the usage and exits.
  *
  * Example Usage:
- *   To run all benchmarks:
+ *   To run the default benchmark set:
  *   ./plane
  *
  *   To run the ISCAS85 benchmarks with XOR crossing gates:
@@ -144,7 +144,8 @@ try
         (args.size() == 2 && (std::string{args[1]} == "--help" || std::string{args[1]} == "-h")))
     {
         fmt::print("Usage: plane [<filter> [xor]]\n"
-                   "  <filter>      Runs only the benchmarks whose name contains the given text; \"\" runs all.\n"
+                   "  <filter>      Match a substring of the default benchmark names (empty matches all).\n"
+                   "                The default set omits EPFL/multiplier.\n"
                    "  xor           Builds the crossing gates from XOR gates instead of AND, OR, and NOT gates.\n"
                    "  --help, -h    Prints this usage and exits.\n");
 
