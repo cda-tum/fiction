@@ -107,8 +107,11 @@ if(NOT alglib-cmake_POPULATED)
   # Create success marker file to prevent alglib-cmake's waiting loop
   file(TOUCH "${alglib-cmake_SOURCE_DIR}/success")
 
-  # Add alglib-cmake to the build
-  add_subdirectory(${alglib-cmake_SOURCE_DIR} ${alglib-cmake_BINARY_DIR})
+  # Keep the wrapper's BUILD_SHARED_LIBS option out of the parent cache.
+  block()
+    set(BUILD_SHARED_LIBS "${BUILD_SHARED_LIBS}")
+    add_subdirectory(${alglib-cmake_SOURCE_DIR} ${alglib-cmake_BINARY_DIR})
+  endblock()
 
   # The wrapper's install rule reads the version file from the top-level build
   # directory.
