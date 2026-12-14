@@ -40,4 +40,11 @@ Python parameters in signature order, including keyword-only options. Omit
 `self`. Describe the result in `Returns:` and list exceptions by their Python
 names in `Raises:` when applicable. Document each overload separately.
 
+When you edit a C++ Doxygen comment or a Python docstring, check its counterpart.
+Update both in the same change whenever they describe shared behavior. Preserve
+units, defaults, valid ranges, special values, side effects, and failure conditions.
+For example, state that cell width and height are in nanometers in both APIs.
+If a wrapper converts a value or supplies a different default, document what
+callers of each language actually pass and receive.
+
 Check the result with `help()` in Python and review the regenerated stubs.

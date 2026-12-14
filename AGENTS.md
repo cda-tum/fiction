@@ -50,6 +50,9 @@ than one file.
 - When public behavior changes, document its scope, defaults, limits, failure
   modes, and how to check it. Record user-facing changes in
   [Unreleased](docs/changelog.md#unreleased) using the [changelog rules](docs/AGENTS.md#the-changelog).
+- When you change a shared API or its documentation in either language, update
+  the C++ Doxygen comments and Python binding docstrings together. Follow the
+  [binding conventions](bindings/README.md#docstrings).
 - Remove debug output and scaffolding before handoff. Use a check-specific
   `NOLINT(check-name)` only when necessary, with a comment explaining the reason.
 
