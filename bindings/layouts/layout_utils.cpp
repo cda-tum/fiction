@@ -77,7 +77,8 @@ void register_normalize_layout_coordinates(nb::module_& m)
           R"doc(Translate the occupied cells so their minimum column and row indices are both zero.
 
 Cell types, names, and modes move with the cells. Layers, clocking, the layout name,
-and trailing padding are preserved.
+and trailing padding are preserved. The new extent covers the translated
+columns and rows and all occupied nonnegative layers.
 
 Args:
     lyt: QCA, molQCA, or iNML layout to copy.

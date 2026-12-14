@@ -102,7 +102,7 @@ Args:
 
 Returns:
     True if each index is nonnegative and smaller than its axis count.)doc")
-        .def("area", &Lyt::area, R"doc(Return the width times the height, independent of the number of layers.)doc")
+        .def("area", &Lyt::area, R"doc(Return the number of grid positions per layer, equal to width times height.)doc")
         .def("resize", &Lyt::resize, nb::arg("extent"),
              R"doc(Change the layout dimensions in place. A failed resize leaves them unchanged.
 
@@ -392,6 +392,10 @@ Returns:
             nb::arg("start") = nb::none(), nb::arg("stop") = nb::none(),
             R"doc(List positions in layer, row, then column order.
 
+For both endpoints, negative indices become zero. An oversized column
+advances to column zero of the next row. An oversized row advances to row
+zero of the next layer. An oversized layer marks the end of the range.
+
 Args:
     start: First coordinate to include. None starts at the origin.
     stop: First coordinate to exclude. None runs to the end of the layout.
@@ -415,12 +419,16 @@ Returns:
             nb::arg("start") = nb::none(), nb::arg("stop") = nb::none(),
             R"doc(List positions on layer zero in row order.
 
+For both endpoints, negative columns and rows become zero. An oversized
+column advances to column zero of the next row. An oversized row marks
+the end of the range.
+
 Args:
     start: First coordinate to include. None starts at the origin.
     stop: First coordinate to exclude. None runs to the end of layer zero.
 
 Returns:
-    A list of coordinates with x changing fastest.
+    A list of coordinates with x changing fastest. An empty or reversed range gives an empty list.
 
 Raises:
     ValueError: A range endpoint has a nonzero layer index.)doc",
@@ -440,7 +448,8 @@ Args:
     c: Center coordinate.
 
 Returns:
-    A list of coordinate pairs. Each pair includes both neighbors, so borders can reduce the list.)doc")
+    The (north, south) and (east, west) coordinate pairs, in that order.
+    Pairs with either neighbor outside the grid are omitted.)doc")
 
         .def(
             "__copy__", [](const Lyt& lyt) { return Lyt{lyt}; },

@@ -54,18 +54,24 @@ class inml_layout(mnt.pyfiction.layouts.cartesian_layout):
     """
     A planar grid of in-plane nanomagnets with tile-based clocking and coplanar crossings.
 
-    Construction preserves a layer count of zero. Requesting one or two
-    layers creates a single layer.
+    Clock zones group magnets into tiles. Inputs and outputs can carry names.
+    Cross-wire magnets connect paths on the same layer. Construction preserves
+    a layer count of zero. Requesting one or two layers creates a single layer.
+    Copies of a layout are independent.
     """
 
     @overload
     def __init__(self) -> None:
-        """Create an empty cell grid with open clocking."""
+        """
+        Create an empty cell grid with four-phase open clocking and one cell per zone.
+        """
 
     @overload
     def __init__(self, extent: mnt.pyfiction.layouts.extent | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Create a cell grid with open clocking.
+        Create a cell grid with four-phase open clocking and one cell per zone.
+
+        Every zone starts at phase zero. Use ``assign_clock_number`` to set individual phases.
 
         Args:
             extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
@@ -88,13 +94,15 @@ class inml_layout(mnt.pyfiction.layouts.cartesian_layout):
 
         Args:
             extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
-            clocking_scheme: Name of the scheme. Defaults to 2DDWave for this overload.
+            clocking_scheme: Case-insensitive scheme name, optionally ending in 3 or 4 to
+                select the phase count. Defaults to 2DDWave for this overload.
             layout_name: Name of the new layout. Defaults to an empty string.
-            tile_size_x: Cell columns per clock zone. Defaults to 1.
-            tile_size_y: Cell rows per clock zone. Defaults to 1.
+            tile_size_x: Cell columns per clock zone, from 1 to 65535. Defaults to 1.
+            tile_size_y: Cell rows per clock zone, from 1 to 65535. Defaults to 1.
 
         Raises:
-            ValueError: The scheme name is unknown or a tile dimension is zero.
+            ValueError: The scheme name or phase count is unsupported, or a tile dimension is zero.
+            TypeError: A tile dimension is negative or exceeds 65535.
             IndexError: The layout would have more than two layers.
         """
 
@@ -230,31 +238,39 @@ class inml_layout(mnt.pyfiction.layouts.cartesian_layout):
     @override
     def __eq__(self, arg: object, /) -> bool:
         """
-        Compare the two layouts. Clock overrides and synchronization delays are ignored.
+        Compare the two layouts.
+
+        For tile-based clocking, only tile dimensions and the scheme name matter.
+        Phase counts, clock overrides, and synchronization delays are ignored.
 
         Args:
             arg: Layout to compare with this one.
 
         Returns:
-            True if the dimensions, layout metadata, and cell data match.
+            True if the extent, layout name, cell types, names, modes, and tile clocking match where applicable.
         """
 
     @override
     def __ne__(self, arg: object, /) -> bool:
         """
-        Compare the two layouts. Clock overrides and synchronization delays are ignored.
+        Compare the two layouts.
+
+        For tile-based clocking, only tile dimensions and the scheme name matter.
+        Phase counts, clock overrides, and synchronization delays are ignored.
 
         Args:
             arg: Layout to compare with this one.
 
         Returns:
-            True if the dimensions, layout metadata, or cell data differ.
+            True if the extent, layout name, cell types, names, modes, or tile clocking differ where applicable.
         """
 
     @override
     def __hash__(self) -> int:
         """
-        Return the layout hash. Keep the layout unchanged while using it as a dictionary key or set member.
+        Hash the layout name and the positions and types of occupied cells.
+
+        Keep the layout unchanged while using it as a dictionary key or set member.
         """
 
     def get_tile_size_x(self) -> int:
@@ -265,10 +281,11 @@ class inml_layout(mnt.pyfiction.layouts.cartesian_layout):
         Set the width of each clock zone.
 
         Args:
-            size: Number of cell columns per zone.
+            size: Number of cell columns per zone, from 1 to 65535.
 
         Raises:
             ValueError: The width is zero.
+            TypeError: The width is negative or exceeds 65535.
         """
 
     def get_tile_size_y(self) -> int:
@@ -279,10 +296,11 @@ class inml_layout(mnt.pyfiction.layouts.cartesian_layout):
         Set the height of each clock zone.
 
         Args:
-            size: Number of cell rows per zone.
+            size: Number of cell rows per zone, from 1 to 65535.
 
         Raises:
             ValueError: The height is zero.
+            TypeError: The height is negative or exceeds 65535.
         """
 
     def get_clock_zone(
@@ -295,7 +313,8 @@ class inml_layout(mnt.pyfiction.layouts.cartesian_layout):
             c: Cell coordinate.
 
         Returns:
-            The zone coordinate obtained by floor-dividing the column and row by the tile dimensions.
+            The zone on layer zero. Divide the column and row by their respective
+            tile dimensions and round down, including for negative indices.
         """
 
     def assign_clock_number(
@@ -306,7 +325,11 @@ class inml_layout(mnt.pyfiction.layouts.cartesian_layout):
 
         Args:
             cz: Clock zone coordinate. The layer index is ignored.
-            cn: New clock number, reduced modulo the number of phases.
+            cn: Clock number from 0 to 255, reduced modulo the number of phases.
+
+        Raises:
+            TypeError: The clock number is outside the range 0 to 255.
+            MemoryError: The clock override cannot be allocated.
         """
 
     def get_clock_number(self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
@@ -321,7 +344,7 @@ class inml_layout(mnt.pyfiction.layouts.cartesian_layout):
         """
 
     def num_clocks(self) -> int:
-        """Return the number of phases in the clocking scheme."""
+        """Return the number of clock phases per cycle, either 3 or 4."""
 
     def is_regularly_clocked(self) -> bool:
         """
@@ -333,24 +356,34 @@ class inml_layout(mnt.pyfiction.layouts.cartesian_layout):
         Check the active clocking scheme by name.
 
         Args:
-            name: Scheme name to compare.
+            name: Exact uppercase scheme name without a phase suffix, such as ``2DDWAVE``.
 
         Returns:
             True if the active scheme has this name.
         """
 
     def get_clocking_scheme_name(self) -> str:
-        """Return the active clocking scheme name, such as 2DDWave or USE."""
+        """
+        Return the uppercase scheme name without a phase suffix, such as ``2DDWAVE`` or ``USE``.
+
+        Raises:
+            MemoryError: The clocking scheme cannot be copied.
+        """
 
     def replace_clocking_scheme(self, name: str) -> None:
         """
         Apply a predefined clocking scheme and discard clock number overrides.
 
+        Any synchronization elements stay in place.
+
         Args:
-            name: Name of the new scheme.
+            name: Case-insensitive scheme name. Append 3 or 4 to select a supported
+                phase count. BANCS defaults to 3 phases and other schemes to 4.
+                ``2DDWAVEHEX`` selects ``2DDWAVE`` on a cell grid.
 
         Raises:
-            ValueError: The scheme name is unknown.
+            ValueError: The scheme name or requested phase count is unsupported.
+            MemoryError: The new scheme cannot be allocated.
         """
 
     def assign_cell_type(

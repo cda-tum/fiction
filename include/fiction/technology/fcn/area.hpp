@@ -39,19 +39,19 @@ template <typename Lyt>
 struct area_params
 {
     /**
-     * Width of each cell.
+     * Width of each cell in nm.
      */
     double width{Lyt::CELL_WIDTH};
     /**
-     * Height of each cell.
+     * Height of each cell in nm.
      */
     double height{Lyt::CELL_HEIGHT};
     /**
-     * Horizontal spacing between cells.
+     * Horizontal spacing between cells in nm.
      */
     double hspace{Lyt::CELL_HSPACE};
     /**
-     * Vertical spacing between cells.
+     * Vertical spacing between cells in nm.
      */
     double vspace{Lyt::CELL_VSPACE};
 };

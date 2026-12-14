@@ -71,16 +71,22 @@ void register_gate_layout(nb::module_& m, const std::string& topology)
     nb::class_<GateLyt, LytBase> cls(m, fmt::format("{}_gate_layout", topology).c_str(),
                                      R"doc(A clocked grid of logic gates, wires, and primary inputs and outputs.
 
-Use the object IDs returned by the creation methods to connect or move objects.
-Input ports are numbered from zero in truth-table variable order. Editing the
-connections does not enforce adjacency or clocking. The data flow methods
-report only connections that satisfy both constraints.)doc");
+Moving an object preserves its ID. Methods that need a live object raise
+``ValueError`` for a removed object, a stale generation, or an invalid slot.
+Use ``contains`` to check an ID. Copies have independent state.
+
+Input ports are numbered from zero in truth-table variable order. Each
+connected port counts as a sink, even when several share a source. You can
+place objects outside the grid and connect them without enforcing adjacency
+or clocking. Data flow queries check both adjacency and clocking.)doc");
 
     if constexpr (std::derived_from<GateLyt, fiction::layouts::cartesian_layout>)
     {
-        cls.def(nb::init<>(), R"doc(Create an empty gate layout with open clocking.)doc")
+        cls.def(nb::init<>(), R"doc(Create an empty gate layout with four-phase open clocking.)doc")
             .def(nb::init<const fiction::layouts::layout_base::extent&>(), nb::arg("extent"),
-                 R"doc(Create a gate layout with open clocking.
+                 R"doc(Create a gate layout with four-phase open clocking.
+
+Every zone starts at phase zero. Use ``assign_clock_number`` to set individual phases.
 
 Args:
     extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
@@ -105,22 +111,25 @@ Raises:
 
 Args:
     extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
-    clocking_scheme: Predefined scheme name. Defaults to 2DDWave for this overload.
+    clocking_scheme: Case-insensitive scheme name, optionally ending in 3 or 4 to
+        select the phase count. Defaults to 2DDWave for this overload.
     layout_name: Name for the layout. Defaults to an empty string.
 
 Raises:
-    ValueError: The clocking scheme name is unknown.
+    ValueError: The clocking scheme name or requested phase count is unsupported.
     IndexError: The layout would have more than two layers.)doc");
     }
     else
     {
         cls.def(nb::init<fiction::layouts::arrangement>(), nb::arg("arrangement"),
-                R"doc(Create an empty gate layout with open clocking.
+                R"doc(Create an empty gate layout with four-phase open clocking.
 
 Args:
     arrangement: Which rows or columns to shift.)doc")
             .def(nb::init<fiction::layouts::arrangement, const fiction::layouts::layout_base::extent&>(),
-                 nb::arg("arrangement"), nb::arg("extent"), R"doc(Create a gate layout with open clocking.
+                 nb::arg("arrangement"), nb::arg("extent"), R"doc(Create a gate layout with four-phase open clocking.
+
+Every zone starts at phase zero. Use ``assign_clock_number`` to set individual phases.
 
 Args:
     arrangement: Which rows or columns to shift.
@@ -155,11 +164,12 @@ Raises:
 Args:
     arrangement: Which rows or columns to shift.
     extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
-    clocking_scheme: Predefined scheme name. Defaults to 2DDWave for this overload.
+    clocking_scheme: Case-insensitive scheme name, optionally ending in 3 or 4 to
+        select the phase count. Defaults to 2DDWave for this overload.
     layout_name: Name for the layout. Defaults to an empty string.
 
 Raises:
-    ValueError: The clocking scheme name is unknown.
+    ValueError: The clocking scheme name or requested phase count is unsupported.
     IndexError: The layout would have more than two layers.)doc");
     }
 
@@ -168,15 +178,19 @@ Raises:
 
 Args:
     cz: Clock zone coordinate. The layer index is ignored.
-    cn: New clock number, reduced modulo the number of phases.)doc")
+    cn: Clock number from 0 to 255, reduced modulo the number of phases.
+
+Raises:
+    TypeError: The clock number is outside the range 0 to 255.
+    MemoryError: The clock override cannot be allocated.)doc")
         .def("get_clock_number", &GateLyt::get_clock_number, nb::arg("cz"), R"doc(Look up a clock phase.
 
 Args:
-    cz: Clock zone coordinate.
+    cz: Clock zone coordinate. The layer index is ignored.
 
 Returns:
     The clock number for this row and column, including any override.)doc")
-        .def("num_clocks", &GateLyt::num_clocks, R"doc(Return the number of phases in the clocking scheme.)doc")
+        .def("num_clocks", &GateLyt::num_clocks, R"doc(Return the number of clock phases per cycle, either 3 or 4.)doc")
         .def("is_regularly_clocked", &GateLyt::is_regularly_clocked,
              R"doc(Return True if the scheme is regular and no clock numbers have been overridden.)doc")
 
@@ -184,13 +198,13 @@ Returns:
              R"doc(Check the active clocking scheme by name.
 
 Args:
-    name: Scheme name to compare.
+    name: Exact uppercase scheme name without a phase suffix, such as ``2DDWAVE``.
 
 Returns:
     True if the active scheme has this name.)doc")
         .def(
             "get_clocking_scheme_name", [](const GateLyt& lyt) { return lyt.get_clocking_scheme().name(); },
-            R"doc(Return the active clocking scheme name, such as 2DDWave or USE.)doc")
+            R"doc(Return the uppercase scheme name without a phase suffix, such as ``2DDWAVE`` or ``USE``.)doc")
 
         .def("is_incoming_clocked", &GateLyt::is_incoming_clocked, nb::arg("cz1"), nb::arg("cz2"),
              R"doc(Check whether clocking permits flow from cz2 into cz1.
@@ -200,7 +214,8 @@ Args:
     cz2: Sending zone.
 
 Returns:
-    True for distinct zones if cz1 follows cz2 in phase or either has a synchronization element.)doc")
+    True for distinct coordinates if the phase of cz1 is one greater than
+    that of cz2 modulo ``num_clocks()``, or either has a synchronization element.)doc")
         .def("is_outgoing_clocked", &GateLyt::is_outgoing_clocked, nb::arg("cz1"), nb::arg("cz2"),
              R"doc(Check whether clocking permits flow from cz1 into cz2.
 
@@ -209,7 +224,8 @@ Args:
     cz2: Receiving zone.
 
 Returns:
-    True for distinct zones if cz2 follows cz1 in phase or either has a synchronization element.)doc")
+    True for distinct coordinates if the phase of cz2 is one greater than
+    that of cz1 modulo ``num_clocks()``, or either has a synchronization element.)doc")
 
         .def("incoming_clocked_zones", &GateLyt::incoming_clocked_zones, nb::arg("cz"),
              R"doc(Find neighbors that can drive this zone.
@@ -281,20 +297,29 @@ Returns:
             R"doc(Change the scheme and discard clock number overrides. Synchronization elements stay in place.
 
 Args:
-    name: Predefined clocking scheme name.
+    name: Case-insensitive scheme name. Append 3 or 4 to select a supported
+        phase count. BANCS defaults to 3 phases and other schemes to 4.
+        ``2DDWAVEHEX`` selects ``2DDWAVE`` on non-hexagonal layouts.
 
 Raises:
-    ValueError: The clocking scheme name is unknown.)doc")
+    ValueError: The clocking scheme name or requested phase count is unsupported.
+    MemoryError: The new scheme cannot be allocated.)doc")
         .def("obstruct_coordinate", &GateLyt::obstruct_coordinate, nb::arg("c"), R"doc(Block a position for routing.
 
 Args:
-    c: Coordinate to block.)doc")
+    c: Coordinate to block.
+
+Raises:
+    MemoryError: The restriction cannot be allocated.)doc")
         .def("obstruct_connection", &GateLyt::obstruct_connection, nb::arg("src"), nb::arg("tgt"),
              R"doc(Block a directed routing step without changing the reverse direction.
 
 Args:
     src: Starting coordinate.
-    tgt: Destination coordinate.)doc")
+    tgt: Destination coordinate.
+
+Raises:
+    MemoryError: The restriction cannot be allocated.)doc")
         .def("clear_obstructed_coordinate", &GateLyt::clear_obstructed_coordinate, nb::arg("c"),
              R"doc(Remove an explicit position restriction if present.
 
@@ -1445,13 +1470,17 @@ Returns:
              nb::arg("delay"), R"doc(Extend the Hold phase of a clock zone.
 
 Args:
-    coordinate: Clock zone coordinate.
-    delay: Number of additional full clock cycles. Use zero to remove the synchronization element.)doc")
+    coordinate: Clock zone coordinate, including its layer.
+    delay: Additional full clock cycles from 0 to 255. Zero removes the synchronization element.
+
+Raises:
+    TypeError: The delay is outside the range 0 to 255.
+    MemoryError: The synchronization element cannot be allocated.)doc")
         .def("is_synchronization_element", &GateLyt::is_synchronization_element, nb::arg("coordinate"),
              R"doc(Check whether a zone has a synchronization element.
 
 Args:
-    coordinate: Clock zone coordinate.
+    coordinate: Clock zone coordinate, including its layer.
 
 Returns:
     True if the zone has a nonzero Hold extension.)doc")
@@ -1459,7 +1488,7 @@ Returns:
              R"doc(Look up the Hold extension of a clock zone.
 
 Args:
-    coordinate: Clock zone coordinate.
+    coordinate: Clock zone coordinate, including its layer.
 
 Returns:
     The number of extra clock cycles, or zero if no synchronization element is present.)doc")

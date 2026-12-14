@@ -58,8 +58,10 @@ void register_qca_layout(nb::module_& m)
     nb::class_<layout, fiction::layouts::cartesian_layout> cls(
         m, "qca_layout", R"doc(A Cartesian grid of QCA cells with an optional crossing layer.
 
-Tiles group cells into clock zones. Use zone coordinates to assign a phase
-or synchronization delay and cell coordinates to query the result.)doc");
+The ground layer is at z = 0 and the crossing layer at z = 1. Each cell has
+a type and mode. Inputs and outputs can carry names. Tiles group cells into
+clock zones. Use zone coordinates to assign a phase or synchronization delay
+and cell coordinates to query the result. Copies of a layout are independent.)doc");
 
     detail::register_clocked_constructors(cls);
     detail::register_cell_grid(cls);
@@ -89,7 +91,11 @@ Returns:
 
 Args:
     cz: Zone coordinate. The layer index is ignored.
-    se: Additional full clock cycles. Use zero to remove the synchronization element.)doc")
+    se: Additional full clock cycles from 0 to 255. Zero removes the synchronization element.
+
+Raises:
+    TypeError: The delay is outside the range 0 to 255.
+    MemoryError: The synchronization element cannot be allocated.)doc")
         .def("is_synchronization_element", &layout::is_synchronization_element, nb::arg("c"),
              R"doc(Check the clock zone containing a cell.
 

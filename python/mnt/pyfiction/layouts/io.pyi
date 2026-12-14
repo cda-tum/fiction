@@ -40,7 +40,8 @@ def write_dot_layout(
     """
     Draw a gate layout in Graphviz DOT format using quoted terminal names.
 
-    Keep the layout unchanged until the call returns, including during progress callbacks.
+    The writer reads the layout directly. Keep it unchanged in progress callbacks
+    and other threads until this call returns.
 
     Args:
         layout: Gate layout to draw.
@@ -50,7 +51,7 @@ def write_dot_layout(
         on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
 
     Raises:
-        RuntimeError: The output file cannot be created or written.
+        RuntimeError: The output file cannot be created, written, closed, or replaced.
     """
 
 @overload
@@ -73,6 +74,10 @@ def write_fgl_layout(
 ) -> None:
     """
     Write a finished gate layout in FGL version 2 with dimension counts and declared terminal order.
+
+    The file includes all placed objects, even those that do not drive an output.
+    It preserves source indices, clock overrides, synchronization elements, explicit
+    routing restrictions, and whitespace in names.
 
     Args:
         layout: Gate layout to save.

@@ -117,7 +117,8 @@ void register_write_dot_layout(nb::module_& m)
         nb::arg("on_progress").none() = nb::none(),
         R"doc(Draw a gate layout in Graphviz DOT format using quoted terminal names.
 
-Keep the layout unchanged until the call returns, including during progress callbacks.
+The writer reads the layout directly. Keep it unchanged in progress callbacks
+and other threads until this call returns.
 
 Args:
     layout: Gate layout to draw.
@@ -127,7 +128,7 @@ Args:
     on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
 
 Raises:
-    RuntimeError: The output file cannot be created or written.)doc",
+    RuntimeError: The output file cannot be created, written, closed, or replaced.)doc",
         nb::call_guard<nb::gil_scoped_release>());
 }
 

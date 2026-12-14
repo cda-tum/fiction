@@ -55,10 +55,12 @@ void register_write_qll_layout(nb::module_& m)
           nb::overload_cast<const Lyt&, const std::string_view&, fiction::utils::progress_callback>(
               &fiction::fcn::io::write_qll_layout<Lyt>),
           nb::arg("layout"), nb::arg("filename"), nb::arg("on_progress").none() = nb::none(),
-          R"doc(Write a QLL file for ToPoliNano and MagCAD.
+          R"doc(Write a QLL file for ToPoliNano, MagCAD, or the molQCA simulator SCERPA.
 
 Args:
-    layout: QCA, molQCA, or iNML layout to save.
+    layout: QCA, molQCA, or iNML layout to save. For iNML, inputs must be in the
+        leftmost occupied column. Counting from that column as zero, outputs
+        must be in column ``max(0, layout.width() - 1)``.
     filename: Output path, conventionally ending in .qll.
     on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
 

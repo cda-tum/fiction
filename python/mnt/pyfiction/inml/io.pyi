@@ -23,8 +23,10 @@ def write_qcc_layout(
     Export an iNML component for ToPoliNano and MagCAD.
 
     Args:
-        layout: iNML layout to save.
-        filename: Path to the QCC file.
+        layout: iNML layout to save. Inputs must be in the leftmost occupied column.
+            Counting from that column as zero, outputs must be in column
+            ``max(0, layout.width() - 1)``.
+        filename: Output path, conventionally ending in .qcc.
         on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
         use_filename_as_component_name: Use the filename stem as the component name.
             Defaults to False, which uses the layout name.

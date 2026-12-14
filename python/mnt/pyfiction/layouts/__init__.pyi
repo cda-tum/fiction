@@ -299,16 +299,16 @@ class arrangement(enum.Enum):
     """
 
     ODD_ROW = 0
-    """Shift rows 1, 3, 5, and so on horizontally."""
+    """Shift rows 1, 3, 5, and so on half a tile to the right."""
 
     EVEN_ROW = 1
-    """Shift rows 0, 2, 4, and so on horizontally."""
+    """Shift rows 0, 2, 4, and so on half a tile to the right."""
 
     ODD_COLUMN = 2
-    """Shift columns 1, 3, 5, and so on vertically."""
+    """Shift columns 1, 3, 5, and so on half a tile down."""
 
     EVEN_COLUMN = 3
-    """Shift columns 0, 2, 4, and so on vertically."""
+    """Shift columns 0, 2, 4, and so on half a tile down."""
 
 class cartesian_layout:
     """
@@ -381,7 +381,7 @@ class cartesian_layout:
 
     def area(self) -> int:
         """
-        Return the width times the height, independent of the number of layers.
+        Return the number of grid positions per layer, equal to width times height.
         """
 
     def resize(self, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
@@ -837,6 +837,10 @@ class cartesian_layout:
         """
         List positions in layer, row, then column order.
 
+        For both endpoints, negative indices become zero. An oversized column
+        advances to column zero of the next row. An oversized row advances to row
+        zero of the next layer. An oversized layer marks the end of the range.
+
         Args:
             start: First coordinate to include. None starts at the origin.
             stop: First coordinate to exclude. None runs to the end of the layout.
@@ -853,12 +857,16 @@ class cartesian_layout:
         """
         List positions on layer zero in row order.
 
+        For both endpoints, negative columns and rows become zero. An oversized
+        column advances to column zero of the next row. An oversized row marks
+        the end of the range.
+
         Args:
             start: First coordinate to include. None starts at the origin.
             stop: First coordinate to exclude. None runs to the end of layer zero.
 
         Returns:
-            A list of coordinates with x changing fastest.
+            A list of coordinates with x changing fastest. An empty or reversed range gives an empty list.
 
         Raises:
             ValueError: A range endpoint has a nonzero layer index.
@@ -885,7 +893,8 @@ class cartesian_layout:
             c: Center coordinate.
 
         Returns:
-            A list of coordinate pairs. Each pair includes both neighbors, so borders can reduce the list.
+            The (north, south) and (east, west) coordinate pairs, in that order.
+            Pairs with either neighbor outside the grid are omitted.
         """
 
     def __copy__(self) -> cartesian_layout:
@@ -982,7 +991,7 @@ class shifted_cartesian_layout:
 
     def area(self) -> int:
         """
-        Return the width times the height, independent of the number of layers.
+        Return the number of grid positions per layer, equal to width times height.
         """
 
     def resize(self, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
@@ -1438,6 +1447,10 @@ class shifted_cartesian_layout:
         """
         List positions in layer, row, then column order.
 
+        For both endpoints, negative indices become zero. An oversized column
+        advances to column zero of the next row. An oversized row advances to row
+        zero of the next layer. An oversized layer marks the end of the range.
+
         Args:
             start: First coordinate to include. None starts at the origin.
             stop: First coordinate to exclude. None runs to the end of the layout.
@@ -1454,12 +1467,16 @@ class shifted_cartesian_layout:
         """
         List positions on layer zero in row order.
 
+        For both endpoints, negative columns and rows become zero. An oversized
+        column advances to column zero of the next row. An oversized row marks
+        the end of the range.
+
         Args:
             start: First coordinate to include. None starts at the origin.
             stop: First coordinate to exclude. None runs to the end of layer zero.
 
         Returns:
-            A list of coordinates with x changing fastest.
+            A list of coordinates with x changing fastest. An empty or reversed range gives an empty list.
 
         Raises:
             ValueError: A range endpoint has a nonzero layer index.
@@ -1486,7 +1503,10 @@ class shifted_cartesian_layout:
             c: Center coordinate.
 
         Returns:
-            A list of coordinate pairs. Each pair includes both neighbors, so borders can reduce the list.
+            Up to three coordinate pairs. The first is (east, west) for shifted rows
+            or (north, south) for shifted columns. The others are (northeast, southwest)
+            and (northwest, southeast). Pairs with either neighbor outside the grid
+            are omitted.
         """
 
     def __copy__(self) -> shifted_cartesian_layout:
@@ -1583,7 +1603,7 @@ class hexagonal_layout:
 
     def area(self) -> int:
         """
-        Return the width times the height, independent of the number of layers.
+        Return the number of grid positions per layer, equal to width times height.
         """
 
     def resize(self, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
@@ -2039,6 +2059,10 @@ class hexagonal_layout:
         """
         List positions in layer, row, then column order.
 
+        For both endpoints, negative indices become zero. An oversized column
+        advances to column zero of the next row. An oversized row advances to row
+        zero of the next layer. An oversized layer marks the end of the range.
+
         Args:
             start: First coordinate to include. None starts at the origin.
             stop: First coordinate to exclude. None runs to the end of the layout.
@@ -2055,12 +2079,16 @@ class hexagonal_layout:
         """
         List positions on layer zero in row order.
 
+        For both endpoints, negative columns and rows become zero. An oversized
+        column advances to column zero of the next row. An oversized row marks
+        the end of the range.
+
         Args:
             start: First coordinate to include. None starts at the origin.
             stop: First coordinate to exclude. None runs to the end of layer zero.
 
         Returns:
-            A list of coordinates with x changing fastest.
+            A list of coordinates with x changing fastest. An empty or reversed range gives an empty list.
 
         Raises:
             ValueError: A range endpoint has a nonzero layer index.
@@ -2087,7 +2115,10 @@ class hexagonal_layout:
             c: Center coordinate.
 
         Returns:
-            A list of coordinate pairs. Each pair includes both neighbors, so borders can reduce the list.
+            Up to three coordinate pairs. The first is (east, west) for shifted rows
+            or (north, south) for shifted columns. The others are (northeast, southwest)
+            and (northwest, southeast). Pairs with either neighbor outside the grid
+            are omitted.
         """
 
     def __copy__(self) -> hexagonal_layout:
@@ -2187,20 +2218,26 @@ class cartesian_gate_layout(cartesian_layout):
     """
     A clocked grid of logic gates, wires, and primary inputs and outputs.
 
-    Use the object IDs returned by the creation methods to connect or move objects.
-    Input ports are numbered from zero in truth-table variable order. Editing the
-    connections does not enforce adjacency or clocking. The data flow methods
-    report only connections that satisfy both constraints.
+    Moving an object preserves its ID. Methods that need a live object raise
+    ``ValueError`` for a removed object, a stale generation, or an invalid slot.
+    Use ``contains`` to check an ID. Copies have independent state.
+
+    Input ports are numbered from zero in truth-table variable order. Each
+    connected port counts as a sink, even when several share a source. You can
+    place objects outside the grid and connect them without enforcing adjacency
+    or clocking. Data flow queries check both adjacency and clocking.
     """
 
     @overload
     def __init__(self) -> None:
-        """Create an empty gate layout with open clocking."""
+        """Create an empty gate layout with four-phase open clocking."""
 
     @overload
     def __init__(self, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Create a gate layout with open clocking.
+        Create a gate layout with four-phase open clocking.
+
+        Every zone starts at phase zero. Use ``assign_clock_number`` to set individual phases.
 
         Args:
             extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
@@ -2221,11 +2258,12 @@ class cartesian_gate_layout(cartesian_layout):
 
         Args:
             extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
-            clocking_scheme: Predefined scheme name. Defaults to 2DDWave for this overload.
+            clocking_scheme: Case-insensitive scheme name, optionally ending in 3 or 4 to
+                select the phase count. Defaults to 2DDWave for this overload.
             layout_name: Name for the layout. Defaults to an empty string.
 
         Raises:
-            ValueError: The clocking scheme name is unknown.
+            ValueError: The clocking scheme name or requested phase count is unsupported.
             IndexError: The layout would have more than two layers.
         """
 
@@ -2235,7 +2273,11 @@ class cartesian_gate_layout(cartesian_layout):
 
         Args:
             cz: Clock zone coordinate. The layer index is ignored.
-            cn: New clock number, reduced modulo the number of phases.
+            cn: Clock number from 0 to 255, reduced modulo the number of phases.
+
+        Raises:
+            TypeError: The clock number is outside the range 0 to 255.
+            MemoryError: The clock override cannot be allocated.
         """
 
     def get_clock_number(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
@@ -2243,14 +2285,14 @@ class cartesian_gate_layout(cartesian_layout):
         Look up a clock phase.
 
         Args:
-            cz: Clock zone coordinate.
+            cz: Clock zone coordinate. The layer index is ignored.
 
         Returns:
             The clock number for this row and column, including any override.
         """
 
     def num_clocks(self) -> int:
-        """Return the number of phases in the clocking scheme."""
+        """Return the number of clock phases per cycle, either 3 or 4."""
 
     def is_regularly_clocked(self) -> bool:
         """
@@ -2262,14 +2304,16 @@ class cartesian_gate_layout(cartesian_layout):
         Check the active clocking scheme by name.
 
         Args:
-            name: Scheme name to compare.
+            name: Exact uppercase scheme name without a phase suffix, such as ``2DDWAVE``.
 
         Returns:
             True if the active scheme has this name.
         """
 
     def get_clocking_scheme_name(self) -> str:
-        """Return the active clocking scheme name, such as 2DDWave or USE."""
+        """
+        Return the uppercase scheme name without a phase suffix, such as ``2DDWAVE`` or ``USE``.
+        """
 
     def is_incoming_clocked(
         self,
@@ -2284,7 +2328,8 @@ class cartesian_gate_layout(cartesian_layout):
             cz2: Sending zone.
 
         Returns:
-            True for distinct zones if cz1 follows cz2 in phase or either has a synchronization element.
+            True for distinct coordinates if the phase of cz1 is one greater than
+            that of cz2 modulo ``num_clocks()``, or either has a synchronization element.
         """
 
     def is_outgoing_clocked(
@@ -2300,7 +2345,8 @@ class cartesian_gate_layout(cartesian_layout):
             cz2: Receiving zone.
 
         Returns:
-            True for distinct zones if cz2 follows cz1 in phase or either has a synchronization element.
+            True for distinct coordinates if the phase of cz2 is one greater than
+            that of cz1 modulo ``num_clocks()``, or either has a synchronization element.
         """
 
     def incoming_clocked_zones(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
@@ -2363,10 +2409,13 @@ class cartesian_gate_layout(cartesian_layout):
         Change the scheme and discard clock number overrides. Synchronization elements stay in place.
 
         Args:
-            name: Predefined clocking scheme name.
+            name: Case-insensitive scheme name. Append 3 or 4 to select a supported
+                phase count. BANCS defaults to 3 phases and other schemes to 4.
+                ``2DDWAVEHEX`` selects ``2DDWAVE`` on non-hexagonal layouts.
 
         Raises:
-            ValueError: The clocking scheme name is unknown.
+            ValueError: The clocking scheme name or requested phase count is unsupported.
+            MemoryError: The new scheme cannot be allocated.
         """
 
     def obstruct_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
@@ -2375,6 +2424,9 @@ class cartesian_gate_layout(cartesian_layout):
 
         Args:
             c: Coordinate to block.
+
+        Raises:
+            MemoryError: The restriction cannot be allocated.
         """
 
     def obstruct_connection(
@@ -2388,6 +2440,9 @@ class cartesian_gate_layout(cartesian_layout):
         Args:
             src: Starting coordinate.
             tgt: Destination coordinate.
+
+        Raises:
+            MemoryError: The restriction cannot be allocated.
         """
 
     def clear_obstructed_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
@@ -3741,8 +3796,12 @@ class cartesian_gate_layout(cartesian_layout):
         Extend the Hold phase of a clock zone.
 
         Args:
-            coordinate: Clock zone coordinate.
-            delay: Number of additional full clock cycles. Use zero to remove the synchronization element.
+            coordinate: Clock zone coordinate, including its layer.
+            delay: Additional full clock cycles from 0 to 255. Zero removes the synchronization element.
+
+        Raises:
+            TypeError: The delay is outside the range 0 to 255.
+            MemoryError: The synchronization element cannot be allocated.
         """
 
     def is_synchronization_element(self, coordinate: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
@@ -3750,7 +3809,7 @@ class cartesian_gate_layout(cartesian_layout):
         Check whether a zone has a synchronization element.
 
         Args:
-            coordinate: Clock zone coordinate.
+            coordinate: Clock zone coordinate, including its layer.
 
         Returns:
             True if the zone has a nonzero Hold extension.
@@ -3761,7 +3820,7 @@ class cartesian_gate_layout(cartesian_layout):
         Look up the Hold extension of a clock zone.
 
         Args:
-            coordinate: Clock zone coordinate.
+            coordinate: Clock zone coordinate, including its layer.
 
         Returns:
             The number of extra clock cycles, or zero if no synchronization element is present.
@@ -3774,16 +3833,20 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
     """
     A clocked grid of logic gates, wires, and primary inputs and outputs.
 
-    Use the object IDs returned by the creation methods to connect or move objects.
-    Input ports are numbered from zero in truth-table variable order. Editing the
-    connections does not enforce adjacency or clocking. The data flow methods
-    report only connections that satisfy both constraints.
+    Moving an object preserves its ID. Methods that need a live object raise
+    ``ValueError`` for a removed object, a stale generation, or an invalid slot.
+    Use ``contains`` to check an ID. Copies have independent state.
+
+    Input ports are numbered from zero in truth-table variable order. Each
+    connected port counts as a sink, even when several share a source. You can
+    place objects outside the grid and connect them without enforcing adjacency
+    or clocking. Data flow queries check both adjacency and clocking.
     """
 
     @overload
     def __init__(self, arrangement: arrangement) -> None:
         """
-        Create an empty gate layout with open clocking.
+        Create an empty gate layout with four-phase open clocking.
 
         Args:
             arrangement: Which rows or columns to shift.
@@ -3792,7 +3855,9 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
     @overload
     def __init__(self, arrangement: arrangement, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Create a gate layout with open clocking.
+        Create a gate layout with four-phase open clocking.
+
+        Every zone starts at phase zero. Use ``assign_clock_number`` to set individual phases.
 
         Args:
             arrangement: Which rows or columns to shift.
@@ -3816,11 +3881,12 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         Args:
             arrangement: Which rows or columns to shift.
             extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
-            clocking_scheme: Predefined scheme name. Defaults to 2DDWave for this overload.
+            clocking_scheme: Case-insensitive scheme name, optionally ending in 3 or 4 to
+                select the phase count. Defaults to 2DDWave for this overload.
             layout_name: Name for the layout. Defaults to an empty string.
 
         Raises:
-            ValueError: The clocking scheme name is unknown.
+            ValueError: The clocking scheme name or requested phase count is unsupported.
             IndexError: The layout would have more than two layers.
         """
 
@@ -3830,7 +3896,11 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
 
         Args:
             cz: Clock zone coordinate. The layer index is ignored.
-            cn: New clock number, reduced modulo the number of phases.
+            cn: Clock number from 0 to 255, reduced modulo the number of phases.
+
+        Raises:
+            TypeError: The clock number is outside the range 0 to 255.
+            MemoryError: The clock override cannot be allocated.
         """
 
     def get_clock_number(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
@@ -3838,14 +3908,14 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         Look up a clock phase.
 
         Args:
-            cz: Clock zone coordinate.
+            cz: Clock zone coordinate. The layer index is ignored.
 
         Returns:
             The clock number for this row and column, including any override.
         """
 
     def num_clocks(self) -> int:
-        """Return the number of phases in the clocking scheme."""
+        """Return the number of clock phases per cycle, either 3 or 4."""
 
     def is_regularly_clocked(self) -> bool:
         """
@@ -3857,14 +3927,16 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         Check the active clocking scheme by name.
 
         Args:
-            name: Scheme name to compare.
+            name: Exact uppercase scheme name without a phase suffix, such as ``2DDWAVE``.
 
         Returns:
             True if the active scheme has this name.
         """
 
     def get_clocking_scheme_name(self) -> str:
-        """Return the active clocking scheme name, such as 2DDWave or USE."""
+        """
+        Return the uppercase scheme name without a phase suffix, such as ``2DDWAVE`` or ``USE``.
+        """
 
     def is_incoming_clocked(
         self,
@@ -3879,7 +3951,8 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
             cz2: Sending zone.
 
         Returns:
-            True for distinct zones if cz1 follows cz2 in phase or either has a synchronization element.
+            True for distinct coordinates if the phase of cz1 is one greater than
+            that of cz2 modulo ``num_clocks()``, or either has a synchronization element.
         """
 
     def is_outgoing_clocked(
@@ -3895,7 +3968,8 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
             cz2: Receiving zone.
 
         Returns:
-            True for distinct zones if cz2 follows cz1 in phase or either has a synchronization element.
+            True for distinct coordinates if the phase of cz2 is one greater than
+            that of cz1 modulo ``num_clocks()``, or either has a synchronization element.
         """
 
     def incoming_clocked_zones(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
@@ -3958,10 +4032,13 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         Change the scheme and discard clock number overrides. Synchronization elements stay in place.
 
         Args:
-            name: Predefined clocking scheme name.
+            name: Case-insensitive scheme name. Append 3 or 4 to select a supported
+                phase count. BANCS defaults to 3 phases and other schemes to 4.
+                ``2DDWAVEHEX`` selects ``2DDWAVE`` on non-hexagonal layouts.
 
         Raises:
-            ValueError: The clocking scheme name is unknown.
+            ValueError: The clocking scheme name or requested phase count is unsupported.
+            MemoryError: The new scheme cannot be allocated.
         """
 
     def obstruct_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
@@ -3970,6 +4047,9 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
 
         Args:
             c: Coordinate to block.
+
+        Raises:
+            MemoryError: The restriction cannot be allocated.
         """
 
     def obstruct_connection(
@@ -3983,6 +4063,9 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         Args:
             src: Starting coordinate.
             tgt: Destination coordinate.
+
+        Raises:
+            MemoryError: The restriction cannot be allocated.
         """
 
     def clear_obstructed_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
@@ -5336,8 +5419,12 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         Extend the Hold phase of a clock zone.
 
         Args:
-            coordinate: Clock zone coordinate.
-            delay: Number of additional full clock cycles. Use zero to remove the synchronization element.
+            coordinate: Clock zone coordinate, including its layer.
+            delay: Additional full clock cycles from 0 to 255. Zero removes the synchronization element.
+
+        Raises:
+            TypeError: The delay is outside the range 0 to 255.
+            MemoryError: The synchronization element cannot be allocated.
         """
 
     def is_synchronization_element(self, coordinate: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
@@ -5345,7 +5432,7 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         Check whether a zone has a synchronization element.
 
         Args:
-            coordinate: Clock zone coordinate.
+            coordinate: Clock zone coordinate, including its layer.
 
         Returns:
             True if the zone has a nonzero Hold extension.
@@ -5356,7 +5443,7 @@ class shifted_cartesian_gate_layout(shifted_cartesian_layout):
         Look up the Hold extension of a clock zone.
 
         Args:
-            coordinate: Clock zone coordinate.
+            coordinate: Clock zone coordinate, including its layer.
 
         Returns:
             The number of extra clock cycles, or zero if no synchronization element is present.
@@ -5369,16 +5456,20 @@ class hexagonal_gate_layout(hexagonal_layout):
     """
     A clocked grid of logic gates, wires, and primary inputs and outputs.
 
-    Use the object IDs returned by the creation methods to connect or move objects.
-    Input ports are numbered from zero in truth-table variable order. Editing the
-    connections does not enforce adjacency or clocking. The data flow methods
-    report only connections that satisfy both constraints.
+    Moving an object preserves its ID. Methods that need a live object raise
+    ``ValueError`` for a removed object, a stale generation, or an invalid slot.
+    Use ``contains`` to check an ID. Copies have independent state.
+
+    Input ports are numbered from zero in truth-table variable order. Each
+    connected port counts as a sink, even when several share a source. You can
+    place objects outside the grid and connect them without enforcing adjacency
+    or clocking. Data flow queries check both adjacency and clocking.
     """
 
     @overload
     def __init__(self, arrangement: arrangement) -> None:
         """
-        Create an empty gate layout with open clocking.
+        Create an empty gate layout with four-phase open clocking.
 
         Args:
             arrangement: Which rows or columns to shift.
@@ -5387,7 +5478,9 @@ class hexagonal_gate_layout(hexagonal_layout):
     @overload
     def __init__(self, arrangement: arrangement, extent: extent | tuple[int, int] | tuple[int, int, int]) -> None:
         """
-        Create a gate layout with open clocking.
+        Create a gate layout with four-phase open clocking.
+
+        Every zone starts at phase zero. Use ``assign_clock_number`` to set individual phases.
 
         Args:
             arrangement: Which rows or columns to shift.
@@ -5411,11 +5504,12 @@ class hexagonal_gate_layout(hexagonal_layout):
         Args:
             arrangement: Which rows or columns to shift.
             extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
-            clocking_scheme: Predefined scheme name. Defaults to 2DDWave for this overload.
+            clocking_scheme: Case-insensitive scheme name, optionally ending in 3 or 4 to
+                select the phase count. Defaults to 2DDWave for this overload.
             layout_name: Name for the layout. Defaults to an empty string.
 
         Raises:
-            ValueError: The clocking scheme name is unknown.
+            ValueError: The clocking scheme name or requested phase count is unsupported.
             IndexError: The layout would have more than two layers.
         """
 
@@ -5425,7 +5519,11 @@ class hexagonal_gate_layout(hexagonal_layout):
 
         Args:
             cz: Clock zone coordinate. The layer index is ignored.
-            cn: New clock number, reduced modulo the number of phases.
+            cn: Clock number from 0 to 255, reduced modulo the number of phases.
+
+        Raises:
+            TypeError: The clock number is outside the range 0 to 255.
+            MemoryError: The clock override cannot be allocated.
         """
 
     def get_clock_number(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
@@ -5433,14 +5531,14 @@ class hexagonal_gate_layout(hexagonal_layout):
         Look up a clock phase.
 
         Args:
-            cz: Clock zone coordinate.
+            cz: Clock zone coordinate. The layer index is ignored.
 
         Returns:
             The clock number for this row and column, including any override.
         """
 
     def num_clocks(self) -> int:
-        """Return the number of phases in the clocking scheme."""
+        """Return the number of clock phases per cycle, either 3 or 4."""
 
     def is_regularly_clocked(self) -> bool:
         """
@@ -5452,14 +5550,16 @@ class hexagonal_gate_layout(hexagonal_layout):
         Check the active clocking scheme by name.
 
         Args:
-            name: Scheme name to compare.
+            name: Exact uppercase scheme name without a phase suffix, such as ``2DDWAVE``.
 
         Returns:
             True if the active scheme has this name.
         """
 
     def get_clocking_scheme_name(self) -> str:
-        """Return the active clocking scheme name, such as 2DDWave or USE."""
+        """
+        Return the uppercase scheme name without a phase suffix, such as ``2DDWAVE`` or ``USE``.
+        """
 
     def is_incoming_clocked(
         self,
@@ -5474,7 +5574,8 @@ class hexagonal_gate_layout(hexagonal_layout):
             cz2: Sending zone.
 
         Returns:
-            True for distinct zones if cz1 follows cz2 in phase or either has a synchronization element.
+            True for distinct coordinates if the phase of cz1 is one greater than
+            that of cz2 modulo ``num_clocks()``, or either has a synchronization element.
         """
 
     def is_outgoing_clocked(
@@ -5490,7 +5591,8 @@ class hexagonal_gate_layout(hexagonal_layout):
             cz2: Receiving zone.
 
         Returns:
-            True for distinct zones if cz2 follows cz1 in phase or either has a synchronization element.
+            True for distinct coordinates if the phase of cz2 is one greater than
+            that of cz1 modulo ``num_clocks()``, or either has a synchronization element.
         """
 
     def incoming_clocked_zones(self, cz: coordinate | tuple[int, int] | tuple[int, int, int]) -> list[coordinate]:
@@ -5553,10 +5655,13 @@ class hexagonal_gate_layout(hexagonal_layout):
         Change the scheme and discard clock number overrides. Synchronization elements stay in place.
 
         Args:
-            name: Predefined clocking scheme name.
+            name: Case-insensitive scheme name. Append 3 or 4 to select a supported
+                phase count. BANCS defaults to 3 phases and other schemes to 4.
+                ``2DDWAVEHEX`` selects ``2DDWAVE`` on non-hexagonal layouts.
 
         Raises:
-            ValueError: The clocking scheme name is unknown.
+            ValueError: The clocking scheme name or requested phase count is unsupported.
+            MemoryError: The new scheme cannot be allocated.
         """
 
     def obstruct_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
@@ -5565,6 +5670,9 @@ class hexagonal_gate_layout(hexagonal_layout):
 
         Args:
             c: Coordinate to block.
+
+        Raises:
+            MemoryError: The restriction cannot be allocated.
         """
 
     def obstruct_connection(
@@ -5578,6 +5686,9 @@ class hexagonal_gate_layout(hexagonal_layout):
         Args:
             src: Starting coordinate.
             tgt: Destination coordinate.
+
+        Raises:
+            MemoryError: The restriction cannot be allocated.
         """
 
     def clear_obstructed_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
@@ -6931,8 +7042,12 @@ class hexagonal_gate_layout(hexagonal_layout):
         Extend the Hold phase of a clock zone.
 
         Args:
-            coordinate: Clock zone coordinate.
-            delay: Number of additional full clock cycles. Use zero to remove the synchronization element.
+            coordinate: Clock zone coordinate, including its layer.
+            delay: Additional full clock cycles from 0 to 255. Zero removes the synchronization element.
+
+        Raises:
+            TypeError: The delay is outside the range 0 to 255.
+            MemoryError: The synchronization element cannot be allocated.
         """
 
     def is_synchronization_element(self, coordinate: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
@@ -6940,7 +7055,7 @@ class hexagonal_gate_layout(hexagonal_layout):
         Check whether a zone has a synchronization element.
 
         Args:
-            coordinate: Clock zone coordinate.
+            coordinate: Clock zone coordinate, including its layer.
 
         Returns:
             True if the zone has a nonzero Hold extension.
@@ -6951,7 +7066,7 @@ class hexagonal_gate_layout(hexagonal_layout):
         Look up the Hold extension of a clock zone.
 
         Args:
-            coordinate: Clock zone coordinate.
+            coordinate: Clock zone coordinate, including its layer.
 
         Returns:
             The number of extra clock cycles, or zero if no synchronization element is present.
@@ -6962,7 +7077,10 @@ class hexagonal_gate_layout(hexagonal_layout):
 
 class obstructions:
     """
-    Explicit routing restrictions independent of any layout or its occupancy.
+    Temporary routing restrictions independent of any layout or its occupancy.
+
+    Routing algorithms combine these restrictions with the gate layout's
+    persistent obstructions and occupied tiles.
     """
 
     def __init__(self) -> None:
@@ -6974,6 +7092,9 @@ class obstructions:
 
         Args:
             c: Coordinate to block.
+
+        Raises:
+            MemoryError: The restriction cannot be allocated.
         """
 
     def obstruct_connection(
@@ -6987,6 +7108,9 @@ class obstructions:
         Args:
             src: Starting coordinate.
             tgt: Destination coordinate.
+
+        Raises:
+            MemoryError: The restriction cannot be allocated.
         """
 
     def clear_obstructed_coordinate(self, c: coordinate | tuple[int, int] | tuple[int, int, int]) -> None:
@@ -7086,7 +7210,8 @@ def normalize_layout_coordinates(lyt: mnt.pyfiction.inml.inml_layout) -> mnt.pyf
     Translate the occupied cells so their minimum column and row indices are both zero.
 
     Cell types, names, and modes move with the cells. Layers, clocking, the layout name,
-    and trailing padding are preserved.
+    and trailing padding are preserved. The new extent covers the translated
+    columns and rows and all occupied nonnegative layers.
 
     Args:
         lyt: QCA, molQCA, or iNML layout to copy.

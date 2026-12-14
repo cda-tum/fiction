@@ -63,6 +63,7 @@ class cell_grid : public cartesian_layout
      * @param size Half-open axis sizes of the grid.
      * @param name Layout name.
      * @throws std::invalid_argument If a size exceeds the coordinate domain.
+     * @throws std::out_of_range If the layer count exceeds two.
      */
     explicit cell_grid(const extent& size = {}, std::string name = "") :
             cartesian_layout(size),
