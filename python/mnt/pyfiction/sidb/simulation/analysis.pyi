@@ -41,15 +41,17 @@ def calculate_energy_and_state_type_with_kinks_accepted(
     Classify charge distributions by their outputs while tolerating wire kinks.
 
     Args:
-        energy_distribution: Energy levels to consider.
+        energy_distribution: Energy levels in eV to consider.
         valid_charge_distributions: Physically valid configurations for the input pattern.
-        output_bdl_pairs: Output pairs in the same order as the truth tables.
+        output_bdl_pairs: Nonempty sequence of output pairs in truth table order.
         spec: One truth table per output pair.
         input_index: Zero-based input pattern index, valid for every truth table.
 
     Returns:
         A list of (energy in eV, state_type) pairs in ascending energy order,
-        one per matching distribution. An empty list means no energies matched.
+        one per distribution at each level that differs from its energy by less
+        than 1e-6 eV. Equal-energy distributions retain separate entries for
+        thermal weighting. An empty list means no energies matched.
     """
 
 def calculate_energy_and_state_type_with_kinks_rejected(
@@ -66,7 +68,7 @@ def calculate_energy_and_state_type_with_kinks_rejected(
 
     Args:
         lyt: SiDB layout for the simulated input pattern.
-        energy_distribution: Energy levels to consider.
+        energy_distribution: Energy levels in eV to consider.
         valid_charge_distributions: Physically valid configurations for the input pattern.
         spec: Expected output truth tables with the same number of inputs.
         input_index: Zero-based input pattern index.
@@ -75,7 +77,9 @@ def calculate_energy_and_state_type_with_kinks_rejected(
 
     Returns:
         A list of (energy in eV, state_type) pairs in ascending energy order,
-        one per matching distribution. An empty list means no energies matched.
+        one per distribution at each level that differs from its energy by less
+        than 1e-6 eV. Equal-energy distributions retain separate entries for
+        thermal weighting. An empty list means no energies matched.
 
     Raises:
         ValueError: If logic validation encounters an empty spec or inconsistent input counts.
@@ -93,12 +97,16 @@ def can_positive_charges_occur(
     """
     Check whether any SiDB can carry positive charge.
 
+    The fully negative configuration maximizes band bending. If no SiDB crosses
+    its positive transition threshold in this case, none can do so in any other
+    configuration. This check also works when base is 2.
+
     Args:
         lyt: SiDB layout to inspect.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
 
     Returns:
         True if at least one SiDB can become positively charged, otherwise False.
@@ -121,12 +129,15 @@ class critical_temperature_stats:
 
     @property
     def num_valid_lyt(self) -> int:
-        """Number of physically valid charge configurations."""
+        """Number of valid charge configurations in the last nonempty simulation."""
 
     @property
     def energy_between_ground_state_and_first_erroneous(self) -> float:
         """
-        Energy gap in meV from the ground state to the first erroneous state, or math.inf if absent.
+        Smallest gap in meV from the ground state to an erroneous excited state.
+
+        For a non-gate simulation, this is the gap to the first excited state.
+        The value is math.inf if no such gap was found.
         """
 
 @overload
@@ -155,14 +166,18 @@ def critical_temperature_gate_based(
     """
     Find the temperature at which gate operation falls below the requested confidence.
 
+    Each distinct charge configuration contributes once to the thermal weights.
+    The search checks when the total probability of incorrect configurations
+    exceeds 1 - confidence_level.
+
     Args:
         lyt: SiDB gate layout from which to detect input and output wires.
         spec: One truth table per output, all with the same number of inputs.
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. QuickSim requires a base of 2.
             ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
@@ -170,16 +185,21 @@ def critical_temperature_gate_based(
         maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
-        strategy_to_analyze_operational_status: How to combine filtering and simulation.
+        strategy_to_analyze_operational_status: Accepted for consistency with
+            operational checks. The temperature calculation always uses simulation.
         confidence_level: Minimum probability of correct operation, strictly between 0 and 1.
         max_temperature: Upper limit in K for the search in 0.01 K steps.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-        on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-            or None to skip worker reports.
+        on_progress: Optional callback receiving (task, completed, total).
+            Reports the number of input patterns simulated.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         stats: A critical_temperature_stats object to fill in place, or None to discard the statistics.
 
     Returns:
-        The lowest critical temperature across input patterns in K, capped at max_temperature.
+        The lowest critical temperature across input patterns in K, capped at
+        max_temperature. The result is 0.0 K for an empty layout or if any input
+        permits positive charges, yields no valid distributions, or has no
+        correct ground state.
 
     Raises:
         ValueError: If the physical parameters or confidence level are invalid, max_temperature
@@ -218,6 +238,10 @@ def critical_temperature_gate_based(
     """
     Find the critical temperature of a gate with precomputed input patterns and wires.
 
+    Reuse these layouts and wires when varying physical parameters. Each distinct
+    configuration contributes once to the probability of incorrect operation.
+    The search checks when this probability exceeds 1 - confidence_level.
+
     Args:
         input_pattern_layouts: One SiDB layout per input pattern, indexed by pattern number.
         spec: One truth table per output, all with the same number of inputs.
@@ -227,24 +251,30 @@ def critical_temperature_gate_based(
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. QuickSim requires a base of 2.
             ClusterComplete requires an unlimited budget.
-        minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
-        maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
-        input_bdl_config: Encode input bits by perturber presence or distance.
+        minimum_distance: Lower BDL pair bound in nm. Checked for consistency with
+            maximum_distance, but the supplied pairs are used directly.
+        maximum_distance: Corresponding upper bound in nm.
+        input_bdl_config: Ignored because the supplied layouts already encode the inputs.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
-        strategy_to_analyze_operational_status: How to combine filtering and simulation.
+        strategy_to_analyze_operational_status: Accepted for consistency with
+            operational checks. The temperature calculation always uses simulation.
         confidence_level: Minimum probability of correct operation, strictly between 0 and 1.
         max_temperature: Upper limit in K for the search in 0.01 K steps.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-        on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-            or None to skip worker reports.
+        on_progress: Optional callback receiving (task, completed, total).
+            Reports the number of input patterns simulated.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         stats: A critical_temperature_stats object to fill in place, or None to discard the statistics.
 
     Returns:
-        The lowest critical temperature across input patterns in K, capped at max_temperature.
+        The lowest critical temperature across input patterns in K, capped at
+        max_temperature. The result is 0.0 K for an empty layout or if any input
+        permits positive charges, yields no valid distributions, or has no
+        correct ground state.
 
     Raises:
         ValueError: If the physical parameters or confidence level are invalid, max_temperature
@@ -280,19 +310,22 @@ def critical_temperature_non_gate_based(
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: Use QUICKEXACT, QUICKSIM, or CLUSTERCOMPLETE when available.
             QuickSim uses two charge states. ClusterComplete requires an unlimited budget.
         confidence_level: Minimum ground-state probability, strictly between 0 and 1.
         max_temperature: Upper limit in K for the search in 0.01 K steps.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-        on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-            or None to skip worker reports.
+        on_progress: Optional callback receiving (task, completed, total).
+            A total of zero means the amount of work is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         stats: A critical_temperature_stats object to fill in place, or None to discard the statistics.
 
     Returns:
-        The critical temperature in K, capped at max_temperature.
+        The critical temperature in K, capped at max_temperature. The result
+        stays at max_temperature when no excited state is populated above the
+        threshold or the engine finds no valid configuration.
 
     Raises:
         ValueError: If the physical parameters or confidence level are invalid, max_temperature
@@ -352,8 +385,8 @@ class energy_distribution:
             energy: Energy in eV to look up.
 
         Returns:
-            The degeneracy of the first matching level within numerical tolerance,
-            or None if there is no match.
+            The degeneracy of the lowest level differing from energy by less than
+            1e-6 eV, or None if there is no match.
         """
 
     def add_energy_state(self, state: energy_state) -> None:
@@ -395,6 +428,11 @@ def calculate_energy_distribution(
     """
     Group distinct charge configurations by energy.
 
+    Only the first occurrence of each configuration counts. An energy starts
+    a new level if it differs from all existing levels by at least 1e-6 eV.
+    Once the levels are known, each configuration counts toward the lowest
+    level less than 1e-6 eV from its energy.
+
     Args:
         charge_distributions: Sequence of charge distributions for one layout.
 
@@ -425,6 +463,7 @@ def occupation_probability_gate_based(
 
     Args:
         energy_and_state_type: Sequence of (energy in eV, state_type) pairs.
+            Supply a separate entry for each configuration, even at equal energies.
         temperature: Positive absolute temperature in K.
 
     Returns:
@@ -438,7 +477,7 @@ def occupation_probability_non_gate_based(
     Compute the probability of occupying an excited state at thermal equilibrium.
 
     Args:
-        calculate_energy_distribution: Energy distribution containing the energy levels and degeneracies.
+        calculate_energy_distribution: Distribution of energy levels in eV and their degeneracies.
         temperature: Positive absolute temperature in K.
 
     Returns:
@@ -471,7 +510,7 @@ class population_stability_information:
 
     @property
     def critical_dot(self) -> mnt.pyfiction.sidb.lattice_site:
-        """Site closest to a charge transition threshold."""
+        """Site closest to a charge transition threshold, initially (0, 0, 0)."""
 
     @critical_dot.setter
     def critical_dot(self, arg: mnt.pyfiction.sidb.lattice_site, /) -> None: ...
@@ -479,6 +518,9 @@ class population_stability_information:
     def transition_potentials(self) -> dict[transition_type, tuple[mnt.pyfiction.sidb.lattice_site, float]]:
         """
         Dictionary mapping each transition type to (site, required potential change in V).
+
+        Each site is the SiDB closest to that transition. Unavailable transitions
+        have a potential change of math.inf. The dictionary is initially empty.
         """
 
     @transition_potentials.setter
@@ -490,15 +532,17 @@ class population_stability_information:
         """
         Distance in nm from a unit charge needed to trigger each transition.
 
-        The dictionary maps transition types to distances. Zero potential change and
-        unavailable transitions both give math.inf.
+        The initially empty dictionary maps each transition type to the distance
+        at which one elementary charge induces the required potential change, with
+        all other charges fixed. A zero change or an unavailable transition gives
+        math.inf.
         """
 
     @distance_corresponding_to_potential.setter
     def distance_corresponding_to_potential(self, arg: Mapping[transition_type, float], /) -> None: ...
     @property
     def system_energy(self) -> float:
-        """Electrostatic energy of the charge distribution in eV."""
+        """Electrostatic energy of the charge distribution in eV, initially 0.0."""
 
     @system_energy.setter
     def system_energy(self, arg: float, /) -> None: ...
@@ -522,10 +566,11 @@ def physical_population_stability(
         base: Requested number of charge states, 2 or 3. QuickExact automatically
             detects whether to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         precision_for_distance_corresponding_to_potential: Decimal places for distance
-            conversion by bisection, from 0 to 15.
+            conversion in nm, from 0 to 15. Distances round upward after bisection
+            to floating-point resolution.
 
     Returns:
         A list of population_stability_information objects, one for each distinct
@@ -553,7 +598,8 @@ class physically_valid_parameters_domain:
             pp: Parameter point in the domain.
 
         Returns:
-            The number of distinct valid energy levels below the distribution's energy.
+            The number of distinct levels below the distribution's energy, excluding
+            matches within 1e-6 eV. A ground state has excitation number zero.
 
         Raises:
             ValueError: If the domain contains no result for pp.
@@ -577,20 +623,27 @@ def physically_valid_parameters(
     """
     Find the parameter points at which a charge distribution is physically valid.
 
+    A point is recorded only if a simulated energy level differs from the
+    distribution's energy by less than 1e-6 eV. QuickSim searches two charge
+    states and can miss valid points or lower energy levels.
+
     Args:
         lyt: SiDB layout to simulate.
         cd: Charge distribution whose sites should match the layout in raster order.
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: Simulation engine for counting lower energy levels. Use QUICKEXACT, EXGS, or QUICKSIM.
-        sweep_dimensions: Ordered sweep ranges. None varies relative permittivity and screening length.
-        number_of_threads: Worker count, or None to use the available hardware threads.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-        on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-            or None to skip worker reports.
+        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+            None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+            in steps of 0.1.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        on_progress: Optional callback receiving (task, completed, total).
+            A total of zero means the amount of work is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
 
     Returns:
         A domain mapping valid points to excitation numbers, or an empty domain if
@@ -659,35 +712,41 @@ def time_to_solution(
     """
     Estimate QuickSim time to solution using one exact run and repeated heuristic runs.
 
-    Pass a statistics object as ps to read the result. Unsuccessful attempts count
-    toward the mean runtime using elapsed wall time.
+    Pass a statistics object as ps to read the result. Runs that return no
+    distribution contribute their elapsed wall time to the mean. Other runs
+    contribute the runtime recorded by QuickSim. For an empty layout or zero
+    repetitions, accuracy and mean runtime are zero and time to solution is math.inf.
 
     Args:
         lyt: SiDB layout to benchmark.
         base: Charge states for the reference run, either 2 or 3. QuickSim always uses two states.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         iteration_steps: Number of search iterations per QuickSim run.
         alpha: Minimum distance from negative SiDBs as a fraction of the largest candidate distance.
-        number_threads: Number of QuickSim workers, or None to use the available hardware threads.
-        quicksim_timeout: Time budget per QuickSim run in milliseconds.
+        number_threads: QuickSim worker count. None uses the available hardware threads
+            and zero selects one worker.
+        quicksim_timeout: Time budget per QuickSim run in milliseconds, unlimited by default.
         quicksim_on_progress: Callback called with (task, completed, total) for QuickSim iterations,
             or None to skip these reports.
-        on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-            or None to skip worker reports.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         engine: Exact simulation engine for the reference run.
-        repetitions: Number of QuickSim attempts.
-        confidence_level: Target probability of at least one success, strictly between 0 and 1.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
+        repetitions: Number of QuickSim attempts. With the default 100 attempts,
+            each success adds one percentage point to the reported accuracy.
+        confidence_level: Target probability of at least one success, strictly
+            between 0 and 1. The default 0.997 corresponds to 99.7% confidence.
+        on_progress: Optional callback receiving (task, completed, total).
+            Reports the number of completed QuickSim repetitions.
         ps: A time_to_solution_stats object to fill in place, or None to discard the statistics.
 
     Raises:
         ValueError: If the physical parameters or confidence level violate the stated
             bounds, or ClusterComplete is selected with a finite total budget.
         IndexError: If a site has an invalid lattice basis index.
-        TimeoutError: If the total time budget expires.
+        TimeoutError: If the total time budget expires. No statistics are published.
     """
 
 def time_to_solution_for_given_simulation_results(
@@ -701,12 +760,15 @@ def time_to_solution_for_given_simulation_results(
     Estimate time to solution from existing simulations.
 
     An attempt succeeds when it recovers the complete nonempty set of reference
-    ground states. With no successful runs, the estimated time is math.inf.
+    ground states. For success fraction p and confidence c, the estimate in
+    seconds is the mean heuristic runtime times log(1 - c) / log(1 - p).
+    If every run succeeds, the estimate is the mean runtime. If no run succeeds,
+    it is math.inf. An empty sample gives zero accuracy and zero mean runtime.
 
     Args:
         results_exact: Exact reference result.
         results_heuristic: Sequence of heuristic results for the same layout.
-        confidence_level: Target probability of at least one success.
+        confidence_level: Target probability of at least one success, strictly between 0 and 1.
         ps: A time_to_solution_stats object to fill in place, or None to discard the statistics.
 
     Raises:

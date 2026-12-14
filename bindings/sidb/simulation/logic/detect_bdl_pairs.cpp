@@ -121,6 +121,9 @@ Returns:
         nb::arg("maximum_distance") = detect_bdl_pairs_options{}.maximum_distance,
         R"doc(Find disjoint BDL pairs by considering the shortest eligible distances first.
 
+Distances follow the layout's lattice. The lower bound excludes closely
+spaced dots such as those in atomic wires.
+
 Args:
     lyt: SiDB layout to inspect.
     type: Dot tag to match, or None to search input, output, and normal SiDBs separately.
@@ -128,7 +131,9 @@ Args:
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
 
 Returns:
-    A list of pairs whose separation lies within the inclusive distance bounds.
+    Pairs within the inclusive distance bounds, sorted in lattice order
+    within each tag. With type=None, input pairs come first, followed by
+    output pairs and then normal pairs.
 
 Raises:
     ValueError: If either distance bound is NaN or minimum_distance exceeds maximum_distance.

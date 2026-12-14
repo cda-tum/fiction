@@ -66,28 +66,42 @@ void register_engine(nb::module_& m)
     // Keep the GIL for engine-name lookups; releasing it costs more than the lookup.
     nb::enum_<fiction::sidb::simulation::engine>(m, "sidb_simulation_engine",
                                                  R"doc(Available SiDB simulation algorithms.)doc")
-        .value("EXGS", fiction::sidb::simulation::engine::EXGS,
-               R"doc(Search all charge configurations for ground states.)doc")
+        .value(
+            "EXGS", fiction::sidb::simulation::engine::EXGS,
+            R"doc(Search all charge configurations exactly. Runtime grows exponentially with the number of SiDBs.)doc")
         .value("QUICKSIM", fiction::sidb::simulation::engine::QUICKSIM,
-               R"doc(Estimate ground states with the QuickSim heuristic.)doc")
+               R"doc(Estimate ground states in polynomial time with the QuickSim heuristic.)doc")
         .value("QUICKEXACT", fiction::sidb::simulation::engine::QUICKEXACT,
-               R"doc(Find physically valid charge distributions with QuickExact.)doc")
+               R"doc(Find all physically valid distributions with QuickExact.
+
+Pruning reduces the search space compared with EXGS, but the worst-case
+runtime remains exponential.)doc")
 #if (FICTION_ALGLIB_ENABLED)
         .value("CLUSTERCOMPLETE", fiction::sidb::simulation::engine::CLUSTERCOMPLETE,
-               R"doc(Find ground states by solving coupled clusters with ClusterComplete.)doc")
+               R"doc(Find all physically valid distributions with ClusterComplete.
+
+Hierarchical pruning reduces the search space for both two and three
+charge states. Worst-case runtime remains exponential.)doc")
 #endif  // FICTION_ALGLIB_ENABLED
 
         ;
 
     nb::enum_<fiction::sidb::simulation::exact_engine>(
         m, "exact_sidb_simulation_engine", R"doc(SiDB simulation algorithms that perform an exact search.)doc")
-        .value("EXGS", fiction::sidb::simulation::exact_engine::EXGS,
-               R"doc(Search all charge configurations for ground states.)doc")
+        .value(
+            "EXGS", fiction::sidb::simulation::exact_engine::EXGS,
+            R"doc(Search all charge configurations exactly. Runtime grows exponentially with the number of SiDBs.)doc")
         .value("QUICKEXACT", fiction::sidb::simulation::exact_engine::QUICKEXACT,
-               R"doc(Find physically valid charge distributions with QuickExact.)doc")
+               R"doc(Find all physically valid distributions with QuickExact.
+
+Pruning reduces the search space compared with EXGS, but the worst-case
+runtime remains exponential.)doc")
 #if (FICTION_ALGLIB_ENABLED)
         .value("CLUSTERCOMPLETE", fiction::sidb::simulation::exact_engine::CLUSTERCOMPLETE,
-               R"doc(Find ground states by solving coupled clusters with ClusterComplete.)doc")
+               R"doc(Find all physically valid distributions with ClusterComplete.
+
+Hierarchical pruning reduces the search space for both two and three
+charge states. Worst-case runtime remains exponential.)doc")
 #endif  // FICTION_ALGLIB_ENABLED
 
         ;
@@ -95,7 +109,7 @@ void register_engine(nb::module_& m)
     nb::enum_<fiction::sidb::simulation::heuristic_engine>(
         m, "heuristic_sidb_simulation_engine", R"doc(SiDB simulation algorithms that use a heuristic search.)doc")
         .value("QUICKSIM", fiction::sidb::simulation::heuristic_engine::QUICKSIM,
-               R"doc(Estimate ground states with the QuickSim heuristic.)doc")
+               R"doc(Estimate ground states in polynomial time with the QuickSim heuristic.)doc")
 
         ;
 

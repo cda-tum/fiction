@@ -115,8 +115,8 @@ Args:
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
     threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
     minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -127,6 +127,9 @@ Args:
 
 Returns:
     A tuple of the operational status and the number of simulator invocations.
+    Simulation stops at the first failing input. Every ground state must
+    satisfy the outputs and kink policy. In base 2, the possibility of
+    positive charges also makes the gate non-operational.
 
 Raises:
     ValueError: If spec is empty or has inconsistent input counts, physical parameters
@@ -191,8 +194,8 @@ Args:
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
     minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
@@ -204,6 +207,9 @@ Args:
 
 Returns:
     A tuple of the operational status and the number of simulator invocations.
+    Simulation stops at the first failing input. Every ground state must
+    satisfy the outputs and kink policy. In base 2, the possibility of
+    positive charges also makes the gate non-operational.
 
 Raises:
     ValueError: If spec is empty or has inconsistent input counts, physical parameters
@@ -270,12 +276,12 @@ Args:
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
     minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
-    input_bdl_config: Encode input bits by perturber presence or distance.
+    input_bdl_config: Ignored because the supplied layouts already encode the inputs.
     op_condition: Whether to tolerate or reject kinks along BDL wires.
     strategy_to_analyze_operational_status: How to combine filtering and simulation.
     canvas_lyt: Optional layout of the logic sites to use for filtering.
@@ -283,6 +289,9 @@ Args:
 
 Returns:
     A tuple of the operational status and the number of simulator invocations.
+    Simulation stops at the first failing input. Every ground state must
+    satisfy the outputs and kink policy. In base 2, the possibility of
+    positive charges also makes the gate non-operational.
 
 Raises:
     ValueError: If spec is empty or has inconsistent input counts, physical parameters
@@ -348,15 +357,16 @@ Args:
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
     threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
     minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Whether to tolerate or reject kinks along BDL wires.
-    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+    strategy_to_analyze_operational_status: Ignored when listing individual input
+        patterns. This check always uses simulation.
 
 Returns:
     A set of zero-based pattern indices for which the gate operates correctly.
@@ -424,15 +434,16 @@ Args:
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
     minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Whether to tolerate or reject kinks along BDL wires.
-    strategy_to_analyze_operational_status: How to combine filtering and simulation.
-    canvas_lyt: Optional layout of the logic sites to use for filtering.
+    strategy_to_analyze_operational_status: Ignored when listing individual input
+        patterns. This check always uses simulation.
+    canvas_lyt: Optional filtering canvas. This check does not apply filters.
 
 Returns:
     A set of zero-based pattern indices for which the gate operates correctly.
@@ -499,15 +510,16 @@ Args:
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
     threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
     minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Ignored for this check, which always rejects kinks.
-    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+    strategy_to_analyze_operational_status: Ignored when listing individual input
+        patterns. This check always uses simulation.
 
 Returns:
     A set of zero-based input indices for which a wire kink causes failure.
@@ -576,15 +588,16 @@ Args:
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
     minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Ignored for this check, which always rejects kinks.
-    strategy_to_analyze_operational_status: How to combine filtering and simulation.
-    canvas_lyt: Optional layout of the logic sites to use for filtering.
+    strategy_to_analyze_operational_status: Ignored when listing individual input
+        patterns. This check always uses simulation.
+    canvas_lyt: Optional filtering canvas. This check does not apply filters.
 
 Returns:
     A set of zero-based input indices for which a wire kink causes failure.
@@ -651,8 +664,8 @@ Args:
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
     threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
     minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -727,8 +740,8 @@ Args:
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
     minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
@@ -779,10 +792,14 @@ void register_is_operational(nb::module_& m)
         .value("FILTER_ONLY", is_operational_options::operational_analysis_strategy::FILTER_ONLY,
                R"doc(Approximate operation by accepting any layout that passes the filters.
 
-Filtering requires kink rejection and logic sites. This shortcut can
-classify a non-operational gate as operational.)doc")
+Filtering requires kink rejection and logic sites. Otherwise, is_operational
+falls back to simulation. A domain sweep using only filters is called an
+operational domain sketch. It can classify a non-operational gate as operational.)doc")
         .value("FILTER_THEN_SIMULATION", is_operational_options::operational_analysis_strategy::FILTER_THEN_SIMULATION,
-               R"doc(Filter out failing layouts when possible and simulate the remaining candidates.)doc");
+               R"doc(Filter out failing layouts when possible and simulate the remaining candidates.
+
+Filtering only saves work when the check rejects kinks and the layout
+has logic sites to filter.)doc");
 
     detail::register_is_operational_functions(m);
 }

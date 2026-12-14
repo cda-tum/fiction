@@ -67,17 +67,22 @@ void register_physical_population_stability(nb::module_& m)
         R"doc(Potential margins and transition distances for one charge distribution.)doc")
         .def(nb::init<>(), R"doc(Create empty transition data with zero system energy.)doc")
         .def_rw("critical_dot", &population_stability_information::critical_dot,
-                R"doc(Site closest to a charge transition threshold.)doc")
+                R"doc(Site closest to a charge transition threshold, initially (0, 0, 0).)doc")
         .def_rw("transition_potentials", &population_stability_information::transition_potentials,
-                R"doc(Dictionary mapping each transition type to (site, required potential change in V).)doc")
+                R"doc(Dictionary mapping each transition type to (site, required potential change in V).
+
+Each site is the SiDB closest to that transition. Unavailable transitions
+have a potential change of math.inf. The dictionary is initially empty.)doc")
         .def_rw("distance_corresponding_to_potential",
                 &population_stability_information::distance_corresponding_to_potential,
                 R"doc(Distance in nm from a unit charge needed to trigger each transition.
 
-The dictionary maps transition types to distances. Zero potential change and
-unavailable transitions both give math.inf.)doc")
+The initially empty dictionary maps each transition type to the distance
+at which one elementary charge induces the required potential change, with
+all other charges fixed. A zero change or an unavailable transition gives
+math.inf.)doc")
         .def_rw("system_energy", &population_stability_information::system_energy,
-                R"doc(Electrostatic energy of the charge distribution in eV.)doc");
+                R"doc(Electrostatic energy of the charge distribution in eV, initially 0.0.)doc");
 
     m.def(
         "physical_population_stability",
@@ -111,10 +116,11 @@ Args:
     base: Requested number of charge states, 2 or 3. QuickExact automatically
         detects whether to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     precision_for_distance_corresponding_to_potential: Decimal places for distance
-        conversion by bisection, from 0 to 15.
+        conversion in nm, from 0 to 15. Distances round upward after bisection
+        to floating-point resolution.
 
 Returns:
     A list of population_stability_information objects, one for each distinct

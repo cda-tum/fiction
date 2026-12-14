@@ -124,17 +124,22 @@ void register_result(nb::module_& m)
     using fiction::sidb::simulation::result;
 
     nb::class_<result>(m, "sidb_simulation_result",
-                       R"doc(Charge distributions, physical parameters, and timing for one SiDB simulation.)doc")
+                       R"doc(Charge distributions, physical parameters, and timing for one SiDB simulation.
+
+Each distribution holds one charge state per SiDB in the layout's raster
+order and the electrostatic energy in eV.)doc")
         .def(nb::init<>(), R"doc(Create an empty result with default physical parameters.)doc")
         .def_rw("algorithm_name", &result::algorithm_name,
                 R"doc(Name of the simulation algorithm, initially an empty string.)doc")
         .def_rw("simulation_runtime", &result::simulation_runtime,
-                R"doc(Elapsed simulation time as a datetime.timedelta.)doc")
-        .def_rw("layout", &result::lyt, R"doc(Layout shared by the charge distributions in this result.)doc")
+                R"doc(Elapsed simulation time as a datetime.timedelta, initially zero seconds.
+
+Call simulation_runtime.total_seconds() to read the duration in seconds.)doc")
+        .def_rw("layout", &result::lyt, R"doc(Shared layout, initially an empty Si(100)-2x1 layout.)doc")
         .def_rw("charge_distributions", &result::charge_distributions,
-                R"doc(List of charge distributions found during simulation.)doc")
+                R"doc(List of physically valid charge distributions found by the simulation, initially empty.)doc")
         .def_rw("simulation_parameters", &result::sim_params,
-                R"doc(Physical parameters used to simulate the layout.)doc")
+                R"doc(Physical parameters for the layout, initialized with the simulation defaults.)doc")
         .def_prop_ro(
             "additional_simulation_parameters",
             [](const result& self) { return detail::convert_map_to_py(self.additional_simulation_parameters); },
@@ -159,6 +164,9 @@ Raises:
     IndexError: If distribution is at least the number of charge distributions.)doc")
         .def("groundstates", &result::groundstates, nb::call_guard<nb::gil_scoped_release>(),
              R"doc(Collect the distinct lowest-energy charge distributions.
+
+Include all configurations less than 1e-6 eV above the minimum energy.
+Different configurations at the same energy count as separate ground states.
 
 Returns:
     A list containing each ground state once, or an empty list for an empty result.)doc")

@@ -37,6 +37,8 @@ class bdl_input_iterator:
     Iterate over layouts with successive binary input patterns applied.
 
     The first input pair in layout order encodes the most significant bit.
+    For a 1, keep the SiDB nearer the wire end. For a 0, keep the farther
+    one with distance encoding (the default) or neither with absence encoding.
     Each call to next() returns a layout and advances the current pattern.
     """
 
@@ -384,6 +386,9 @@ def detect_bdl_pairs(
     """
     Find disjoint BDL pairs by considering the shortest eligible distances first.
 
+    Distances follow the layout's lattice. The lower bound excludes closely
+    spaced dots such as those in atomic wires.
+
     Args:
         lyt: SiDB layout to inspect.
         type: Dot tag to match, or None to search input, output, and normal SiDBs separately.
@@ -391,7 +396,9 @@ def detect_bdl_pairs(
         maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
 
     Returns:
-        A list of pairs whose separation lies within the inclusive distance bounds.
+        Pairs within the inclusive distance bounds, sorted in lattice order
+        within each tag. With type=None, input pairs come first, followed by
+        output pairs and then normal pairs.
 
     Raises:
         ValueError: If either distance bound is NaN or minimum_distance exceeds maximum_distance.
@@ -420,9 +427,12 @@ class bdl_wire:
     """
     A chain of BDL pairs with a port and optional endpoints.
 
-    An input-only wire ends at the farthest pair from its input. An output-only
-    wire starts at the farthest pair from its output. For fewer than two pairs
-    or only normal pairs, direction updates leave the endpoints unchanged.
+    Input and output pairs form the endpoints when present. For a wire with
+    only one port, the opposite end is the farthest pair by Euclidean distance
+    in lattice indices x and y, ignoring the basis index. Wires with fewer
+    than two pairs or only normal pairs have no port. Direction updates leave
+    their endpoints unchanged, so adding only normal pairs to an empty wire
+    leaves both endpoints unset.
     """
 
     @overload
@@ -504,13 +514,13 @@ class bdl_wire:
 
     @property
     def pairs(self) -> list[bdl_pair]:
-        """List of BDL pairs in the wire."""
+        """List of BDL pairs in the wire, initially empty."""
 
     @pairs.setter
     def pairs(self, arg: Sequence[bdl_pair], /) -> None: ...
     @property
     def direction(self) -> bdl_wire.port_direction:
-        """Port orientation and primary input and output flags."""
+        """Port orientation (initially NONE) and input and output flags."""
 
     @direction.setter
     def direction(self, arg: bdl_wire.port_direction, /) -> None: ...
@@ -633,13 +643,17 @@ class operational_analysis_strategy(enum.Enum):
     """
     Approximate operation by accepting any layout that passes the filters.
 
-    Filtering requires kink rejection and logic sites. This shortcut can
-    classify a non-operational gate as operational.
+    Filtering requires kink rejection and logic sites. Otherwise, is_operational
+    falls back to simulation. A domain sweep using only filters is called an
+    operational domain sketch. It can classify a non-operational gate as operational.
     """
 
     FILTER_THEN_SIMULATION = 2
     """
     Filter out failing layouts when possible and simulate the remaining candidates.
+
+    Filtering only saves work when the check rejects kinks and the layout
+    has logic sites to filter.
     """
 
 @overload
@@ -671,8 +685,8 @@ def is_operational(
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -683,6 +697,9 @@ def is_operational(
 
     Returns:
         A tuple of the operational status and the number of simulator invocations.
+        Simulation stops at the first failing input. Every ground state must
+        satisfy the outputs and kink policy. In base 2, the possibility of
+        positive charges also makes the gate non-operational.
 
     Raises:
         ValueError: If spec is empty or has inconsistent input counts, physical parameters
@@ -724,8 +741,8 @@ def is_operational(
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
         maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
@@ -737,6 +754,9 @@ def is_operational(
 
     Returns:
         A tuple of the operational status and the number of simulator invocations.
+        Simulation stops at the first failing input. Every ground state must
+        satisfy the outputs and kink policy. In base 2, the possibility of
+        positive charges also makes the gate non-operational.
 
     Raises:
         ValueError: If spec is empty or has inconsistent input counts, physical parameters
@@ -779,12 +799,12 @@ def is_operational(
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
         maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
-        input_bdl_config: Encode input bits by perturber presence or distance.
+        input_bdl_config: Ignored because the supplied layouts already encode the inputs.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
         canvas_lyt: Optional layout of the logic sites to use for filtering.
@@ -792,6 +812,9 @@ def is_operational(
 
     Returns:
         A tuple of the operational status and the number of simulator invocations.
+        Simulation stops at the first failing input. Every ground state must
+        satisfy the outputs and kink policy. In base 2, the possibility of
+        positive charges also makes the gate non-operational.
 
     Raises:
         ValueError: If spec is empty or has inconsistent input counts, physical parameters
@@ -831,15 +854,16 @@ def operational_input_patterns(
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
         maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
-        strategy_to_analyze_operational_status: How to combine filtering and simulation.
+        strategy_to_analyze_operational_status: Ignored when listing individual input
+            patterns. This check always uses simulation.
 
     Returns:
         A set of zero-based pattern indices for which the gate operates correctly.
@@ -884,15 +908,16 @@ def operational_input_patterns(
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
         maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
-        strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        canvas_lyt: Optional layout of the logic sites to use for filtering.
+        strategy_to_analyze_operational_status: Ignored when listing individual input
+            patterns. This check always uses simulation.
+        canvas_lyt: Optional filtering canvas. This check does not apply filters.
 
     Returns:
         A set of zero-based pattern indices for which the gate operates correctly.
@@ -933,15 +958,16 @@ def kink_induced_non_operational_input_patterns(
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
         maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Ignored for this check, which always rejects kinks.
-        strategy_to_analyze_operational_status: How to combine filtering and simulation.
+        strategy_to_analyze_operational_status: Ignored when listing individual input
+            patterns. This check always uses simulation.
 
     Returns:
         A set of zero-based input indices for which a wire kink causes failure.
@@ -986,15 +1012,16 @@ def kink_induced_non_operational_input_patterns(
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
         maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Ignored for this check, which always rejects kinks.
-        strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        canvas_lyt: Optional layout of the logic sites to use for filtering.
+        strategy_to_analyze_operational_status: Ignored when listing individual input
+            patterns. This check always uses simulation.
+        canvas_lyt: Optional filtering canvas. This check does not apply filters.
 
     Returns:
         A set of zero-based input indices for which a wire kink causes failure.
@@ -1035,8 +1062,8 @@ def is_kink_induced_non_operational(
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -1088,8 +1115,8 @@ def is_kink_induced_non_operational(
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
         maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
@@ -1114,6 +1141,8 @@ def is_kink_induced_non_operational(
 class parameter_point:
     """
     Hashable parameter values in sweep order.
+
+    Use dimensionless values for EPSILON_R, nm for LAMBDA_TF, and eV for MU_MINUS.
 
     Equality and hashing group coordinates into cells of width 1e-6.
     Coordinates outside the quantization grid compare exactly. All NaNs
@@ -1184,7 +1213,7 @@ class sweep_parameter(enum.Enum):
     """Physical parameters available as sweep dimensions."""
 
     EPSILON_R = 0
-    """Relative permittivity."""
+    """Relative permittivity of the dielectric material (dimensionless)."""
 
     LAMBDA_TF = 1
     """Thomas-Fermi screening length in nm."""
@@ -1194,7 +1223,11 @@ class sweep_parameter(enum.Enum):
 
 class critical_temperature_domain:
     """
-    Mapping from parameter points to (operational status, critical temperature in K) tuples.
+    Map parameter points to (operational status, critical temperature in K) tuples.
+
+    Use the map to compare how changes in the physical parameters affect
+    the layout's critical temperature, as described in "The Operational Domain
+    Explorer" by Walter, Drewniok, and Wille (IEEE-NANO 2025).
     """
 
     @overload
@@ -1291,7 +1324,13 @@ class critical_temperature_domain:
         """
 
 class operational_domain:
-    """Mapping from sampled parameter points to their operational status."""
+    """
+    Mapping from sampled parameter points to their operational status.
+
+    A gate must implement the specified outputs for all input patterns. With
+    n inputs, a point can require up to ``2**n`` ground-state simulations. The
+    FILTER_ONLY strategy estimates operation and can give false positives.
+    """
 
     @overload
     def __init__(self) -> None:
@@ -1308,7 +1347,7 @@ class operational_domain:
 
     def add_dimension(self, dim: sweep_parameter) -> None:
         """
-        Append a sweep dimension.
+        Append a sweep dimension in coordinate order, starting with x, then y.
 
         Args:
             dim: Sweep parameter for the new axis.
@@ -1381,7 +1420,13 @@ class operational_domain:
         """Return a list of (parameter point, operational status) pairs."""
 
 class operational_domain_value_range:
-    """Bounds and spacing for one sweep dimension."""
+    """
+    Bounds and spacing for one sweep dimension.
+
+    The bounds and step are dimensionless for EPSILON_R, in nm for LAMBDA_TF,
+    and in eV for MU_MINUS. Domain searches raise ValueError if two generated
+    coordinates occupy the same parameter_point cell of width 1e-6.
+    """
 
     @overload
     def __init__(self, dimension: sweep_parameter) -> None:
@@ -1414,19 +1459,21 @@ class operational_domain_value_range:
     def dimension(self, arg: sweep_parameter, /) -> None: ...
     @property
     def min(self) -> float:
-        """First value in the sweep."""
+        """First value in the sweep, 1.0 by default."""
 
     @min.setter
     def min(self, arg: float, /) -> None: ...
     @property
     def max(self) -> float:
-        """Upper bound used to calculate the number of steps."""
+        """
+        Upper bound for the sweep, 10.0 by default. The last sample may fall below it.
+        """
 
     @max.setter
     def max(self, arg: float, /) -> None: ...
     @property
     def step(self) -> float:
-        """Spacing between consecutive samples."""
+        """Spacing between consecutive samples, 0.1 by default."""
 
     @step.setter
     def step(self, arg: float, /) -> None: ...
@@ -1439,7 +1486,9 @@ class operational_domain_stats:
 
     @property
     def time_total(self) -> dt.timedelta:
-        """Total search time as a datetime.timedelta."""
+        """
+        Total search time as a datetime.timedelta. Use total_seconds() for seconds.
+        """
 
     @property
     def num_simulator_invocations(self) -> int:
@@ -1486,8 +1535,8 @@ def operational_domain_grid_search(
     """
     Check the gate at every point of the parameter grid.
 
-    Provide at least one sweep dimension. Each swept value overrides the
-    corresponding physical parameter.
+    Provide at least one sweep dimension. The number of operational checks
+    is the product of the sample counts along all dimensions.
 
     Args:
         lyt: SiDB gate layout to check.
@@ -1495,8 +1544,8 @@ def operational_domain_grid_search(
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -1504,12 +1553,14 @@ def operational_domain_grid_search(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges. None sweeps relative permittivity and screening length
-            from 1.0 to 10.0 in steps of 0.1.
-        number_of_threads: Worker count, or None to use the available hardware threads.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-        on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-            or None to skip worker reports.
+        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+            None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+            in steps of 0.1.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        on_progress: Optional callback receiving (task, completed, total).
+            A total of zero means the amount of work is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -1557,12 +1608,13 @@ def operational_domain_random_sampling(
     Args:
         lyt: SiDB gate layout to check.
         spec: One truth table per output, all with the same number of inputs.
-        samples: Number of random draws. Repeated points are evaluated only once.
+        samples: Maximum number of uniform random draws. Repeated points are
+            evaluated once. Sampling stops when all points have been drawn.
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -1570,12 +1622,14 @@ def operational_domain_random_sampling(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges. None sweeps relative permittivity and screening length
-            from 1.0 to 10.0 in steps of 0.1.
-        number_of_threads: Worker count, or None to use the available hardware threads.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-        on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-            or None to skip worker reports.
+        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+            None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+            in steps of 0.1.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        on_progress: Optional callback receiving (task, completed, total).
+            A total of zero means the amount of work is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -1617,18 +1671,20 @@ def operational_domain_flood_fill(
     """
     Explore operational regions by flood fill from random seed points.
 
-    This search needs at least two dimensions. It explores neighbors of
-    operational points and can miss disconnected regions without a seed.
+    This search needs at least two dimensions. It includes every point in
+    each seeded operational region, its one-step non-operational border, and
+    the initial samples. Diagonal neighbors count. Unseeded regions can be missed.
 
     Args:
         lyt: SiDB gate layout to check.
         spec: One truth table per output, all with the same number of inputs.
-        samples: Number of random draws for seed points. Duplicate draws are discarded.
+        samples: Maximum number of uniform random draws for seed points.
+            Duplicate draws are discarded. Sampling stops once the grid is covered.
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -1636,12 +1692,14 @@ def operational_domain_flood_fill(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges. None sweeps relative permittivity and screening length
-            from 1.0 to 10.0 in steps of 0.1.
-        number_of_threads: Worker count, or None to use the available hardware threads.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-        on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-            or None to skip worker reports.
+        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+            None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+            in steps of 0.1.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        on_progress: Optional callback receiving (task, completed, total).
+            A total of zero means the amount of work is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -1685,17 +1743,20 @@ def operational_domain_contour_tracing(
     Trace boundaries of operational regions found by random sampling.
 
     This search needs at least two dimensions. It follows contours in two
-    dimensions and boundary surfaces in higher dimensions.
+    dimensions and boundary surfaces in higher dimensions. Regions without
+    a seed can be missed. The search assumes regions have no holes. Inferred
+    interior points are omitted unless explicitly evaluated.
 
     Args:
         lyt: SiDB gate layout to check.
         spec: One truth table per output, all with the same number of inputs.
-        samples: Number of random draws for seed points. Duplicate draws are discarded.
+        samples: Maximum number of uniform random draws for seed points.
+            Duplicate draws are discarded. Sampling stops once the grid is covered.
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -1703,12 +1764,14 @@ def operational_domain_contour_tracing(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges. None sweeps relative permittivity and screening length
-            from 1.0 to 10.0 in steps of 0.1.
-        number_of_threads: Worker count, or None to use the available hardware threads.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-        on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-            or None to skip worker reports.
+        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+            None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+            in steps of 0.1.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        on_progress: Optional callback receiving (task, completed, total).
+            A total of zero means the amount of work is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -1757,8 +1820,8 @@ def critical_temperature_domain_grid_search(
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -1766,12 +1829,14 @@ def critical_temperature_domain_grid_search(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges. None sweeps relative permittivity and screening length
-            from 1.0 to 10.0 in steps of 0.1.
-        number_of_threads: Worker count, or None to use the available hardware threads.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-        on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-            or None to skip worker reports.
+        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+            None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+            in steps of 0.1.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        on_progress: Optional callback receiving (task, completed, total).
+            A total of zero means the amount of work is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -1819,12 +1884,13 @@ def critical_temperature_domain_random_sampling(
     Args:
         lyt: SiDB gate layout to check.
         spec: One truth table per output, all with the same number of inputs.
-        samples: Number of random draws. Repeated points are evaluated only once.
+        samples: Maximum number of uniform random draws. Repeated points are
+            evaluated once. Sampling stops when all points have been drawn.
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -1832,12 +1898,14 @@ def critical_temperature_domain_random_sampling(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges. None sweeps relative permittivity and screening length
-            from 1.0 to 10.0 in steps of 0.1.
-        number_of_threads: Worker count, or None to use the available hardware threads.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-        on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-            or None to skip worker reports.
+        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+            None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+            in steps of 0.1.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        on_progress: Optional callback receiving (task, completed, total).
+            A total of zero means the amount of work is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -1880,18 +1948,21 @@ def critical_temperature_domain_flood_fill(
     """
     Compute critical temperatures while flooding connected operational regions.
 
-    Flood fill needs at least two dimensions and can miss regions without
-    an operational seed. The temperature search uses a confidence level of 0.99 and stops at 400 K.
+    Flood fill needs at least two dimensions and explores all neighbors,
+    including diagonals, of each operational point. It includes a one-step
+    border and can miss regions without an operational seed. The temperature
+    search uses a confidence level of 0.99 and stops at 400 K.
 
     Args:
         lyt: SiDB gate layout to check.
         spec: One truth table per output, all with the same number of inputs.
-        samples: Number of random draws for seed points. Duplicate draws are discarded.
+        samples: Maximum number of uniform random draws for seed points.
+            Duplicate draws are discarded. Sampling stops once the grid is covered.
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -1899,12 +1970,14 @@ def critical_temperature_domain_flood_fill(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges. None sweeps relative permittivity and screening length
-            from 1.0 to 10.0 in steps of 0.1.
-        number_of_threads: Worker count, or None to use the available hardware threads.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-        on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-            or None to skip worker reports.
+        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+            None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+            in steps of 0.1.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        on_progress: Optional callback receiving (task, completed, total).
+            A total of zero means the amount of work is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -1948,18 +2021,21 @@ def critical_temperature_domain_contour_tracing(
     """
     Compute critical temperatures while tracing operational boundaries.
 
-    Trace contours in two dimensions or boundary surfaces in higher dimensions.
+    At least two dimensions are required. The search follows contours in two
+    dimensions and boundary surfaces in higher dimensions. It can miss unseeded
+    regions and assumes regions have no holes. Only evaluated points are returned.
     The temperature search uses a confidence level of 0.99 and stops at 400 K.
 
     Args:
         lyt: SiDB gate layout to check.
         spec: One truth table per output, all with the same number of inputs.
-        samples: Number of random draws for seed points. Duplicate draws are discarded.
+        samples: Maximum number of uniform random draws for seed points.
+            Duplicate draws are discarded. Sampling stops once the grid is covered.
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -1967,12 +2043,14 @@ def critical_temperature_domain_contour_tracing(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges. None sweeps relative permittivity and screening length
-            from 1.0 to 10.0 in steps of 0.1.
-        number_of_threads: Worker count, or None to use the available hardware threads.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-        on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-            or None to skip worker reports.
+        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+            None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+            in steps of 0.1.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        on_progress: Optional callback receiving (task, completed, total).
+            A total of zero means the amount of work is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -2018,11 +2096,13 @@ def operational_domain_ratio(
         lyt: SiDB gate layout to check.
         spec: One truth table per output, all with the same number of inputs.
         pp: Seed point with one coordinate per sweep dimension, in sweep order.
+            Each coordinate must lie within the sampled grid. Values between
+            samples round up to the next grid coordinate.
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -2030,16 +2110,20 @@ def operational_domain_ratio(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges. None sweeps relative permittivity and screening length
-            from 1.0 to 10.0 in steps of 0.1.
-        number_of_threads: Worker count, or None to use the available hardware threads.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-        on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-            or None to skip worker reports.
+        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+            None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+            in steps of 0.1.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        on_progress: Optional callback receiving (task, completed, total).
+            A total of zero means the amount of work is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
 
     Returns:
         The number of operational points found by flood fill from pp divided by
-        the total number of grid points, including unevaluated points.
+        the total number of grid points, including unevaluated points. A
+        non-operational seed gives 0.0. A ratio near 1 indicates that the
+        gate tolerates a wide range of parameter values.
 
     Raises:
         ValueError: If the specification, physical parameters, BDL bounds, or sweep dimensions

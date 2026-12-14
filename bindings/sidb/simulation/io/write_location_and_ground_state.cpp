@@ -42,7 +42,10 @@ void register_write_location_and_ground_state(nb::module_& m)
           nb::call_guard<nb::gil_scoped_release>(), nb::arg("sim_result"), nb::arg("filename"),
           R"doc(Write SiDB positions in nm and ground-state charges as semicolon-separated CSV.
 
-Each ground state gets a column. Duplicate states and their order are preserved.
+Each ground state gets a column, preserving duplicates and input order.
+The writer compares energies in eV rounded to six decimal places and
+includes states less than 1e-6 eV above the rounded minimum. An empty
+result produces an empty file.
 Invalid input leaves an existing file unchanged.
 
 Args:

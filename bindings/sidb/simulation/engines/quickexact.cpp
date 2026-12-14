@@ -88,15 +88,18 @@ Args:
     lyt: SiDB layout to simulate.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
-    base_number_detection: Set to automatic_base_number_detection.OFF to force the requested base.
-    local_external_potential: Mapping from lattice sites to applied potentials in V, or None for no local bias.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+    base_number_detection: By default, use three charge states only when positive
+        charges are possible. Set automatic_base_number_detection.OFF to force the requested base.
+    local_external_potential: Map each biased SiDB or charged defect site to its
+        applied potential in V, or pass None for no local bias.
     global_potential: Additional potential in V at every SiDB.
-    on_progress: Callback called with (task, completed, total), or None to skip progress reports.
+    on_progress: Optional callback receiving (task, completed, total).
+        Counts enumerated charge configurations. A zero total means the total is unknown.
 
 Returns:
-    A simulation result containing all valid distributions and their energies.
+    A simulation result containing all valid distributions and their energies in eV.
 
 Raises:
     ValueError: If base is not 2 or 3, mu_minus is nonfinite, epsilon_r is nonpositive

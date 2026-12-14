@@ -58,8 +58,8 @@ struct time_to_solution_params
      */
     sidb::simulation::exact_engine engine = exact_engine::QUICKEXACT;
     /**
-     * Number of iterations of the heuristic algorithm used to determine the simulation accuracy (`repetitions = 100`
-     * means that accuracy is precise to 1 %).
+     * Number of heuristic runs used to measure accuracy. With the default 100 runs, each success adds one
+     * percentage point to the reported accuracy.
      */
     uint64_t repetitions = 100;
     /**
@@ -85,9 +85,8 @@ struct time_to_solution_params
 };
 
 /**
- * This struct stores the time-to-solution, the simulation accuracy and the average single simulation runtime of
- * *QuickSim*, the single runtime of the exact simulator used, and the number of valid charge
- * configurations found by the exact algorithm.
+ * Time-to-solution, accuracy, and mean runtime of *QuickSim*, together with the name and runtime of the
+ * exact reference simulator.
  */
 struct time_to_solution_stats
 {
@@ -104,7 +103,7 @@ struct time_to_solution_stats
      */
     double mean_single_runtime{};
     /**
-     * Single simulation runtime of the exact ground state simulation algorithm.
+     * Runtime of the exact reference simulation in seconds.
      */
     double single_runtime_exact{};
     /**
@@ -126,7 +125,8 @@ struct time_to_solution_stats
  * Computes the time-to-solution (TTS) of *QuickSim* from an exact result and a series of heuristic results: the
  * success fraction `p` is the fraction of heuristic runs that found the ground state, and TTS is the mean heuristic
  * runtime scaled to reach the given confidence level, `t · log(1 - c) / log(1 - p)`. The `acc` statistic reports
- * the success fraction as a percentage. An empty sample yields zero accuracy,
+ * the success fraction as a percentage. If every attempt succeeds, the estimate is the mean runtime. If no
+ * attempt succeeds, it is infinite. An empty sample yields zero accuracy,
  * zero mean heuristic runtime, and infinite time-to-solution.
  *
  * @param results_exact The result of an exact engine, which provides the ground state.

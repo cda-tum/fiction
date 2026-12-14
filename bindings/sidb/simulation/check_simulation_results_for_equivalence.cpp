@@ -43,8 +43,8 @@ Args:
     result2: Second result for the same layout.
 
 Returns:
-    True if the sites and charge states agree and energies match within numerical
-    tolerance. A repeated charge configuration in either result gives False.)doc");
+    True if the sites and charge states agree and energies differ by at most
+    1e-6 eV. A repeated charge configuration in either result gives False.)doc");
 }
 
 }  // namespace pyfiction

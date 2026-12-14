@@ -74,7 +74,8 @@ Args:
     pp: Parameter point in the domain.
 
 Returns:
-    The number of distinct valid energy levels below the distribution's energy.
+    The number of distinct levels below the distribution's energy, excluding
+    matches within 1e-6 eV. A ground state has excitation number zero.
 
 Raises:
     ValueError: If the domain contains no result for pp.)doc");
@@ -122,20 +123,27 @@ Raises:
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
         R"doc(Find the parameter points at which a charge distribution is physically valid.
 
+A point is recorded only if a simulated energy level differs from the
+distribution's energy by less than 1e-6 eV. QuickSim searches two charge
+states and can miss valid points or lower energy levels.
+
 Args:
     lyt: SiDB layout to simulate.
     cd: Charge distribution whose sites should match the layout in raster order.
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     sim_engine: Simulation engine for counting lower energy levels. Use QUICKEXACT, EXGS, or QUICKSIM.
-    sweep_dimensions: Ordered sweep ranges. None varies relative permittivity and screening length.
-    number_of_threads: Worker count, or None to use the available hardware threads.
-    on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-    on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-        or None to skip worker reports.
+    sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+        in steps of 0.1.
+    number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+    on_progress: Optional callback receiving (task, completed, total).
+        A total of zero means the amount of work is unknown.
+    on_worker_progress: Optional callback receiving (worker, count, description,
+        completed, total, active). Worker IDs start at zero. A zero total means unknown work.
 
 Returns:
     A domain mapping valid points to excitation numbers, or an empty domain if

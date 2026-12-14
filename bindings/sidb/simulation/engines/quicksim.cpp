@@ -81,24 +81,31 @@ void register_quicksim(nb::module_& m)
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
         R"doc(Search for low-energy charge distributions with the QuickSim heuristic.
 
+Starting from SiDBs that must be negative, QuickSim adds negative charges
+to randomly chosen neutral SiDBs far enough from existing negative charges.
+It keeps physically valid intermediate states and can miss ground states.
+
 Args:
     lyt: SiDB layout to simulate.
     base: Accepts 2 or 3. QuickSim searches only negative and neutral states in either case.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
-    iteration_steps: Number of search iterations.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+    iteration_steps: Requested number of search iterations. For a positive request, each
+        worker runs up to max(1, iteration_steps // worker_count) iterations.
     alpha: Minimum distance from negative SiDBs as a fraction of the largest candidate distance.
-    number_threads: Number of workers, or None to use the available hardware threads.
-    timeout: Time budget in milliseconds.
-    on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-    on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-        or None to skip worker reports.
+    number_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+    timeout: Time budget in milliseconds, unlimited by default.
+    on_progress: Optional callback receiving (task, completed, total).
+        Counts search iterations. A zero total means the total is unknown.
+    on_worker_progress: Optional callback receiving (worker, count, description,
+        completed, total, active). Worker IDs start at zero. A zero total means unknown work.
 
 Returns:
-    A simulation result with the physically valid distributions found, or None
-    if the layout is empty or has charged defects, iteration_steps is zero,
-    the search times out, or no valid distribution is found.
+    A simulation result with the physically valid distributions found and
+    their energies in eV. Returns None if the layout is empty or has charged
+    defects, iteration_steps is zero, the search times out, or no valid
+    distribution is found.
 
 Raises:
     ValueError: If base is not 2 or 3, mu_minus is nonfinite, epsilon_r is nonpositive

@@ -142,35 +142,41 @@ void register_time_to_solution(nb::module_& m)
         nb::arg("on_progress").none() = nb::none(), nb::arg("ps") = nullptr,
         R"doc(Estimate QuickSim time to solution using one exact run and repeated heuristic runs.
 
-Pass a statistics object as ps to read the result. Unsuccessful attempts count
-toward the mean runtime using elapsed wall time.
+Pass a statistics object as ps to read the result. Runs that return no
+distribution contribute their elapsed wall time to the mean. Other runs
+contribute the runtime recorded by QuickSim. For an empty layout or zero
+repetitions, accuracy and mean runtime are zero and time to solution is math.inf.
 
 Args:
     lyt: SiDB layout to benchmark.
     base: Charge states for the reference run, either 2 or 3. QuickSim always uses two states.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     iteration_steps: Number of search iterations per QuickSim run.
     alpha: Minimum distance from negative SiDBs as a fraction of the largest candidate distance.
-    number_threads: Number of QuickSim workers, or None to use the available hardware threads.
-    quicksim_timeout: Time budget per QuickSim run in milliseconds.
+    number_threads: QuickSim worker count. None uses the available hardware threads
+        and zero selects one worker.
+    quicksim_timeout: Time budget per QuickSim run in milliseconds, unlimited by default.
     quicksim_on_progress: Callback called with (task, completed, total) for QuickSim iterations,
         or None to skip these reports.
-    on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-        or None to skip worker reports.
+    on_worker_progress: Optional callback receiving (worker, count, description,
+        completed, total, active). Worker IDs start at zero. A zero total means unknown work.
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     engine: Exact simulation engine for the reference run.
-    repetitions: Number of QuickSim attempts.
-    confidence_level: Target probability of at least one success, strictly between 0 and 1.
-    on_progress: Callback called with (task, completed, total), or None to skip progress reports.
+    repetitions: Number of QuickSim attempts. With the default 100 attempts,
+        each success adds one percentage point to the reported accuracy.
+    confidence_level: Target probability of at least one success, strictly
+        between 0 and 1. The default 0.997 corresponds to 99.7% confidence.
+    on_progress: Optional callback receiving (task, completed, total).
+        Reports the number of completed QuickSim repetitions.
     ps: A time_to_solution_stats object to fill in place, or None to discard the statistics.
 
 Raises:
     ValueError: If the physical parameters or confidence level violate the stated
         bounds, or ClusterComplete is selected with a finite total budget.
     IndexError: If a site has an invalid lattice basis index.
-    TimeoutError: If the total time budget expires.)doc");
+    TimeoutError: If the total time budget expires. No statistics are published.)doc");
     m.def(
         "time_to_solution_for_given_simulation_results",
         [](const fiction::sidb::simulation::result&              results_exact,
@@ -187,12 +193,15 @@ Raises:
         R"doc(Estimate time to solution from existing simulations.
 
 An attempt succeeds when it recovers the complete nonempty set of reference
-ground states. With no successful runs, the estimated time is math.inf.
+ground states. For success fraction p and confidence c, the estimate in
+seconds is the mean heuristic runtime times log(1 - c) / log(1 - p).
+If every run succeeds, the estimate is the mean runtime. If no run succeeds,
+it is math.inf. An empty sample gives zero accuracy and zero mean runtime.
 
 Args:
     results_exact: Exact reference result.
     results_heuristic: Sequence of heuristic results for the same layout.
-    confidence_level: Target probability of at least one success.
+    confidence_level: Target probability of at least one success, strictly between 0 and 1.
     ps: A time_to_solution_stats object to fill in place, or None to discard the statistics.
 
 Raises:

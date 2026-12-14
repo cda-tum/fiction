@@ -50,15 +50,17 @@ void register_calculate_energy_and_state_type(nb::module_& m)
           R"doc(Classify charge distributions by their outputs while tolerating wire kinks.
 
 Args:
-    energy_distribution: Energy levels to consider.
+    energy_distribution: Energy levels in eV to consider.
     valid_charge_distributions: Physically valid configurations for the input pattern.
-    output_bdl_pairs: Output pairs in the same order as the truth tables.
+    output_bdl_pairs: Nonempty sequence of output pairs in truth table order.
     spec: One truth table per output pair.
     input_index: Zero-based input pattern index, valid for every truth table.
 
 Returns:
     A list of (energy in eV, state_type) pairs in ascending energy order,
-    one per matching distribution. An empty list means no energies matched.)doc");
+    one per distribution at each level that differs from its energy by less
+    than 1e-6 eV. Equal-energy distributions retain separate entries for
+    thermal weighting. An empty list means no energies matched.)doc");
     m.def("calculate_energy_and_state_type_with_kinks_rejected",
           &fiction::sidb::simulation::analysis::calculate_energy_and_state_type_with_kinks_rejected,
           nb::call_guard<nb::gil_scoped_release>(), nb::arg("lyt"), nb::arg("energy_distribution"),
@@ -68,7 +70,7 @@ Returns:
 
 Args:
     lyt: SiDB layout for the simulated input pattern.
-    energy_distribution: Energy levels to consider.
+    energy_distribution: Energy levels in eV to consider.
     valid_charge_distributions: Physically valid configurations for the input pattern.
     spec: Expected output truth tables with the same number of inputs.
     input_index: Zero-based input pattern index.
@@ -77,7 +79,9 @@ Args:
 
 Returns:
     A list of (energy in eV, state_type) pairs in ascending energy order,
-    one per matching distribution. An empty list means no energies matched.
+    one per distribution at each level that differs from its energy by less
+    than 1e-6 eV. Equal-energy distributions retain separate entries for
+    thermal weighting. An empty list means no energies matched.
 
 Raises:
     ValueError: If logic validation encounters an empty spec or inconsistent input counts.

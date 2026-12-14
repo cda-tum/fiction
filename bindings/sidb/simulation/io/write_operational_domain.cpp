@@ -96,18 +96,22 @@ void register_domain_writer(nb::module_& m, const char* file_name, const char* s
         nb::arg("writing_mode")        = write_operational_domain_options{}.writing_mode,
         R"doc(Format sampled parameter values and operational status as CSV.
 
+The sweep columns precede the status tag. Relative permittivity is
+dimensionless, screening length is in nm, and transition energy is in eV.
+
 Args:
     opdom: Operational or critical temperature domain to export.
-    operational_tag: Label for an operational sample.
-    non_operational_tag: Label for a non-operational sample.
+    operational_tag: Label for an operational sample, default "1".
+    non_operational_tag: Label for a non-operational sample, default "0".
     writing_mode: Set to sample_writing_mode.OPERATIONAL_ONLY to omit non-operational samples.
 
 Returns:
     A string with a header and one row per selected sample. Critical temperature
-    domains include an additional temperature column.
+    domains include an additional temperature column in K.
 
 Raises:
-    ValueError: If the domain has fewer than one or more than three sweep dimensions.)doc");
+    ValueError: If the domain has fewer than one or more than three sweep dimensions.
+    IndexError: If a selected point has fewer coordinates than the domain has dimensions.)doc");
 }
 
 }  // namespace detail
@@ -131,29 +135,37 @@ void register_write_operational_domain(nb::module_& m)
         m, "write_operational_domain", "write_operational_domain_to_string",
         R"doc(Write sweep values and operational status to a CSV file.
 
+The sweep columns precede the status tag. Relative permittivity is
+dimensionless, screening length is in nm, and transition energy is in eV.
+
 Args:
     opdom: Operational domain to export.
     filename: Path of the CSV file.
-    operational_tag: Label for an operational sample.
-    non_operational_tag: Label for a non-operational sample.
+    operational_tag: Label for an operational sample, default "1".
+    non_operational_tag: Label for a non-operational sample, default "0".
     writing_mode: Set to sample_writing_mode.OPERATIONAL_ONLY to omit non-operational samples.
 
 Raises:
     ValueError: If the domain has fewer than one or more than three sweep dimensions.
+    IndexError: If a selected point has fewer coordinates than the domain has dimensions.
     RuntimeError: If the output file cannot be created, written, closed, or replaced.)doc");
     detail::register_domain_writer<fiction::sidb::simulation::logic::critical_temperature_domain>(
         m, "write_critical_temperature_domain", "write_critical_temperature_domain_to_string",
-        R"doc(Write sweep values, operational status, and critical temperatures to a CSV file.
+        R"doc(Write sweep values, operational status, and critical temperatures in K to a CSV file.
+
+The sweep columns precede the status tag. Relative permittivity is
+dimensionless, screening length is in nm, and transition energy is in eV.
 
 Args:
     opdom: Critical temperature domain to export.
     filename: Path of the CSV file.
-    operational_tag: Label for an operational sample.
-    non_operational_tag: Label for a non-operational sample.
+    operational_tag: Label for an operational sample, default "1".
+    non_operational_tag: Label for a non-operational sample, default "0".
     writing_mode: Set to sample_writing_mode.OPERATIONAL_ONLY to omit non-operational samples.
 
 Raises:
     ValueError: If the domain has fewer than one or more than three sweep dimensions.
+    IndexError: If a selected point has fewer coordinates than the domain has dimensions.
     RuntimeError: If the output file cannot be created, written, closed, or replaced.)doc");
 }
 

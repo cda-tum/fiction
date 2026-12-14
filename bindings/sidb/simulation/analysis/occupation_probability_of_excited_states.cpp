@@ -44,6 +44,7 @@ void register_occupation_probability_of_excited_states(nb::module_& m)
 
 Args:
     energy_and_state_type: Sequence of (energy in eV, state_type) pairs.
+        Supply a separate entry for each configuration, even at equal energies.
     temperature: Positive absolute temperature in K.
 
 Returns:
@@ -55,7 +56,7 @@ Returns:
           R"doc(Compute the probability of occupying an excited state at thermal equilibrium.
 
 Args:
-    calculate_energy_distribution: Energy distribution containing the energy levels and degeneracies.
+    calculate_energy_distribution: Distribution of energy levels in eV and their degeneracies.
     temperature: Positive absolute temperature in K.
 
 Returns:

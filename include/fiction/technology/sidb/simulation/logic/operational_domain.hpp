@@ -210,29 +210,23 @@ namespace fiction::sidb::simulation::logic
 enum class sweep_parameter : uint8_t
 {
     /**
-     * The relative permittivity of the dielectric material.
+     * Relative permittivity of the dielectric material (dimensionless).
      */
     EPSILON_R,
     /**
-     * The Thomas-Fermi screening length.
+     * Thomas-Fermi screening length in nm.
      */
     LAMBDA_TF,
     /**
-     * The energy transition level.
+     * Neutral-to-negative transition energy in eV.
      */
     MU_MINUS
 };
 /**
- * An operational domain is a set of simulation parameter values for which a given SiDB layout is logically operational.
- * This means that a layout is deemed operational if the layout's ground state corresponds with a given Boolean function
- * at the layout's outputs for all possible input combinations. In this implementation, \f$n\f$ BDL input wires and a
- * single BDL output wire are assumed for a given layout. Any operational domain computation algorithm toggles through
- * all \f$2^n\f$ input combinations and evaluates the layout's output behavior in accordance with the given Boolean
- * function. The layout is only considered operational for a certain parameter combination, if the output behavior is
- * correct for all input combinations. The operational domain can be computed by sweeping over specified simulation
- * parameters and checking the operational status of the layout for each parameter combination. The operational domain
- * is then defined as the set of all parameter combinations for which the layout is operational. Different techniques
- * for performing these sweep are implemented.
+ * A mapping from evaluated parameter points to the operational status of an SiDB layout. An operational layout
+ * must implement the specified outputs for every input pattern. Each output BDL pair and wire corresponds to
+ * one truth table. A point can require up to \f$2^n\f$ ground-state simulations for \f$n\f$ inputs. Filtering alone
+ * approximates the operational domain and can report false positives.
  */
 class operational_domain : public sidb::simulation::domain<parameter_point, operational_status>
 {
@@ -431,8 +425,8 @@ struct operational_domain_params
      * @brief Dimensions to sweep over together with their value ranges, ordered by priority.
      *
      * The first dimension is the x dimension, the second dimension is the y dimension, etc.
-     * The default sweeps relative permittivity and screening
-     * distance from 1.0 to 10.0 in steps of 0.1.
+     * The default sweeps dimensionless relative permittivity and Thomas-Fermi screening length in nm, each
+     * from 1.0 to 10.0 in steps of 0.1.
      */
     std::vector<operational_domain_value_range> sweep_dimensions{
         operational_domain_value_range{.dimension = sweep_parameter::EPSILON_R},
@@ -577,8 +571,7 @@ class operational_domain_impl
   public:
     /**
      * Standard constructor. Initializes the layout, the truth table, the parameters and the statistics. Also
-     * detects the output BDL pair, which is necessary for the operational domain computation. The layout must
-     * have exactly one output BDL pair.
+     * detects the output BDL pairs. The layout needs one output pair and wire per truth table.
      *
      * @param source_layout SiDB layout to be evaluated.
      * @param tt Expected Boolean function of the layout given as a multi-output truth table.

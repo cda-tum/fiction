@@ -22,7 +22,9 @@ class dimer_displacement_policy(enum.Enum):
     """Allowed movement of an SiDB relative to its original dimer."""
 
     STAY_ON_ORIGINAL_DIMER = 0
-    """Restrict the SiDB to the two sites of its original dimer."""
+    """
+    Restrict row shifts to the original pair of rows. Column shifts remain possible.
+    """
 
     ALLOW_OTHER_DIMER = 1
     """Allow the SiDB to move to another dimer."""
@@ -44,7 +46,9 @@ class displacement_robustness_domain_stats:
 
     @property
     def time_total(self) -> dt.timedelta:
-        """Total analysis time as a datetime.timedelta."""
+        """
+        Total analysis time as a datetime.timedelta. Use total_seconds() for seconds.
+        """
 
     @time_total.setter
     def time_total(self, arg: dt.timedelta, /) -> None: ...
@@ -118,12 +122,13 @@ def determine_displacement_robustness_domain(
         layout: Original SiDB gate layout.
         spec: One truth table per output, all with the same number of inputs.
         analysis_mode: Select exhaustive analysis or random sampling.
-        displacement_variations: Pair of maximum displacements in columns and rows.
+        displacement_variations: Maximum displacement in each direction as a pair
+            (columns, rows). Each row is a single SiDB row, indexed by ``2 * y + z``.
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
         sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
         threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
         minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -132,12 +137,15 @@ def determine_displacement_robustness_domain(
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
         fixed_sidbs: Set of sites to keep fixed, or None for no fixed sites.
-        dimer_policy: Whether an SiDB can move to another dimer.
-        number_of_threads: Worker count, or None to use the available hardware threads.
-        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
+        dimer_policy: Whether row shifts can cross dimer boundaries. This does
+            not restrict column shifts.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        on_progress: Optional callback receiving (task, completed, total).
+            Counts analyzed displaced layouts. A zero total means the total is unknown.
         stats: A displacement_robustness_domain_stats object to fill in place, or None.
         percentage_of_analyzed_displaced_layouts: Sampling fraction from 0 to 1 inclusive
-            for RANDOM mode.
+            for RANDOM mode. At least one combination is tried even for zero.
+            Combinations with colliding SiDBs are discarded after sampling.
 
     Returns:
         A displacement robustness domain containing each analyzed layout and its status.

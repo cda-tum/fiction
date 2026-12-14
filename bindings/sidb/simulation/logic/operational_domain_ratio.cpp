@@ -139,11 +139,13 @@ Args:
     lyt: SiDB gate layout to check.
     spec: One truth table per output, all with the same number of inputs.
     pp: Seed point with one coordinate per sweep dimension, in sweep order.
+        Each coordinate must lie within the sampled grid. Values between
+        samples round up to the next grid coordinate.
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
     threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
     minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
@@ -151,16 +153,20 @@ Args:
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Whether to tolerate or reject kinks along BDL wires.
     strategy_to_analyze_operational_status: How to combine filtering and simulation.
-    sweep_dimensions: Ordered ranges. None sweeps relative permittivity and screening length
-        from 1.0 to 10.0 in steps of 0.1.
-    number_of_threads: Worker count, or None to use the available hardware threads.
-    on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-    on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-        or None to skip worker reports.
+    sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+        in steps of 0.1.
+    number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+    on_progress: Optional callback receiving (task, completed, total).
+        A total of zero means the amount of work is unknown.
+    on_worker_progress: Optional callback receiving (worker, count, description,
+        completed, total, active). Worker IDs start at zero. A zero total means unknown work.
 
 Returns:
     The number of operational points found by flood fill from pp divided by
-    the total number of grid points, including unevaluated points.
+    the total number of grid points, including unevaluated points. A
+    non-operational seed gives 0.0. A ratio near 1 indicates that the
+    gate tolerates a wide range of parameter values.
 
 Raises:
     ValueError: If the specification, physical parameters, BDL bounds, or sweep dimensions

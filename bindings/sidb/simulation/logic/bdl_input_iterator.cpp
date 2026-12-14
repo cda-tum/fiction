@@ -71,6 +71,8 @@ void register_bdl_input_iterator(nb::module_& m)
                                    R"doc(Iterate over layouts with successive binary input patterns applied.
 
 The first input pair in layout order encodes the most significant bit.
+For a 1, keep the SiDB nearer the wire end. For a 0, keep the farther
+one with distance encoding (the default) or neither with absence encoding.
 Each call to next() returns a layout and advances the current pattern.)doc")
         .def(
             "__init__",

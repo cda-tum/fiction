@@ -66,9 +66,12 @@ void register_detect_bdl_wires(nb::module_& m)
 
     auto wire = nb::class_<bdl_wire>(m, "bdl_wire", R"doc(A chain of BDL pairs with a port and optional endpoints.
 
-An input-only wire ends at the farthest pair from its input. An output-only
-wire starts at the farthest pair from its output. For fewer than two pairs
-or only normal pairs, direction updates leave the endpoints unchanged.)doc");
+Input and output pairs form the endpoints when present. For a wire with
+only one port, the opposite end is the farthest pair by Euclidean distance
+in lattice indices x and y, ignoring the basis index. Wires with fewer
+than two pairs or only normal pairs have no port. Direction updates leave
+their endpoints unchanged, so adding only normal pairs to an empty wire
+leaves both endpoints unset.)doc");
     // The port belongs to the wire's Python API; importing fcn here would cycle through sidb.
     auto port = nb::class_<fiction::fcn::port_direction>(
         wire, "port_direction", R"doc(Orientation and primary input and output flags for a wire port.)doc");
@@ -101,8 +104,8 @@ Args:
 
 Args:
     p: Sequence of BDL pairs. The first and last pairs initialize the endpoints.)doc")
-        .def_rw("pairs", &bdl_wire::pairs, R"doc(List of BDL pairs in the wire.)doc")
-        .def_rw("direction", &bdl_wire::port, R"doc(Port orientation and primary input and output flags.)doc")
+        .def_rw("pairs", &bdl_wire::pairs, R"doc(List of BDL pairs in the wire, initially empty.)doc")
+        .def_rw("direction", &bdl_wire::port, R"doc(Port orientation (initially NONE) and input and output flags.)doc")
         .def_rw("first_bdl_pair", &bdl_wire::first_bdl_pair, R"doc(First pair in signal order, or None if unset.)doc")
         .def_rw("last_bdl_pair", &bdl_wire::last_bdl_pair, R"doc(Last pair in signal order, or None if unset.)doc")
         .def("add_bdl_pair", &bdl_wire::add_bdl_pair, nb::call_guard<nb::gil_scoped_release>(), nb::arg("pair"),

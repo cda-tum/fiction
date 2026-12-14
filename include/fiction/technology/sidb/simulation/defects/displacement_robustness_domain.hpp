@@ -79,12 +79,12 @@ struct displacement_robustness_domain_params
         RANDOM,
     };
     /**
-     * Whether a displaced SiDB may leave its dimer.
+     * Whether a row displacement may cross a dimer boundary. The policy does not limit column shifts.
      */
     enum class dimer_displacement_policy : uint8_t
     {
         /**
-         * The SiDB stays on its dimer: only the two sites of the dimer are possible positions.
+         * Limit row shifts to the two rows of the original dimer.
          */
         STAY_ON_ORIGINAL_DIMER,
         /**
@@ -97,11 +97,12 @@ struct displacement_robustness_domain_params
      */
     displacement_analysis_mode analysis_mode{displacement_analysis_mode::EXHAUSTIVE};
     /**
-     * Share of the displaced layouts to analyze in `RANDOM` mode.
+     * Fraction of combinations to sample in `RANDOM` mode, between 0 and 1 inclusive. At least one combination
+     * is tried when available. Combinations with colliding SiDBs are discarded after sampling.
      */
     double percentage_of_analyzed_displaced_layouts{1.0};
     /**
-     * Maximum displacement in columns and rows; the displaced sites must remain representable.
+     * Maximum displacement in columns and single-SiDB rows (`2 * y + z`). Displaced sites must remain representable.
      */
     std::pair<uint64_t, uint64_t> displacement_variations = {1, 0};
     /**

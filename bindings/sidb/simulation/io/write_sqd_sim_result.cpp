@@ -42,7 +42,9 @@ void register_write_sqd_sim_result(nb::module_& m)
           nb::call_guard<nb::gil_scoped_release>(), nb::arg("sim_result"), nb::arg("filename"),
           R"doc(Save a simulation result in SiQAD XML format.
 
-Distributions are ordered by energy. Invalid input leaves an existing file unchanged.
+The file uses ångströms for SiDB coordinates, eV for energies, and seconds
+for runtime. Distributions are sorted by energy, with no guaranteed order
+for ties. Invalid input leaves an existing file unchanged.
 
 Args:
     sim_result: Simulation result to export.
@@ -51,6 +53,7 @@ Args:
 Raises:
     ValueError: If distribution sites differ from the layout, a parameter name is
         invalid for XML, or the metadata contains invalid UTF-8 or XML characters.
+    IndexError: If a site has an invalid lattice basis index.
     RuntimeError: If the output file cannot be created, written, closed, or replaced.)doc");
 }
 

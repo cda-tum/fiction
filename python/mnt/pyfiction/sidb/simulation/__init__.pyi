@@ -25,34 +25,58 @@ class sidb_simulation_engine(enum.Enum):
     """Available SiDB simulation algorithms."""
 
     EXGS = 0
-    """Search all charge configurations for ground states."""
+    """
+    Search all charge configurations exactly. Runtime grows exponentially with the number of SiDBs.
+    """
 
     QUICKSIM = 1
-    """Estimate ground states with the QuickSim heuristic."""
+    """Estimate ground states in polynomial time with the QuickSim heuristic."""
 
     QUICKEXACT = 2
-    """Find physically valid charge distributions with QuickExact."""
+    """
+    Find all physically valid distributions with QuickExact.
+
+    Pruning reduces the search space compared with EXGS, but the worst-case
+    runtime remains exponential.
+    """
 
     CLUSTERCOMPLETE = 3
-    """Find ground states by solving coupled clusters with ClusterComplete."""
+    """
+    Find all physically valid distributions with ClusterComplete.
+
+    Hierarchical pruning reduces the search space for both two and three
+    charge states. Worst-case runtime remains exponential.
+    """
 
 class exact_sidb_simulation_engine(enum.Enum):
     """SiDB simulation algorithms that perform an exact search."""
 
     EXGS = 0
-    """Search all charge configurations for ground states."""
+    """
+    Search all charge configurations exactly. Runtime grows exponentially with the number of SiDBs.
+    """
 
     QUICKEXACT = 1
-    """Find physically valid charge distributions with QuickExact."""
+    """
+    Find all physically valid distributions with QuickExact.
+
+    Pruning reduces the search space compared with EXGS, but the worst-case
+    runtime remains exponential.
+    """
 
     CLUSTERCOMPLETE = 2
-    """Find ground states by solving coupled clusters with ClusterComplete."""
+    """
+    Find all physically valid distributions with ClusterComplete.
+
+    Hierarchical pruning reduces the search space for both two and three
+    charge states. Worst-case runtime remains exponential.
+    """
 
 class heuristic_sidb_simulation_engine(enum.Enum):
     """SiDB simulation algorithms that use a heuristic search."""
 
     QUICKSIM = 0
-    """Estimate ground states with the QuickSim heuristic."""
+    """Estimate ground states in polynomial time with the QuickSim heuristic."""
 
 @overload
 def sidb_simulation_engine_name(engine: sidb_simulation_engine) -> str: ...
@@ -71,27 +95,28 @@ def sidb_simulation_engine_name(engine: heuristic_sidb_simulation_engine) -> str
     """
 
 class charge_transition_threshold_bounds(enum.Enum):
-    """
-    Indices of the four effective charge transition thresholds for a single SiDB.
-    """
+    """Indices of the voltage thresholds used to check population stability."""
 
     NEGATIVE_UPPER_BOUND = 0
-    """Upper limit for a negative SiDB."""
+    """Upper bound from mu_minus for a negative SiDB."""
 
     POSITIVE_LOWER_BOUND = 1
-    """Lower limit for a positive SiDB."""
+    """Lower bound from mu_plus for a positive SiDB."""
 
     NEUTRAL_LOWER_BOUND = 2
-    """Lower limit for a neutral SiDB."""
+    """Lower bound from mu_minus for a neutral SiDB."""
 
     NEUTRAL_UPPER_BOUND = 3
-    """Upper limit for a neutral SiDB."""
+    """Upper bound from mu_plus for a neutral SiDB."""
 
 class potential_landscape:
     """
     Static electrostatics shared by the charge distributions of one SiDB layout.
 
-    SiDB indices refer to the zero-based raster order returned by sites().
+    The screened Coulomb potentials, defect contributions, and external biases
+    are independent of charge states. You can reuse the same landscape across
+    worker threads for read-only calculations. Distances are in nm, potentials
+    in V, and energies in eV. Indices follow the zero-based raster order of sites().
     """
 
     def __init__(
@@ -112,9 +137,10 @@ class potential_landscape:
             layout: SiDB layout including any surface defects.
             base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
             mu_minus: Finite neutral-to-negative transition energy in eV.
-            epsilon_r: Positive, finite relative permittivity.
-            lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
-            local_external_potential: Mapping from lattice sites to applied potentials in V, or None for no local bias.
+            epsilon_r: Positive, finite relative permittivity (dimensionless).
+            lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+            local_external_potential: Map each biased SiDB or charged defect site to its
+                applied potential in V, or pass None for no local bias.
             global_external_potential: Additional potential in V at every SiDB.
 
         Raises:
@@ -139,7 +165,7 @@ class potential_landscape:
 
     def defects(self) -> list[tuple[mnt.pyfiction.sidb.lattice_site, mnt.pyfiction.sidb.model.sidb_defect]]:
         """
-        Return a list of (site, defect) pairs for the charged defects in the landscape.
+        Return (site, defect) pairs for charged defects at sites without an SiDB.
         """
 
     def nm_distance(self, i: int, j: int) -> float:
@@ -229,6 +255,8 @@ class potential_landscape:
         """
         Compute the potentials due to SiDB charges and charged defects.
 
+        This takes O(N²) time for N SiDBs.
+
         Args:
             cd: Charge distribution over the SiDBs in this landscape.
 
@@ -242,6 +270,8 @@ class potential_landscape:
     def local_potentials(self, cd: mnt.pyfiction.sidb.charge_distribution) -> list[float]:
         """
         Compute the total potential at each SiDB, including external sources.
+
+        This takes O(N²) time for N SiDBs.
 
         Args:
             cd: Charge distribution over the SiDBs in this landscape.
@@ -257,6 +287,8 @@ class potential_landscape:
         """
         Compute the electrostatic energy including defects and external sources.
 
+        This takes O(N² + D·N + D²) time for N SiDBs and D charged defects.
+
         Args:
             cd: Charge distribution over the SiDBs in this landscape.
 
@@ -270,6 +302,8 @@ class potential_landscape:
     def is_physically_valid(self, cd: mnt.pyfiction.sidb.charge_distribution) -> bool:
         """
         Check population and configuration stability.
+
+        This takes O(N²) time for N SiDBs.
 
         Args:
             cd: Charge distribution over the SiDBs in this landscape.
@@ -285,6 +319,8 @@ class potential_landscape:
         """
         Evaluate a charge distribution without modifying it.
 
+        This takes O(N² + D·N + D²) time for N SiDBs and D charged defects.
+
         Args:
             cd: Charge distribution over the SiDBs in this landscape.
 
@@ -298,6 +334,9 @@ class potential_landscape:
 class sidb_simulation_result:
     """
     Charge distributions, physical parameters, and timing for one SiDB simulation.
+
+    Each distribution holds one charge state per SiDB in the layout's raster
+    order and the electrostatic energy in eV.
     """
 
     def __init__(self) -> None:
@@ -311,25 +350,33 @@ class sidb_simulation_result:
     def algorithm_name(self, arg: str, /) -> None: ...
     @property
     def simulation_runtime(self) -> dt.timedelta:
-        """Elapsed simulation time as a datetime.timedelta."""
+        """
+        Elapsed simulation time as a datetime.timedelta, initially zero seconds.
+
+        Call simulation_runtime.total_seconds() to read the duration in seconds.
+        """
 
     @simulation_runtime.setter
     def simulation_runtime(self, arg: dt.timedelta, /) -> None: ...
     @property
     def layout(self) -> mnt.pyfiction.sidb.sidb_layout:
-        """Layout shared by the charge distributions in this result."""
+        """Shared layout, initially an empty Si(100)-2x1 layout."""
 
     @layout.setter
     def layout(self, arg: mnt.pyfiction.sidb.sidb_layout, /) -> None: ...
     @property
     def charge_distributions(self) -> list[mnt.pyfiction.sidb.charge_distribution]:
-        """List of charge distributions found during simulation."""
+        """
+        List of physically valid charge distributions found by the simulation, initially empty.
+        """
 
     @charge_distributions.setter
     def charge_distributions(self, arg: Sequence[mnt.pyfiction.sidb.charge_distribution], /) -> None: ...
     @property
     def simulation_parameters(self) -> mnt.pyfiction.sidb.model.sidb_simulation_parameters:
-        """Physical parameters used to simulate the layout."""
+        """
+        Physical parameters for the layout, initialized with the simulation defaults.
+        """
 
     @simulation_parameters.setter
     def simulation_parameters(self, arg: mnt.pyfiction.sidb.model.sidb_simulation_parameters, /) -> None: ...
@@ -365,6 +412,9 @@ class sidb_simulation_result:
         """
         Collect the distinct lowest-energy charge distributions.
 
+        Include all configurations less than 1e-6 eV above the minimum energy.
+        Different configurations at the same energy count as separate ground states.
+
         Returns:
             A list containing each ground state once, or an empty list for an empty result.
         """
@@ -390,6 +440,6 @@ def check_simulation_results_for_equivalence(result1: sidb_simulation_result, re
         result2: Second result for the same layout.
 
     Returns:
-        True if the sites and charge states agree and energies match within numerical
-        tolerance. A repeated charge configuration in either result gives False.
+        True if the sites and charge states agree and energies differ by at most
+        1e-6 eV. A repeated charge configuration in either result gives False.
     """

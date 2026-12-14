@@ -130,14 +130,18 @@ inline void register_critical_temperature_functions(nb::module_& m)
         nb::arg("stats") = nullptr,
         R"doc(Find the temperature at which gate operation falls below the requested confidence.
 
+Each distinct charge configuration contributes once to the thermal weights.
+The search checks when the total probability of incorrect configurations
+exceeds 1 - confidence_level.
+
 Args:
     lyt: SiDB gate layout from which to detect input and output wires.
     spec: One truth table per output, all with the same number of inputs.
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     sim_engine: SiDB simulation engine. QuickSim requires a base of 2.
         ClusterComplete requires an unlimited budget.
     threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
@@ -145,16 +149,21 @@ Args:
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Whether to tolerate or reject kinks along BDL wires.
-    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+    strategy_to_analyze_operational_status: Accepted for consistency with
+        operational checks. The temperature calculation always uses simulation.
     confidence_level: Minimum probability of correct operation, strictly between 0 and 1.
     max_temperature: Upper limit in K for the search in 0.01 K steps.
-    on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-    on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-        or None to skip worker reports.
+    on_progress: Optional callback receiving (task, completed, total).
+        Reports the number of input patterns simulated.
+    on_worker_progress: Optional callback receiving (worker, count, description,
+        completed, total, active). Worker IDs start at zero. A zero total means unknown work.
     stats: A critical_temperature_stats object to fill in place, or None to discard the statistics.
 
 Returns:
-    The lowest critical temperature across input patterns in K, capped at max_temperature.
+    The lowest critical temperature across input patterns in K, capped at
+    max_temperature. The result is 0.0 K for an empty layout or if any input
+    permits positive charges, yields no valid distributions, or has no
+    correct ground state.
 
 Raises:
     ValueError: If the physical parameters or confidence level are invalid, max_temperature
@@ -232,6 +241,10 @@ Raises:
         nb::arg("stats") = nullptr,
         R"doc(Find the critical temperature of a gate with precomputed input patterns and wires.
 
+Reuse these layouts and wires when varying physical parameters. Each distinct
+configuration contributes once to the probability of incorrect operation.
+The search checks when this probability exceeds 1 - confidence_level.
+
 Args:
     input_pattern_layouts: One SiDB layout per input pattern, indexed by pattern number.
     spec: One truth table per output, all with the same number of inputs.
@@ -241,24 +254,30 @@ Args:
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     sim_engine: SiDB simulation engine. QuickSim requires a base of 2.
         ClusterComplete requires an unlimited budget.
-    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
-    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
-    input_bdl_config: Encode input bits by perturber presence or distance.
+    minimum_distance: Lower BDL pair bound in nm. Checked for consistency with
+        maximum_distance, but the supplied pairs are used directly.
+    maximum_distance: Corresponding upper bound in nm.
+    input_bdl_config: Ignored because the supplied layouts already encode the inputs.
     op_condition: Whether to tolerate or reject kinks along BDL wires.
-    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+    strategy_to_analyze_operational_status: Accepted for consistency with
+        operational checks. The temperature calculation always uses simulation.
     confidence_level: Minimum probability of correct operation, strictly between 0 and 1.
     max_temperature: Upper limit in K for the search in 0.01 K steps.
-    on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-    on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-        or None to skip worker reports.
+    on_progress: Optional callback receiving (task, completed, total).
+        Reports the number of input patterns simulated.
+    on_worker_progress: Optional callback receiving (worker, count, description,
+        completed, total, active). Worker IDs start at zero. A zero total means unknown work.
     stats: A critical_temperature_stats object to fill in place, or None to discard the statistics.
 
 Returns:
-    The lowest critical temperature across input patterns in K, capped at max_temperature.
+    The lowest critical temperature across input patterns in K, capped at
+    max_temperature. The result is 0.0 K for an empty layout or if any input
+    permits positive charges, yields no valid distributions, or has no
+    correct ground state.
 
 Raises:
     ValueError: If the physical parameters or confidence level are invalid, max_temperature
@@ -313,19 +332,22 @@ Args:
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening length in nm. Use math.inf to disable screening.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
     sim_engine: Use QUICKEXACT, QUICKSIM, or CLUSTERCOMPLETE when available.
         QuickSim uses two charge states. ClusterComplete requires an unlimited budget.
     confidence_level: Minimum ground-state probability, strictly between 0 and 1.
     max_temperature: Upper limit in K for the search in 0.01 K steps.
-    on_progress: Callback called with (task, completed, total), or None to skip progress reports.
-    on_worker_progress: Callback called with (worker, count, description, completed, total, active),
-        or None to skip worker reports.
+    on_progress: Optional callback receiving (task, completed, total).
+        A total of zero means the amount of work is unknown.
+    on_worker_progress: Optional callback receiving (worker, count, description,
+        completed, total, active). Worker IDs start at zero. A zero total means unknown work.
     stats: A critical_temperature_stats object to fill in place, or None to discard the statistics.
 
 Returns:
-    The critical temperature in K, capped at max_temperature.
+    The critical temperature in K, capped at max_temperature. The result
+    stays at max_temperature when no excited state is populated above the
+    threshold or the engine finds no valid configuration.
 
 Raises:
     ValueError: If the physical parameters or confidence level are invalid, max_temperature
@@ -362,11 +384,14 @@ void register_critical_temperature(nb::module_& m)
         .def_ro("algorithm_name", &fiction::sidb::simulation::analysis::critical_temperature_stats::algorithm_name,
                 R"doc(Name of the algorithm used to find valid charge distributions.)doc")
         .def_ro("num_valid_lyt", &fiction::sidb::simulation::analysis::critical_temperature_stats::num_valid_lyt,
-                R"doc(Number of physically valid charge configurations.)doc")
+                R"doc(Number of valid charge configurations in the last nonempty simulation.)doc")
         .def_ro("energy_between_ground_state_and_first_erroneous",
                 &fiction::sidb::simulation::analysis::critical_temperature_stats::
                     energy_between_ground_state_and_first_erroneous,
-                R"doc(Energy gap in meV from the ground state to the first erroneous state, or math.inf if absent.)doc")
+                R"doc(Smallest gap in meV from the ground state to an erroneous excited state.
+
+For a non-gate simulation, this is the gap to the first excited state.
+The value is math.inf if no such gap was found.)doc")
 
         ;
 

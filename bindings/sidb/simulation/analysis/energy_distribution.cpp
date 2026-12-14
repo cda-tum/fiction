@@ -78,8 +78,8 @@ Args:
     energy: Energy in eV to look up.
 
 Returns:
-    The degeneracy of the first matching level within numerical tolerance,
-    or None if there is no match.)doc")
+    The degeneracy of the lowest level differing from energy by less than
+    1e-6 eV, or None if there is no match.)doc")
         .def("add_energy_state", &fiction::sidb::simulation::analysis::energy_distribution::add_energy_state,
              nb::arg("state"), R"doc(Insert an energy level or replace the level at exactly the same energy.
 
@@ -108,6 +108,11 @@ Raises:
     m.def("calculate_energy_distribution", &fiction::sidb::simulation::analysis::calculate_energy_distribution,
           nb::call_guard<nb::gil_scoped_release>(), nb::arg("charge_distributions"),
           R"doc(Group distinct charge configurations by energy.
+
+Only the first occurrence of each configuration counts. An energy starts
+a new level if it differs from all existing levels by at least 1e-6 eV.
+Once the levels are known, each configuration counts toward the lowest
+level less than 1e-6 eV from its energy.
 
 Args:
     charge_distributions: Sequence of charge distributions for one layout.
