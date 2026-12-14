@@ -16,8 +16,6 @@
 
 #include "pyfiction/simulation_parameters.hpp"
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/technology/sidb/model/simulation_parameters.hpp>
 
 #include <fmt/format.h>
@@ -42,8 +40,9 @@ namespace pyfiction
 void register_simulation_parameters(nb::module_& m)
 {
     // Keep the GIL for scalar physical parameters; releasing it costs more than these operations.
-    nb::class_<fiction::sidb::model::simulation_parameters>(m, "sidb_simulation_parameters",
-                                                            DOC(fiction_sidb_model_simulation_parameters))
+    nb::class_<fiction::sidb::model::simulation_parameters>(
+        m, "sidb_simulation_parameters",
+        R"doc(Physical parameters for the screened Coulomb model of an SiDB system.)doc")
         .def(
             "__init__",
             [](fiction::sidb::model::simulation_parameters* self, const uint8_t base_number, const double mu_minus,
@@ -56,30 +55,56 @@ void register_simulation_parameters(nb::module_& m)
             nb::arg("mu_minus")              = fiction::sidb::model::simulation_parameters{}.mu_minus,
             nb::arg("relative_permittivity") = fiction::sidb::model::simulation_parameters{}.epsilon_r,
             nb::arg("screening_distance")    = fiction::sidb::model::simulation_parameters{}.lambda_tf,
-            "Store physical model values. All arguments are keyword-only; base_number must be 2 or 3.")
+            R"doc(Set the physical model using keyword arguments.
+
+Args:
+    base_number: Use 2 for negative and neutral states or 3 (the default)
+        to include positive states.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+        Defaults to -0.32.
+    relative_permittivity: Positive, finite relative permittivity.
+        Defaults to 5.6.
+    screening_distance: Positive Thomas-Fermi screening distance in nm.
+        Defaults to 5.0. Use ``math.inf`` to disable screening.
+
+Raises:
+    ValueError: If any parameter is outside its allowed range.)doc")
         .def_prop_rw(
             "epsilon_r", [](const fiction::sidb::model::simulation_parameters& self) { return self.epsilon_r; },
             [](fiction::sidb::model::simulation_parameters& self, const double value)
             { self = make_simulation_parameters(self.base, self.mu_minus, value, self.lambda_tf); },
-            DOC(fiction_sidb_model_simulation_parameters_epsilon_r))
+            R"doc(Relative permittivity of the silicon surface.
+
+Raises:
+    ValueError: If assigned a nonpositive or nonfinite value.)doc")
         .def_prop_rw(
             "lambda_tf", [](const fiction::sidb::model::simulation_parameters& self) { return self.lambda_tf; },
             [](fiction::sidb::model::simulation_parameters& self, const double value)
             { self = make_simulation_parameters(self.base, self.mu_minus, self.epsilon_r, value); },
-            DOC(fiction_sidb_model_simulation_parameters_lambda_tf))
+            R"doc(Thomas-Fermi screening distance in nm, or ``math.inf`` for no screening.
+
+Raises:
+    ValueError: If assigned a nonpositive value or NaN.)doc")
         .def_prop_rw(
             "mu_minus", [](const fiction::sidb::model::simulation_parameters& self) { return self.mu_minus; },
             [](fiction::sidb::model::simulation_parameters& self, const double value)
             { self = make_simulation_parameters(self.base, value, self.epsilon_r, self.lambda_tf); },
-            DOC(fiction_sidb_model_simulation_parameters_mu_minus))
+            R"doc(Neutral-to-negative charge transition energy in eV.
+
+Raises:
+    ValueError: If assigned a nonfinite value.)doc")
         .def_prop_rw(
             "base", [](const fiction::sidb::model::simulation_parameters& self) { return self.base; },
             [](fiction::sidb::model::simulation_parameters& self, const uint8_t value)
             { self = make_simulation_parameters(value, self.mu_minus, self.epsilon_r, self.lambda_tf); },
-            DOC(fiction_sidb_model_simulation_parameters_base))
-        .def("k", &fiction::sidb::model::simulation_parameters::k, DOC(fiction_sidb_model_simulation_parameters_k))
+            R"doc(Number of charge states per SiDB.
+
+Raises:
+    ValueError: If assigned a value other than 2 or 3.)doc")
+        .def("k", &fiction::sidb::model::simulation_parameters::k,
+             R"doc(Return the Coulomb constant divided by ``epsilon_r``, in N m²/C².)doc")
         .def("mu_plus", &fiction::sidb::model::simulation_parameters::mu_plus,
-             DOC(fiction_sidb_model_simulation_parameters_mu_plus));
+             R"doc(Return the positive-to-neutral transition energy, ``mu_minus - 0.59``, in eV.)doc");
 }
 
 }  // namespace pyfiction

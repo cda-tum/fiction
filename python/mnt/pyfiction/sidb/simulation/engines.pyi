@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Physical simulation engines for SiDB layouts."""
+"""Simulate the charge configurations of SiDB layouts."""
 
 import enum
 from collections.abc import Callable, Mapping

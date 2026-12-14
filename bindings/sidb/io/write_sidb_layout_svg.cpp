@@ -14,8 +14,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/technology/sidb/charge_distribution.hpp>
 #include <fiction/technology/sidb/io/write_sidb_layout_svg.hpp>
 #include <fiction/technology/sidb/layout.hpp>
@@ -53,18 +51,16 @@ using write_sidb_layout_svg_options = fiction::sidb::io::write_sidb_layout_svg_p
 void register_write_sidb_layout_svg(nb::module_& m)
 {
     nb::enum_<write_sidb_layout_svg_options::color_mode>(m, "color_mode",
-                                                         DOC(fiction_sidb_io_write_sidb_layout_svg_params_color_mode))
-        .value("LIGHT", write_sidb_layout_svg_options::color_mode::LIGHT,
-               DOC(fiction_sidb_io_write_sidb_layout_svg_params_color_mode_LIGHT))
-        .value("DARK", write_sidb_layout_svg_options::color_mode::DARK,
-               DOC(fiction_sidb_io_write_sidb_layout_svg_params_color_mode_DARK));
+                                                         R"doc(Background and dot palette for SVG output.)doc")
+        .value("LIGHT", write_sidb_layout_svg_options::color_mode::LIGHT, R"doc(Use a light background.)doc")
+        .value("DARK", write_sidb_layout_svg_options::color_mode::DARK, R"doc(Use a dark background.)doc");
 
-    nb::enum_<write_sidb_layout_svg_options::sidb_lattice_mode>(
-        m, "sidb_lattice_mode", DOC(fiction_sidb_io_write_sidb_layout_svg_params_sidb_lattice_mode))
+    nb::enum_<write_sidb_layout_svg_options::sidb_lattice_mode>(m, "sidb_lattice_mode",
+                                                                R"doc(Visibility of lattice points in the SVG.)doc")
         .value("SHOW_LATTICE", write_sidb_layout_svg_options::sidb_lattice_mode::SHOW_LATTICE,
-               DOC(fiction_sidb_io_write_sidb_layout_svg_params_sidb_lattice_mode_SHOW_LATTICE))
+               R"doc(Draw lattice points beneath the SiDBs.)doc")
         .value("HIDE_LATTICE", write_sidb_layout_svg_options::sidb_lattice_mode::HIDE_LATTICE,
-               DOC(fiction_sidb_io_write_sidb_layout_svg_params_sidb_lattice_mode_HIDE_LATTICE));
+               R"doc(Draw the SiDBs without the underlying lattice.)doc");
 
     m.def(
         "write_sidb_layout_svg",
@@ -91,23 +87,23 @@ void register_write_sidb_layout_svg(nb::module_& m)
         nb::arg("sidb_border_width")  = fiction::sidb::io::write_sidb_layout_svg_params{}.sidb_border_width,
         nb::arg("color_background")   = fiction::sidb::io::write_sidb_layout_svg_params{}.color_background,
         nb::arg("lattice_mode")       = fiction::sidb::io::write_sidb_layout_svg_params{}.lattice_mode,
-        R"doc(Write an SVG representation of the SiDB layout to the supplied filename.
-The keyword options select dot sizes, background coloring, lattice rendering, and progress reporting.
+        R"doc(Write a drawing of the SiDBs at their physical positions to an SVG file.
 
 Args:
     layout: Layout to draw.
-    filename: Output file path.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    lattice_point_size: Lattice-point size in SVG units.
-    sidb_size: Size of the SiDB in SVG units.
-    sidb_border_width: SiDB border width in SVG units.
-    color_background: The color mode of the background for the SVG output.
-    lattice_mode: The lattice mode of the SiDB layout.
+    filename: Destination file path.
+    on_progress: Optional callable receiving ``(task, completed, total)``.
+        Keep the layout unchanged while rendering.
+    lattice_point_size: Radius of each lattice point in SVG units.
+    sidb_size: Radius of each SiDB in SVG units.
+    sidb_border_width: Stroke width of the SiDB outlines in SVG units.
+    color_background: Background palette. Defaults to ``color_mode.DARK``.
+    lattice_mode: Whether to draw the lattice. Defaults to
+        ``sidb_lattice_mode.SHOW_LATTICE``.
 
 Raises:
-    IndexError: SVG padding exceeds the lattice-site coordinate range.
-    RuntimeError: The file cannot be created, written, closed, or replaced.
-)doc");
+    IndexError: If padding exceeds the lattice coordinate range.
+    RuntimeError: If the file cannot be created, written, closed, or replaced.)doc");
 
     m.def(
         "write_sidb_layout_svg_to_string",
@@ -137,24 +133,24 @@ Raises:
         nb::arg("sidb_border_width")  = write_sidb_layout_svg_options{}.sidb_border_width,
         nb::arg("color_background")   = write_sidb_layout_svg_options{}.color_background,
         nb::arg("lattice_mode")       = write_sidb_layout_svg_options{}.lattice_mode,
-        R"doc(Return an SVG representation of the SiDB layout.
-The keyword options select dot sizes, background coloring, lattice rendering, and progress reporting.
+        R"doc(Render the SiDBs at their physical positions as SVG text.
 
 Args:
     layout: Layout to draw.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    lattice_point_size: Lattice-point size in SVG units.
-    sidb_size: Size of the SiDB in SVG units.
-    sidb_border_width: SiDB border width in SVG units.
-    color_background: The color mode of the background for the SVG output.
-    lattice_mode: The lattice mode of the SiDB layout.
+    on_progress: Optional callable receiving ``(task, completed, total)``.
+        Keep the layout unchanged while rendering.
+    lattice_point_size: Radius of each lattice point in SVG units.
+    sidb_size: Radius of each SiDB in SVG units.
+    sidb_border_width: Stroke width of the SiDB outlines in SVG units.
+    color_background: Background palette. Defaults to ``color_mode.DARK``.
+    lattice_mode: Whether to draw the lattice. Defaults to
+        ``sidb_lattice_mode.SHOW_LATTICE``.
 
 Returns:
-    SVG text for the layout.
+    The complete SVG document as a string.
 
 Raises:
-    IndexError: SVG padding exceeds the lattice-site coordinate range.
-)doc");
+    IndexError: If padding exceeds the lattice coordinate range.)doc");
 
     m.def(
         "write_sidb_layout_svg",
@@ -183,25 +179,25 @@ Raises:
         nb::arg("sidb_border_width")  = fiction::sidb::io::write_sidb_layout_svg_params{}.sidb_border_width,
         nb::arg("color_background")   = fiction::sidb::io::write_sidb_layout_svg_params{}.color_background,
         nb::arg("lattice_mode")       = fiction::sidb::io::write_sidb_layout_svg_params{}.lattice_mode,
-        R"doc(Write an SVG representation of the SiDB layout to the supplied filename.
-The keyword options select dot sizes, background coloring, lattice rendering, and progress reporting.
+        R"doc(Write an SVG file with SiDBs colored by charge and neutral sites hollow.
 
 Args:
     layout: Layout to draw.
-    charge_distribution: Charge distribution whose sites match the layout.
-    filename: Output file path.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    lattice_point_size: Lattice-point size in SVG units.
-    sidb_size: Size of the SiDB in SVG units.
-    sidb_border_width: SiDB border width in SVG units.
-    color_background: The color mode of the background for the SVG output.
-    lattice_mode: The lattice mode of the SiDB layout.
+    charge_distribution: Charge states on the layout's SiDB sites.
+    filename: Destination file path.
+    on_progress: Optional callable receiving ``(task, completed, total)``.
+        Keep the layout unchanged while rendering.
+    lattice_point_size: Radius of each lattice point in SVG units.
+    sidb_size: Radius of each SiDB in SVG units.
+    sidb_border_width: Stroke width of the SiDB outlines in SVG units.
+    color_background: Background palette. Defaults to ``color_mode.DARK``.
+    lattice_mode: Whether to draw the lattice. Defaults to
+        ``sidb_lattice_mode.SHOW_LATTICE``.
 
 Raises:
-    ValueError: The charge distribution sites differ from the layout.
-    IndexError: SVG padding exceeds the lattice-site coordinate range.
-    RuntimeError: The file cannot be created, written, closed, or replaced.
-)doc");
+    ValueError: If the charge distribution covers different SiDB sites.
+    IndexError: If padding exceeds the lattice coordinate range.
+    RuntimeError: If the file cannot be created, written, closed, or replaced.)doc");
 
     m.def(
         "write_sidb_layout_svg_to_string",
@@ -231,26 +227,26 @@ Raises:
         nb::arg("sidb_border_width")  = write_sidb_layout_svg_options{}.sidb_border_width,
         nb::arg("color_background")   = write_sidb_layout_svg_options{}.color_background,
         nb::arg("lattice_mode")       = write_sidb_layout_svg_options{}.lattice_mode,
-        R"doc(Return an SVG representation of the SiDB layout.
-The keyword options select dot sizes, background coloring, lattice rendering, and progress reporting.
+        R"doc(Render the SiDB charge distribution as SVG text.
 
 Args:
     layout: Layout to draw.
-    charge_distribution: Charge distribution whose sites match the layout.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    lattice_point_size: Lattice-point size in SVG units.
-    sidb_size: Size of the SiDB in SVG units.
-    sidb_border_width: SiDB border width in SVG units.
-    color_background: The color mode of the background for the SVG output.
-    lattice_mode: The lattice mode of the SiDB layout.
+    charge_distribution: Charge states on the layout's SiDB sites.
+    on_progress: Optional callable receiving ``(task, completed, total)``.
+        Keep the layout unchanged while rendering.
+    lattice_point_size: Radius of each lattice point in SVG units.
+    sidb_size: Radius of each SiDB in SVG units.
+    sidb_border_width: Stroke width of the SiDB outlines in SVG units.
+    color_background: Background palette. Defaults to ``color_mode.DARK``.
+    lattice_mode: Whether to draw the lattice. Defaults to
+        ``sidb_lattice_mode.SHOW_LATTICE``.
 
 Returns:
-    SVG text for the layout.
+    An SVG string with SiDBs colored by charge and neutral sites hollow.
 
 Raises:
-    ValueError: The charge distribution sites differ from the layout.
-    IndexError: SVG padding exceeds the lattice-site coordinate range.
-)doc");
+    ValueError: If the charge distribution covers different SiDB sites.
+    IndexError: If padding exceeds the lattice coordinate range.)doc");
 }
 
 }  // namespace pyfiction

@@ -6,7 +6,9 @@
 #
 # Licensed under the MIT License
 
-"""Physical models and parameters of SiDB systems."""
+"""
+Charge states, defect types, and physical parameters for SiDB simulation.
+"""
 
 import enum
 import sys
@@ -18,16 +20,10 @@ else:
     from typing_extensions import override
 
 class sidb_defect_type(enum.Enum):
-    """
-    Specifies the types of fabrication defects that can occur on the
-    H-Si(100) 2x1 surface according to \\"Atomic defect classification of
-    the H–Si(100) surface through multi-mode scanning probe microscopy\\"
-    by Jeremiah Croshaw, Thomas Dienel, Taleana Huff, and Robert Wolkow in
-    Journal of Nanotechnology in 2020.
-    """
+    """Kinds of defects on a hydrogen-passivated silicon surface."""
 
     NONE = 0
-    """Defect-free H-Si."""
+    """A defect-free site."""
 
     DB = 1
     """A stray dangling bond."""
@@ -36,54 +32,40 @@ class sidb_defect_type(enum.Enum):
     """A missing silicon atom."""
 
     SINGLE_DIHYDRIDE = 3
-    """Double hydrogen passivation."""
+    """A silicon atom passivated by two hydrogen atoms."""
 
     DIHYDRIDE_PAIR = 4
-    """
-    A missing bond between dimers that leads to two double hydrogen
-    passivations.
-    """
+    """Two dihydrides at a missing bond."""
 
     ONE_BY_ONE = 5
-    """A collection of dihydride pairs."""
+    """A group of dihydride pairs in a 1x1 reconstruction."""
 
     THREE_BY_ONE = 6
-    """A collection of 1 by 1's."""
+    """A group of 1x1 regions in a 3x1 reconstruction."""
 
     SILOXANE = 7
-    """An oxidized dimer."""
+    """An oxidized silicon dimer."""
 
     RAISED_SI = 8
-    """A raised silicon dimer."""
+    """A silicon dimer raised above the surface."""
 
     MISSING_DIMER = 9
-    """The dimer is missing altogether."""
+    """A missing silicon dimer."""
 
     ETCH_PIT = 10
-    """A collection of missing dimers."""
+    """A cluster of missing dimers."""
 
     STEP_EDGE = 11
-    """A step edge, which is a break in the surface reconstruction."""
+    """A step interrupting the surface reconstruction."""
 
     GUNK = 12
-    """Residual material."""
+    """Residual material on the surface."""
 
     UNKNOWN = 14
-    """Unknown defect."""
+    """A defect of unknown type."""
 
 class sidb_defect:
-    """
-    In accordance with the paper mentioned above, the `defect` struct is
-    used to represent a specific defect on the H-Si(100) 2x1 surface that
-    has a charge as well as relative permittivity (`epsilon_r`) and
-    Thomas-Fermi screening distance (`lambda_tf`) values associated to it.
-
-    See \\"SiQAD: A Design and Simulation Tool for Atomic Silicon Quantum
-    Dot Circuits\\" by S. S. H. Ng, J. Retallick, H. N. Chiu, R. Lupoiu, L.
-    Livadaru, T. Huff, M. Rashidi, W. Vine, T. Dienel, R. A. Wolkow, and
-    K. Walus in IEEE Transactions on Nanotechnology for more details on
-    these values.
-    """
+    """A surface defect with a fixed type, charge, and screening parameters."""
 
     def __init__(
         self,
@@ -91,27 +73,28 @@ class sidb_defect:
         electric_charge: int = 0,
         relative_permittivity: float = 0.0,
         screening_distance: float = 0.0,
-    ) -> None: ...
+    ) -> None:
+        """
+        Describe a defect independently of its location on the surface.
+
+        Args:
+            defect_type: Kind of defect, defaulting to ``sidb_defect_type.UNKNOWN``.
+            electric_charge: Signed number of elementary charges. Defaults to zero.
+            relative_permittivity: Nonnegative relative permittivity. Defaults to zero.
+            screening_distance: Nonnegative screening distance in nm. Defaults to zero.
+        """
+
     @property
     def type(self) -> sidb_defect_type:
-        """
-        Specifies the types of fabrication defects that can occur on the
-        H-Si(100) 2x1 surface according to \\"Atomic defect classification of
-        the H–Si(100) surface through multi-mode scanning probe microscopy\\"
-        by Jeremiah Croshaw, Thomas Dienel, Taleana Huff, and Robert Wolkow in
-        Journal of Nanotechnology in 2020.
-        """
+        """Kind of surface defect."""
 
     @property
     def charge(self) -> int:
-        """
-        Electrical charge in units of the elementary charge e (e.g., 1 ^= 1*e,
-        -2 ^= -2*e).
-        """
+        """Signed charge in units of the elementary charge."""
 
     @property
     def epsilon_r(self) -> float:
-        """Electric permittivity (unitless)."""
+        """Relative permittivity of the defect."""
 
     @property
     def lambda_tf(self) -> float:
@@ -120,90 +103,85 @@ class sidb_defect:
     @override
     def __eq__(self, rhs: object) -> bool:
         """
-        This operator compares two `defect` instances for equality. It checks
-        if the `type`, `charge`, `epsilon_r`, and `lambda_tf` members of the
-        two instances are equal.
+        Compare the properties of two defects.
 
         Args:
-            rhs: `defect` instance to compare against.
+            rhs: Defect to compare.
+
+        Returns:
+            True if the type, charge, permittivity, and screening distance match.
         """
 
     @override
     def __ne__(self, rhs: object) -> bool:
         """
-        This operator compares two `sidb_defect` instances for inequality. It uses the `operator==` to check if the two instances are equal and returns the negation of the result.
+        Check whether two defects differ.
 
-        Parameter ``rhs``:
-            `sidb_defect` instance to compare against.
+        Args:
+            rhs: Defect to compare.
+
+        Returns:
+            True if the type, charge, permittivity, or screening distance differs.
         """
 
     @override
     def __hash__(self) -> int:
-        """Returns a hash value of the defect that is consistent with equality."""
+        """Return a hash of the defect properties."""
 
 def is_charged_defect_type(defect: sidb_defect) -> bool:
     """
-    Checks whether the given defect type is a charged one. `DB`,
-    `SI_VACANCY` and `ARSENIC` types are charged. Those charged defects
-    are to be avoided by a larger distance.
+    Check whether a defect requires the spacing for charged defects.
 
     Args:
-        defect: Defect to check.
+        defect: Surface defect to classify.
 
     Returns:
-        `true` iff `defect` is of a charged type.
+        True for any nonzero charge, stray dangling bond, silicon vacancy,
+        or ionized arsenic defect.
     """
 
 def is_neutral_defect_type(defect: sidb_defect) -> bool:
     """
-    Checks whether the given defect type is not a charged one. Neutral
-    defects are to be avoided as well, but not by such a large distance.
-    Even though the `NONE` defect type is technically neutral, it is not a
-    defect per se which is why this function returns false on the `NONE`
-    defect input.
+    Check whether a defect uses the spacing for neutral defects.
 
     Args:
-        defect: Defect to check.
+        defect: Surface defect to classify.
 
     Returns:
-        `true` iff `defect` is not of a charged type.
+        True if the defect is present and ``is_charged_defect_type`` is False.
     """
 
 def is_positively_charged_defect(defect: sidb_defect) -> bool:
     """
-    Checks whether the given defect has a positive charge value assigned
-    to it. This function is irrespective of the associated defect type.
+    Check the charge independently of the defect type.
 
     Args:
-        defect: Defect to check.
+        defect: Surface defect to inspect.
 
     Returns:
-        `true` iff `defect` has a positive charge value.
+        True if ``defect.charge`` is positive.
     """
 
 def is_negatively_charged_defect(defect: sidb_defect) -> bool:
     """
-    Checks whether the given defect has a negative charge value assigned
-    to it. This function is irrespective of the associated defect type.
+    Check the charge independently of the defect type.
 
     Args:
-        defect: Defect to check.
+        defect: Surface defect to inspect.
 
     Returns:
-        `true` iff `defect` has a negative charge value.
+        True if ``defect.charge`` is negative.
     """
 
 def is_neutrally_charged_defect(defect: sidb_defect) -> bool:
     """
-    Checks whether the given defect has a neutral charge value, i.e., `0`,
-    assigned to it. This function is irrespective of the associated defect
-    type.
+    Check the charge independently of the defect type.
 
     Args:
-        defect: Defect to check.
+        defect: Surface defect to inspect.
 
     Returns:
-        `true` iff `defect` has a neutral charge value.
+        True if ``defect.charge`` is zero, even for a charged defect type.
     """
 
 def defect_extent(
@@ -212,38 +190,34 @@ def defect_extent(
     neutral_defect_spacing_overwrite: tuple[int, int] | None,
 ) -> tuple[int, int]:
     """
-    Returns the extent of a defect as a pair of SiDB distances in the
-    horizontal and vertical directions. If the defect type is `NONE`, `{0,
-    0}` is returned.
+    Determine how far a defect affects neighboring lattice sites.
 
     Args:
-        defect: Defect type to evaluate.
-        charged_defect_spacing_overwrite: Override the default influence
-                                          distance of charged atomic
-                                          defects on SiDBs with an
-                                          optional pair of horizontal and
-                                          vertical distances.
-        neutral_defect_spacing_overwrite: Override the default influence
-                                          distance of neutral atomic
-                                          defects on SiDBs with an
-                                          optional pair of horizontal and
-                                          vertical distances.
+        defect: Surface defect to classify.
+        charged_defect_spacing_overwrite: Pair of extents for charged defects,
+            or None to use ``(26, 13)``.
+        neutral_defect_spacing_overwrite: Pair of extents for neutral defects,
+            or None to use ``(1, 0)``.
 
     Returns:
-        A pair of uint16_t values representing the number of horizontal
-        and vertical SiDBs affected by the given defect type.
+        The horizontal and vertical extents in unit cells as a tuple.
+        A defect-free site with zero charge gives ``(0, 0)``.
     """
 
 class sidb_charge_state(enum.Enum):
-    """Charge states of SiDBs."""
+    """Charge of an SiDB, with a separate value for an empty site."""
 
     NEGATIVE = -1
+    """An SiDB with one excess electron."""
 
     NEUTRAL = 0
+    """An electrically neutral SiDB."""
 
     POSITIVE = 1
+    """An SiDB missing one electron."""
 
     NONE = 127
+    """No SiDB is present at this site."""
 
 SIDB_CHARGE_STATES_BASE_2: list[sidb_charge_state] = ...
 
@@ -251,59 +225,54 @@ SIDB_CHARGE_STATES_BASE_3: list[sidb_charge_state] = ...
 
 def sidb_charge_states_for_base_number(base: int) -> list[sidb_charge_state]:
     """
-    Charge states of SiDBs for a given simulation base number. The full
-    base states are returned for an invalid simulation base.
+    List the charge states considered by a simulation.
 
     Args:
-        base: The simulation base number to get the associated SiDB charge
-              states for.
+        base: Number of states to consider, normally 2 or 3.
 
     Returns:
-        NEG, NEUT, POS for base 3 (full base), and NEG, NEUT otherwise,
-        associated with base 2 simulation.
+        A list containing the negative and neutral states for base 2.
+        Every other base also includes the positive state.
     """
 
 def charge_state_to_sign(cs: sidb_charge_state) -> int:
     """
-    Converts the charge state into an integer (`-1`, `0`, `1`).
+    Convert a charge state to a signed integer.
 
     Args:
-        cs: SiDB charge state.
+        cs: Charge state to convert.
 
     Returns:
-        Integer representing the SiDB's charge state.
+        -1 for a negative state, 1 for a positive state, and 0 for a
+        neutral state or an empty site.
     """
 
 def sign_to_charge_state(sg: int) -> sidb_charge_state:
     """
-    Converts an integer (`-1`, `0`, `1`) into a charge state.
+    Convert a signed integer to a charge state.
 
     Args:
-        sg: Integer (`-1`, `0`, `1`) representing a charge state.
+        sg: Charge in units of the elementary charge.
 
     Returns:
-        charge_state representation of `sg`.
+        The negative, neutral, or positive state for -1, 0, or 1, respectively.
+        Other values map to ``sidb_charge_state.NONE``.
     """
 
 def charge_configuration_to_string(cc: Sequence[sidb_charge_state]) -> str:
     """
-    Converts a vector of charge states to a string representation
-    (`"-101..."`).
+    Format an ordered sequence of charge states.
 
     Args:
-        cc: A vector of SiDBs charge states.
+        cc: Charge states in the desired display order.
 
     Returns:
-        A string representation of the charge states.
+        A string with ``-``, ``0``, and ``+`` for negative, neutral, and positive
+        charges. Empty sites are omitted.
     """
 
 class sidb_simulation_parameters:
-    """
-    This struct collects all physical parameters for physical SiDB
-    simulations. It can be useful to adjust them, especially when
-    experiments create new insights. However, the default values are
-    commonly used.
-    """
+    """Physical parameters for the screened Coulomb model of an SiDB system."""
 
     def __init__(
         self,
@@ -314,48 +283,73 @@ class sidb_simulation_parameters:
         screening_distance: float = 5.0,
     ) -> None:
         """
-        Store physical model values. All arguments are keyword-only; base_number must be 2 or 3.
+        Set the physical model using keyword arguments.
+
+        Args:
+            base_number: Use 2 for negative and neutral states or 3 (the default)
+                to include positive states.
+            mu_minus: Finite neutral-to-negative transition energy in eV.
+                Defaults to -0.32.
+            relative_permittivity: Positive, finite relative permittivity.
+                Defaults to 5.6.
+            screening_distance: Positive Thomas-Fermi screening distance in nm.
+                Defaults to 5.0. Use ``math.inf`` to disable screening.
+
+        Raises:
+            ValueError: If any parameter is outside its allowed range.
         """
 
     @property
     def epsilon_r(self) -> float:
         """
-        `epsilon_r` is the electric permittivity. It is a material specific
-        number (unit-less).
+        Relative permittivity of the silicon surface.
+
+        Raises:
+            ValueError: If assigned a nonpositive or nonfinite value.
         """
 
     @epsilon_r.setter
     def epsilon_r(self, arg: float, /) -> None: ...
     @property
     def lambda_tf(self) -> float:
-        """`lambda_tf` is the Thomas-Fermi screening distance (unit: nm)."""
+        """
+        Thomas-Fermi screening distance in nm, or ``math.inf`` for no screening.
+
+        Raises:
+            ValueError: If assigned a nonpositive value or NaN.
+        """
 
     @lambda_tf.setter
     def lambda_tf(self, arg: float, /) -> None: ...
     @property
     def mu_minus(self) -> float:
-        """`mu_minus` (µ-) is the energy transition level (0/-) (unit: eV)."""
+        """
+        Neutral-to-negative charge transition energy in eV.
+
+        Raises:
+            ValueError: If assigned a nonfinite value.
+        """
 
     @mu_minus.setter
     def mu_minus(self, arg: float, /) -> None: ...
     @property
     def base(self) -> int:
         """
-        `base` can be either 2 or 3 and describes the assumed number of charge
-        states of one SiDB. It often makes sense to assume only negatively and
-        neutrally charged SiDBs.
+        Number of charge states per SiDB.
+
+        Raises:
+            ValueError: If assigned a value other than 2 or 3.
         """
 
     @base.setter
     def base(self, arg: int, /) -> None: ...
     def k(self) -> float:
-        """
-        `k` is the Coulomb constant `K_E` divided by `epsilon_r` (unit:
-        :math:`N \\cdot m^{2} \\cdot C^{-2}`).
-        """
+        """Return the Coulomb constant divided by ``epsilon_r``, in N m²/C²."""
 
     def mu_plus(self) -> float:
-        """`mu_plus` (µ+) is the energy transition level (+/0) (unit: eV)."""
+        """
+        Return the positive-to-neutral transition energy, ``mu_minus - 0.59``, in eV.
+        """
 
 def potential_to_distance_conversion(
     potential: float,
@@ -367,19 +361,27 @@ def potential_to_distance_conversion(
     lambda_tf: float = 5.0,
 ) -> float:
     """
-    Compute the distance corresponding to the potential with the requested precision.
-    The physical model is supplied by the scalar keyword values.
-    Zero potential returns positive infinity; positive infinite potential returns the minimum distance.
-    Precision must be an integer from 0 to 15. The search bisects the distance bracket;
-    floating-point resolution limits the effective precision.
-    Positive infinite screening distance selects the unscreened Coulomb potential.
+    Find the distance at which one elementary charge produces a given potential.
 
-    Raises:
-        ValueError: Invalid physical parameters, potential, or precision.
+    The inverse screened Coulomb potential is rounded upward to the requested
+    precision. Floating-point resolution can limit the accuracy.
 
     Args:
-        base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-        mu_minus: Negative-charge transition energy in eV.
-        epsilon_r: Relative permittivity (dimensionless).
-        lambda_tf: Thomas-Fermi screening distance in nm.
+        potential: Nonnegative potential magnitude in volts.
+        precision: Number of decimal places in the distance, from 0 to 15.
+        base: Number of charge states, either 2 or 3.
+        mu_minus: Finite neutral-to-negative charge transition energy in eV.
+        epsilon_r: Positive, finite relative permittivity.
+        lambda_tf: Positive screening distance in nm, or ``math.inf`` to disable
+            screening.
+
+    Returns:
+        The distance in nm, with a minimum of ``10 ** -precision`` for very large
+        or infinite potentials. Zero potential or a distance too large to
+        represent gives ``math.inf``.
+
+    Raises:
+        TypeError: If ``precision`` is negative.
+        ValueError: If ``potential`` is negative or NaN, ``precision`` exceeds 15,
+            or a physical parameter is outside its allowed range.
     """

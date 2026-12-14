@@ -14,7 +14,6 @@
  * @author Simon Hofmann (simon1hofmann)
  */
 
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/operational_parameters.hpp"
 
 #include <fiction/layouts/gate_layout.hpp>
@@ -61,11 +60,11 @@ void register_on_the_fly_circuit_design(nb::module_& m)
      */
     using complex_policy = library_params::complex_gate_design_policy;
     nb::enum_<complex_policy>(m, "sidb_complex_gate_design_policy",
-                              DOC(fiction_sidb_on_the_fly_gate_library_params_complex_gate_design_policy))
+                              R"doc(How to implement wire crossings and double wires.)doc")
         .value("USING_PREDEFINED", complex_policy::USING_PREDEFINED,
-               DOC(fiction_sidb_on_the_fly_gate_library_params_complex_gate_design_policy_USING_PREDEFINED))
+               R"doc(Reuse predefined layouts for complex gates when possible.)doc")
         .value("DESIGN_ON_THE_FLY", complex_policy::DESIGN_ON_THE_FLY,
-               DOC(fiction_sidb_on_the_fly_gate_library_params_complex_gate_design_policy_DESIGN_ON_THE_FLY));
+               R"doc(Synthesize complex gates while mapping the circuit.)doc");
 
     m.def(
         "on_the_fly_sidb_circuit_design",
@@ -212,46 +211,57 @@ void register_on_the_fly_circuit_design(nb::module_& m)
         nb::arg("influence_radius_charged_defects") =
             on_the_fly_circuit_design_options{}
                 .sidb_on_the_fly_gate_library_parameters.influence_radius_charged_defects,
-        R"doc(Design an SiDB circuit from a placed and routed pointy-top hexagonal gate-level layout.
+        R"doc(Map a placed and routed pointy-top hexagonal circuit to an SiDB layout.
 
-The function copies the layout and keyword options before releasing the GIL. The input layout is not modified.
-This function does not perform placement and routing or accept a defective surface.
-The optional timeout bounds the whole circuit search in milliseconds. Deadline checks are cooperative;
-use a separate process when an exact cutoff is required. A timeout never returns a partial circuit.
+The input layout stays unchanged. This function designs gates for the
+existing placement and routing on a defect-free surface. Deadlines are
+cooperative and can be exceeded during cell placement.
 
 Args:
-    layout: A pointy-top hexagonal gate-level layout with a row arrangement and supported Bestagon port orientations.
-    timeout: Whole-circuit deadline in milliseconds.
-    design_gate_timeout: Deadline for each individual gate in milliseconds.
-    on_progress: Optional gate-design progress callback.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    threshold_bdl_interdistance: Maximum separation between BDL pairs in one wire in nm.
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-    input_bdl_config: Input encoding: perturber absence or perturber distance.
-    canvas_sidb_complex_gates: Number of canvas SiDBs dedicated to complex gates.
-    using_predefined_crossing_and_double_wire_if_possible: Select predefined or synthesized crossing and double-wire gates.
-    influence_radius_charged_defects: Radius around each gate center in nm for incorporating charged defects.
-    sim_engine: SiDB simulation engine used for operational analysis.
-    op_condition: Require the selected operational condition for every input pattern.
-    strategy_to_analyze_operational_status: Operational-status analysis strategy.
-    design_mode: Gate-design approach: QUICKCELL, AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER, RANDOM, or PRUNING_ONLY.
-    canvas: Gate-design area as two opposite lattice-site corners.
-    number_of_canvas_sidbs: Number of SiDBs placed in the gate-design canvas.
-    maximal_random_design_attempts: Maximum candidate layouts evaluated across all random-design threads.
-    termination_cond: Stop after the first solution or collect all solutions allowed by the design mode.
+    layout: Hexagonal gate layout with a row arrangement and supported
+        Bestagon gate orientations.
+    timeout: Budget for the whole circuit in milliseconds. Unlimited by default.
+    design_gate_timeout: Budget for each gate in milliseconds, subject to
+        the remaining circuit budget.
+    base: Use 2 for negative and neutral states or 3 to include positive states.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity.
+    lambda_tf: Positive screening distance in nm, or ``math.inf`` for no screening.
+    sim_engine: Simulation engine for operational checks. ClusterComplete
+        requires an unlimited deadline.
+    threshold_bdl_interdistance: Adjacent binary-dot logic (BDL) pairs must be
+        closer than this distance in nm to form a wire.
+    minimum_distance: Minimum SiDB separation within a BDL pair in nm.
+    maximum_distance: Maximum SiDB separation within a BDL pair in nm.
+    input_bdl_config: Encode inputs by perturber presence or distance.
+    op_condition: Condition a gate must satisfy for each input pattern.
+    strategy_to_analyze_operational_status: Strategy for evaluating the
+        operational condition.
+    design_mode: Gate search algorithm. Defaults to exhaustive simulation.
+    canvas: Opposite lattice-site corners of the gate design area.
+    number_of_canvas_sidbs: Number of SiDBs to place in the canvas.
+    maximal_random_design_attempts: Limit on random candidates across all
+        search threads.
+    termination_cond: Stop at the first solution or enumerate combinations
+        when the search mode supports it.
+    on_progress: Optional callable receiving ``(task, completed, total)``
+        during gate design.
+    canvas_sidb_complex_gates: Number of canvas SiDBs for complex gates.
+    using_predefined_crossing_and_double_wire_if_possible: Whether to
+        reuse predefined crossings and double wires or design them anew.
+    influence_radius_charged_defects: Radius in nm for nearby charged
+        defects. This entry point accepts no defect surface.
 
 Returns:
-    An SiDB layout that can be exported with write_sqd_layout or write_sidb_layout_svg.
+    The complete SiDB circuit layout.
 
 Raises:
-    TimeoutError: The circuit or an individual gate exceeds its timeout.
-    RuntimeError: A gate cannot be designed with the supplied parameters.
-    ValueError: Gate mapping uses a column arrangement, a gate type or orientation is unsupported, or gate parameters are invalid.
-)doc");
+    ValueError: If the layout uses a column arrangement, a gate type or
+        orientation is unsupported, the gate parameters are invalid, or
+        the engine does not support the requested deadline.
+    RuntimeError: If a gate cannot be designed.
+    TimeoutError: If the circuit or a gate exceeds its budget. No partial
+        circuit is returned.)doc");
 }
 
 }  // namespace pyfiction
