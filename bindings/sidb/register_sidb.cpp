@@ -124,7 +124,8 @@ NB_MODULE(sidb, m)
     pyfiction::register_sidb_simulation(simulation);
     auto io = pyfiction::def_submodule(m, "io", R"doc(Read, write, and render SiDB layouts and surface defects.)doc");
     pyfiction::register_sidb_io(io);
-    auto simulation_io = pyfiction::def_submodule(simulation, "io", R"doc(Read and write SiDB simulation results.)doc");
+    auto simulation_io =
+        pyfiction::def_submodule(simulation, "io", R"doc(Export SiDB simulation results and sampled domains.)doc");
     pyfiction::register_sidb_simulation_io(simulation_io);
     auto engines =
         pyfiction::def_submodule(simulation, "engines", R"doc(Simulate the charge configurations of SiDB layouts.)doc");

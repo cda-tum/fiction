@@ -62,6 +62,11 @@ void register_write_sqd_layout(nb::module_& m)
         nb::arg("layout"), nb::arg("filename"), nb::arg("on_progress").none() = nb::none(),
         R"doc(Save the lattice, tagged SiDBs, and surface defects in SiQAD's SQD format.
 
+The file stores lattice vectors and basis offsets in angstroms. Dot and
+defect sites use SiQAD's ``(n, m, l)`` lattice coordinates. Only defects
+classified as charged by ``is_charged_defect_type`` retain their Coulomb
+parameters.
+
 With a callback, the writer takes a snapshot before the first report.
 Callback changes to the layout cannot affect that snapshot. Without a
 callback, keep the layout unchanged until the export finishes.

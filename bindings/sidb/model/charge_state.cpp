@@ -55,7 +55,10 @@ Args:
 
 Returns:
     A list containing the negative and neutral states for base 2.
-    Every other base also includes the positive state.)doc");
+    Every other base also includes the positive state.
+
+Raises:
+    TypeError: If ``base`` is outside the range 0 to 255.)doc");
     m.def("charge_state_to_sign", &fiction::sidb::model::charge_state_to_sign, nb::arg("cs"),
           R"doc(Convert a charge state to a signed integer.
 
@@ -73,7 +76,10 @@ Args:
 
 Returns:
     The negative, neutral, or positive state for -1, 0, or 1, respectively.
-    Other values map to ``sidb_charge_state.NONE``.)doc");
+    Other values map to ``sidb_charge_state.NONE``.
+
+Raises:
+    TypeError: If ``sg`` is outside the range -128 to 127.)doc");
     m.def("charge_configuration_to_string", &fiction::sidb::model::charge_configuration_to_string,
           nb::call_guard<nb::gil_scoped_release>(), nb::arg("cc"),
           R"doc(Format an ordered sequence of charge states.

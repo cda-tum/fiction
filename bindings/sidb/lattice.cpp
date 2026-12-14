@@ -48,8 +48,9 @@ void register_lattice(nb::module_& m)
     nb::class_<fiction::sidb::lattice_site>(m, "lattice_site",
                                             R"doc(A site on the silicon surface, identified by ``(x, y, z)``.
 
-The first two coordinates select a unit cell. The third picks one of its
-two basis sites. Sorting sites gives raster order by ``y``, then ``z``, then ``x``.)doc")
+The coordinates correspond to SiQAD's ``(n, m, l)`` in SQD files. The first
+two select a unit cell. The third picks one of its two basis sites.
+Sorting sites gives raster order by ``y``, then ``z``, then ``x``.)doc")
         .def(nb::init<>(), R"doc(Create the site at the origin, ``(0, 0, 0)``.)doc")
         .def(nb::init<int32_t, int32_t, int8_t>(), nb::arg("x"), nb::arg("y"), nb::arg("z"),
              R"doc(Select a basis site in a unit cell.
@@ -64,7 +65,7 @@ Raises:
         does not fit in 8 signed bits.
     IndexError: The signed 8-bit basis index is neither 0 nor 1.)doc")
         .def(nb::init<int32_t, int32_t>(), nb::arg("x"), nb::arg("y"),
-             R"doc(Select the first basis site of a unit cell.
+             R"doc(Select the first basis site, ``(x, y, 0)``.
 
 Args:
     x: Steps along the first lattice vector.
@@ -140,7 +141,8 @@ Args:
     arg: Site to add.
 
 Returns:
-    A new site, carrying a sum of two basis indices of 1 into the next unit cell.
+    A new site. If both basis indices are 1, the result has basis index 0
+    and advances one cell along the second lattice vector.
 
 Raises:
     IndexError: If the resulting unit cell exceeds the signed 32-bit range.)doc")
@@ -150,7 +152,8 @@ Args:
     arg: Site to subtract.
 
 Returns:
-    A new site, borrowing from the previous unit cell when needed.
+    A new site. Subtracting basis index 1 from 0 gives index 1 in the
+    previous cell along the second lattice vector.
 
 Raises:
     IndexError: If the resulting unit cell exceeds the signed 32-bit range.)doc")
@@ -164,7 +167,7 @@ Raises:
         ;
 
     m.def("row_of", &fiction::sidb::row_of, nb::arg("site"),
-          R"doc(Convert a lattice site to its raster row.
+          R"doc(Return the single-SiDB row used by gate libraries.
 
 Args:
     site: Site on the two-site lattice.
@@ -179,7 +182,8 @@ Args:
     row: Signed row number, including the basis offset.
 
 Returns:
-    The site at ``(x, row // 2, row % 2)``.
+    The site at ``(x, row // 2, row % 2)``. For example, row -1 selects
+    the site ``(x, -1, 1)``.
 
 Raises:
     IndexError: If ``row // 2`` is outside the signed 32-bit range.)doc");
@@ -199,24 +203,36 @@ Raises:
 
     nb::class_<fiction::sidb::lattice>(m, "lattice", R"doc(Geometry of a silicon surface with two sites per unit cell.
 
-Lattice vectors and basis offsets are in angstroms. The position and
-distance methods convert the resulting coordinates to nanometers.)doc")
+The position of site ``(x, y, z)`` in angstroms is the vector sum
+``x * a1 + y * a2 + basis[z]``. Both ``nm_position`` and ``nm_distance``
+return values in nanometers. Use ``si_100_2x1()`` or ``si_111_1x1()`` for
+SiQAD's predefined surfaces, or supply your own vectors and basis.)doc")
         .def(nb::init<>(), R"doc(Create an unnamed lattice with all vectors and offsets set to zero.)doc")
         .def(nb::init<const std::string&, const fiction::sidb::lattice::vector&, const fiction::sidb::lattice::vector&,
                       const std::array<fiction::sidb::lattice::vector, 2>&>(),
              nb::arg("name"), nb::arg("a1"), nb::arg("a2"), nb::arg("basis"),
              R"doc(Define a custom two-site surface lattice.
 
+Supply the vectors and offsets in angstroms. Position and distance
+queries return nanometers.
+
 Args:
     name: Reconstruction name as used in SQD files.
     a1: First lattice vector as an ``(x, y)`` pair in angstroms.
-    a2: Second lattice vector in the same units.
+    a2: Second lattice vector as an ``(x, y)`` pair in angstroms.
     basis: Two ``(x, y)`` offsets from the cell origin in angstroms.)doc")
         .def_static("si_100_2x1", &fiction::sidb::lattice::si_100_2x1,
-                    R"doc(Return the H-Si(100)-2x1 lattice with dimer rows 7.68 angstroms apart.)doc")
+                    R"doc(Return the H-Si(100)-2x1 lattice.
+
+Dimer rows are 7.68 angstroms apart. The atoms are spaced 3.84 angstroms
+apart along each row and 2.25 angstroms apart within a dimer.)doc")
         .def_static("si_111_1x1", &fiction::sidb::lattice::si_111_1x1,
-                    R"doc(Return the H-Si(111)-1x1 lattice with a staggered two-site basis.)doc")
-        .def_rw("name", &fiction::sidb::lattice::name, R"doc(Reconstruction name used in SQD files.)doc")
+                    R"doc(Return the hexagonal H-Si(111)-1x1 lattice.
+
+Neighboring sites are about 3.84 angstroms apart. The rectangular unit
+cell measures 6.65 by 3.84 angstroms, with a second site near its center.)doc")
+        .def_rw("name", &fiction::sidb::lattice::name,
+                R"doc(Reconstruction name in SQD files, such as ``"Si(100) 2x1"``. Empty by default.)doc")
         .def_rw("a1", &fiction::sidb::lattice::a1, R"doc(First lattice vector as an ``(x, y)`` pair in angstroms.)doc")
         .def_rw("a2", &fiction::sidb::lattice::a2, R"doc(Second lattice vector as an ``(x, y)`` pair in angstroms.)doc")
         .def_rw("basis", &fiction::sidb::lattice::basis,

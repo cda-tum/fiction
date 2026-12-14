@@ -54,8 +54,9 @@ void register_print_sidb_layout(nb::module_& m)
         R"doc(Render the SiDB layout as a string for terminal display.
 
 The diagram separates H-Si(100)-2x1 dimer rows with blank lines and
-indents alternate H-Si(111)-1x1 rows. Rendering visits every site in
-the bounding box, even for sparse layouts.
+indents alternate H-Si(111)-1x1 rows. It distinguishes SiDB roles,
+defects, and empty sites. Runtime and output size grow with the area
+of the bounding box, even for sparse layouts.
 
 Args:
     layout: Layout to draw.

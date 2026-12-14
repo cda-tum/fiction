@@ -94,15 +94,20 @@ void register_random_layout_generator(nb::module_& m)
 Args:
     lyt_skeleton: Starting layout to copy, or None for an empty H-Si(100)-2x1
         surface. New dots are tagged as logic on a skeleton and normal otherwise.
+        Placement skips existing SiDBs, defects, and sites affected by
+        neutral defects.
     coordinate_pair: Opposite corners of the inclusive placement rectangle.
+        Both default to the origin.
     number_of_sidbs: Number of new SiDBs to place.
     positive_sidbs: Whether positive charges are allowed, forbidden, or required
         to be possible. Defaults to ``positive_charges.ALLOWED``.
     base: Use 2 for negative and neutral states or 3 to include positive states.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening distance in nm, or ``math.inf`` for no screening.
-    maximal_attempts: Limit on the number of sampled sites.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use ``math.inf``
+        to disable screening.
+    maximal_attempts: Limit on sampled sites, including rejected sites
+        and retries when positive charges are required to be possible.
     on_progress: Optional callable receiving ``(task, completed, total)`` for
         dot placement.
 
@@ -161,15 +166,19 @@ Raises:
 Args:
     lyt_skeleton: Starting layout to copy, or None for an empty H-Si(100)-2x1
         surface. New dots are tagged as logic on a skeleton and normal otherwise.
+        Placement skips existing SiDBs, defects, and sites affected by
+        neutral defects.
     coordinate_pair: Opposite corners of the inclusive placement rectangle.
+        Both default to the origin.
     number_of_sidbs: Number of new SiDBs to place.
     positive_sidbs: Whether positive charges are allowed, forbidden, or required
         to be possible. Defaults to ``positive_charges.ALLOWED``.
     base: Use 2 for negative and neutral states or 3 to include positive states.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-    epsilon_r: Positive, finite relative permittivity.
-    lambda_tf: Positive screening distance in nm, or ``math.inf`` for no screening.
-    maximal_attempts: Limit on sites sampled per layout.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use ``math.inf``
+        to disable screening.
+    maximal_attempts: Limit on sampled sites per layout, including rejected sites.
     number_of_unique_generated_layouts: Desired number of distinct layouts.
     maximal_attempts_for_multiple_layouts: Total limit on failed attempts,
         including duplicate layouts.

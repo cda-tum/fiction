@@ -61,19 +61,21 @@ Args:
     base_number: Use 2 for negative and neutral states or 3 (the default)
         to include positive states.
     mu_minus: Finite neutral-to-negative transition energy in eV.
-        Defaults to -0.32.
-    relative_permittivity: Positive, finite relative permittivity.
+        Defaults to -0.32 eV.
+    relative_permittivity: Positive, finite relative permittivity (dimensionless).
         Defaults to 5.6.
     screening_distance: Positive Thomas-Fermi screening distance in nm.
-        Defaults to 5.0. Use ``math.inf`` to disable screening.
+        Defaults to 5.0 nm. Use ``math.inf`` to disable screening.
 
 Raises:
-    ValueError: If any parameter is outside its allowed range.)doc")
+    TypeError: If ``base_number`` is outside the range 0 to 255.
+    ValueError: If a physical parameter is invalid or ``base_number`` is
+        representable but neither 2 nor 3.)doc")
         .def_prop_rw(
             "epsilon_r", [](const fiction::sidb::model::simulation_parameters& self) { return self.epsilon_r; },
             [](fiction::sidb::model::simulation_parameters& self, const double value)
             { self = make_simulation_parameters(self.base, self.mu_minus, value, self.lambda_tf); },
-            R"doc(Relative permittivity of the silicon surface.
+            R"doc(Relative permittivity of the silicon surface (dimensionless).
 
 Raises:
     ValueError: If assigned a nonpositive or nonfinite value.)doc")
@@ -97,10 +99,12 @@ Raises:
             "base", [](const fiction::sidb::model::simulation_parameters& self) { return self.base; },
             [](fiction::sidb::model::simulation_parameters& self, const uint8_t value)
             { self = make_simulation_parameters(value, self.mu_minus, self.epsilon_r, self.lambda_tf); },
-            R"doc(Number of charge states per SiDB.
+            R"doc(Number of charge states per SiDB. Use 2 for negative and neutral
+states or 3 to include positive states.
 
 Raises:
-    ValueError: If assigned a value other than 2 or 3.)doc")
+    TypeError: If the value is outside the range 0 to 255.
+    ValueError: If the value is in that range but is neither 2 nor 3.)doc")
         .def("k", &fiction::sidb::model::simulation_parameters::k,
              R"doc(Return the Coulomb constant divided by ``epsilon_r``, in N m²/C².)doc")
         .def("mu_plus", &fiction::sidb::model::simulation_parameters::mu_plus,

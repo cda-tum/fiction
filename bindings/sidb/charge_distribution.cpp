@@ -47,9 +47,10 @@ void register_charge_distribution(nb::module_& m)
         nb::class_<charge_distribution>(m, "charge_distribution",
                                         R"doc(Charge states and electrostatic energy for the SiDBs of a layout.
 
-The sites are fixed when the distribution is created. Use the same index
-in ``sites()`` and ``charge_states()`` to pair a site with its charge state.
-Changing charge states leaves the stored energy unchanged.)doc")
+Distributions from the same simulation result share a fixed site list.
+Use the same index in ``sites()`` and ``charge_states()`` to pair a site with
+its charge state. Changing charge states leaves the stored energy in eV
+unchanged.)doc")
             .def(nb::init<>(), R"doc(Create an empty distribution with zero energy.)doc")
             .def(nb::init<const fiction::sidb::layout&, fiction::sidb::model::charge_state>(),
                  nb::call_guard<nb::gil_scoped_release>(), nb::arg("layout"),
@@ -85,7 +86,10 @@ Args:
     index: Nonnegative position in ``sites()``, starting at zero.
 
 Returns:
-    The assigned state, or ``sidb_charge_state.NONE`` past the last site.)doc")
+    The assigned state, or ``sidb_charge_state.NONE`` past the last site.
+
+Raises:
+    TypeError: If ``index`` is negative.)doc")
             .def("assign_charge_state", &charge_distribution::assign_charge_state, nb::arg("site"),
                  nb::arg("charge_state"),
                  R"doc(Change the charge at a site if the distribution includes it.
@@ -102,6 +106,7 @@ Args:
     charge_state: New state of the SiDB.
 
 Raises:
+    TypeError: If ``index`` is negative.
     IndexError: If ``index`` is at least the number of SiDBs.)doc")
             .def("assign_all_charge_states", &charge_distribution::assign_all_charge_states,
                  nb::call_guard<nb::gil_scoped_release>(), nb::arg("charge_state"),

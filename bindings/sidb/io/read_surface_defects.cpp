@@ -60,6 +60,11 @@ Zero marks a defect-free site. Column ``x`` of row ``y`` maps to
 ``site_at_row(x, y)``, counting from zero. Rows with negative or
 nonnumeric entries are skipped without advancing the row number.
 
+Indices 1 through 10 denote a stray dangling bond, silicon vacancy,
+dihydride pair, single dihydride, 1x1 region, 3x1 region, siloxane,
+raised silicon, etch pit, and missing dimer, respectively. This order
+can differ from the numeric values in ``sidb_defect_type``.
+
 Args:
     filename: Path to the matrix file.
     layout_name: Name to assign to the layout. Defaults to an empty string.

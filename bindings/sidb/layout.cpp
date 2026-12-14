@@ -60,8 +60,9 @@ void register_layout(nb::module_& m)
 
     nb::class_<layout>(m, "sidb_layout", R"doc(Tagged SiDBs and surface defects on a silicon lattice.
 
-The layout lists SiDBs and defects in raster order. Adding or removing
-an SiDB can change the indices of sites that follow it.)doc")
+The layout lists SiDBs and defects in raster order. Charge distributions
+use the order of ``sidbs()`` at creation. Adding or removing an SiDB can
+change the indices of sites that follow it.)doc")
         .def(nb::init<>(), R"doc(Create an unnamed, empty layout on the H-Si(100)-2x1 lattice.)doc")
         .def(nb::init<const fiction::sidb::lattice&, std::string>(), nb::arg("lattice"), nb::arg("name") = "",
              R"doc(Create an empty layout on a chosen surface.
@@ -90,7 +91,10 @@ Args:
 Args:
     site: Lattice site to update.
     dot_tag: New role, defaulting to ``sidb_dot_tag.NORMAL``. Use
-        ``sidb_dot_tag.EMPTY`` to remove the SiDB.)doc")
+        ``sidb_dot_tag.EMPTY`` to remove the SiDB.
+
+Raises:
+    MemoryError: If the new SiDB cannot be allocated. Existing dots are unchanged.)doc")
         .def("get_dot_tag", &layout::get_dot_tag, nb::arg("site"),
              R"doc(Look up the role of an SiDB.
 
@@ -193,7 +197,10 @@ Returns:
         .def("num_negatively_charged_defects", &layout::num_negatively_charged_defects,
              nb::call_guard<nb::gil_scoped_release>(), R"doc(Return the number of defects with negative charge.)doc")
         .def("num_charged_defects", &layout::num_charged_defects, nb::call_guard<nb::gil_scoped_release>(),
-             R"doc(Return the number of defects with nonzero charge or a charged defect type.)doc")
+             R"doc(Count defects with nonzero charge or a charged defect type.
+
+Stray dangling bonds, silicon vacancies, and ionized arsenic count even
+at zero charge. In that case, ``num_neutral_defects()`` also counts them.)doc")
         .def("num_neutral_defects", &layout::num_neutral_defects, nb::call_guard<nb::gil_scoped_release>(),
              R"doc(Return the number of defects with zero charge, including charged types.)doc")
         .def("defects", &layout::defects, R"doc(Return a list of ``(site, defect)`` pairs in raster order.)doc")
@@ -202,31 +209,40 @@ Returns:
              nb::arg("neutral_defect_spacing_overwrite") = std::nullopt,
              R"doc(Find the lattice sites within the reach of one defect.
 
-The result includes unoccupied sites and can be large. Each site has
-the same basis index as the defect.
+The rectangle extends in both directions along each lattice vector and
+stops at the signed 32-bit coordinate limits. Every site keeps the defect's
+basis index. The set includes empty sites and can use substantial memory.
 
 Args:
     site: Location of the defect.
     charged_defect_spacing_overwrite: Horizontal and vertical extents in
         unit cells for charged defects. None selects ``(26, 13)``.
-    neutral_defect_spacing_overwrite: Extents for neutral defects.
-        None selects ``(1, 0)``.
+    neutral_defect_spacing_overwrite: Horizontal and vertical extents in
+        unit cells for neutral defects. None selects ``(1, 0)``.
 
 Returns:
-    A set of affected sites, empty if the site has no defect.)doc")
+    A set of affected sites, empty if the site has no defect.
+
+Raises:
+    TypeError: If an extent is outside the range 0 to 65535.)doc")
         .def("all_affected_sidbs", &layout::all_affected_sidbs, nb::call_guard<nb::gil_scoped_release>(),
              nb::arg("charged_defect_spacing_overwrite") = std::nullopt,
              nb::arg("neutral_defect_spacing_overwrite") = std::nullopt,
              R"doc(Find the sites within reach of any surface defect.
 
+The result includes every affected site and can use substantial memory.
+
 Args:
     charged_defect_spacing_overwrite: Horizontal and vertical extents in
         unit cells for charged defects. None selects ``(26, 13)``.
-    neutral_defect_spacing_overwrite: Extents for neutral defects.
-        None selects ``(1, 0)``.
+    neutral_defect_spacing_overwrite: Horizontal and vertical extents in
+        unit cells for neutral defects. None selects ``(1, 0)``.
 
 Returns:
-    The union of the sets from ``affected_sidbs()``, including empty sites.)doc")
+    The union of the sets from ``affected_sidbs()``, including empty sites.
+
+Raises:
+    TypeError: If an extent is outside the range 0 to 65535.)doc")
 
         .def("bounding_box", &layout::bounding_box, nb::call_guard<nb::gil_scoped_release>(),
              R"doc(Return the smallest rectangle covering all SiDBs and defects.

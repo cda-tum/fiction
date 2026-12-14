@@ -48,15 +48,20 @@ def generate_random_sidb_layout(
     Args:
         lyt_skeleton: Starting layout to copy, or None for an empty H-Si(100)-2x1
             surface. New dots are tagged as logic on a skeleton and normal otherwise.
+            Placement skips existing SiDBs, defects, and sites affected by
+            neutral defects.
         coordinate_pair: Opposite corners of the inclusive placement rectangle.
+            Both default to the origin.
         number_of_sidbs: Number of new SiDBs to place.
         positive_sidbs: Whether positive charges are allowed, forbidden, or required
             to be possible. Defaults to ``positive_charges.ALLOWED``.
         base: Use 2 for negative and neutral states or 3 to include positive states.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening distance in nm, or ``math.inf`` for no screening.
-        maximal_attempts: Limit on the number of sampled sites.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use ``math.inf``
+            to disable screening.
+        maximal_attempts: Limit on sampled sites, including rejected sites
+            and retries when positive charges are required to be possible.
         on_progress: Optional callable receiving ``(task, completed, total)`` for
             dot placement.
 
@@ -89,15 +94,19 @@ def generate_multiple_random_sidb_layouts(
     Args:
         lyt_skeleton: Starting layout to copy, or None for an empty H-Si(100)-2x1
             surface. New dots are tagged as logic on a skeleton and normal otherwise.
+            Placement skips existing SiDBs, defects, and sites affected by
+            neutral defects.
         coordinate_pair: Opposite corners of the inclusive placement rectangle.
+            Both default to the origin.
         number_of_sidbs: Number of new SiDBs to place.
         positive_sidbs: Whether positive charges are allowed, forbidden, or required
             to be possible. Defaults to ``positive_charges.ALLOWED``.
         base: Use 2 for negative and neutral states or 3 to include positive states.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening distance in nm, or ``math.inf`` for no screening.
-        maximal_attempts: Limit on sites sampled per layout.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use ``math.inf``
+            to disable screening.
+        maximal_attempts: Limit on sampled sites per layout, including rejected sites.
         number_of_unique_generated_layouts: Desired number of distinct layouts.
         maximal_attempts_for_multiple_layouts: Total limit on failed attempts,
             including duplicate layouts.
@@ -113,7 +122,12 @@ def generate_multiple_random_sidb_layouts(
     """
 
 class design_sidb_gates_stats:
-    """Search statistics collected by ``design_sidb_gates``."""
+    """
+    Search statistics collected by ``design_sidb_gates``.
+
+    The report shows total search time in seconds, including any pruning.
+    Random search leaves this time at zero.
+    """
 
     def __init__(self) -> None:
         """Create an empty gate design report."""
@@ -125,7 +139,9 @@ class design_sidb_gates_mode(enum.Enum):
     """Prune candidates with QuickCell and simulate the survivors."""
 
     AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER = 1
-    """Simulate candidate placements without pruning."""
+    """
+    Enumerate placements and check each with the selected operational strategy.
+    """
 
     RANDOM = 2
     """
@@ -171,47 +187,60 @@ def design_sidb_gates(
     """
     Add logic SiDBs to a gate skeleton to implement the requested truth tables.
 
-    The search works on a copy of the skeleton. Deadline checks are cooperative,
-    so setup and cleanup can extend the elapsed time beyond the budget.
+    The search places logic dots on empty, defect-free sites of a copy of the
+    skeleton. Random search also skips sites affected by neutral defects.
+    It samples placements directly. Other modes enumerate the combinations
+    before checking them, which can require substantial memory.
+
+    Deadline checks are cooperative. Setup and cleanup can exceed the budget.
+    Worker exceptions propagate after all workers finish.
 
     Args:
         skeleton: SiDB layout containing the input and output wires.
-        spec: Nonempty sequence of truth tables, one per output.
-        timeout: Budget for setup and search in milliseconds. Unlimited by default.
+        spec: Nonempty sequence of truth tables, one per output wire. Each
+            table must have one variable per input wire.
+        timeout: Budget for setup and search in milliseconds. Zero expires
+            immediately. The default ``2**64 - 1`` means unlimited.
         base: Use 2 for negative and neutral states or 3 to include positive states.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening distance in nm, or ``math.inf`` for no screening.
-        sim_engine: Simulation engine for operational checks. ClusterComplete
-            requires an unlimited deadline.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use ``math.inf``
+            to disable screening.
+        sim_engine: Operational simulation engine, defaulting to QuickExact.
+            QuickSim requires base 2 and does not support charged defects.
+            ClusterComplete requires an unlimited deadline.
         threshold_bdl_interdistance: Adjacent binary-dot logic (BDL) pairs must be
             closer than this distance in nm to form a wire.
-        minimum_distance: Minimum SiDB separation within a BDL pair in nm.
-        maximum_distance: Maximum SiDB separation within a BDL pair in nm.
-        input_bdl_config: Encode inputs by perturber presence or distance.
-        op_condition: Condition a gate must satisfy for each input pattern.
-        strategy_to_analyze_operational_status: Strategy for evaluating the
-            operational condition.
+        minimum_distance: Inclusive lower bound on SiDB separation in a BDL pair, in nm.
+        maximum_distance: Inclusive upper bound in nm, at least ``minimum_distance``.
+        input_bdl_config: Encode inputs by perturber distance (default) or presence.
+        op_condition: Whether to tolerate (default) or reject kinks on I/O wires.
+        strategy_to_analyze_operational_status: Use simulation alone (default),
+            filtering alone, or filtering followed by simulation. Filtering
+            alone can accept false positives and requires kink rejection
+            and logic dots. Otherwise the check falls back to simulation.
         design_mode: Gate search algorithm. Defaults to exhaustive simulation.
-        canvas: Opposite lattice-site corners of the gate design area.
+        canvas: Opposite corners of the inclusive gate design area. Defaults
+            to ``site_at_row(24, 17)`` and ``site_at_row(34, 28)``.
         number_of_canvas_sidbs: Number of SiDBs to place in the canvas.
         maximal_random_design_attempts: Limit on random candidates across all
             search threads.
-        termination_cond: Stop at the first solution or enumerate combinations
-            when the search mode supports it.
+        termination_cond: Stop at the first solution (default) or enumerate all
+            placements in exhaustive and QuickCell searches. Random search stops
+            on success and pruning alone returns all survivors.
         on_progress: Optional callable receiving ``(task, completed, total)``
-            during gate design.
+            during gate design. A total of zero means the work count is unknown.
         stats: Optional ``design_sidb_gates_stats`` object to update on completion.
 
     Returns:
-        A list of gate layouts, empty if the search finds none. In
-        ``PRUNING_ONLY`` mode the list contains candidates that passed the
-        filters without a final simulation.
+        A list of gate layouts. The list is empty if the search finds none
+        or ``number_of_canvas_sidbs`` is zero. In ``PRUNING_ONLY`` mode,
+        candidates pass the filters without a final simulation.
 
     Raises:
         ValueError: If ``spec`` is empty, the input count disagrees with the
             skeleton, the physical or BDL parameters are invalid, or the
-            engine does not support a finite deadline.
+            engine does not support the base, defects, or deadline.
         TimeoutError: If the budget expires. Partial results are discarded.
     """
 
@@ -253,52 +282,65 @@ def on_the_fly_sidb_circuit_design(
     """
     Map a placed and routed pointy-top hexagonal circuit to an SiDB layout.
 
-    The input layout stays unchanged. This function designs gates for the
-    existing placement and routing on a defect-free surface. Deadlines are
-    cooperative and can be exceeded during cell placement.
+    The function checks all gate types on a copy of the input layout, then
+    uses the first design found for each gate on a defect-free surface.
+    Deadlines are cooperative. Allocation and cell placement can exceed
+    the budget. Use a separate process if you need a hard cutoff.
 
     Args:
         layout: Hexagonal gate layout with a row arrangement and supported
-            Bestagon gate orientations.
-        timeout: Budget for the whole circuit in milliseconds. Unlimited by default.
+            Bestagon gate orientations. Supported functions are buffers, inverters,
+            AND, OR, NAND, NOR, XOR, XNOR, and binary comparisons.
+        timeout: Budget in milliseconds for all gates and layout conversion.
+            Zero expires immediately. The default ``2**64 - 1`` means unlimited.
         design_gate_timeout: Budget for each gate in milliseconds, subject to
-            the remaining circuit budget.
+            the remaining circuit budget. Zero expires immediately. The default
+            ``2**64 - 1`` adds no per-gate limit.
         base: Use 2 for negative and neutral states or 3 to include positive states.
         mu_minus: Finite neutral-to-negative transition energy in eV.
-        epsilon_r: Positive, finite relative permittivity.
-        lambda_tf: Positive screening distance in nm, or ``math.inf`` for no screening.
-        sim_engine: Simulation engine for operational checks. ClusterComplete
-            requires an unlimited deadline.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use ``math.inf``
+            to disable screening.
+        sim_engine: Operational simulation engine, defaulting to QuickExact.
+            QuickSim requires base 2. ClusterComplete requires both deadlines
+            to be unlimited.
         threshold_bdl_interdistance: Adjacent binary-dot logic (BDL) pairs must be
             closer than this distance in nm to form a wire.
-        minimum_distance: Minimum SiDB separation within a BDL pair in nm.
-        maximum_distance: Maximum SiDB separation within a BDL pair in nm.
-        input_bdl_config: Encode inputs by perturber presence or distance.
-        op_condition: Condition a gate must satisfy for each input pattern.
-        strategy_to_analyze_operational_status: Strategy for evaluating the
-            operational condition.
+        minimum_distance: Inclusive lower bound on SiDB separation in a BDL pair, in nm.
+        maximum_distance: Inclusive upper bound in nm, at least ``minimum_distance``.
+        input_bdl_config: Encode inputs by perturber distance (default) or presence.
+        op_condition: Whether to tolerate (default) or reject kinks on I/O wires.
+        strategy_to_analyze_operational_status: Use simulation alone (default),
+            filtering alone, or filtering followed by simulation. Filtering
+            alone can accept false positives and requires kink rejection
+            and logic dots. Otherwise the check falls back to simulation.
         design_mode: Gate search algorithm. Defaults to exhaustive simulation.
-        canvas: Opposite lattice-site corners of the gate design area.
+        canvas: Opposite corners of the inclusive gate design area. Defaults
+            to ``site_at_row(24, 17)`` and ``site_at_row(34, 28)``.
         number_of_canvas_sidbs: Number of SiDBs to place in the canvas.
         maximal_random_design_attempts: Limit on random candidates across all
             search threads.
-        termination_cond: Stop at the first solution or enumerate combinations
-            when the search mode supports it.
+        termination_cond: Stop at the first solution (default) or enumerate all
+            placements in exhaustive and QuickCell searches. Random search stops
+            on success and pruning alone returns all survivors.
         on_progress: Optional callable receiving ``(task, completed, total)``
-            during gate design.
-        canvas_sidb_complex_gates: Number of canvas SiDBs for complex gates.
+            during gate design. A total of zero means the work count is unknown.
+        canvas_sidb_complex_gates: Number of canvas SiDBs for synthesized
+            crossings and double wires.
         using_predefined_crossing_and_double_wire_if_possible: Whether to
-            reuse predefined crossings and double wires or design them anew.
-        influence_radius_charged_defects: Radius in nm for nearby charged
-            defects. This entry point accepts no defect surface.
+            reuse predefined crossings and double wires (default) or design
+            them anew.
+        influence_radius_charged_defects: Radius in nm around each gate center.
+            It has no effect here because this function accepts no defect surface.
 
     Returns:
-        The complete SiDB circuit layout.
+        The complete SiDB circuit layout on the H-Si(100)-2x1 lattice.
 
     Raises:
         ValueError: If the layout uses a column arrangement, a gate type or
             orientation is unsupported, the gate parameters are invalid, or
-            the engine does not support the requested deadline.
+            the engine does not support the requested base or deadline.
+        OverflowError: If a mapped cell exceeds the signed 32-bit coordinate range.
         RuntimeError: If a gate cannot be designed.
         TimeoutError: If the circuit or a gate exceeds its budget. No partial
             circuit is returned.

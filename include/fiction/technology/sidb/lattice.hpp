@@ -289,7 +289,7 @@ struct lattice
      */
     vector a2{};
     /**
-     * The two basis sites of the unit cell (unit: Å). The first one is the origin.
+     * The two basis offsets from the unit cell origin (unit: Å). The predefined lattices start at `(0, 0)`.
      * Both sites default to `(0, 0)`.
      */
     std::array<vector, 2> basis{};
@@ -314,7 +314,7 @@ struct lattice
         return {.name = "Si(111) 1x1", .a1 = {6.65, 0.0}, .a2 = {0.0, 3.84}, .basis = {{{0.0, 0.0}, {3.3255, 1.92}}}};
     }
     /**
-     * The position of a site relative to the site `(0, 0, 0)`.
+     * The position of a site relative to the origin of unit cell `(0, 0)`, including the selected basis offset.
      *
      * @param s Site.
      * @return The `(x, y)` position of `s` (unit: nm).

@@ -89,11 +89,15 @@ void register_write_sidb_layout_svg(nb::module_& m)
         nb::arg("lattice_mode")       = fiction::sidb::io::write_sidb_layout_svg_params{}.lattice_mode,
         R"doc(Write a drawing of the SiDBs at their physical positions to an SVG file.
 
+One SVG unit corresponds to one angstrom. The drawing omits surface
+defects, but their positions contribute to the bounding box. Showing
+the lattice draws every site in that box.
+
 Args:
-    layout: Layout to draw.
+    layout: Layout to draw. Keep it unchanged while rendering.
     filename: Destination file path.
     on_progress: Optional callable receiving ``(task, completed, total)``.
-        Keep the layout unchanged while rendering.
+        Lattice sites and SiDBs are reported separately.
     lattice_point_size: Radius of each lattice point in SVG units.
     sidb_size: Radius of each SiDB in SVG units.
     sidb_border_width: Stroke width of the SiDB outlines in SVG units.
@@ -135,10 +139,14 @@ Raises:
         nb::arg("lattice_mode")       = write_sidb_layout_svg_options{}.lattice_mode,
         R"doc(Render the SiDBs at their physical positions as SVG text.
 
+One SVG unit corresponds to one angstrom. The drawing omits surface
+defects, but their positions contribute to the bounding box. Showing
+the lattice draws every site in that box.
+
 Args:
-    layout: Layout to draw.
+    layout: Layout to draw. Keep it unchanged while rendering.
     on_progress: Optional callable receiving ``(task, completed, total)``.
-        Keep the layout unchanged while rendering.
+        Lattice sites and SiDBs are reported separately.
     lattice_point_size: Radius of each lattice point in SVG units.
     sidb_size: Radius of each SiDB in SVG units.
     sidb_border_width: Stroke width of the SiDB outlines in SVG units.
@@ -181,12 +189,17 @@ Raises:
         nb::arg("lattice_mode")       = fiction::sidb::io::write_sidb_layout_svg_params{}.lattice_mode,
         R"doc(Write an SVG file with SiDBs colored by charge and neutral sites hollow.
 
+One SVG unit corresponds to one angstrom. The drawing omits surface
+defects, but their positions contribute to the bounding box. Showing
+the lattice draws every site in that box.
+
 Args:
-    layout: Layout to draw.
+    layout: Layout to draw. Keep it unchanged while rendering.
     charge_distribution: Charge states on the layout's SiDB sites.
+        Keep them unchanged while rendering.
     filename: Destination file path.
     on_progress: Optional callable receiving ``(task, completed, total)``.
-        Keep the layout unchanged while rendering.
+        Lattice sites and SiDBs are reported separately.
     lattice_point_size: Radius of each lattice point in SVG units.
     sidb_size: Radius of each SiDB in SVG units.
     sidb_border_width: Stroke width of the SiDB outlines in SVG units.
@@ -229,11 +242,16 @@ Raises:
         nb::arg("lattice_mode")       = write_sidb_layout_svg_options{}.lattice_mode,
         R"doc(Render the SiDB charge distribution as SVG text.
 
+One SVG unit corresponds to one angstrom. The drawing omits surface
+defects, but their positions contribute to the bounding box. Showing
+the lattice draws every site in that box.
+
 Args:
-    layout: Layout to draw.
+    layout: Layout to draw. Keep it unchanged while rendering.
     charge_distribution: Charge states on the layout's SiDB sites.
+        Keep them unchanged while rendering.
     on_progress: Optional callable receiving ``(task, completed, total)``.
-        Keep the layout unchanged while rendering.
+        Lattice sites and SiDBs are reported separately.
     lattice_point_size: Radius of each lattice point in SVG units.
     sidb_size: Radius of each SiDB in SVG units.
     sidb_border_width: Stroke width of the SiDB outlines in SVG units.

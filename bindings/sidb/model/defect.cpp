@@ -40,8 +40,8 @@ namespace pyfiction
 void register_defect(nb::module_& m)
 {
     // Keep the GIL for defect properties and scalar predicates; these calls do no substantial native work.
-    nb::enum_<fiction::sidb::model::defect_type>(m, "sidb_defect_type",
-                                                 R"doc(Kinds of defects on a hydrogen-passivated silicon surface.)doc")
+    nb::enum_<fiction::sidb::model::defect_type>(
+        m, "sidb_defect_type", R"doc(Defect types on H-Si(100)-2x1 as classified by Croshaw et al. (2020).)doc")
         .value("NONE", fiction::sidb::model::defect_type::NONE, R"doc(A defect-free site.)doc")
         .value("DB", fiction::sidb::model::defect_type::DB, R"doc(A stray dangling bond.)doc")
         .value("SI_VACANCY", fiction::sidb::model::defect_type::SI_VACANCY, R"doc(A missing silicon atom.)doc")
@@ -66,7 +66,10 @@ void register_defect(nb::module_& m)
         ;
 
     nb::class_<fiction::sidb::model::defect>(
-        m, "sidb_defect", R"doc(A surface defect with a fixed type, charge, and screening parameters.)doc")
+        m, "sidb_defect", R"doc(A defect on H-Si(100)-2x1 with a fixed type, charge, and screening parameters.
+
+The charge, relative permittivity, and screening length follow the
+SiQAD model described by Ng et al. in IEEE Transactions on Nanotechnology.)doc")
         .def(nb::init<const fiction::sidb::model::defect_type, const int64_t, const double, const double>(),
              nb::arg("defect_type") = fiction::sidb::model::defect_type::UNKNOWN, nb::arg("electric_charge") = 0,
              nb::arg("relative_permittivity") = 0.0, nb::arg("screening_distance") = 0.0,
@@ -75,13 +78,16 @@ void register_defect(nb::module_& m)
 Args:
     defect_type: Kind of defect, defaulting to ``sidb_defect_type.UNKNOWN``.
     electric_charge: Signed number of elementary charges. Defaults to zero.
-    relative_permittivity: Nonnegative relative permittivity. Defaults to zero.
-    screening_distance: Nonnegative screening distance in nm. Defaults to zero.)doc")
+    relative_permittivity: Nonnegative relative permittivity (dimensionless).
+        Defaults to zero.
+    screening_distance: Nonnegative Thomas-Fermi screening length in nm.
+        Defaults to zero.)doc")
 
         .def_ro("type", &fiction::sidb::model::defect::type, R"doc(Kind of surface defect.)doc")
         .def_ro("charge", &fiction::sidb::model::defect::charge,
                 R"doc(Signed charge in units of the elementary charge.)doc")
-        .def_ro("epsilon_r", &fiction::sidb::model::defect::epsilon_r, R"doc(Relative permittivity of the defect.)doc")
+        .def_ro("epsilon_r", &fiction::sidb::model::defect::epsilon_r,
+                R"doc(Relative permittivity of the defect (dimensionless).)doc")
         .def_ro("lambda_tf", &fiction::sidb::model::defect::lambda_tf,
                 R"doc(Thomas-Fermi screening distance in nm.)doc")
 
@@ -157,6 +163,10 @@ Returns:
           nb::arg("charged_defect_spacing_overwrite"), nb::arg("neutral_defect_spacing_overwrite"),
           R"doc(Determine how far a defect affects neighboring lattice sites.
 
+The extents count unit cells in both directions along each lattice
+vector, keeping the basis index fixed. Each extent must be an integer
+from 0 to 65535.
+
 Args:
     defect: Surface defect to classify.
     charged_defect_spacing_overwrite: Pair of extents for charged defects,
@@ -166,7 +176,10 @@ Args:
 
 Returns:
     The horizontal and vertical extents in unit cells as a tuple.
-    A defect-free site with zero charge gives ``(0, 0)``.)doc");
+    A defect-free site with zero charge gives ``(0, 0)``.
+
+Raises:
+    TypeError: If an extent is outside the allowed range.)doc");
 }
 
 }  // namespace pyfiction

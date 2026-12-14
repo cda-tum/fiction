@@ -29,8 +29,9 @@ class lattice_site:
     """
     A site on the silicon surface, identified by ``(x, y, z)``.
 
-    The first two coordinates select a unit cell. The third picks one of its
-    two basis sites. Sorting sites gives raster order by ``y``, then ``z``, then ``x``.
+    The coordinates correspond to SiQAD's ``(n, m, l)`` in SQD files. The first
+    two select a unit cell. The third picks one of its two basis sites.
+    Sorting sites gives raster order by ``y``, then ``z``, then ``x``.
     """
 
     @overload
@@ -56,7 +57,7 @@ class lattice_site:
     @overload
     def __init__(self, x: int, y: int) -> None:
         """
-        Select the first basis site of a unit cell.
+        Select the first basis site, ``(x, y, 0)``.
 
         Args:
             x: Steps along the first lattice vector.
@@ -166,7 +167,8 @@ class lattice_site:
             arg: Site to add.
 
         Returns:
-            A new site, carrying a sum of two basis indices of 1 into the next unit cell.
+            A new site. If both basis indices are 1, the result has basis index 0
+            and advances one cell along the second lattice vector.
 
         Raises:
             IndexError: If the resulting unit cell exceeds the signed 32-bit range.
@@ -180,7 +182,8 @@ class lattice_site:
             arg: Site to subtract.
 
         Returns:
-            A new site, borrowing from the previous unit cell when needed.
+            A new site. Subtracting basis index 1 from 0 gives index 1 in the
+            previous cell along the second lattice vector.
 
         Raises:
             IndexError: If the resulting unit cell exceeds the signed 32-bit range.
@@ -192,7 +195,7 @@ class lattice_site:
 
 def row_of(site: lattice_site) -> int:
     """
-    Convert a lattice site to its raster row.
+    Return the single-SiDB row used by gate libraries.
 
     Args:
         site: Site on the two-site lattice.
@@ -210,7 +213,8 @@ def site_at_row(x: int, row: int) -> lattice_site:
         row: Signed row number, including the basis offset.
 
     Returns:
-        The site at ``(x, row // 2, row % 2)``.
+        The site at ``(x, row // 2, row % 2)``. For example, row -1 selects
+        the site ``(x, -1, 1)``.
 
     Raises:
         IndexError: If ``row // 2`` is outside the signed 32-bit range.
@@ -236,8 +240,10 @@ class lattice:
     """
     Geometry of a silicon surface with two sites per unit cell.
 
-    Lattice vectors and basis offsets are in angstroms. The position and
-    distance methods convert the resulting coordinates to nanometers.
+    The position of site ``(x, y, z)`` in angstroms is the vector sum
+    ``x * a1 + y * a2 + basis[z]``. Both ``nm_position`` and ``nm_distance``
+    return values in nanometers. Use ``si_100_2x1()`` or ``si_111_1x1()`` for
+    SiQAD's predefined surfaces, or supply your own vectors and basis.
     """
 
     @overload
@@ -251,24 +257,39 @@ class lattice:
         """
         Define a custom two-site surface lattice.
 
+        Supply the vectors and offsets in angstroms. Position and distance
+        queries return nanometers.
+
         Args:
             name: Reconstruction name as used in SQD files.
             a1: First lattice vector as an ``(x, y)`` pair in angstroms.
-            a2: Second lattice vector in the same units.
+            a2: Second lattice vector as an ``(x, y)`` pair in angstroms.
             basis: Two ``(x, y)`` offsets from the cell origin in angstroms.
         """
 
     @staticmethod
     def si_100_2x1() -> lattice:
-        """Return the H-Si(100)-2x1 lattice with dimer rows 7.68 angstroms apart."""
+        """
+        Return the H-Si(100)-2x1 lattice.
+
+        Dimer rows are 7.68 angstroms apart. The atoms are spaced 3.84 angstroms
+        apart along each row and 2.25 angstroms apart within a dimer.
+        """
 
     @staticmethod
     def si_111_1x1() -> lattice:
-        """Return the H-Si(111)-1x1 lattice with a staggered two-site basis."""
+        """
+        Return the hexagonal H-Si(111)-1x1 lattice.
+
+        Neighboring sites are about 3.84 angstroms apart. The rectangular unit
+        cell measures 6.65 by 3.84 angstroms, with a second site near its center.
+        """
 
     @property
     def name(self) -> str:
-        """Reconstruction name used in SQD files."""
+        """
+        Reconstruction name in SQD files, such as ``"Si(100) 2x1"``. Empty by default.
+        """
 
     @name.setter
     def name(self, arg: str, /) -> None: ...
@@ -367,8 +388,9 @@ class sidb_layout:
     """
     Tagged SiDBs and surface defects on a silicon lattice.
 
-    The layout lists SiDBs and defects in raster order. Adding or removing
-    an SiDB can change the indices of sites that follow it.
+    The layout lists SiDBs and defects in raster order. Charge distributions
+    use the order of ``sidbs()`` at creation. Adding or removing an SiDB can
+    change the indices of sites that follow it.
     """
 
     @overload
@@ -415,6 +437,9 @@ class sidb_layout:
             site: Lattice site to update.
             dot_tag: New role, defaulting to ``sidb_dot_tag.NORMAL``. Use
                 ``sidb_dot_tag.EMPTY`` to remove the SiDB.
+
+        Raises:
+            MemoryError: If the new SiDB cannot be allocated. Existing dots are unchanged.
         """
 
     def get_dot_tag(self, site: lattice_site) -> sidb_dot_tag:
@@ -556,7 +581,10 @@ class sidb_layout:
 
     def num_charged_defects(self) -> int:
         """
-        Return the number of defects with nonzero charge or a charged defect type.
+        Count defects with nonzero charge or a charged defect type.
+
+        Stray dangling bonds, silicon vacancies, and ionized arsenic count even
+        at zero charge. In that case, ``num_neutral_defects()`` also counts them.
         """
 
     def num_neutral_defects(self) -> int:
@@ -576,18 +604,22 @@ class sidb_layout:
         """
         Find the lattice sites within the reach of one defect.
 
-        The result includes unoccupied sites and can be large. Each site has
-        the same basis index as the defect.
+        The rectangle extends in both directions along each lattice vector and
+        stops at the signed 32-bit coordinate limits. Every site keeps the defect's
+        basis index. The set includes empty sites and can use substantial memory.
 
         Args:
             site: Location of the defect.
             charged_defect_spacing_overwrite: Horizontal and vertical extents in
                 unit cells for charged defects. None selects ``(26, 13)``.
-            neutral_defect_spacing_overwrite: Extents for neutral defects.
-                None selects ``(1, 0)``.
+            neutral_defect_spacing_overwrite: Horizontal and vertical extents in
+                unit cells for neutral defects. None selects ``(1, 0)``.
 
         Returns:
             A set of affected sites, empty if the site has no defect.
+
+        Raises:
+            TypeError: If an extent is outside the range 0 to 65535.
         """
 
     def all_affected_sidbs(
@@ -598,14 +630,19 @@ class sidb_layout:
         """
         Find the sites within reach of any surface defect.
 
+        The result includes every affected site and can use substantial memory.
+
         Args:
             charged_defect_spacing_overwrite: Horizontal and vertical extents in
                 unit cells for charged defects. None selects ``(26, 13)``.
-            neutral_defect_spacing_overwrite: Extents for neutral defects.
-                None selects ``(1, 0)``.
+            neutral_defect_spacing_overwrite: Horizontal and vertical extents in
+                unit cells for neutral defects. None selects ``(1, 0)``.
 
         Returns:
             The union of the sets from ``affected_sidbs()``, including empty sites.
+
+        Raises:
+            TypeError: If an extent is outside the range 0 to 65535.
         """
 
     def bounding_box(self) -> tuple[lattice_site, lattice_site]:
@@ -649,9 +686,10 @@ class charge_distribution:
     """
     Charge states and electrostatic energy for the SiDBs of a layout.
 
-    The sites are fixed when the distribution is created. Use the same index
-    in ``sites()`` and ``charge_states()`` to pair a site with its charge state.
-    Changing charge states leaves the stored energy unchanged.
+    Distributions from the same simulation result share a fixed site list.
+    Use the same index in ``sites()`` and ``charge_states()`` to pair a site with
+    its charge state. Changing charge states leaves the stored energy in eV
+    unchanged.
     """
 
     @overload
@@ -708,6 +746,9 @@ class charge_distribution:
 
         Returns:
             The assigned state, or ``sidb_charge_state.NONE`` past the last site.
+
+        Raises:
+            TypeError: If ``index`` is negative.
         """
 
     def assign_charge_state(self, site: lattice_site, charge_state: model.sidb_charge_state) -> None:
@@ -728,6 +769,7 @@ class charge_distribution:
             charge_state: New state of the SiDB.
 
         Raises:
+            TypeError: If ``index`` is negative.
             IndexError: If ``index`` is at least the number of SiDBs.
         """
 
