@@ -54,7 +54,7 @@ evaluated. Small rounds can leave some workers idle.
 
 Until the sampler finds an operational point, it draws all candidates uniformly. After that, each
 candidate has a 10% chance of a uniform draw. The other candidates cluster around known operational
-points. The sampler selects the most distant of eight candidates from the points already sampled.
+points. Of eight candidates, the sampler chooses the one farthest from its nearest sampled point.
 If all eight are known, it scans from a random grid index to the next unknown point.
 
 The 10% probability applies to candidates. The fraction of evaluated points drawn uniformly varies
