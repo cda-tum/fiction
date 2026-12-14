@@ -20,6 +20,7 @@ from mnt.pyfiction.sidb.io import read_sqd_layout
 from mnt.pyfiction.sidb.simulation import sidb_simulation_engine
 from mnt.pyfiction.sidb.simulation.logic import (
     critical_temperature_domain,
+    critical_temperature_domain_adaptive_sampling,
     critical_temperature_domain_contour_tracing,
     critical_temperature_domain_flood_fill,
     critical_temperature_domain_grid_search,
@@ -28,6 +29,7 @@ from mnt.pyfiction.sidb.simulation.logic import (
     operational_analysis_strategy,
     operational_condition,
     operational_domain,
+    operational_domain_adaptive_sampling,
     operational_domain_contour_tracing,
     operational_domain_flood_fill,
     operational_domain_grid_search,
@@ -267,6 +269,32 @@ def test_operational_domain_xor_gate_100_lattice(resources_dir: Path) -> None:
     assert stats_contour_tracing.num_operational_parameter_combinations > 0
 
 
+def test_operational_domain_adaptive_sampling(resources_dir: Path) -> None:
+    """Adaptive sampling evaluates exactly the budget of distinct points and agrees with grid search."""
+    lyt = read_sqd_layout(str(resources_dir / "siqad_or_gate.sqd"))
+    options: dict[str, Any] = {
+        "sim_engine": sidb_simulation_engine.QUICKEXACT,
+        "base": 2,
+        "mu_minus": -0.28,
+        "threshold_bdl_interdistance": 1.5,
+        "op_condition": operational_condition.TOLERATE_KINKS,
+        "sweep_dimensions": [
+            operational_domain_value_range(sweep_parameter.EPSILON_R, 5.70, 5.80, 0.01),
+            operational_domain_value_range(sweep_parameter.LAMBDA_TF, 3.00, 3.10, 0.01),
+        ],
+    }
+    reference = operational_domain_grid_search(lyt, [create_or_tt()], **options)
+
+    stats = operational_domain_stats()
+    domain = operational_domain_adaptive_sampling(lyt, [create_or_tt()], 50, stats=stats, **options)
+    assert len(domain) == stats.num_evaluated_parameter_combinations == 50
+    assert stats.num_total_parameter_points == 121
+    for point, status in domain.items():
+        assert reference[point] == status
+
+    assert len(operational_domain_adaptive_sampling(lyt, [create_or_tt()], 1000, **options)) == 121
+
+
 def test_critical_temperature_domain_xor_gate_100_lattice(resources_dir: Path) -> None:
     """Critical-temperature searches agree on every evaluated XOR parameter point."""
     lyt = read_sqd_layout(str(resources_dir / "hex_21_inputsdbp_xor_v1.sqd"))
@@ -320,6 +348,10 @@ def test_critical_temperature_domain_xor_gate_100_lattice(resources_dir: Path) -
     assert ct_domain_random[parameter_point([5.6, 5.0])][0] == operational_status.OPERATIONAL
     assert ct_domain_random[parameter_point([5.6, 5.0])][1] > 30
     assert stats_random_sampling.num_operational_parameter_combinations > 0
+
+    ct_domain_adaptive = critical_temperature_domain_adaptive_sampling(lyt, [create_xor_tt()], 1000, **options)
+    assert ct_domain_adaptive[parameter_point([5.6, 5.0])][0] == operational_status.OPERATIONAL
+    assert ct_domain_adaptive[parameter_point([5.6, 5.0])][1] > 30
 
 
 def test_operational_domain_and_gate_111_lattice(resources_dir: Path) -> None:
@@ -601,9 +633,11 @@ def test_invalid_sweep_ranges(ranges: list[tuple[float, float, float]]) -> None:
     "search",
     [
         operational_domain_random_sampling,
+        operational_domain_adaptive_sampling,
         operational_domain_flood_fill,
         operational_domain_contour_tracing,
         critical_temperature_domain_random_sampling,
+        critical_temperature_domain_adaptive_sampling,
         critical_temperature_domain_flood_fill,
         critical_temperature_domain_contour_tracing,
     ],
