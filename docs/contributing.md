@@ -125,7 +125,9 @@ the C++ tests. On Codecov, check the `python` or `cpp` flag that reported the dr
 3. Address feedback on the same branch and request another review. Leave thread resolution to the reviewer.
    Apply GitHub code suggestions in the UI when possible to preserve attribution.
 
-The change detection job selects CI jobs by changed paths. When `🐍 Docstrings` reports a stale header, replace it
+The change detection job compares the pull request merge commit with its first parent and selects jobs using the
+`run-*` rules in `.gitattributes`. Both names of a renamed file select jobs. Pushes to `main`, merge groups, and
+manual runs enable every job. When `🐍 Docstrings` reports a stale header, replace it
 with the `pyfiction-docstrings` artifact for the latest source changes. The
 [binding developer guide](https://github.com/cda-tum/fiction/tree/main/bindings) identifies the header.
 Open the `🚨 Clang-Tidy` job summary for inline diagnostic locations and the Codecov report for uncovered lines.
