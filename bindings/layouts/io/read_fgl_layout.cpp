@@ -34,6 +34,28 @@ namespace pyfiction
 
 namespace detail
 {
+/** @brief Python help shared by all layout types accepted by the FGL reader. */
+inline constexpr auto FGL_READER_HELP = R"doc(Read a gate layout from an FGL file.
+
+The reader accepts legacy maximum indices and version 2 dimension counts.
+Version 2 preserves terminal order and explicit routing restrictions and
+requires a complete, acyclic, physically valid layout.
+
+Args:
+    filename: Path to the input file.
+    layout_name: Fallback name if the file omits one. Defaults to an empty string.
+        Version 2 names must be valid UTF-8 XML 1.0 text.
+    layout_type: Gate layout class to construct, passed by keyword. Defaults to cartesian_gate_layout.
+
+Returns:
+    A new instance of the selected gate layout class.
+
+Raises:
+    fgl_parsing_error: The file is malformed, the topology does not match layout_type,
+        or the version 2 layout fails validation.
+    RuntimeError: The file cannot be opened.
+    TypeError: The requested layout type is not a registered gate layout class.)doc";
+
 /**
  * @brief Bind the FGL overload that selects a registered layout class.
  * @tparam Lyt Layout representation.
@@ -58,32 +80,12 @@ void register_read_fgl_layout(nb::module_& m, const char* signature)
     if constexpr (std::is_same_v<Lyt, fiction::layouts::cartesian_gate_layout>)
     {
         m.def("read_fgl_layout", read, nb::arg("filename"), nb::arg("layout_name") = "", nb::kw_only(),
-              nb::arg("layout_type") = nb::type<Lyt>(), nb::sig(signature),
-              R"doc(Reads a gate-level layout from an FGL file.
-
-Supports legacy maximum-index extents and version-2 extent counts, declared interface order, and manual obstructions.
-Version 2 requires a complete, acyclic, physically valid layout whose names contain valid UTF-8 XML 1.0 text.
-
-Args:
-    filename: Input file path.
-    layout_name: Initial layout name, overridden by a name stored in the file. Defaults to an empty string.
-        Version 2 validates this name as UTF-8 XML 1.0 text when the file has no name element.
-    layout_type: Registered gate layout class. Defaults to cartesian_gate_layout.
-
-Returns:
-    A new layout of the selected layout_type.
-
-Raises:
-    fgl_parsing_error: If the FGL file is malformed, incompatible with the selected layout type, or produces an invalid
-        version-2 layout.
-    RuntimeError: If the file cannot be opened.
-    TypeError: If layout_type is not a registered gate layout class.
-)doc");
+              nb::arg("layout_type") = nb::type<Lyt>(), nb::sig(signature), FGL_READER_HELP);
     }
     else
     {
         m.def("read_fgl_layout", read, nb::arg("filename"), nb::arg("layout_name") = "", nb::kw_only(),
-              nb::arg("layout_type"), nb::sig(signature));
+              nb::arg("layout_type"), nb::sig(signature), FGL_READER_HELP);
     }
 }
 }  // namespace detail
@@ -97,6 +99,9 @@ void register_read_fgl_layout(nb::module_& m)
         m, "fgl_parsing_error",
         PyExc_RuntimeError);  // NOLINT(misc-include-cleaner): Included through nanobind.h
     // NOLINTEND(bugprone-throw-keyword-missing,bugprone-unused-raii)
+
+    m.attr("fgl_parsing_error").attr("__doc__") =
+        nb::str(R"doc(The FGL input is invalid or incompatible with the requested layout type.)doc");
 
     detail::register_read_fgl_layout<fiction::layouts::cartesian_gate_layout>(
         m, "def read_fgl_layout(filename: str, layout_name: str = \"\", *, layout_type: "
@@ -117,7 +122,8 @@ void register_read_fgl_layout(nb::module_& m)
             "def read_fgl_layout(filename: str, layout_name: str = \"\", *, layout_type: "
             "type[mnt.pyfiction.layouts.cartesian_gate_layout | mnt.pyfiction.layouts.shifted_cartesian_gate_layout | "
             "mnt.pyfiction.layouts.hexagonal_gate_layout]) -> mnt.pyfiction.layouts.cartesian_gate_layout | "
-            "mnt.pyfiction.layouts.shifted_cartesian_gate_layout | mnt.pyfiction.layouts.hexagonal_gate_layout"));
+            "mnt.pyfiction.layouts.shifted_cartesian_gate_layout | mnt.pyfiction.layouts.hexagonal_gate_layout"),
+        detail::FGL_READER_HELP);
 }
 
 }  // namespace pyfiction
