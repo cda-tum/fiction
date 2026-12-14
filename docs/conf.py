@@ -72,7 +72,6 @@ python_use_unqualified_type_names = True
 toc_object_entries_show_parents = "hide"
 modindex_common_prefix = ["mnt.pyfiction."]
 napoleon_numpy_docstring = False
-napoleon_custom_sections = [("Template Args", "params_style")]
 intersphinx_mapping = {
     "kitty": ("https://libkitty.readthedocs.io/en/stable/", None),
     "mockturtle": ("https://mockturtle.readthedocs.io/en/stable/", None),

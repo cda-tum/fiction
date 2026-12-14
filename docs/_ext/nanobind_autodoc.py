@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 import sys
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from sphinx import addnodes
 from sphinx.ext.autodoc import AttributeDocumenter, ClassDocumenter, MethodDocumenter, ModuleDocumenter
@@ -74,59 +74,13 @@ class NanobindClassDocumenter(ClassDocumenter):
         return super().format_signature(**kwargs)
 
 
-def _inline_markup(match: re.Match[str]) -> str:
-    """Translate inline code while preserving roles and fenced examples.
-
-    Returns:
-        RST markup with inline continuations kept out of block-list parsing.
-    """
-    protected, literal, continuation = cast("tuple[str, str, str]", match.groups(""))
-    if protected:
-        return protected if protected.startswith("```") else re.sub(r"\n\s*", " ", protected)
-    literal = re.sub(r"\n\s*", " ", literal)
-    return f"``{literal}``" + ("\\ " + continuation if continuation else "")
-
-
-def prepare_docstring(_app: Sphinx, _what: str, name: str, _obj: object, _options: Options, lines: list[str]) -> None:
-    """Format overloads and code examples before Napoleon parses Google sections."""
-    if not name.startswith("mnt.pyfiction."):
+def format_overloads(_app: Sphinx, _what: str, name: str, obj: object, _options: Options, lines: list[str]) -> None:
+    """Replace repeated nanobind signatures with numbered overload headings."""
+    if not name.startswith("mnt.pyfiction.") or "Overloaded function." not in lines:
         return
-    result = []
-    overloaded = "Overloaded function." in lines
-    callable_name = "__init__" if type(_obj).__name__ == "nb_type" else name.rsplit(".", 1)[-1]
-    in_code = False
-    bullet_indent = None
-    text = re.sub(
-        r"(```[\s\S]*?```|:[\w:]+:`[^`]+`|``[^`]*``)|`([^`]+)`(\w?)",
-        _inline_markup,
-        "\n".join(lines),
-    )
-    for line in text.splitlines():
-        if line.lstrip().startswith("```"):
-            if in_code:
-                result.append("")
-            else:
-                result.extend(["", f".. code-block:: {line.strip()[3:] or 'text'}", ""])
-            in_code = not in_code
-        elif in_code:
-            result.append(f"    {line}")
-        else:
-            formatted = (
-                re.sub(r"^(\d+)\. (?:``)?" + re.escape(callable_name) + r"\(.*$", r"**Overload \1**", line)
-                if overloaded
-                else line
-            )
-            bullet = re.match(r"\s*(?:[-*]|\d+[.)]) ", formatted)
-            if bullet:
-                bullet_indent = len(bullet[0])
-                if result and result[-1]:
-                    result.append("")
-            elif not formatted.strip():
-                bullet_indent = None
-            elif bullet_indent is not None and len(formatted) - len(formatted.lstrip()) < bullet_indent:
-                formatted = " " * bullet_indent + formatted.lstrip()
-            result.append(formatted)
-    lines[:] = result
+    callable_name = "__init__" if type(obj).__name__ == "nb_type" else name.rsplit(".", 1)[-1]
+    signature = re.compile(r"^(\d+)\. (?:``)?" + re.escape(callable_name) + r"\(.*$")
+    lines[:] = [signature.sub(r"**Overload \1**", line) for line in lines]
 
 
 def qualify_type_references(_app: Sphinx, doctree: nodes.document) -> None:
@@ -175,7 +129,7 @@ def setup(app: Sphinx) -> ExtensionMetadata:
     for name in pyfiction.__all__:
         getattr(pyfiction, name)
     app.connect("config-inited", register_documenters, priority=800)
-    app.connect("autodoc-process-docstring", prepare_docstring, priority=400)
+    app.connect("autodoc-process-docstring", format_overloads, priority=400)
     app.connect("doctree-read", qualify_type_references)
     app.connect("html-collect-pages", remove_unavailable_sources, priority=400)
     return {"parallel_read_safe": True, "parallel_write_safe": True}

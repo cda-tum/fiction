@@ -58,9 +58,9 @@ def test_nanobind_rendering(tmp_path: Path, builder: str, *, literal_signatures:
         "Overloaded function.\n\n"
         "1. ``route(layout: int, *, limit: int = 42, kind: type[int] = int) -> int``\n\n"
         "Integer overload prose.\n\n"
-        "- Keep `first` item.\n"
+        "- Keep ``first`` item.\n"
         "- Keep second item.\n\n"
-        "```python\nroute(1, limit=42)\n```\n\n"
+        ".. code-block:: python\n\n    route(1, limit=42)\n\n"
         "2. ``route(layout: str, *, limit: int = 42, kind: type[str] = str) -> str``\n\n"
         "String overload prose with :class:`sidb_defect`.\n"
         '    """\n',
