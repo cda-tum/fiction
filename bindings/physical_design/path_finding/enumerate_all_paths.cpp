@@ -84,15 +84,24 @@ void register_enumerate_all_paths_impl(nb::module_& m)
         nb::arg("layout"), nb::arg("source"), nb::arg("target"), nb::kw_only(),
         nb::arg("crossings") = enumerate_all_paths_options{}.crossings, nb::arg("obstructions") = nb::none(),
         nb::call_guard<nb::gil_scoped_release>(),
-        R"doc(Enumerate all loop-free paths from source to target in the layout.
-The number of paths, runtime, and memory use can grow exponentially with layout size.
-The keyword options select obstructions and crossing constraints.
-Raises ValueError when source or target lies outside the layout extent.
+        R"doc(Find every loop-free route between two sites.
+
+The number of paths and the time and memory needed to store them can
+grow exponentially. Use ``yen_k_shortest_paths`` to limit the result.
 
 Args:
-    crossings: Allow wires to cross on separate layers.
-    obstructions: Coordinates and connections to avoid; None supplies no additional obstructions.
-)doc");
+    layout: Layout whose geometry and clocking constrain the search.
+    source: Starting coordinate.
+    target: Destination coordinate.
+    crossings: Allow a route over a wire on a separate layer. Defaults to False.
+    obstructions: Additional coordinates and connections to avoid, or None.
+
+Returns:
+    A list of distinct paths, each a list of coordinates including both
+    endpoints. The list is empty if no path exists.
+
+Raises:
+    ValueError: If either endpoint is outside the layout.)doc");
 }
 
 }  // namespace detail

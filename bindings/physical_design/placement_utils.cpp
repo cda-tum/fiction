@@ -50,7 +50,19 @@ void register_place(nb::module_& m)
            const fiction::networks::named_technology_network::node& n)
         { return fiction::physical_design::place(lyt, t, ntk, n); },
         nb::arg("lyt"), nb::arg("t"), nb::arg("ntk"), nb::arg("n"),
-        "Places a primary input at the given coordinate and returns its output port.");
+        R"doc(Place a network input on a gate layout, preserving its name.
+
+Args:
+    lyt: Gate layout to modify.
+    t: Unoccupied destination tile.
+    ntk: Technology network containing the input.
+    n: Primary input node in the network.
+
+Returns:
+    The new input's layout object ID.
+
+Raises:
+    ValueError: If the tile is occupied or the node is not a primary input.)doc");
 
     m.def(
         "place",
@@ -58,7 +70,22 @@ void register_place(nb::module_& m)
            const fiction::networks::named_technology_network&       ntk,
            const fiction::networks::named_technology_network::node& n, const typename Lyt::object_id& a)
         { return fiction::physical_design::place(lyt, t, ntk, n, a); },
-        nb::arg("lyt"), nb::arg("t"), nb::arg("ntk"), nb::arg("n"), nb::arg("a"));
+        nb::arg("lyt"), nb::arg("t"), nb::arg("ntk"), nb::arg("n"), nb::arg("a"),
+        R"doc(Place a buffer or inverter with one connected input.
+
+Args:
+    lyt: Gate layout to modify.
+    t: Unoccupied destination tile.
+    ntk: Technology network defining the gate.
+    n: Buffer or inverter node in the network.
+    a: Layout object ID supplying the input.
+
+Returns:
+    The new gate's layout object ID.
+
+Raises:
+    ValueError: If the tile is occupied, the source is invalid, or the
+        node is neither a buffer nor an inverter.)doc");
 
     m.def(
         "place",
@@ -67,7 +94,26 @@ void register_place(nb::module_& m)
            const fiction::networks::named_technology_network::node& n, const typename Lyt::object_id& a,
            const typename Lyt::object_id& b, const std::optional<bool>& c = std::nullopt)
         { return fiction::physical_design::place(lyt, t, ntk, n, a, b, c); },
-        nb::arg("lyt"), nb::arg("t"), nb::arg("ntk"), nb::arg("n"), nb::arg("a"), nb::arg("b"), nb::arg("c"));
+        nb::arg("lyt"), nb::arg("t"), nb::arg("ntk"), nb::arg("n"), nb::arg("a"), nb::arg("b"), nb::arg("c"),
+        R"doc(Place a gate with two source objects and an optional constant.
+
+Args:
+    lyt: Gate layout to modify.
+    t: Unoccupied destination tile.
+    ntk: Technology network defining the gate.
+    n: Node to implement.
+    a: Layout object ID supplying the first input.
+    b: Layout object ID supplying the second input.
+    c: Pass None for a two-input function or a Boolean to fix one input
+        of a three-input function. A majority gate becomes AND for False
+        and OR for True.
+
+Returns:
+    The new gate's layout object ID.
+
+Raises:
+    ValueError: If the tile is occupied, a source is invalid, the function
+        is unsupported, or the constant is incompatible with the function.)doc");
 
     m.def(
         "place",
@@ -76,7 +122,24 @@ void register_place(nb::module_& m)
            const fiction::networks::named_technology_network::node& n, const typename Lyt::object_id& a,
            const typename Lyt::object_id& b, const typename Lyt::object_id& c)
         { return fiction::physical_design::place(lyt, t, ntk, n, a, b, c); },
-        nb::arg("lyt"), nb::arg("t"), nb::arg("ntk"), nb::arg("n"), nb::arg("a"), nb::arg("b"), nb::arg("c"));
+        nb::arg("lyt"), nb::arg("t"), nb::arg("ntk"), nb::arg("n"), nb::arg("a"), nb::arg("b"), nb::arg("c"),
+        R"doc(Place a majority gate or truth-table gate with three connected inputs.
+
+Args:
+    lyt: Gate layout to modify.
+    t: Unoccupied destination tile.
+    ntk: Technology network defining the gate.
+    n: Node to implement.
+    a: Layout object ID supplying the first input.
+    b: Layout object ID supplying the second input.
+    c: Layout object ID supplying the third input.
+
+Returns:
+    The new gate's layout object ID.
+
+Raises:
+    ValueError: If the tile is occupied, a source is invalid, or the
+        function cannot be placed with three inputs.)doc");
 }
 
 }  // namespace detail

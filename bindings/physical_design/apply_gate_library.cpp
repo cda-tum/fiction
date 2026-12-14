@@ -95,30 +95,14 @@ typename GateLibrary::layout checked_apply_gate_library(const GateLyt&          
  * @tparam GateLyt Source layout.
  * @param m Python module.
  * @param lib_name Library name.
+ * @param docstring Python documentation for this library.
  */
 template <typename GateLibrary, typename GateLyt>
-void register_apply_gate_library(nb::module_& m, const std::string& lib_name)
+void register_apply_gate_library(nb::module_& m, const std::string& lib_name, const char* docstring)
 {
     m.def(fmt::format("apply_{}_library", lib_name).c_str(), &checked_apply_gate_library<GateLibrary, GateLyt>,
           nb::arg("layout"), nb::arg("on_progress").none() = nb::none(), nb::call_guard<nb::gil_scoped_release>(),
-          R"doc(Apply the selected gate library to produce a cell-level layout.
-The cell grid spans the gate-level layout. QCA and iNML tile-based clock zones
-follow the gate-level clocking. Supported synchronization elements apply each
-gate tile's delay to its entire clock zone, including cells added later. molQCA
-cell types carry the clock phases defined by the gate library. Input and output
-cells retain their object names. The Bestagon library produces an SiDB layout
-on the H-Si(100)-2x1 lattice.
-
-Args:
-    layout: Gate-level layout to map.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-
-Returns:
-    The QCA, molQCA, iNML, or SiDB layout produced by the selected library.
-
-Raises:
-    ValueError: The library cannot implement a gate type or orientation; the message names its tile.
-)doc");
+          docstring);
 }
 
 }  // namespace detail
@@ -130,13 +114,70 @@ Raises:
 void register_apply_gate_library(nb::module_& m)
 {
     detail::register_apply_gate_library<fiction::qca::qca_one_library, fiction::layouts::cartesian_gate_layout>(
-        m, "qca_one");
+        m, "qca_one", R"doc(Map a Cartesian gate layout to QCA cells with the QCA ONE library.
+
+Args:
+    layout: Cartesian gate layout to map.
+    on_progress: Optional callable receiving ``(task, completed, total)``
+        as objects are mapped.
+
+Returns:
+    A QCA layout with named input and output cells. Each clock zone
+    inherits its gate tile's clocking and synchronization delay,
+    including for cells added to the zone later.
+
+Raises:
+    ValueError: If a gate type or orientation is unsupported. The message
+        identifies the affected tile.
+    OverflowError: If the cell grid exceeds the coordinate range.)doc");
     detail::register_apply_gate_library<fiction::mol_qca::sim7_mol_library, fiction::layouts::cartesian_gate_layout>(
-        m, "sim7_mol");
+        m, "sim7_mol", R"doc(Map a Cartesian gate layout to molecular QCA cells with the SIM(7) library.
+
+Args:
+    layout: Cartesian gate layout to map.
+    on_progress: Optional callable receiving ``(task, completed, total)``
+        as objects are mapped.
+
+Returns:
+    A molecular QCA layout with named input and output cells. Cell types
+    encode the clock phases defined by the library.
+
+Raises:
+    ValueError: If a gate type or orientation is unsupported. The message
+        identifies the affected tile.
+    OverflowError: If the cell grid exceeds the coordinate range.)doc");
     detail::register_apply_gate_library<fiction::inml::topolinano_library,
-                                        fiction::layouts::shifted_cartesian_gate_layout>(m, "topolinano");
+                                        fiction::layouts::shifted_cartesian_gate_layout>(
+        m, "topolinano", R"doc(Map a shifted Cartesian gate layout to iNML cells with ToPoliNano.
+
+Args:
+    layout: Shifted Cartesian gate layout with staggered columns.
+    on_progress: Optional callable receiving ``(task, completed, total)``
+        as objects are mapped.
+
+Returns:
+    An iNML layout with named input and output cells and clock zones
+    following the gate layout.
+
+Raises:
+    ValueError: If the layout shifts rows or a gate type or orientation
+        is unsupported.
+    OverflowError: If the cell grid exceeds the coordinate range.)doc");
     detail::register_apply_gate_library<fiction::sidb::bestagon_library, fiction::layouts::hexagonal_gate_layout>(
-        m, "bestagon");
+        m, "bestagon", R"doc(Map a pointy-top hexagonal gate layout to SiDBs with Bestagon.
+
+Args:
+    layout: Hexagonal gate layout with staggered rows.
+    on_progress: Optional callable receiving ``(task, completed, total)``
+        as objects are mapped.
+
+Returns:
+    An SiDB layout on the H-Si(100)-2x1 surface.
+
+Raises:
+    ValueError: If the layout shifts columns or a gate type or orientation
+        is unsupported.
+    OverflowError: If a mapped cell exceeds the coordinate range.)doc");
 }
 
 }  // namespace pyfiction
