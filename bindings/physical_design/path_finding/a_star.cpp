@@ -82,10 +82,14 @@ void register_a_star_impl(nb::module_& m)
 
 Args:
     layout: Layout whose geometry and clocking constrain the search.
+        Gate layouts also block occupied tiles and existing connections.
     source: Starting coordinate.
-    target: Destination coordinate.
-    crossings: Allow a route over a wire on a separate layer. Defaults to False.
+    target: Destination coordinate. The target tile may be occupied,
+        but the connection to it must be free.
+    crossings: Allow a route over a wire if the crossing layer is free.
+        Defaults to False.
     obstructions: Additional coordinates and connections to avoid, or None.
+        The search leaves these and the layout's obstructions unchanged.
 
 Returns:
     A list of coordinates including both endpoints, or an empty list
@@ -100,10 +104,12 @@ Raises:
 
 Args:
     layout: Layout whose geometry and clocking constrain the search.
+        Gate layouts also block occupied tiles and existing connections.
     source: Starting coordinate.
-    target: Destination coordinate.
+    target: Destination coordinate. The target tile may be occupied,
+        but the connection to it must be free.
     obstructions: Additional blocked coordinates and connections. Empty
-        by default.
+        by default. The search leaves all obstructions unchanged.
 
 Returns:
     The minimum number of steps, or ``2**64 - 1`` if no path exists.

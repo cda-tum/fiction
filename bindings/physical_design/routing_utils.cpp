@@ -58,8 +58,9 @@ Args:
     successor: Adjacent coordinate to check for a crossing.
 
 Returns:
-    True if the successor contains a connected wire that can be crossed
-    from the current direction.)doc");
+    True if the wire has incoming and outgoing signals and can be crossed
+    from ``src``. When already on the crossing layer, the route cannot
+    follow the wire from the tile beneath ``src``.)doc");
 
     m.def(
         "route_path",
@@ -74,7 +75,9 @@ Returns:
         R"doc(Connect one destination input by placing wires along a path.
 
 Other destination inputs keep their connections. An occupied intermediate
-tile uses the crossing layer above it when available.
+tile uses the crossing layer above it when available. The route checks
+all placements before changing the layout. If allocation fails, it
+removes any wires it just added.
 
 Args:
     layout: Gate layout to modify.
@@ -126,7 +129,7 @@ Raises:
         nb::call_guard<nb::gil_scoped_release>(),
         R"doc(Remove intermediate wires and disconnect all remaining inputs in place.
 
-Gates, fanouts, and terminals keep their positions and input numbering.
+Gates, fanouts, and terminals keep their IDs, positions, and input numbering.
 Call ``extract_routing_objectives`` first to save the connections.
 
 Args:

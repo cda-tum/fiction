@@ -83,13 +83,16 @@ Args:
     desynchronize: Allow unequal path lengths at gate inputs.
     minimize_wires: Minimize the number of wire tiles.
     minimize_crossings: Minimize the number of crossing tiles.
-    timeout: Budget in milliseconds for search and optimization.
+    timeout: Budget in milliseconds shared by search, feasibility checks,
+        and optimization. Defaults to 4,294,967 milliseconds.
         Zero expires immediately.
     technology_specifics: Additional technology constraints, disabled by default.
     on_progress: Optional callable receiving ``(task, completed, total)``
         for aspect ratios examined.
     on_worker_progress: Optional callable receiving
         ``(worker, count, description, completed, total, active)``.
+        Worker IDs start at zero. A total of zero means the amount
+        of work is unknown. The callback must not raise exceptions.
 
 Returns:
     A gate layout of the selected type, or None if the search finds no

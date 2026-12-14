@@ -215,12 +215,9 @@ class path_set : public std::set<layout_coordinate_path>
 };
 
 /**
- * Checks whether a given coordinate `successor` hosts a crossable wire when coming from coordinate `src` in a given
- * layout. A wire is said to be crossable if a potential cross-over would not result in running along the same
- * information flow direction. For example, a wire segment hosted by `successor` that is horizontal and runs from west
- * to east is crossable by a wire segment coming from `src` that is vertical and runs from north to south. However, if
- * the wire segment coming from `src` were also horizontal and ran from west to east, the cross-over would be
- * prohibited.
+ * Checks whether a route can cross the wire at the adjacent coordinate `successor`. The wire must have both
+ * incoming and outgoing signals. From the ground layer, the route can cross any such wire. From the crossing
+ * layer, it cannot follow the wire if the tile beneath `src` supplies an incoming signal to `successor`.
  *
  * @note This function can be called on layout types other than gate-level layouts, but will then always return
  * `false`. This is helpful for general routing in, e.g., clocked layouts.

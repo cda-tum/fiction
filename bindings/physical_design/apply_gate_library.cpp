@@ -122,9 +122,10 @@ Args:
         as objects are mapped.
 
 Returns:
-    A QCA layout with named input and output cells. Each clock zone
-    inherits its gate tile's clocking and synchronization delay,
-    including for cells added to the zone later.
+    A QCA grid spanning the gate layout, with named input and output
+    cells. Each clock zone inherits its tile's clocking and synchronization
+    delay, including for cells added later. Crossing wires share a zone
+    with the wire below and use the larger delay.
 
 Raises:
     ValueError: If a gate type or orientation is unsupported. The message
@@ -139,8 +140,8 @@ Args:
         as objects are mapped.
 
 Returns:
-    A molecular QCA layout with named input and output cells. Cell types
-    encode the clock phases defined by the library.
+    A molecular QCA grid spanning the gate layout, with named input and
+    output cells. Cell types encode the library's clock phases.
 
 Raises:
     ValueError: If a gate type or orientation is unsupported. The message
@@ -156,8 +157,8 @@ Args:
         as objects are mapped.
 
 Returns:
-    An iNML layout with named input and output cells and clock zones
-    following the gate layout.
+    An iNML grid spanning the gate layout, with named input and output
+    cells. Its clock zones follow the gate layout's clocking scheme.
 
 Raises:
     ValueError: If the layout shifts rows or a gate type or orientation

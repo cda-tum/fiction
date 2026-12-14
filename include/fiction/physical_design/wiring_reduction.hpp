@@ -88,7 +88,7 @@ struct wiring_reduction_stats
      */
     uint64_t x_size_after{0ull};
     /**
-     * Layout height before the wiring reduction process.
+     * Layout height after the wiring reduction process.
      */
     uint64_t y_size_after{0ull};
     /**
@@ -100,11 +100,11 @@ struct wiring_reduction_stats
      */
     uint64_t num_wires_after{0ull};
     /**
-     * Improvement in the number wire segments.
+     * Wire segment reduction in percent, rounded to two decimals. Zero if there were no wires.
      */
     double wiring_improvement{0ull};
     /**
-     * Improvement in layout area.
+     * Area reduction in percent, rounded to two decimals. Zero if the original area was zero.
      */
     double area_improvement{0ull};
 

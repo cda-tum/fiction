@@ -59,9 +59,9 @@ void register_graph_oriented_layout_design(nb::module_& m)
         .value("HIGH_EFFORT", graph_oriented_layout_design_options::effort_mode::HIGH_EFFORT,
                R"doc(Explore twelve graphs with different fanout strategies and input placements.)doc")
         .value("HIGHEST_EFFORT", graph_oriented_layout_design_options::effort_mode::HIGHEST_EFFORT,
-               R"doc(Explore the high-effort graphs under several cost objectives.)doc")
+               R"doc(Explore 48 graphs across cost objectives, or 60 with a custom cost.)doc")
         .value("MAXIMUM_EFFORT", graph_oriented_layout_design_options::effort_mode::MAXIMUM_EFFORT,
-               R"doc(Also explore randomized fanout substitutions and node orders.)doc");
+               R"doc(Include randomized fanout and node orders for 96 graphs, or 120 with a custom cost.)doc");
 
     nb::enum_<graph_oriented_layout_design_options::cost_objective>(
         m, "gold_cost_objective", R"doc(Metric that GOLD minimizes when selecting layouts.)doc")
@@ -186,6 +186,8 @@ Args:
         for search graph expansions.
     on_worker_progress: Optional callable receiving
         ``(worker, count, description, completed, total, active)``.
+        Worker IDs start at zero. A total of zero means the amount
+        of work is unknown. The callback must not raise exceptions.
     statistics: Optional ``graph_oriented_layout_design_stats`` object to update.
     custom_cost_objective: Callable taking a Cartesian gate layout and
         returning a nonnegative integer cost. Required for ``CUSTOM`` and

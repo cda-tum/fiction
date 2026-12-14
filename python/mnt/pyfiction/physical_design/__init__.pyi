@@ -202,13 +202,16 @@ def exact(
         desynchronize: Allow unequal path lengths at gate inputs.
         minimize_wires: Minimize the number of wire tiles.
         minimize_crossings: Minimize the number of crossing tiles.
-        timeout: Budget in milliseconds for search and optimization.
+        timeout: Budget in milliseconds shared by search, feasibility checks,
+            and optimization. Defaults to 4,294,967 milliseconds.
             Zero expires immediately.
         technology_specifics: Additional technology constraints, disabled by default.
         on_progress: Optional callable receiving ``(task, completed, total)``
             for aspect ratios examined.
         on_worker_progress: Optional callable receiving
             ``(worker, count, description, completed, total, active)``.
+            Worker IDs start at zero. A total of zero means the amount
+            of work is unknown. The callback must not raise exceptions.
 
     Returns:
         A gate layout of the selected type, or None if the search finds no
@@ -341,7 +344,9 @@ class plane_stats:
 
     @property
     def num_crossings(self) -> int:
-        """Number of wires crossing occupied ground-layer tiles."""
+        """
+        Number of crossings. PLANE always returns a crossing-free layout, so this is zero.
+        """
 
 def plane(
     network: mnt.pyfiction.networks.technology_network,
@@ -386,10 +391,12 @@ class gold_effort_mode(enum.Enum):
     """
 
     HIGHEST_EFFORT = 2
-    """Explore the high-effort graphs under several cost objectives."""
+    """Explore 48 graphs across cost objectives, or 60 with a custom cost."""
 
     MAXIMUM_EFFORT = 3
-    """Also explore randomized fanout substitutions and node orders."""
+    """
+    Include randomized fanout and node orders for 96 graphs, or 120 with a custom cost.
+    """
 
 class gold_cost_objective(enum.Enum):
     """Metric that GOLD minimizes when selecting layouts."""
@@ -490,6 +497,8 @@ def graph_oriented_layout_design(
             for search graph expansions.
         on_worker_progress: Optional callable receiving
             ``(worker, count, description, completed, total, active)``.
+            Worker IDs start at zero. A total of zero means the amount
+            of work is unknown. The callback must not raise exceptions.
         statistics: Optional ``graph_oriented_layout_design_stats`` object to update.
         custom_cost_objective: Callable taking a Cartesian gate layout and
             returning a nonnegative integer cost. Required for ``CUSTOM`` and
@@ -516,9 +525,10 @@ def apply_qca_one_library(
             as objects are mapped.
 
     Returns:
-        A QCA layout with named input and output cells. Each clock zone
-        inherits its gate tile's clocking and synchronization delay,
-        including for cells added to the zone later.
+        A QCA grid spanning the gate layout, with named input and output
+        cells. Each clock zone inherits its tile's clocking and synchronization
+        delay, including for cells added later. Crossing wires share a zone
+        with the wire below and use the larger delay.
 
     Raises:
         ValueError: If a gate type or orientation is unsupported. The message
@@ -538,8 +548,8 @@ def apply_sim7_mol_library(
             as objects are mapped.
 
     Returns:
-        A molecular QCA layout with named input and output cells. Cell types
-        encode the clock phases defined by the library.
+        A molecular QCA grid spanning the gate layout, with named input and
+        output cells. Cell types encode the library's clock phases.
 
     Raises:
         ValueError: If a gate type or orientation is unsupported. The message
@@ -560,8 +570,8 @@ def apply_topolinano_library(
             as objects are mapped.
 
     Returns:
-        An iNML layout with named input and output cells and clock zones
-        following the gate layout.
+        An iNML grid spanning the gate layout, with named input and output
+        cells. Its clock zones follow the gate layout's clocking scheme.
 
     Raises:
         ValueError: If the layout shifts rows or a gate type or orientation
@@ -789,7 +799,9 @@ class post_layout_optimization_stats:
 
     @property
     def area_improvement(self) -> float:
-        """Percentage reduction in layout area."""
+        """
+        Area reduction in percent, rounded to two decimals. Zero if the original area was zero.
+        """
 
     @property
     def num_wires_before(self) -> int:
@@ -874,11 +886,15 @@ class wiring_reduction_stats:
 
     @property
     def wiring_improvement(self) -> float:
-        """Percentage reduction in the number of wire segments."""
+        """
+        Wire reduction in percent, rounded to two decimals. Zero if there were no wires.
+        """
 
     @property
     def area_improvement(self) -> float:
-        """Percentage reduction in layout area."""
+        """
+        Area reduction in percent, rounded to two decimals. Zero if the original area was zero.
+        """
 
 def wiring_reduction(
     layout: mnt.pyfiction.layouts.cartesian_gate_layout,
@@ -895,7 +911,8 @@ def wiring_reduction(
         timeout: Budget in milliseconds. Completing a routing step can take
             the runtime past this limit.
         on_progress: Optional callable receiving ``(task, completed, total)``
-            for the paths processed.
+            for the paths processed. The total is zero because the number of
+            paths is unknown.
         statistics: Optional ``wiring_reduction_stats`` object to update.
 
     Raises:
@@ -932,8 +949,9 @@ def is_crossable_wire(
         successor: Adjacent coordinate to check for a crossing.
 
     Returns:
-        True if the successor contains a connected wire that can be crossed
-        from the current direction.
+        True if the wire has incoming and outgoing signals and can be crossed
+        from ``src``. When already on the crossing layer, the route cannot
+        follow the wire from the tile beneath ``src``.
     """
 
 @overload
@@ -958,7 +976,9 @@ def route_path(
     Connect one destination input by placing wires along a path.
 
     Other destination inputs keep their connections. An occupied intermediate
-    tile uses the crossing layer above it when available.
+    tile uses the crossing layer above it when available. The route checks
+    all placements before changing the layout. If allocation fails, it
+    removes any wires it just added.
 
     Args:
         layout: Gate layout to modify.
@@ -1011,7 +1031,7 @@ def clear_routing(lyt: mnt.pyfiction.layouts.hexagonal_gate_layout) -> None:
     """
     Remove intermediate wires and disconnect all remaining inputs in place.
 
-    Gates, fanouts, and terminals keep their positions and input numbering.
+    Gates, fanouts, and terminals keep their IDs, positions, and input numbering.
     Call ``extract_routing_objectives`` first to save the connections.
 
     Args:

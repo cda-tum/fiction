@@ -77,9 +77,9 @@ void register_wiring_reduction(nb::module_& m)
         .def_ro("num_wires_after", &fiction::physical_design::wiring_reduction_stats::num_wires_after,
                 R"doc(Number of wire segments after optimization.)doc")
         .def_ro("wiring_improvement", &fiction::physical_design::wiring_reduction_stats::wiring_improvement,
-                R"doc(Percentage reduction in the number of wire segments.)doc")
+                R"doc(Wire reduction in percent, rounded to two decimals. Zero if there were no wires.)doc")
         .def_ro("area_improvement", &fiction::physical_design::wiring_reduction_stats::area_improvement,
-                R"doc(Percentage reduction in layout area.)doc")
+                R"doc(Area reduction in percent, rounded to two decimals. Zero if the original area was zero.)doc")
 
         ;
 
@@ -102,7 +102,8 @@ Args:
     timeout: Budget in milliseconds. Completing a routing step can take
         the runtime past this limit.
     on_progress: Optional callable receiving ``(task, completed, total)``
-        for the paths processed.
+        for the paths processed. The total is zero because the number of
+        paths is unknown.
     statistics: Optional ``wiring_reduction_stats`` object to update.
 
 Raises:
