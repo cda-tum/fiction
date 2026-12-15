@@ -19,6 +19,7 @@
 #include "pyfiction/operational_parameters.hpp"
 
 #include <fiction/technology/sidb/generators/design_gates.hpp>
+#include <fiction/technology/sidb/generators/gate_ordering.hpp>
 #include <fiction/technology/sidb/layout.hpp>
 
 #include <kitty/dynamic_truth_table.hpp>
@@ -27,6 +28,7 @@
 #include <vector>
 
 #include <nanobind/nanobind.h>
+#include <nanobind/stl/chrono.h>       // NOLINT(misc-include-cleaner): converts statistics durations.
 #include <nanobind/stl/function.h>     // NOLINT(misc-include-cleaner)
 #include <nanobind/stl/optional.h>     // NOLINT(misc-include-cleaner): enables keyword options
 #include <nanobind/stl/pair.h>         // NOLINT(misc-include-cleaner)
@@ -56,9 +58,41 @@ void register_design_gates(nb::module_& m)
     using fiction::sidb::layout;
 
     using fiction::sidb::generators::design_gates_stats;
+    using fiction::sidb::generators::gate_ordering_criterion;
+    using fiction::sidb::generators::gate_ordering_metric;
+
+    nb::enum_<gate_ordering_metric>(m, "gate_ordering_metric", "Score used to rank operational gates.")
+        .value("MINIMUM_GROUND_STATE_ISOLATION", gate_ordering_metric::MINIMUM_GROUND_STATE_ISOLATION)
+        .value("AVERAGE_GROUND_STATE_ISOLATION", gate_ordering_metric::AVERAGE_GROUND_STATE_ISOLATION)
+        .value("CUSTOM", gate_ordering_metric::CUSTOM);
+    nb::class_<gate_ordering_criterion>(m, "gate_ordering_criterion", "One criterion of a gate ordering recipe.")
+        .def(nb::init<gate_ordering_metric, double, decltype(gate_ordering_criterion::custom_score)>(),
+             nb::arg("metric")              = gate_ordering_criterion{}.metric,
+             nb::arg("sensitivity")         = gate_ordering_criterion{}.sensitivity,
+             nb::arg("custom_score").none() = nb::none(),
+             "Rank higher scores first. A custom score receives independent copies of the layout and its simulation "
+             "results in input order. The callback may keep or modify these copies. A NaN score raises ValueError, "
+             "and callback exceptions propagate to the caller.")
+        .def_ro("metric", &gate_ordering_criterion::metric, "Metric used to score each gate.")
+        .def_ro("sensitivity", &gate_ordering_criterion::sensitivity,
+                "Score resolution, or zero for exact comparisons.");
 
     nb::class_<design_gates_stats>(m, "design_sidb_gates_stats", DOC(fiction_sidb_generators_design_gates_stats))
         .def(nb::init<>(), "Default constructor.")
+        .def_ro("time_total", &design_gates_stats::time_total,
+                DOC(fiction_sidb_generators_design_gates_stats_time_total))
+        .def_ro("pruning_total", &design_gates_stats::pruning_total,
+                DOC(fiction_sidb_generators_design_gates_stats_pruning_total))
+        .def_ro("sim_engine", &design_gates_stats::sim_engine,
+                DOC(fiction_sidb_generators_design_gates_stats_sim_engine))
+        .def_ro("number_of_layouts", &design_gates_stats::number_of_layouts,
+                DOC(fiction_sidb_generators_design_gates_stats_number_of_layouts))
+        .def_ro("number_of_layouts_after_first_pruning", &design_gates_stats::number_of_layouts_after_first_pruning,
+                DOC(fiction_sidb_generators_design_gates_stats_number_of_layouts_after_first_pruning))
+        .def_ro("number_of_layouts_after_second_pruning", &design_gates_stats::number_of_layouts_after_second_pruning,
+                DOC(fiction_sidb_generators_design_gates_stats_number_of_layouts_after_second_pruning))
+        .def_ro("number_of_layouts_after_third_pruning", &design_gates_stats::number_of_layouts_after_third_pruning,
+                DOC(fiction_sidb_generators_design_gates_stats_number_of_layouts_after_third_pruning))
         .def(
             "__repr__",
             [](const design_gates_stats& stats)
@@ -72,8 +106,9 @@ void register_design_gates(nb::module_& m)
     /**
      * Design approach selector type.
      */
-    nb::enum_<design_gates_options::design_gates_mode>(
-        m, "design_sidb_gates_mode", DOC(fiction_sidb_generators_design_gates_params_design_gates_mode))
+    nb::enum_<design_gates_options::design_gates_mode> modes{
+        m, "design_sidb_gates_mode", DOC(fiction_sidb_generators_design_gates_params_design_gates_mode)};
+    modes
         .value("QUICKCELL", design_gates_options::design_gates_mode::QUICKCELL,
                DOC(fiction_sidb_generators_design_gates_params_design_gates_mode_QUICKCELL))
         .value("AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER",
@@ -83,12 +118,17 @@ void register_design_gates(nb::module_& m)
                DOC(fiction_sidb_generators_design_gates_params_design_gates_mode_RANDOM))
         .value("PRUNING_ONLY", design_gates_options::design_gates_mode::PRUNING_ONLY,
                DOC(fiction_sidb_generators_design_gates_params_design_gates_mode_PRUNING_ONLY));
+    // Nanobind's value() creates a distinct Enum instance for a duplicate value. Keep the existing member's identity.
+    const nb::object exhaustive              = modes.attr("AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER");
+    modes.attr("EXHAUSTIVE")                 = exhaustive;
+    modes.attr("_member_map_")["EXHAUSTIVE"] = exhaustive;
 
     /**
      * Termination condition selector type.
      */
     nb::enum_<design_gates_options::termination_condition>(m, "termination_condition")
         .value("AFTER_FIRST_SOLUTION", design_gates_options::termination_condition::AFTER_FIRST_SOLUTION)
+        .value("OBTAINED_N_SOLUTIONS", design_gates_options::termination_condition::OBTAINED_N_SOLUTIONS)
         .value("ALL_COMBINATIONS_ENUMERATED", design_gates_options::termination_condition::ALL_COMBINATIONS_ENUMERATED);
     m.def(
         "design_sidb_gates",
@@ -110,6 +150,7 @@ void register_design_gates(nb::module_& m)
                               .maximum_distance)                                            maximum_distance,
            const decltype(operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(operational_options{}.op_condition)                               op_condition,
+           const decltype(operational_options{}.op_condition_positive_charges)   op_condition_positive_charges,
            const decltype(operational_options{}
                               .strategy_to_analyze_operational_status)           strategy_to_analyze_operational_status,
            const decltype(design_gates_options{}.design_mode)                    design_mode,
@@ -117,19 +158,25 @@ void register_design_gates(nb::module_& m)
            const decltype(design_gates_options{}.number_of_canvas_sidbs)         number_of_canvas_sidbs,
            const decltype(design_gates_options{}.maximal_random_design_attempts) maximal_random_design_attempts,
            const decltype(design_gates_options{}.termination_cond)               termination_cond,
+           const decltype(design_gates_options{}.maximum_number_of_solutions)    maximum_number_of_solutions,
+           const decltype(design_gates_options{}.available_threads)              available_threads,
+           const decltype(design_gates_options{}.post_design_process)&           post_design_process,
            const decltype(design_gates_options{}.on_progress)& on_progress, design_gates_stats* stats)
         {
             const design_gates_options params{
-                .operational_params =
-                    make_operational_parameters(timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
-                                                threshold_bdl_interdistance, minimum_distance, maximum_distance,
-                                                input_bdl_config, op_condition, strategy_to_analyze_operational_status),
+                .operational_params = make_operational_parameters(
+                    timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine, threshold_bdl_interdistance,
+                    minimum_distance, maximum_distance, input_bdl_config, op_condition,
+                    strategy_to_analyze_operational_status, op_condition_positive_charges),
                 .design_mode                    = design_mode,
                 .canvas                         = canvas,
                 .number_of_canvas_sidbs         = number_of_canvas_sidbs,
                 .maximal_random_design_attempts = maximal_random_design_attempts,
                 .termination_cond               = termination_cond,
-                .on_progress                    = on_progress};
+                .on_progress                    = on_progress,
+                .maximum_number_of_solutions    = maximum_number_of_solutions,
+                .available_threads              = available_threads,
+                .post_design_process            = post_design_process};
 
             // Copy Python-owned inputs before releasing the GIL; publish statistics after reacquiring it.
             design_gates_stats  local_stats{};
@@ -163,12 +210,17 @@ void register_design_gates(nb::module_& m)
         nb::arg("input_bdl_config") =
             design_gates_options{}.operational_params.input_bdl_iterator_params.input_bdl_config,
         nb::arg("op_condition") = design_gates_options{}.operational_params.op_condition,
+        nb::arg("op_condition_positive_charges") =
+            design_gates_options{}.operational_params.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             design_gates_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("design_mode") = design_gates_options{}.design_mode, nb::arg("canvas") = design_gates_options{}.canvas,
         nb::arg("number_of_canvas_sidbs")         = design_gates_options{}.number_of_canvas_sidbs,
         nb::arg("maximal_random_design_attempts") = design_gates_options{}.maximal_random_design_attempts,
         nb::arg("termination_cond")               = design_gates_options{}.termination_cond,
+        nb::arg("maximum_number_of_solutions")    = design_gates_options{}.maximum_number_of_solutions,
+        nb::arg("available_threads")              = design_gates_options{}.available_threads,
+        nb::arg("post_design_process")            = design_gates_options{}.post_design_process,
         nb::arg("on_progress").none() = nb::none(), nb::arg("stats") = nullptr,
         R"doc(Design SiDB gates implementing the supplied truth tables within the canvas.
 The keyword options select physical values, BDL detection, the design mode, and termination.
@@ -184,15 +236,22 @@ Args:
     minimum_distance: Minimum SiDB separation for a BDL pair in nm.
     maximum_distance: Maximum SiDB separation for a BDL pair in nm.
     input_bdl_config: Input encoding: perturber absence or perturber distance.
-    design_mode: Gate-design approach: QUICKCELL, AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER, RANDOM, or PRUNING_ONLY.
+    design_mode: Gate-design approach: QUICKCELL, EXHAUSTIVE (AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER), RANDOM, or PRUNING_ONLY.
     canvas: The canvas: the area canvas SiDBs are placed in, as two opposite corners.
     number_of_canvas_sidbs: Number of canvas SiDBs.
     maximal_random_design_attempts: Maximum number of layouts evaluated by random gate design across all threads.
-    termination_cond: When to stop.
+    termination_cond: Search termination condition. Random search always uses maximum_number_of_solutions.
+    maximum_number_of_solutions: Maximum number of distinct solutions for random search or OBTAINED_N_SOLUTIONS.
+        Zero returns an empty list in these modes.
+    available_threads: Maximum number of search workers. Zero selects hardware concurrency.
+    post_design_process: Scoring criteria in order of precedence. Ranking needs physical simulation.
+        Ground-state isolation requires an exact engine. The default search returns at most one gate.
+        Use ALL_COMBINATIONS_ENUMERATED to rank every exhaustive or QuickCell solution. An empty sequence skips ranking.
     on_progress: Callback receiving (task, completed, total); None disables progress reporting.
     stats: Statistics object filled by the algorithm; None discards statistics.
     sim_engine: SiDB simulation engine used for operational analysis.
     op_condition: Require the selected operational condition for every input pattern.
+    op_condition_positive_charges: Select whether possible positive charges are rejected.
     strategy_to_analyze_operational_status: Operational-status analysis strategy.
 )doc");
 }

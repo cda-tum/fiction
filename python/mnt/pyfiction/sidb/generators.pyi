@@ -8,6 +8,7 @@
 
 """Generators of SiDB layouts and circuits."""
 
+import datetime as dt
 import enum
 from collections.abc import Callable, Sequence
 
@@ -99,11 +100,79 @@ def generate_multiple_random_sidb_layouts(
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
     """
 
+class gate_ordering_metric(enum.Enum):
+    """Score used to rank operational gates."""
+
+    MINIMUM_GROUND_STATE_ISOLATION = 0
+
+    AVERAGE_GROUND_STATE_ISOLATION = 1
+
+    CUSTOM = 2
+
+class gate_ordering_criterion:
+    """One criterion of a gate ordering recipe."""
+
+    def __init__(
+        self,
+        metric: gate_ordering_metric = ...,
+        sensitivity: float = 0.0,
+        custom_score: Callable[
+            [mnt.pyfiction.sidb.sidb_layout, Sequence[mnt.pyfiction.sidb.simulation.sidb_simulation_result]], float
+        ]
+        | None = None,
+    ) -> None:
+        """
+        Rank higher scores first. A custom score receives independent copies of the layout and its simulation results in input order. The callback may keep or modify these copies. A NaN score raises ValueError, and callback exceptions propagate to the caller.
+        """
+
+    @property
+    def metric(self) -> gate_ordering_metric:
+        """Metric used to score each gate."""
+
+    @property
+    def sensitivity(self) -> float:
+        """Score resolution, or zero for exact comparisons."""
+
 class design_sidb_gates_stats:
     """Statistics of the gate designers."""
 
     def __init__(self) -> None:
         """Default constructor."""
+
+    @property
+    def time_total(self) -> dt.timedelta:
+        """
+        Runtime of exhaustive, QuickCell, or pruning-only search. Includes
+        `pruning_total`. Random search leaves this duration at zero.
+        """
+
+    @property
+    def pruning_total(self) -> dt.timedelta:
+        """
+        Time spent enumerating site combinations, constructing layouts in the
+        workers, and applying QuickCell's filters. Only QuickCell and pruning-
+        only searches measure this duration.
+        """
+
+    @property
+    def sim_engine(self) -> mnt.pyfiction.sidb.simulation.sidb_simulation_engine:
+        """The simulation engine used."""
+
+    @property
+    def number_of_layouts(self) -> int:
+        """Number of canvas layouts, saturated at `std::size_t`'s maximum."""
+
+    @property
+    def number_of_layouts_after_first_pruning(self) -> int:
+        """Number of canvas layouts that survived the first pruning filter."""
+
+    @property
+    def number_of_layouts_after_second_pruning(self) -> int:
+        """Number of canvas layouts that survived the second pruning filter."""
+
+    @property
+    def number_of_layouts_after_third_pruning(self) -> int:
+        """Number of canvas layouts that survived the third pruning filter."""
 
 class design_sidb_gates_mode(enum.Enum):
     """The design mode."""
@@ -119,8 +188,8 @@ class design_sidb_gates_mode(enum.Enum):
 
     RANDOM = 2
     """
-    Place canvas SiDBs at random until an operational gate is found or the
-    attempt limit is reached.
+    Sample until maximum_number_of_solutions distinct operational gates
+    are found or the attempts run out.
     """
 
     PRUNING_ONLY = 3
@@ -129,8 +198,12 @@ class design_sidb_gates_mode(enum.Enum):
     candidates.
     """
 
+    EXHAUSTIVE = AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER
+
 class termination_condition(enum.Enum):
     AFTER_FIRST_SOLUTION = 0
+
+    OBTAINED_N_SOLUTIONS = 2
 
     ALL_COMBINATIONS_ENUMERATED = 1
 
@@ -149,12 +222,16 @@ def design_sidb_gates(
     maximum_distance: float = 1.5,
     input_bdl_config: mnt.pyfiction.sidb.simulation.logic.input_bdl_configuration = ...,
     op_condition: mnt.pyfiction.sidb.simulation.logic.operational_condition = ...,
+    op_condition_positive_charges: mnt.pyfiction.sidb.simulation.logic.operational_condition_positive_charges = ...,
     strategy_to_analyze_operational_status: mnt.pyfiction.sidb.simulation.logic.operational_analysis_strategy = ...,
     design_mode: design_sidb_gates_mode = ...,
     canvas: tuple[mnt.pyfiction.sidb.lattice_site, mnt.pyfiction.sidb.lattice_site] = ...,
     number_of_canvas_sidbs: int = 1,
     maximal_random_design_attempts: int = 1000000,
     termination_cond: termination_condition = ...,
+    maximum_number_of_solutions: int = 1,
+    available_threads: int = 0,
+    post_design_process: Sequence[gate_ordering_criterion] = [],
     on_progress: Callable[[str, int, int], None] | None = None,
     stats: design_sidb_gates_stats | None = None,
 ) -> list[mnt.pyfiction.sidb.sidb_layout]:
@@ -173,15 +250,22 @@ def design_sidb_gates(
         minimum_distance: Minimum SiDB separation for a BDL pair in nm.
         maximum_distance: Maximum SiDB separation for a BDL pair in nm.
         input_bdl_config: Input encoding: perturber absence or perturber distance.
-        design_mode: Gate-design approach: QUICKCELL, AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER, RANDOM, or PRUNING_ONLY.
+        design_mode: Gate-design approach: QUICKCELL, EXHAUSTIVE (AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER), RANDOM, or PRUNING_ONLY.
         canvas: The canvas: the area canvas SiDBs are placed in, as two opposite corners.
         number_of_canvas_sidbs: Number of canvas SiDBs.
         maximal_random_design_attempts: Maximum number of layouts evaluated by random gate design across all threads.
-        termination_cond: When to stop.
+        termination_cond: Search termination condition. Random search always uses maximum_number_of_solutions.
+        maximum_number_of_solutions: Maximum number of distinct solutions for random search or OBTAINED_N_SOLUTIONS.
+            Zero returns an empty list in these modes.
+        available_threads: Maximum number of search workers. Zero selects hardware concurrency.
+        post_design_process: Scoring criteria in order of precedence. Ranking needs physical simulation.
+            Ground-state isolation requires an exact engine. The default search returns at most one gate.
+            Use ALL_COMBINATIONS_ENUMERATED to rank every exhaustive or QuickCell solution. An empty sequence skips ranking.
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
+        op_condition_positive_charges: Select whether possible positive charges are rejected.
         strategy_to_analyze_operational_status: Operational-status analysis strategy.
     """
 

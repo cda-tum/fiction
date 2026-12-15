@@ -45,6 +45,11 @@ void register_detect_bdl_wires(nb::module_& m);
  */
 void register_is_operational(nb::module_& m);
 /**
+ * @brief Binds detailed SiDB operational assessments.
+ * @param m Python module.
+ */
+void register_assess_operationality(nb::module_& m);
+/**
  * @brief Binds operational domain helpers.
  * @param m Python module.
  */
@@ -61,6 +66,7 @@ void register_sidb_simulation_logic(nb::module_& m)
     register_detect_bdl_pairs(m);
     register_detect_bdl_wires(m);
     register_is_operational(m);
+    register_assess_operationality(m);
     register_operational_domain(m);
     register_operational_domain_ratio(m);
 }
