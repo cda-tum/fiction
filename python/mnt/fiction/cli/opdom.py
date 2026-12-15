@@ -34,6 +34,7 @@ from mnt.fiction.cli.statistics import stats_to_dict
 from mnt.fiction.cli.truth_tables import table_from_string
 from mnt.pyfiction import synthesis
 from mnt.pyfiction.sidb import sidb_dot_tag
+from mnt.pyfiction.sidb.simulation import parameter_point, sweep_parameter
 from mnt.pyfiction.sidb.simulation.io import (
     sample_writing_mode,
     write_operational_domain,
@@ -54,8 +55,6 @@ from mnt.pyfiction.sidb.simulation.logic import (
     operational_domain_stats,
     operational_domain_value_range,
     operational_status,
-    parameter_point,
-    sweep_parameter,
 )
 
 if TYPE_CHECKING:

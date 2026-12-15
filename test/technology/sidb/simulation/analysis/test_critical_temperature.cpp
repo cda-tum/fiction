@@ -214,6 +214,7 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
         const auto ct_qe = critical_temperature_non_gate_based(lyt, params, &critical_stats);
 
         CHECK(critical_stats.num_valid_lyt == 2);
+        CHECK(critical_stats.num_simulator_invocations == 1);
         CHECK(std::isinf(critical_stats.energy_between_ground_state_and_first_erroneous));
         CHECK(ct_qe == 350);
 
@@ -770,6 +771,14 @@ TEST_CASE("Pre-generated input pattern layouts match the layout-based overload",
             CHECK(stats.num_valid_lyt == expected_stats.num_valid_lyt);
             CHECK(stats.energy_between_ground_state_and_first_erroneous ==
                   expected_stats.energy_between_ground_state_and_first_erroneous);
+            CHECK(stats.num_simulator_invocations == expected_stats.num_simulator_invocations);
+            // one simulation per input pattern unless an earlier pattern already fixed the temperature at 0 K
+            CHECK(stats.num_simulator_invocations >= 1);
+            CHECK(stats.num_simulator_invocations <= 4);
+            if (ct > 0.0)
+            {
+                CHECK(stats.num_simulator_invocations == 4);
+            }
         }
     }
 }

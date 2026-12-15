@@ -58,6 +58,7 @@ def test_perturber_and_sidb_pair(lat: lattice) -> None:
 
     assert stats.algorithm_name == "QuickExact"
     assert stats.num_valid_lyt == 1
+    assert stats.num_simulator_invocations == 1
 
 
 def test_gate_based_simulation(resources_dir: Path) -> None:
@@ -104,6 +105,7 @@ def test_bestagon_inv(resources_dir: Path) -> None:
 
     assert stats.algorithm_name == "QuickSim"
     assert stats.num_valid_lyt > 1
+    assert 1 <= stats.num_simulator_invocations <= 2
 
 
 def test_bestagon_inv_with_different_mu(resources_dir: Path) -> None:

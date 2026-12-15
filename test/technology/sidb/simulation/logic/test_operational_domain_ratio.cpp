@@ -15,6 +15,7 @@
  * @author Marcel Walter (marcelwa)
  */
 
+#include <fiction/technology/sidb/simulation/domain.hpp>
 #include <fiction/technology/sidb/simulation/logic/operational_domain_ratio.hpp>
 
 // Test dependencies follow the defining header to expose missing direct includes.
@@ -42,6 +43,7 @@
 using namespace fiction;
 using namespace fiction::sidb;
 using namespace fiction::sidb::model;
+using namespace fiction::sidb::simulation;
 using namespace fiction::sidb::simulation::logic;
 using namespace fiction::synthesis;
 using namespace fiction::utils::math;

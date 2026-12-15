@@ -13,14 +13,14 @@
         """Statistics for mockturtle's mapper."""
 
 # These native modules expose overrides on all supported Python versions.
-^mnt\.pyfiction\.(?:layouts|inml|mol_qca|qca|sidb(?:\.model|\.simulation\.logic)?)\.__prefix__$:
+^mnt\.pyfiction\.(?:layouts|inml|mol_qca|qca|sidb(?:\.model|\.simulation(?:\.logic)?)?)\.__prefix__$:
     \import sys
     if sys.version_info >= (3, 12):
         from typing import override
     else:
         from typing_extensions import override
 
-^mnt\.pyfiction\.(?:layouts\.(?:coordinate|extent)|sidb\.simulation\.logic\.parameter_point)\.(__eq__|__ne__)$:
+^mnt\.pyfiction\.(?:layouts\.(?:coordinate|extent)|sidb\.simulation\.parameter_point)\.(__eq__|__ne__)$:
     @override
     def \1(self, other: object) -> bool:
         \doc
@@ -47,7 +47,7 @@
     def \1(self, arg: object, /) -> bool:
         \doc
 
-^mnt\.pyfiction\.(?:layouts\.(?:coordinate|layout_object_id|layout_input_port)|sidb\.(?:lattice_site|sidb_layout|simulation\.logic\.(?:bdl_pair|bdl_wire|parameter_point)))\.__hash__$:
+^mnt\.pyfiction\.(?:layouts\.(?:coordinate|layout_object_id|layout_input_port)|sidb\.(?:lattice_site|sidb_layout|simulation\.parameter_point|simulation\.logic\.(?:bdl_pair|bdl_wire)))\.__hash__$:
     @override
     def __hash__(self) -> int:
         \doc

@@ -968,165 +968,11 @@ def is_kink_induced_non_operational(
             a QuickSim simulation requests base 3, or filtering encounters a canvas site absent from the layout.
     """
 
-class parameter_point:
-    """The parameter point holds one parameter value per sweep dimension."""
-
-    @overload
-    def __init__(self) -> None:
-        """Default constructor."""
-
-    @overload
-    def __init__(self, values: Sequence[float]) -> None:
-        """
-        Standard constructor.
-
-        Args:
-            values: Parameter values for each dimension.
-        """
-
-    def get_parameters(self) -> list[float]:
-        """
-        Returns the parameter values for each dimension.
-
-        Returns:
-            The parameter values for each dimension.
-        """
-
-    @override
-    def __eq__(self, other: object) -> bool:
-        """
-        Equality operator. Finite values within the integer grid use cells of
-        width `ERROR_MARGIN`. Values outside the grid compare exactly, and all
-        NaN values compare equal.
-
-        Args:
-            other: Other parameter point to compare with.
-
-        Returns:
-            `true` iff the parameter points are equal.
-        """
-
-    @override
-    def __ne__(self, other: object) -> bool:
-        """
-        Inequality operator. Returns the negation of equality.
-
-        :param other: Other parameter point to compare with.
-        :return: ``True`` iff the parameter points are not equal.
-        """
-
-    @override
-    def __hash__(self) -> int:
-        """Returns a hash value of the parameter point."""
-
-    def __getitem__(self, arg: int, /) -> float:
-        """
-        Returns the value of the parameter at the given index. Raises `IndexError` if the index is out of range.
-        """
-
-class sweep_parameter(enum.Enum):
-    """Possible sweep parameters for the operational domain computation."""
-
-    EPSILON_R = 0
-    """The relative permittivity of the dielectric material."""
-
-    LAMBDA_TF = 1
-    """The Thomas-Fermi screening length."""
-
-    MU_MINUS = 2
-    """The energy transition level."""
-
-class critical_temperature_domain:
-    """
-    The `critical_temperature_domain` class collects the critical
-    temperature and the operational status for a range of different
-    physical parameters of a given SiDB layout. It allows for the
-    evaluation of how the critical temperature depends on variations in
-    the underlying parameter points. This enables simulations to explore
-    the critical temperature's behavior across different conditions and
-    configurations.
-
-    It was proposed in \\"The Operational Domain Explorer: A Comprehensive
-    Framework to Unveil the Thermal Landscape of Silicon Dangling Bond
-    Logic Beyond Conventional Operability\\" by M. Walter, J. Drewniok, and
-    R. Wille in IEEE-NANO 2025
-    (https://ieeexplore.ieee.org/abstract/document/11113672).
-    """
-
-    @overload
-    def __init__(self) -> None:
-        """Default constructor."""
-
-    @overload
-    def __init__(self, dims: Sequence[sweep_parameter]) -> None:
-        """
-        Constructs a critical temperature domain with the given sweep dimensions.
-        """
-
-    def get_dimension(self, index: int) -> sweep_parameter:
-        """
-        Returns a specific dimension by index.
-
-        Args:
-            index: The index of the dimension to return.
-
-        Returns:
-            The dimension at the specified index.
-
-        Raises:
-            IndexError: if the index is out of range.
-        """
-
-    def get_number_of_dimensions(self) -> int:
-        """
-        Returns the number of dimensions to sweep over.
-
-        Returns:
-            The number of dimensions to sweep over.
-        """
-
-    def minimum_ct(self) -> float:
-        """
-        Finds the minimum critical temperature in the domain.
-
-        Returns:
-            The minimum critical temperature.
-        """
-
-    def maximum_ct(self) -> float:
-        """
-        Finds the maximum critical temperature in the domain.
-
-        Returns:
-            The maximum critical temperature.
-        """
-
-    def __getitem__(self, arg: parameter_point, /) -> tuple[operational_status, float]:
-        """
-        Returns the value stored for the given parameter point, raising a KeyError if it does not exist.
-        """
-
-    def __setitem__(self, arg0: parameter_point, arg1: tuple[operational_status, float], /) -> None:
-        """Sets the value stored for the given parameter point."""
-
-    def __contains__(self, arg: parameter_point, /) -> bool:
-        """Checks whether the given parameter point is contained in the domain."""
-
-    def __len__(self) -> int:
-        """Returns the number of parameter points stored in the domain."""
-
-    def __iter__(self) -> Iterator[parameter_point]:
-        """Returns an iterator over the parameter points stored in the domain."""
-
-    def keys(self) -> list[parameter_point]: ...
-    def values(self) -> list[tuple[operational_status, float]]: ...
-    def items(self) -> list[tuple[parameter_point, tuple[operational_status, float]]]: ...
-
 class nearest_non_operational_sample:
     """A sampled non-operational point and its offset from a query target."""
 
     @property
-    def point(self) -> parameter_point:
+    def point(self) -> mnt.pyfiction.sidb.simulation.parameter_point:
         """Stored coordinates in sweep dimension order."""
 
     @property
@@ -1166,7 +1012,7 @@ class operational_domain:
         """Default constructor."""
 
     @overload
-    def __init__(self, dims: Sequence[sweep_parameter]) -> None:
+    def __init__(self, dims: Sequence[mnt.pyfiction.sidb.simulation.sweep_parameter]) -> None:
         """
         Standard constructor.
 
@@ -1174,7 +1020,7 @@ class operational_domain:
             dims: Dimensions.
         """
 
-    def add_dimension(self, dim: sweep_parameter) -> None:
+    def add_dimension(self, dim: mnt.pyfiction.sidb.simulation.sweep_parameter) -> None:
         """
         Adds a dimension to sweep over. The first dimension is the x
         dimension, the second dimension is the y dimension, etc.
@@ -1183,7 +1029,7 @@ class operational_domain:
             dim: The dimension to add.
         """
 
-    def get_dimension(self, index: int) -> sweep_parameter:
+    def get_dimension(self, index: int) -> mnt.pyfiction.sidb.simulation.sweep_parameter:
         """
         Returns a specific dimension by index.
 
@@ -1212,7 +1058,9 @@ class operational_domain:
         Return a row of bytes per y coordinate in input order. Columns follow x order. Values are 0 for unsampled, 1 for non-operational, and 2 for operational. Supply one fixed coordinate per remaining sweep dimension, in sweep order. A dimension mismatch raises ValueError.
         """
 
-    def nearest_non_operational(self, target: parameter_point) -> nearest_non_operational_sample | None:
+    def nearest_non_operational(
+        self, target: mnt.pyfiction.sidb.simulation.parameter_point
+    ) -> nearest_non_operational_sample | None:
         """
         Finds the closest sampled non-operational point using Euclidean
         distance in the original numeric coordinates. Equal distances select
@@ -1234,26 +1082,26 @@ class operational_domain:
                            exceeds the range of a double.
         """
 
-    def __getitem__(self, arg: parameter_point, /) -> operational_status:
+    def __getitem__(self, arg: mnt.pyfiction.sidb.simulation.parameter_point, /) -> operational_status:
         """
         Returns the operational status stored for the given parameter point, raising a KeyError if it does not exist.
         """
 
-    def __setitem__(self, arg0: parameter_point, arg1: operational_status, /) -> None:
+    def __setitem__(self, arg0: mnt.pyfiction.sidb.simulation.parameter_point, arg1: operational_status, /) -> None:
         """Sets the operational status stored for the given parameter point."""
 
-    def __contains__(self, arg: parameter_point, /) -> bool:
+    def __contains__(self, arg: mnt.pyfiction.sidb.simulation.parameter_point, /) -> bool:
         """Checks whether the given parameter point is contained in the domain."""
 
     def __len__(self) -> int:
         """Returns the number of parameter points stored in the domain."""
 
-    def __iter__(self) -> Iterator[parameter_point]:
+    def __iter__(self) -> Iterator[mnt.pyfiction.sidb.simulation.parameter_point]:
         """Returns an iterator over the parameter points stored in the domain."""
 
-    def keys(self) -> list[parameter_point]: ...
+    def keys(self) -> list[mnt.pyfiction.sidb.simulation.parameter_point]: ...
     def values(self) -> list[operational_status]: ...
-    def items(self) -> list[tuple[parameter_point, operational_status]]: ...
+    def items(self) -> list[tuple[mnt.pyfiction.sidb.simulation.parameter_point, operational_status]]: ...
     def to_numpy(
         self,
     ) -> tuple[
@@ -1277,15 +1125,17 @@ class operational_domain_value_range:
     """
 
     @overload
-    def __init__(self, dimension: sweep_parameter) -> None: ...
+    def __init__(self, dimension: mnt.pyfiction.sidb.simulation.sweep_parameter) -> None: ...
     @overload
-    def __init__(self, dimension: sweep_parameter, min: float, max: float, step: float) -> None: ...
+    def __init__(
+        self, dimension: mnt.pyfiction.sidb.simulation.sweep_parameter, min: float, max: float, step: float
+    ) -> None: ...
     @property
-    def dimension(self) -> sweep_parameter:
+    def dimension(self) -> mnt.pyfiction.sidb.simulation.sweep_parameter:
         """The sweep parameter of the dimension."""
 
     @dimension.setter
-    def dimension(self, arg: sweep_parameter, /) -> None: ...
+    def dimension(self, arg: mnt.pyfiction.sidb.simulation.sweep_parameter, /) -> None: ...
     @property
     def min(self) -> float:
         """The minimum value of the dimension sweep. Defaults to 1.0."""
@@ -1320,7 +1170,10 @@ class operational_domain_stats:
 
     @property
     def num_simulator_invocations(self) -> int:
-        """Number of simulator invocations."""
+        """
+        Number of simulator invocations, including the simulations of the
+        critical temperature domain functions.
+        """
 
     @property
     def num_evaluated_parameter_combinations(self) -> int:
@@ -1591,6 +1444,97 @@ def operational_domain_contour_tracing(
         strategy_to_analyze_operational_status: Operational-status analysis strategy.
     """
 
+class critical_temperature_domain:
+    """
+    The `critical_temperature_domain` class collects the critical
+    temperature and the operational status for a range of different
+    physical parameters of a given SiDB layout. It allows for the
+    evaluation of how the critical temperature depends on variations in
+    the underlying parameter points. This enables simulations to explore
+    the critical temperature's behavior across different conditions and
+    configurations.
+
+    It was proposed in \\"The Operational Domain Explorer: A Comprehensive
+    Framework to Unveil the Thermal Landscape of Silicon Dangling Bond
+    Logic Beyond Conventional Operability\\" by M. Walter, J. Drewniok, and
+    R. Wille in IEEE-NANO 2025
+    (https://ieeexplore.ieee.org/abstract/document/11113672).
+    """
+
+    @overload
+    def __init__(self) -> None:
+        """Default constructor."""
+
+    @overload
+    def __init__(self, dims: Sequence[mnt.pyfiction.sidb.simulation.sweep_parameter]) -> None:
+        """
+        Standard constructor.
+
+        Args:
+            dims: Dimensions.
+        """
+
+    def get_dimension(self, index: int) -> mnt.pyfiction.sidb.simulation.sweep_parameter:
+        """
+        Returns a specific dimension by index.
+
+        Args:
+            index: The index of the dimension to return.
+
+        Returns:
+            The dimension at the specified index.
+
+        Raises:
+            IndexError: if the index is out of range.
+        """
+
+    def get_number_of_dimensions(self) -> int:
+        """
+        Returns the number of dimensions to sweep over.
+
+        Returns:
+            The number of dimensions to sweep over.
+        """
+
+    def minimum_ct(self) -> float:
+        """
+        Finds the minimum critical temperature in the domain.
+
+        Returns:
+            The minimum critical temperature.
+        """
+
+    def maximum_ct(self) -> float:
+        """
+        Finds the maximum critical temperature in the domain.
+
+        Returns:
+            The maximum critical temperature.
+        """
+
+    def __getitem__(self, arg: mnt.pyfiction.sidb.simulation.parameter_point, /) -> tuple[operational_status, float]:
+        """
+        Returns the value stored for the given parameter point, raising a KeyError if it does not exist.
+        """
+
+    def __setitem__(
+        self, arg0: mnt.pyfiction.sidb.simulation.parameter_point, arg1: tuple[operational_status, float], /
+    ) -> None:
+        """Sets the value stored for the given parameter point."""
+
+    def __contains__(self, arg: mnt.pyfiction.sidb.simulation.parameter_point, /) -> bool:
+        """Checks whether the given parameter point is contained in the domain."""
+
+    def __len__(self) -> int:
+        """Returns the number of parameter points stored in the domain."""
+
+    def __iter__(self) -> Iterator[mnt.pyfiction.sidb.simulation.parameter_point]:
+        """Returns an iterator over the parameter points stored in the domain."""
+
+    def keys(self) -> list[mnt.pyfiction.sidb.simulation.parameter_point]: ...
+    def values(self) -> list[tuple[operational_status, float]]: ...
+    def items(self) -> list[tuple[mnt.pyfiction.sidb.simulation.parameter_point, tuple[operational_status, float]]]: ...
+
 def critical_temperature_domain_grid_search(
     lyt: mnt.pyfiction.sidb.sidb_layout,
     spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table],
@@ -1611,12 +1555,13 @@ def critical_temperature_domain_grid_search(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
     Compute the critical-temperature domain by exhaustively sweeping every parameter combination.
     The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
-    Confidence uses the native critical-temperature default of 0.99.
     Raises ValueError for invalid sweep dimensions, bounds, or steps.
 
     Args:
@@ -1633,6 +1578,8 @@ def critical_temperature_domain_grid_search(
         number_of_threads: Number of workers; None uses the native default.
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+        confidence_level: Required probability of a correct gate output, strictly between 0 and 1.
+        max_temperature: Maximum temperature examined in K.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1661,12 +1608,13 @@ def critical_temperature_domain_random_sampling(
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
     seed: int | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
     Compute the critical-temperature domain by randomly sampling parameter combinations.
     The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
-    Confidence uses the native critical-temperature default of 0.99.
     Raises ValueError for invalid sweep dimensions, bounds, or steps.
 
     Args:
@@ -1684,6 +1632,8 @@ def critical_temperature_domain_random_sampling(
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
         seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
+        confidence_level: Required probability of a correct gate output, strictly between 0 and 1.
+        max_temperature: Maximum temperature examined in K.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1712,6 +1662,8 @@ def critical_temperature_domain_adaptive_sampling(
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
     seed: int | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
@@ -1721,7 +1673,6 @@ def critical_temperature_domain_adaptive_sampling(
     `samples` distinct grid points and computes the critical temperature of each
     operational one.
     The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
-    Confidence uses the native critical-temperature default of 0.99.
     Raises ValueError for invalid sweep dimensions, bounds, or steps.
 
     Args:
@@ -1739,6 +1690,8 @@ def critical_temperature_domain_adaptive_sampling(
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
         seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
+        confidence_level: Required probability of a correct gate output, strictly between 0 and 1.
+        max_temperature: Maximum temperature examined in K.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1767,12 +1720,13 @@ def critical_temperature_domain_flood_fill(
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
     seed: int | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
     Compute the critical-temperature domain by expanding from sampled operational points.
     The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
-    Confidence uses the native critical-temperature default of 0.99.
     Raises ValueError for invalid sweep dimensions, bounds, or steps.
 
     Args:
@@ -1790,6 +1744,8 @@ def critical_temperature_domain_flood_fill(
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
         seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
+        confidence_level: Required probability of a correct gate output, strictly between 0 and 1.
+        max_temperature: Maximum temperature examined in K.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1818,12 +1774,13 @@ def critical_temperature_domain_contour_tracing(
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
     seed: int | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
     Compute the critical-temperature domain by tracing operational boundaries.
     The keyword options define the sweep, physical values, BDL encoding, analysis, and progress callbacks.
-    Confidence uses the native critical-temperature default of 0.99.
     Raises ValueError for invalid sweep dimensions, bounds, or steps.
 
     Args:
@@ -1841,6 +1798,8 @@ def critical_temperature_domain_contour_tracing(
         on_progress: Callback receiving (task, completed, total); None disables progress reporting.
         on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
         seed: Seed of the random sample selection; None draws a random seed. A fixed seed reproduces the result.
+        confidence_level: Required probability of a correct gate output, strictly between 0 and 1.
+        max_temperature: Maximum temperature examined in K.
         stats: Statistics object filled by the algorithm; None discards statistics.
         sim_engine: SiDB simulation engine used for operational analysis.
         op_condition: Require the selected operational condition for every input pattern.
@@ -1850,7 +1809,7 @@ def critical_temperature_domain_contour_tracing(
 def operational_domain_ratio(
     lyt: mnt.pyfiction.sidb.sidb_layout,
     spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table],
-    pp: parameter_point,
+    pp: mnt.pyfiction.sidb.simulation.parameter_point,
     *,
     timeout: int = ...,
     base: int = 3,

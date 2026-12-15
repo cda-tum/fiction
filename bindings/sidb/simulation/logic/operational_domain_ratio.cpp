@@ -18,6 +18,7 @@
 #include "pyfiction/operational_parameters.hpp"
 
 #include <fiction/technology/sidb/layout.hpp>
+#include <fiction/technology/sidb/simulation/domain.hpp>
 #include <fiction/technology/sidb/simulation/logic/operational_domain.hpp>
 #include <fiction/technology/sidb/simulation/logic/operational_domain_ratio.hpp>
 
@@ -57,7 +58,7 @@ void register_operational_domain_ratio(nb::module_& m)
 {
     using fiction::sidb::layout;
 
-    using fiction::sidb::simulation::logic::parameter_point;
+    using fiction::sidb::simulation::parameter_point;
 
     m.def(
         "operational_domain_ratio",

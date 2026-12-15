@@ -47,6 +47,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <limits>
@@ -121,6 +122,11 @@ struct critical_temperature_stats
      * Energy difference between the ground state and the first (erroneous) excited state (unit: meV).
      */
     double energy_between_ground_state_and_first_erroneous = std::numeric_limits<double>::infinity();
+    /**
+     * Number of physical simulations performed. Gate-based simulation performs one per input pattern and stops early
+     * once the critical temperature is known to be 0 K; non-gate-based simulation performs one.
+     */
+    std::size_t num_simulator_invocations{0};
     /**
      * Prints the simulation results to the given output stream.
      *
@@ -297,6 +303,7 @@ class critical_temperature_impl
                 }
 
                 // performs physical simulation of a given SiDB layout at a given input combination
+                ++stats.num_simulator_invocations;
                 const auto sim_result = physical_simulation_of_layout(lyt_with_input_pattern);
 
                 if (sim_result.charge_distributions.empty())
@@ -355,6 +362,8 @@ class critical_temperature_impl
         utils::check_deadline(params.operational_params.deadline);
         const mockturtle::stopwatch stop{stats.time_total};
         result                      simulation_results{};
+
+        ++stats.num_simulator_invocations;
 
         if (params.operational_params.sim_engine == engine::QUICKEXACT)
         {
