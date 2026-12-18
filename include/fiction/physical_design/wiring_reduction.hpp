@@ -1092,7 +1092,8 @@ class wiring_reduction_impl
  * @param lyt The 2DDWave-clocked layout whose wiring is to be reduced.
  * @param ps Parameters.
  * @param pst Statistics.
- * @throws std::invalid_argument If clocking or occupied geometry is invalid.
+ * @throws std::invalid_argument If clocking or occupied geometry is invalid, or a cut encounters a cyclic wire
+ * chain or selects an object that must be retained.
  * @throws std::overflow_error If the extent leaves no room for signed routing coordinates.
  */
 inline void wiring_reduction(fiction::layouts::gate_layout<fiction::layouts::cartesian_layout>& lyt,

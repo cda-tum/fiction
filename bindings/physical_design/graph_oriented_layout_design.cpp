@@ -198,7 +198,7 @@ Returns:
 
 Raises:
     ValueError: If ``CUSTOM`` has no cost function, input spacing is out
-        of range, or a zero-input node is not a constant output.
+        of range, or a zero-input node is neither a primary input nor a constant output.
     networks.high_degree_fanin_exception: If a node has more than two nonconstant inputs.)doc");
 }
 
