@@ -51,7 +51,8 @@ Args:
     inputs: Number of primary inputs, at least two.
     gates: Requested number of gates, at least one.
     seed: Integer seed for the generator.
-    network_type: Network class to construct. Defaults to ``technology_network``.
+    network_type: Pass the desired network class by keyword. Omitting it
+        selects ``technology_network``.
 
 Returns:
     A network of the selected type named after the seed.

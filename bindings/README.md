@@ -34,11 +34,12 @@ Keep Python objects and callback wrappers alive until the GIL is reacquired.
 
 ### Docstrings
 
-Write a Google-style docstring directly in each nanobind registration as a
-`R"doc(...)doc"` raw string. Start with a short summary. Use `Args:` for the
-Python parameters in signature order, including keyword-only options. Omit
-`self`. Describe the result in `Returns:` and list exceptions by their Python
-names in `Raises:` when applicable. Document each overload separately.
+Write Google-style docstrings as `R"doc(...)doc"` raw strings in the bindings.
+Start with a short summary. Use `Args:` for the Python parameters in signature
+order, including keyword-only options. Omit `self`. Use `Returns:` when the
+result needs more explanation than the summary provides. List exceptions by
+their Python names in `Raises:`. Share a docstring only when it describes
+every overload accurately.
 
 When you edit a C++ Doxygen comment or a Python docstring, check its counterpart.
 Update both in the same change whenever they describe shared behavior. Preserve
