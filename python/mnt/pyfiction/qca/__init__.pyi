@@ -81,6 +81,7 @@ class qca_layout(mnt.pyfiction.layouts.cartesian_layout):
 
         Args:
             extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
+                QCA keeps the layer count. iNML keeps zero and maps one or two layers to one.
 
         Raises:
             IndexError: The layout would have more than two layers.
@@ -100,6 +101,7 @@ class qca_layout(mnt.pyfiction.layouts.cartesian_layout):
 
         Args:
             extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
+                QCA keeps the layer count. iNML keeps zero and maps one or two layers to one.
             clocking_scheme: Case-insensitive scheme name, optionally ending in 3 or 4 to
                 select the phase count. Defaults to 2DDWave for this overload.
             layout_name: Name of the new layout. Defaults to an empty string.

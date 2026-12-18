@@ -107,8 +107,9 @@ Args:
     on_progress: Callback called with (task, completed, total), or None to skip progress reports.
     outside_extent: Check that all placed objects lie within the layout bounds.
     non_adjacent_connections: Check that connected objects are adjacent.
-    missing_connections: Flag disconnected inputs and dangling outputs.
-    crossing_gates: Require wires on both layers of every crossing.
+    missing_connections: Flag disconnected inputs and objects with no fanout
+        unless they are primary outputs.
+    crossing_gates: Require every crossing-layer object to be a wire above another wire.
     clocked_data_flow: Check that connections follow the clocking scheme.
     has_io: Require a primary input and a primary output in a nonempty layout.
     border_io: Warn about primary inputs or outputs away from the border.

@@ -81,7 +81,7 @@ struct design_gates_params
          */
         QUICKCELL,
         /**
-         * Simulate every canvas layout.
+         * Enumerate canvas layouts and check each with the selected operational strategy.
          */
         AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER,
         /**
