@@ -52,7 +52,7 @@ namespace fiction::inml::io
 struct write_qcc_layout_params
 {
     /**
-     * Use the given filename as the component name inside the QCC file.
+     * Use the filename stem as the component name. Defaults to false, which uses the layout name.
      */
     bool use_filename_as_component_name = false;
     /**
@@ -374,7 +374,8 @@ class write_qcc_layout_impl
  *
  * This overload uses an output stream to write into.
  *
- * @param lyt The layout to be written.
+ * @param lyt Layout to write. Counting from the leftmost occupied column as zero, inputs must be in column zero
+ * and outputs in column `lyt.width() - 1` (zero for a zero-width layout).
  * @param os The output stream to write into.
  * @param ps Parameters.
  * @throws std::invalid_argument If a pin is outside its designated horizontal border or a serialized name contains
@@ -393,7 +394,8 @@ inline void write_qcc_layout(const inml::layout& lyt, std::ostream& os, write_qc
  *
  * This overload uses a file name to create and write into.
  *
- * @param lyt The layout to be written.
+ * @param lyt Layout to write. Counting from the leftmost occupied column as zero, inputs must be in column zero
+ * and outputs in column `lyt.width() - 1` (zero for a zero-width layout).
  * @param filename The file name to create and write into. Should preferably use the `.qcc` extension.
  * @param ps Parameters.
  * @throws std::invalid_argument If a pin is outside its designated horizontal border or a serialized name contains

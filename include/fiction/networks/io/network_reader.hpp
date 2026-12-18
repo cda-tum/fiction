@@ -316,6 +316,7 @@ template <typename Ntk>
 
 /**
  * @brief Read a file or the first readable network in a directory in filename order.
+ * Verilog input must contain a module named `top`.
  * @tparam Ntk Logic network type.
  * @param path File or directory to read.
  * @param format Explicit format (v, aig, or blif), or empty to infer it from the extension.
