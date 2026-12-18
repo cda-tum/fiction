@@ -181,12 +181,13 @@ def test_native_binding_overloads(tmp_path: Path) -> None:
     extension = Path(__file__).resolve().parents[2] / "docs" / "_ext"
     (source / "conf.py").write_text(
         f"import sys\nsys.path.insert(0, {str(extension)!r})\n"
-        "extensions = ['sphinx.ext.autodoc', 'sphinx.ext.napoleon', 'nanobind_autodoc']\n"
+        "extensions = ['myst_nb', 'sphinx.ext.autodoc', 'sphinx.ext.napoleon', 'nanobind_autodoc']\n"
         "autodoc_use_legacy_class_based = True\n",
         encoding="utf-8",
     )
     (source / "index.rst").write_text(
         "Native bindings\n===============\n\n"
+        ".. autofunction:: mnt.pyfiction.sidb.generators.generate_random_sidb_layout\n\n"
         ".. autofunction:: mnt.pyfiction.verification.count_gate_types\n\n"
         ".. automethod:: mnt.pyfiction.verification.count_gate_types_stats.report\n",
         encoding="utf-8",
@@ -199,6 +200,7 @@ def test_native_binding_overloads(tmp_path: Path) -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+    assert "nanobind: leaked" not in result.stderr, result.stderr
     content = html.unescape((output / "index.html").read_text(encoding="utf-8"))
     assert "Helper for @overload" not in content
     assert "ntk_or_lyt" in content

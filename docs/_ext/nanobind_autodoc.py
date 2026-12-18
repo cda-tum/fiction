@@ -15,7 +15,9 @@ import sys
 from typing import TYPE_CHECKING
 
 from sphinx import addnodes
+from sphinx.errors import PycodeError
 from sphinx.ext.autodoc import AttributeDocumenter, ClassDocumenter, MethodDocumenter, ModuleDocumenter
+from sphinx.pycode import ModuleAnalyzer
 from sphinx.util.nodes import find_pending_xref_condition
 
 from mnt import pyfiction
@@ -123,6 +125,15 @@ def remove_unavailable_sources(app: Sphinx) -> tuple[()]:
     return ()
 
 
+def release_source_tracebacks(_app: Sphinx, exception: Exception | None) -> None:
+    """Release autodoc frames retaining native defaults after failed source lookups."""
+    if exception is not None:
+        return
+    for entry in ModuleAnalyzer.cache.values():
+        if isinstance(entry, PycodeError):
+            entry.__traceback__ = None
+
+
 def register_documenters(app: Sphinx, _config: Config) -> None:
     """Register nanobind renderers after Sphinx installs its default renderers."""
     app.add_autodocumenter(NanobindMethodDocumenter)
@@ -142,4 +153,5 @@ def setup(app: Sphinx) -> ExtensionMetadata:
     app.connect("autodoc-process-docstring", format_overloads, priority=400)
     app.connect("doctree-read", qualify_type_references)
     app.connect("html-collect-pages", remove_unavailable_sources, priority=400)
+    app.connect("build-finished", release_source_tracebacks)
     return {"parallel_read_safe": True, "parallel_write_safe": True}
