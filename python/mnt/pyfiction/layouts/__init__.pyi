@@ -7209,9 +7209,10 @@ def normalize_layout_coordinates(lyt: mnt.pyfiction.inml.inml_layout) -> mnt.pyf
     """
     Translate the occupied cells so their minimum column and row indices are both zero.
 
-    Cell types, names, and modes move with the cells. Layers, clocking, the layout name,
-    and trailing padding are preserved. The new extent covers the translated
-    columns and rows and all occupied nonnegative layers.
+    Cells keep their types, names, modes, and layer indices. The extent preserves
+    trailing padding and grows as needed to cover occupied layers. The layout
+    keeps its name and clocking scheme. Clock settings stay at their original
+    zone coordinates, so a moved cell can change phase.
 
     Args:
         lyt: QCA, molQCA, or iNML layout to copy.
