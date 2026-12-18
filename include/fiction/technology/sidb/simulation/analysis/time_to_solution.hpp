@@ -122,17 +122,15 @@ struct time_to_solution_stats
     }
 };
 /**
- * Computes the time-to-solution (TTS) of *QuickSim* from an exact result and a series of heuristic results: the
- * success fraction `p` is the fraction of heuristic runs that found the ground state, and TTS is the mean heuristic
- * runtime scaled to reach the given confidence level, `t · log(1 - c) / log(1 - p)`. The `acc` statistic reports
- * the success fraction as a percentage. If every attempt succeeds, the estimate is the mean runtime. If no
- * attempt succeeds, it is infinite. An empty sample yields zero accuracy,
- * zero mean heuristic runtime, and infinite time-to-solution.
+ * Estimates time to solution for confidence `c` from the mean heuristic runtime `t` and success fraction `p`.
+ * A run succeeds when its ground states exactly match the nonempty reference set. The estimate is
+ * `t · log(1 - c) / log(1 - p)` for partial success, `t` for all successes, and infinity for no successes.
+ * The `acc` statistic gives the success percentage. An empty sample has zero accuracy and mean runtime.
  *
  * @param results_exact The result of an exact engine, which provides the ground state.
  * @param results_heuristic The results of the heuristic runs.
  * @param confidence_level Confidence level for the TTS computation.
- * @param ps Statistics.
+ * @param ps Statistics to update. The caller's `algorithm` field is preserved.
  */
 inline void time_to_solution_for_given_simulation_results(const result&              results_exact,
                                                           const std::vector<result>& results_heuristic,
@@ -205,7 +203,8 @@ inline void time_to_solution_for_given_simulation_results(const result&         
  * engine of the parameters and `tts_params.repetitions` times with *QuickSim*, and the runs are combined with
  * `time_to_solution_for_given_simulation_results`.
  *
- * Failed attempts contribute elapsed wall time; successful attempts retain the engine runtime.
+ * Attempts that return no result contribute elapsed wall time. All other attempts use the engine runtime,
+ * including those that miss a ground state.
  *
  * @param lyt The layout to simulate.
  * @param qs_params *QuickSim* parameters.

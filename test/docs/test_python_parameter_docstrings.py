@@ -16,27 +16,29 @@ from pathlib import Path
 
 
 def test_python_parameter_docstrings() -> None:
-    """Check each documented argument against its Python signature."""
+    """Match every Args section to its Python signature, including keyword-only options."""
     package = Path(__file__).resolve().parents[2] / "python/mnt/pyfiction"
-    mismatches = []
-    for path in sorted(package.rglob("*.pyi")):
+    stubs = sorted(package.rglob("*.pyi"))
+    assert stubs
+    for path in stubs:
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.FunctionDef):
+        for scope in ast.walk(tree):
+            if not isinstance(scope, (ast.Module, ast.ClassDef)):
                 continue
-            names = {arg.arg for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs)}
-            for arg in (node.args.vararg, node.args.kwarg):
-                if arg is not None:
-                    names.add(arg.arg)
-            # Nanobind gives positional-only operator operands the generic name "arg".
-            if node.name.startswith("__") and any(arg.arg == "arg" for arg in node.args.posonlyargs):
-                names.add("other")
-            doc = ast.get_docstring(node) or ""
-            sections = re.findall(r"(?m)^(?:Args|Arguments|Parameters):\n((?:[ \t].*\n|\n)*)", doc + "\n")
-            for section in sections:
-                mismatches.extend(
-                    f"{path.relative_to(package)}:{node.lineno}: {node.name} documents {name!r}"
-                    for name in re.findall(r"(?m)^    (\w+)(?:\s*\([^\n]*\))?:", section)
-                    if name not in names
-                )
-    assert not mismatches, "\n".join(mismatches)
+            # Stubgen keeps shared help on the last overload that uses it.
+            documented = set()
+            for node in reversed(scope.body):
+                if not isinstance(node, ast.FunctionDef):
+                    continue
+                if any(isinstance(d, ast.Attribute) and d.attr == "setter" for d in node.decorator_list):
+                    continue
+                args = node.args
+                names = tuple(a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs) if a.arg != "self")
+                doc = ast.get_docstring(node)
+                location = f"{path.relative_to(package)}:{node.lineno}: {node.name}"
+                if doc is None:
+                    assert (node.name, names) in documented, location
+                    continue
+                section = doc.partition("Args:\n")[2].split("\n\n", 1)[0]
+                assert tuple(re.findall(r"(?m)^    (\w+):", section)) == names, location
+                documented.add((node.name, names))

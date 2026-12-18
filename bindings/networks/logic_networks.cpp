@@ -160,10 +160,13 @@ Returns:
     True if a signal name is set.)doc")
         .def(
             "get_name", [](const Ntk& ntk, const mockturtle::node<Ntk>& n) { return ntk.get_name(ntk.make_signal(n)); },
-            nb::arg("n"), R"doc(Return the name of a node's signal.
+            nb::arg("n"), R"doc(Look up a node's signal name.
 
 Args:
     n: Node ID.
+
+Returns:
+    The name of the uncomplemented signal.
 
 Raises:
     IndexError: No name is set for this signal.)doc")
@@ -185,10 +188,13 @@ Returns:
     True if an output name is set.)doc")
         .def(
             "get_output_name", [](const Ntk& ntk, const uint32_t index) { return ntk.get_output_name(index); },
-            nb::arg("index"), R"doc(Return a primary output name.
+            nb::arg("index"), R"doc(Look up a primary output by index.
 
 Args:
     index: Zero-based primary output index.
+
+Returns:
+    The assigned output name.
 
 Raises:
     IndexError: No name is set for this output.)doc")
@@ -348,10 +354,13 @@ Returns:
     The zero-based index, or 4294967295 if the node drives no output.)doc")
             .def(
                 "po_at", [](const Ntk& ntk, const uint32_t index) { return ntk.po_at(index); }, nb::arg("index"),
-                R"doc(Return the node ID driving a primary output.
+                R"doc(Look up the driver of a primary output.
 
 Args:
-    index: Zero-based primary output index.)doc");
+    index: Output index in the range ``0 <= index < num_pos()``.
+
+Returns:
+    The node ID driving this output.)doc");
     }
 }
 

@@ -54,7 +54,8 @@ def test_nanobind_rendering(tmp_path: Path, builder: str, *, literal_signatures:
     (package / "__init__.py").write_text(
         '__all__ = ["route"]\n\n'
         'def route():\n    """route(layout: int, *, limit: int = 42, kind: type[int] = int) -> int\n'
-        "route(layout: str, *, limit: int = 42, kind: type[str] = str) -> str\n\n"
+        "route(layout: str, *, limit: int = 42, kind: type[str] = str) -> str\n"
+        "route(layout: bytes, *, limit: int = 42, kind: type[bytes] = bytes) -> bytes\n\n"
         "Overloaded function.\n\n"
         "1. ``route(layout: int, *, limit: int = 42, kind: type[int] = int) -> int``\n\n"
         "Integer overload prose.\n\n"
@@ -62,7 +63,9 @@ def test_nanobind_rendering(tmp_path: Path, builder: str, *, literal_signatures:
         "- Keep second item.\n\n"
         ".. code-block:: python\n\n    route(1, limit=42)\n\n"
         "2. ``route(layout: str, *, limit: int = 42, kind: type[str] = str) -> str``\n\n"
-        "String overload prose with :class:`sidb_defect`.\n"
+        "Text or bytes with :class:`sidb_defect`.\n\nArgs:\n    layout: Input to route.\n\n"
+        "3. ``route(layout: bytes, *, limit: int = 42, kind: type[bytes] = bytes) -> bytes``\n\n"
+        "Text or bytes with :class:`sidb_defect`.\n\nArgs:\n    layout: Input to route.\n"
         '    """\n',
         encoding="utf-8",
     )
@@ -104,7 +107,9 @@ def test_nanobind_rendering(tmp_path: Path, builder: str, *, literal_signatures:
     text = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", text).replace("`", "")
     type_url = "https://docs.python.org/3/library/functions.html#type"
     assert "Integer overload prose" in text
-    assert "String overload prose" in text
+    assert text.count("Text or bytes with") == 1
+    assert text.count("Input to route.") == 1
+    assert "Args:" not in text
     assert "first" in text
     assert "second item" in text
     assert "route(1, limit=42)" in text
@@ -115,18 +120,17 @@ def test_nanobind_rendering(tmp_path: Path, builder: str, *, literal_signatures:
     assert "Attribution survives" in text
     assert "Citation body survives" in text
     assert "Overload 1" in text
-    assert "Overload 2" in text
-    assert "1. `route(" not in text
-    assert "2. `route(" not in text
-    assert text.count("layout:") == 2
+    assert "Overloads 2, 3" in text
+    assert "Overloaded function." not in text
+    assert text.count("layout:") == 3
     if builder == "html":
-        assert output.count(f'href="{type_url}"') == 2
+        assert output.count(f'href="{type_url}"') == 3
         assert 'href="#sidb_defect"' in output
         assert "<ul>" in output
         assert 'class="highlight-python' in output
         assert "*," in text
     else:
-        assert output.count(f"[type]({type_url})") == 2
+        assert output.count(f"[type]({type_url})") == 3
         assert "[`sidb_defect`](sphinx-llm:" in output
         assert "- Keep `first` item." in output
         assert "```python\nroute(1, limit=42)\n```" in output

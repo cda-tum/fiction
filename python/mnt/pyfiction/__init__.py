@@ -6,9 +6,9 @@
 #
 # Licensed under the MIT License
 
-r"""Design and simulate field-coupled nanotechnologies with fiction.
+"""Python bindings for fiction, a framework for Design Automation for Field-coupled Nanotechnologies.
 
-Import the submodules you need. Each loads on first access.
+Each submodule mirrors one C++ namespace and loads on first access.
 """
 
 from __future__ import annotations
@@ -77,17 +77,6 @@ __all__ = [
 
 
 def __getattr__(name: str) -> object:
-    r"""Load a public submodule on first access.
-
-    Args:
-        name: Attribute to look up.
-
-    Returns:
-        The requested submodule.
-
-    Raises:
-        AttributeError: The name is not a public submodule.
-    """
     if name in _LAZY_SUBMODULES:
         module = import_module(f"{__name__}.{name}")
         globals()[name] = module
@@ -97,5 +86,4 @@ def __getattr__(name: str) -> object:
 
 
 def __dir__() -> list[str]:
-    r"""Return the sorted package attributes, including unloaded submodules."""
     return sorted(set(globals()) | _LAZY_SUBMODULES)

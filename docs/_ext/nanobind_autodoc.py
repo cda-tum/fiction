@@ -75,12 +75,22 @@ class NanobindClassDocumenter(ClassDocumenter):
 
 
 def format_overloads(_app: Sphinx, _what: str, name: str, obj: object, _options: Options, lines: list[str]) -> None:
-    """Replace repeated nanobind signatures with numbered overload headings."""
+    """Show each distinct description once under its overload numbers."""
     if not name.startswith("mnt.pyfiction.") or "Overloaded function." not in lines:
         return
     callable_name = "__init__" if type(obj).__name__ == "nb_type" else name.rsplit(".", 1)[-1]
-    signature = re.compile(r"^(\d+)\. (?:``)?" + re.escape(callable_name) + r"\(.*$")
-    lines[:] = [signature.sub(r"**Overload \1**", line) for line in lines]
+    start = lines.index("Overloaded function.")
+    signature = rf"(?m)^(\d+)\. (?:``)?{re.escape(callable_name)}\(.*$"
+    parts = re.split(signature, "\n".join(lines[start:]))
+    if len(parts) == 1:
+        return
+    descriptions: dict[str, list[str]] = {}
+    for number, body in zip(parts[1::2], parts[2::2], strict=True):
+        descriptions.setdefault(body.strip(), []).append(number)
+    del lines[start:]
+    for body, numbers in descriptions.items():
+        label = "Overload" if len(numbers) == 1 else "Overloads"
+        lines.extend([f"**{label} {', '.join(numbers)}**", "", *body.splitlines(), ""])
 
 
 def qualify_type_references(_app: Sphinx, doctree: nodes.document) -> None:
