@@ -129,7 +129,8 @@ struct displacement_robustness_domain_params
 };
 
 /**
- * Statistics of the displacement robustness analysis.
+ * Counts displaced layouts by the verdict of the selected operational strategy and kink policy.
+ * With applicable filters, `FILTER_ONLY` can accept a layout without simulation.
  */
 struct displacement_robustness_domain_stats
 {

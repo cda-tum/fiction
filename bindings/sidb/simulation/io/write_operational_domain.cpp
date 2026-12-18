@@ -100,7 +100,8 @@ The sweep columns precede the status tag. Relative permittivity is
 dimensionless, screening length is in nm, and transition energy is in eV.
 
 Args:
-    opdom: Operational or critical temperature domain to export.
+    opdom: An ``operational_domain`` for ``write_operational_domain_to_string``
+        or a ``critical_temperature_domain`` for ``write_critical_temperature_domain_to_string``.
     operational_tag: Label for an operational sample, default "1".
     non_operational_tag: Label for a non-operational sample, default "0".
     writing_mode: Set to sample_writing_mode.OPERATIONAL_ONLY to omit non-operational samples.
@@ -127,9 +128,7 @@ void register_write_operational_domain(nb::module_& m)
         .value("ALL_SAMPLES", write_operational_domain_options::sample_writing_mode::ALL_SAMPLES,
                R"doc(Include every sampled parameter combination.)doc")
         .value("OPERATIONAL_ONLY", write_operational_domain_options::sample_writing_mode::OPERATIONAL_ONLY,
-               R"doc(Include only combinations for which the layout operates correctly.)doc")
-
-        ;
+               R"doc(Include only samples classified as operational.)doc");
 
     detail::register_domain_writer<fiction::sidb::simulation::logic::operational_domain>(
         m, "write_operational_domain", "write_operational_domain_to_string",

@@ -697,9 +697,11 @@ def is_operational(
 
     Returns:
         A tuple of the operational status and the number of simulator invocations.
-        Simulation stops at the first failing input. Every ground state must
-        satisfy the outputs and kink policy. In base 2, the possibility of
-        positive charges also makes the gate non-operational.
+        With kink rejection and a nonempty canvas, ``FILTER_ONLY`` can report
+        false positives because it skips simulation. When simulation runs,
+        every ground state must satisfy the outputs and kink policy. It stops
+        at the first failing input. In base 2, possible positive charges also
+        rule out operation.
 
     Raises:
         ValueError: If spec is empty or has inconsistent input counts, physical parameters
@@ -754,9 +756,11 @@ def is_operational(
 
     Returns:
         A tuple of the operational status and the number of simulator invocations.
-        Simulation stops at the first failing input. Every ground state must
-        satisfy the outputs and kink policy. In base 2, the possibility of
-        positive charges also makes the gate non-operational.
+        With kink rejection and a nonempty canvas, ``FILTER_ONLY`` can report
+        false positives because it skips simulation. When simulation runs,
+        every ground state must satisfy the outputs and kink policy. It stops
+        at the first failing input. In base 2, possible positive charges also
+        rule out operation.
 
     Raises:
         ValueError: If spec is empty or has inconsistent input counts, physical parameters
@@ -812,9 +816,11 @@ def is_operational(
 
     Returns:
         A tuple of the operational status and the number of simulator invocations.
-        Simulation stops at the first failing input. Every ground state must
-        satisfy the outputs and kink policy. In base 2, the possibility of
-        positive charges also makes the gate non-operational.
+        With kink rejection and a nonempty canvas, ``FILTER_ONLY`` can report
+        false positives because it skips simulation. When simulation runs,
+        every ground state must satisfy the outputs and kink policy. It stops
+        at the first failing input. In base 2, possible positive charges also
+        rule out operation.
 
     Raises:
         ValueError: If spec is empty or has inconsistent input counts, physical parameters

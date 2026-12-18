@@ -335,9 +335,7 @@ class critical_temperature_domain : public sidb::simulation::domain<parameter_po
         return dimensions.size();
     }
     /**
-     * Finds the minimum critical temperature in the domain.
-     *
-     * @return The minimum critical temperature.
+     * @return The minimum critical temperature in K among operational points, or positive infinity if there are none.
      */
     [[nodiscard]] double minimum_ct() const
     {
@@ -355,9 +353,7 @@ class critical_temperature_domain : public sidb::simulation::domain<parameter_po
         return min_ct;
     }
     /**
-     * Finds the maximum critical temperature in the domain.
-     *
-     * @return The maximum critical temperature.
+     * @return The maximum critical temperature in K among operational points, or zero if there are none.
      */
     [[nodiscard]] double maximum_ct() const
     {
