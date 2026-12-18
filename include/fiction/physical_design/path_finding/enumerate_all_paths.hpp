@@ -208,15 +208,12 @@ class enumerate_all_paths_impl
  * The number of paths can grow exponentially with the layout size, as can the time and memory needed to enumerate and
  * store them.
  *
- * Paths do not pass obstructed coordinates or connections, except that the target is never obstructed. A coordinate
- * or connection is obstructed if the `obstructions` argument marks it or if the layout's `is_obstructed_coordinate`
- * or `is_obstructed_connection` reports it. Gate-level layouts report their occupied tiles and existing signal
- * connections, so paths in gate-level layouts avoid all placed gates and wires.
+ * The search combines the layout's obstructions with `obstructions`. Gate-level layouts also block occupied
+ * tiles and existing signal connections. The source and target may be blocked, but every directed connection
+ * along the path must be free, including the final step.
  *
- * If crossings are enabled in the parameters, paths in gate-level layouts may cross other wires on the crossing layer.
- * Wire crossings are only allowed over other wires and only if the crossing layer is not obstructed. Furthermore, it
- * is ensured that crossings do not run along another wire but cross only in a single point (orthogonal crossings +
- * knock-knees/double wires).
+ * With crossings enabled, the search can pass over a crossable wire on a free crossing layer. It can also
+ * reach a target on the crossing layer directly above a blocked tile, even if the tile holds no wire.
  *
  * In certain cases it might be desirable to enumerate regular coordinate paths even if the layout implements a clocking
  * interface. This can be achieved by static-casting the layout to a coordinate layout when calling this function:
