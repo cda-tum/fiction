@@ -331,6 +331,7 @@ class cartesian_layout:
             extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
 
         Raises:
+            TypeError: A tuple cannot be converted to an extent.
             IndexError: The layout would have more than two layers.
         """
 
@@ -392,6 +393,7 @@ class cartesian_layout:
             extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
 
         Raises:
+            TypeError: A tuple cannot be converted to an extent.
             IndexError: The layout would have more than two layers.
         """
 
@@ -938,6 +940,7 @@ class shifted_cartesian_layout:
             extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
 
         Raises:
+            TypeError: A tuple cannot be converted to an extent.
             IndexError: The layout would have more than two layers.
         """
 
@@ -1002,6 +1005,7 @@ class shifted_cartesian_layout:
             extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
 
         Raises:
+            TypeError: A tuple cannot be converted to an extent.
             IndexError: The layout would have more than two layers.
         """
 
@@ -1550,6 +1554,7 @@ class hexagonal_layout:
             extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
 
         Raises:
+            TypeError: A tuple cannot be converted to an extent.
             IndexError: The layout would have more than two layers.
         """
 
@@ -1614,6 +1619,7 @@ class hexagonal_layout:
             extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
 
         Raises:
+            TypeError: A tuple cannot be converted to an extent.
             IndexError: The layout would have more than two layers.
         """
 
