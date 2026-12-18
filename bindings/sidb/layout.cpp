@@ -199,8 +199,8 @@ Returns:
         .def("num_charged_defects", &layout::num_charged_defects, nb::call_guard<nb::gil_scoped_release>(),
              R"doc(Count defects with nonzero charge or a charged defect type.
 
-Stray dangling bonds, silicon vacancies, and ionized arsenic count even
-at zero charge. In that case, ``num_neutral_defects()`` also counts them.)doc")
+This uses ``is_charged_defect_type``. At zero charge, stray dangling bonds
+and silicon vacancies count toward both this total and ``num_neutral_defects()``.)doc")
         .def("num_neutral_defects", &layout::num_neutral_defects, nb::call_guard<nb::gil_scoped_release>(),
              R"doc(Return the number of defects with zero charge, including charged types.)doc")
         .def("defects", &layout::defects, R"doc(Return a list of ``(site, defect)`` pairs in raster order.)doc")

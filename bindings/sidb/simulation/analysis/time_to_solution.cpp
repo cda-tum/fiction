@@ -85,7 +85,7 @@ void register_time_to_solution(nb::module_& m)
                 &fiction::sidb::simulation::analysis::time_to_solution_stats::single_runtime_exact,
                 R"doc(Runtime of the exact reference simulation in seconds.)doc")
         .def_ro("algorithm", &fiction::sidb::simulation::analysis::time_to_solution_stats::algorithm,
-                R"doc(Name of the exact reference algorithm.)doc")
+                R"doc(Name of the reference algorithm set by ``time_to_solution``, initially empty.)doc")
 
         ;
 
@@ -192,9 +192,9 @@ Raises:
         nb::arg("ps") = nullptr,
         R"doc(Estimate time to solution from existing simulations.
 
-An attempt succeeds when it recovers the complete nonempty set of reference
-ground states. For success fraction p and confidence c, the estimate in
-seconds is the mean heuristic runtime times log(1 - c) / log(1 - p).
+An attempt succeeds when its ground states exactly match the nonempty
+reference set. For success fraction p and confidence c, the estimate in
+seconds is the mean heuristic runtime times ``log(1 - c) / log(1 - p)``.
 If every run succeeds, the estimate is the mean runtime. If no run succeeds,
 it is math.inf. An empty sample gives zero accuracy and zero mean runtime.
 
@@ -202,7 +202,8 @@ Args:
     results_exact: Exact reference result.
     results_heuristic: Sequence of heuristic results for the same layout.
     confidence_level: Target probability of at least one success, strictly between 0 and 1.
-    ps: A time_to_solution_stats object to fill in place, or None to discard the statistics.
+    ps: Statistics to fill in place, or None to discard them. This function
+        leaves ``ps.algorithm`` unchanged.
 
 Raises:
     ValueError: If confidence_level is not strictly between 0 and 1.)doc");
