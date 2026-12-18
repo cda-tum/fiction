@@ -2692,10 +2692,10 @@ class graph_oriented_layout_design_impl
  * @param custom_cost_objective A custom cost objective that is evaluated at every expansion of the search space graph.
  * Should be a function that can be calculated based on the current partial layout and returns an uint64_t that should
  * be minimized.
- * @return The smallest layout yielded by the graph-oriented layout design algorithm under the given parameters.
- * @throws networks::high_degree_fanin_exception If `ntk` has a node with more than two fanins.
- * @throws std::invalid_argument If the cost objective is `CUSTOM` and no custom cost objective is provided, or if
- * `ps.tiles_to_skip_between_pis` does not lie in \f$[0, 2^{20}]\f$.
+ * @return The best layout found for the selected objective, or `std::nullopt` if the search finds no solution.
+ * @throws networks::high_degree_fanin_exception If a node has more than two nonconstant fanins.
+ * @throws std::invalid_argument If `CUSTOM` lacks a cost function, `ps.tiles_to_skip_between_pis` is outside
+ * \f$[0, 2^{20}]\f$, or a zero-input node is neither a primary input nor a constant output.
  */
 inline std::optional<layouts::cartesian_gate_layout> graph_oriented_layout_design(
     const fiction::networks::named_technology_network& ntk, graph_oriented_layout_design_params ps = {},

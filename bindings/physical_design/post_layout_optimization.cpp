@@ -113,7 +113,9 @@ void register_post_layout_optimization(nb::module_& m)
 Args:
     layout: Cartesian gate layout with 2DDWave clocking.
     max_gate_relocations: Attempt budget per non-output gate, checked after
-        each diagonal. None uses the layout area. Zero runs only wire reduction.
+        each diagonal. None uses the layout area. Zero skips the gate search
+        but still allows wire reduction and final output placement, which
+        can move outputs and insert wires.
     optimize_pos_only: Restrict relocation to primary outputs.
     planar_optimization: Only move gates when rewiring requires no crossings.
     timeout: Budget in milliseconds. Finishing an optimization step
@@ -123,8 +125,9 @@ Args:
     statistics: Optional ``post_layout_optimization_stats`` object to update.
 
 Raises:
-    ValueError: If the layout lacks 2DDWave clocking, has objects outside
-        its bounds, or contains a disconnected or cyclic routing chain.
+    ValueError: If the layout lacks 2DDWave clocking, an object lies outside
+        its bounds, a routing chain is disconnected or cyclic, or a wiring
+        cut selects an object that must be retained.
     OverflowError: If the layout leaves no room for routing coordinates.)doc");
 }
 
