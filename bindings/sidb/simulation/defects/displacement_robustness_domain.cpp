@@ -78,16 +78,19 @@ void register_displacement_robustness_domain(nb::module_& m)
 
     nb::class_<displacement_robustness_domain_stats>(
         m, "displacement_robustness_domain_stats",
-        R"doc(Runtime and layout counts from a displacement robustness analysis.)doc")
+        R"doc(Runtime and counts by operational verdict for displaced layouts.
+
+The selected strategy and kink policy determine each verdict. When filtering
+applies, ``FILTER_ONLY`` can accept a layout without simulation.)doc")
         .def(nb::init<>(), R"doc(Initialize the runtime and both counts to zero.)doc")
         .def_rw("time_total", &displacement_robustness_domain_stats::time_total,
                 R"doc(Total analysis time as a datetime.timedelta. Use total_seconds() for seconds.)doc")
         .def_rw("num_operational_sidb_displacements",
                 &displacement_robustness_domain_stats::num_operational_sidb_displacements,
-                R"doc(Number of displaced layouts that still implement the specified outputs.)doc")
+                R"doc(Number of displaced layouts classified as operational.)doc")
         .def_rw("num_non_operational_sidb_displacements",
                 &displacement_robustness_domain_stats::num_non_operational_sidb_displacements,
-                R"doc(Number of displaced layouts that fail to implement the specified outputs.)doc");
+                R"doc(Number of displaced layouts classified as non-operational.)doc");
 
     nb::class_<displacement_robustness_domain>(m, "displacement_robustness_domain",
                                                R"doc(Operational status of each displaced SiDB layout examined.)doc")

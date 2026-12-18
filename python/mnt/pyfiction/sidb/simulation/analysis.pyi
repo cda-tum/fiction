@@ -734,7 +734,8 @@ def time_to_solution(
             or None to skip these reports.
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
-        timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+        timeout: Total budget in milliseconds, including the final progress report.
+            The default is unlimited and zero expires immediately.
         engine: Exact simulation engine for the reference run.
         repetitions: Number of QuickSim attempts. With the default 100 attempts,
             each success adds one percentage point to the reported accuracy.

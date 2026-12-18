@@ -39,7 +39,12 @@ class displacement_analysis_mode(enum.Enum):
     """Analyze a random fraction of the displaced layouts."""
 
 class displacement_robustness_domain_stats:
-    """Runtime and layout counts from a displacement robustness analysis."""
+    """
+    Runtime and counts by operational verdict for displaced layouts.
+
+    The selected strategy and kink policy determine each verdict. When filtering
+    applies, ``FILTER_ONLY`` can accept a layout without simulation.
+    """
 
     def __init__(self) -> None:
         """Initialize the runtime and both counts to zero."""
@@ -54,17 +59,13 @@ class displacement_robustness_domain_stats:
     def time_total(self, arg: dt.timedelta, /) -> None: ...
     @property
     def num_operational_sidb_displacements(self) -> int:
-        """
-        Number of displaced layouts that still implement the specified outputs.
-        """
+        """Number of displaced layouts classified as operational."""
 
     @num_operational_sidb_displacements.setter
     def num_operational_sidb_displacements(self, arg: int, /) -> None: ...
     @property
     def num_non_operational_sidb_displacements(self) -> int:
-        """
-        Number of displaced layouts that fail to implement the specified outputs.
-        """
+        """Number of displaced layouts classified as non-operational."""
 
     @num_non_operational_sidb_displacements.setter
     def num_non_operational_sidb_displacements(self, arg: int, /) -> None: ...

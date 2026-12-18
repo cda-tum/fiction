@@ -1219,12 +1219,11 @@ make_impl(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec
 }  // namespace detail
 
 /**
- * Determines whether an SiDB layout implements the given Boolean function(s). Every input pattern is applied to the
- * input BDL pairs, the ground states are simulated with the configured engine, and the charge states of the output
- * BDL pairs are compared with the expected truth-table entries. If the layout carries logic dots, they form the
- * canvas of the pruning filters that run before any simulation whenever the parameters ask for filtering and reject
- * kinks. Charged defects with QuickSim are rejected before topology and filtering checks; a QuickSim simulation
- * requires base 2.
+ * Checks whether an SiDB layout implements the given Boolean functions. Simulation compares ground-state output
+ * charges with the truth tables for each input pattern. Filtering requires kink rejection and a nonempty canvas,
+ * which defaults to the logic dots. When filtering applies, `FILTER_ONLY` accepts layouts that pass the filters
+ * without simulation and can yield false positives. Otherwise it falls back to simulation.
+ * QuickSim rejects charged defects before topology and filtering checks and requires base 2 for simulation.
  *
  * @param lyt The layout to check.
  * @param spec The Boolean function(s) it has to implement.

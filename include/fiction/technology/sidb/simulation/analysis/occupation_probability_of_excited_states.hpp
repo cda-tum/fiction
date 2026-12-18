@@ -51,8 +51,8 @@ namespace fiction::sidb::simulation::analysis
  *
  * @param est This contains the energies of all possible charge distributions together with the
  * information if the charge distribution (state) is transparent or erroneous.
- * @param temperature System temperature to assume (unit: K).
- * @return The occupation probability of all erroneous states is returned.
+ * @param temperature Positive absolute temperature in K.
+ * @return Combined probability of erroneous states, or zero for an empty sequence.
  */
 [[nodiscard]] inline double occupation_probability_gate_based(const energy_and_state_type& est,
                                                               const double                 temperature) noexcept
@@ -82,12 +82,11 @@ namespace fiction::sidb::simulation::analysis
 }
 
 /**
- * This function computes the occupation probability of excited states (charge distributions with energy higher than the
- * ground state) at a given temperature.
+ * Computes the occupation probability of states at least 1e-6 eV above the ground state, weighted by degeneracy.
  *
  * @param energy_dist This contains the energies in eV of all possible charge distributions with the degeneracy.
- * @param temperature System temperature to assume (unit: K).
- * @return The total occupation probability of all excited states is returned.
+ * @param temperature Positive absolute temperature in K.
+ * @return Combined probability of excited states, or zero for an empty distribution.
  */
 [[nodiscard]] inline double occupation_probability_non_gate_based(const energy_distribution& energy_dist,
                                                                   const double               temperature) noexcept

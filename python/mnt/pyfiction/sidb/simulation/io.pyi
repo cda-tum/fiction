@@ -39,7 +39,7 @@ class sample_writing_mode(enum.Enum):
     """Include every sampled parameter combination."""
 
     OPERATIONAL_ONLY = 1
-    """Include only combinations for which the layout operates correctly."""
+    """Include only samples classified as operational."""
 
 def write_operational_domain(
     opdom: mnt.pyfiction.sidb.simulation.logic.operational_domain,
@@ -82,7 +82,8 @@ def write_operational_domain_to_string(
     dimensionless, screening length is in nm, and transition energy is in eV.
 
     Args:
-        opdom: Operational or critical temperature domain to export.
+        opdom: An ``operational_domain`` for ``write_operational_domain_to_string``
+            or a ``critical_temperature_domain`` for ``write_critical_temperature_domain_to_string``.
         operational_tag: Label for an operational sample, default "1".
         non_operational_tag: Label for a non-operational sample, default "0".
         writing_mode: Set to sample_writing_mode.OPERATIONAL_ONLY to omit non-operational samples.
@@ -137,7 +138,8 @@ def write_critical_temperature_domain_to_string(
     dimensionless, screening length is in nm, and transition energy is in eV.
 
     Args:
-        opdom: Operational or critical temperature domain to export.
+        opdom: An ``operational_domain`` for ``write_operational_domain_to_string``
+            or a ``critical_temperature_domain`` for ``write_critical_temperature_domain_to_string``.
         operational_tag: Label for an operational sample, default "1".
         non_operational_tag: Label for a non-operational sample, default "0".
         writing_mode: Set to sample_writing_mode.OPERATIONAL_ONLY to omit non-operational samples.
