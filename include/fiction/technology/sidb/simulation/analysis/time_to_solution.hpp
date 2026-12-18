@@ -199,9 +199,9 @@ inline void time_to_solution_for_given_simulation_results(const result&         
     }
 }
 /**
- * Computes the time-to-solution (TTS) of *QuickSim* for a layout: the layout is simulated once with the exact
- * engine of the parameters and `tts_params.repetitions` times with *QuickSim*, and the runs are combined with
- * `time_to_solution_for_given_simulation_results`.
+ * Estimates *QuickSim* time to solution for a nonempty layout from one exact simulation and
+ * `tts_params.repetitions` heuristic runs. An empty layout skips all simulations. For an empty layout or
+ * zero repetitions, accuracy and mean heuristic runtime are zero and time to solution is infinite.
  *
  * Attempts that return no result contribute elapsed wall time. All other attempts use the engine runtime,
  * including those that miss a ground state. The total budget includes the final progress report.
@@ -210,6 +210,7 @@ inline void time_to_solution_for_given_simulation_results(const result&         
  * @param qs_params *QuickSim* parameters.
  * @param tts_params TTS parameters.
  * @param ps Statistics.
+ * @throws std::invalid_argument If ClusterComplete is selected with a finite shared deadline.
  * @throws utils::timeout_error If the shared deadline expires. Statistics remain unchanged.
  */
 inline void time_to_solution(const layout& lyt, const engines::quicksim_params& qs_params,
