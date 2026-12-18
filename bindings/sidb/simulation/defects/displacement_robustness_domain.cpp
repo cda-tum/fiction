@@ -80,8 +80,9 @@ void register_displacement_robustness_domain(nb::module_& m)
         m, "displacement_robustness_domain_stats",
         R"doc(Runtime and counts by operational verdict for displaced layouts.
 
-The selected strategy and kink policy determine each verdict. When filtering
-applies, ``FILTER_ONLY`` can accept a layout without simulation.)doc")
+When filtering applies, ``FILTER_ONLY`` skips simulation and can yield false
+positives. Kink rejection can classify a layout as non-operational even
+when its outputs match the specification.)doc")
         .def(nb::init<>(), R"doc(Initialize the runtime and both counts to zero.)doc")
         .def_rw("time_total", &displacement_robustness_domain_stats::time_total,
                 R"doc(Total analysis time as a datetime.timedelta. Use total_seconds() for seconds.)doc")

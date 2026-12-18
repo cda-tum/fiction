@@ -130,7 +130,8 @@ struct displacement_robustness_domain_params
 
 /**
  * Counts displaced layouts by the verdict of the selected operational strategy and kink policy.
- * With applicable filters, `FILTER_ONLY` can accept a layout without simulation.
+ * When filtering applies, `FILTER_ONLY` skips simulation and can yield false positives. Kink rejection can
+ * classify a layout as non-operational even when its outputs match the specification.
  */
 struct displacement_robustness_domain_stats
 {

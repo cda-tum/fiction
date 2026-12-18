@@ -42,8 +42,9 @@ class displacement_robustness_domain_stats:
     """
     Runtime and counts by operational verdict for displaced layouts.
 
-    The selected strategy and kink policy determine each verdict. When filtering
-    applies, ``FILTER_ONLY`` can accept a layout without simulation.
+    When filtering applies, ``FILTER_ONLY`` skips simulation and can yield false
+    positives. Kink rejection can classify a layout as non-operational even
+    when its outputs match the specification.
     """
 
     def __init__(self) -> None:
