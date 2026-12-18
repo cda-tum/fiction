@@ -204,12 +204,13 @@ inline void time_to_solution_for_given_simulation_results(const result&         
  * `time_to_solution_for_given_simulation_results`.
  *
  * Attempts that return no result contribute elapsed wall time. All other attempts use the engine runtime,
- * including those that miss a ground state.
+ * including those that miss a ground state. The total budget includes the final progress report.
  *
  * @param lyt The layout to simulate.
  * @param qs_params *QuickSim* parameters.
  * @param tts_params TTS parameters.
  * @param ps Statistics.
+ * @throws utils::timeout_error If the shared deadline expires. Statistics remain unchanged.
  */
 inline void time_to_solution(const layout& lyt, const engines::quicksim_params& qs_params,
                              const time_to_solution_params& tts_params = {}, time_to_solution_stats* ps = nullptr)
@@ -270,27 +271,31 @@ inline void time_to_solution(const layout& lyt, const engines::quicksim_params& 
     std::vector<result> simulation_results_quicksim{};
     simulation_results_quicksim.reserve(tts_params.repetitions);
 
-    utils::progress_reporter progress{tts_params.on_progress, "repetitions", tts_params.repetitions};
-    auto                     heuristic_params = qs_params;
-    heuristic_params.deadline                 = deadline;
-
-    for (uint64_t i = 0; i < tts_params.repetitions; ++i)
+    // Flush the final progress report before checking the shared deadline and publishing statistics.
     {
-        mockturtle::stopwatch<>::duration elapsed{};
-        auto                              heuristic =
-            mockturtle::call_with_stopwatch(elapsed, [&] { return engines::quicksim(lyt, heuristic_params); });
-        if (!heuristic)
+        utils::progress_reporter progress{tts_params.on_progress, "repetitions", tts_params.repetitions};
+        auto                     heuristic_params = qs_params;
+        heuristic_params.deadline                 = deadline;
+
+        for (uint64_t i = 0; i < tts_params.repetitions; ++i)
         {
-            heuristic.emplace();
-            heuristic->simulation_runtime = elapsed;
+            mockturtle::stopwatch<>::duration elapsed{};
+            auto                              heuristic =
+                mockturtle::call_with_stopwatch(elapsed, [&] { return engines::quicksim(lyt, heuristic_params); });
+            if (!heuristic)
+            {
+                heuristic.emplace();
+                heuristic->simulation_runtime = elapsed;
+            }
+            simulation_results_quicksim.push_back(std::move(*heuristic));
+            progress.advance();
         }
-        simulation_results_quicksim.push_back(std::move(*heuristic));
-        progress.advance();
     }
 
     time_to_solution_for_given_simulation_results(simulation_result, simulation_results_quicksim,
                                                   tts_params.confidence_level, &st);
 
+    utils::check_deadline(deadline);
     if (ps != nullptr)
     {
         *ps = st;
