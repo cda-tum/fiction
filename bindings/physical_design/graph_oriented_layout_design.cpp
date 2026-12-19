@@ -195,6 +195,8 @@ Args:
 
 Returns:
     A Cartesian gate layout, or None if the search finds no solution.
+    Parallel search may return a layout that costs more than another
+    layout found by a worker.
 
 Raises:
     ValueError: If ``CUSTOM`` has no cost function, input spacing is out
