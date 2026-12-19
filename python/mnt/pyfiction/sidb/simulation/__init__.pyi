@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""SiDB simulation engines, results, and their analysis."""
+"""Simulation engines, results, and analysis tools for SiDB layouts."""
 
 import datetime as dt
 import enum

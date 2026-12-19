@@ -74,15 +74,15 @@ struct write_sidb_layout_svg_params
         SHOW_LATTICE
     };
     /**
-     * Size of the H-Si lattice points in SVG units.
+     * Radius of each H-Si lattice point in SVG units (1 unit = 1 Å).
      */
     double lattice_point_size = 0.3;
     /**
-     * Size of the SiDB in SVG units.
+     * Radius of each SiDB in SVG units (1 unit = 1 Å).
      */
     double sidb_size = 0.9;
     /**
-     * Border width of the SiDB.
+     * Border width of each SiDB in SVG units (1 unit = 1 Å).
      */
     double sidb_border_width = 0.3;
     /**

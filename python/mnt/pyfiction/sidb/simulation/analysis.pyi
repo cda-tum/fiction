@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Physical analyses of SiDB layouts built on simulation."""
+"""Analyze physical properties of simulated SiDB layouts."""
 
 import enum
 from collections.abc import Callable, Mapping, Sequence

@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Readers and writers of SiDB simulation results."""
+"""Export SiDB simulation results and sampled domains."""
 
 import enum
 

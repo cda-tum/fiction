@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Operational analysis of SiDB logic."""
+"""Analyze the logical behavior of SiDB gates and circuits."""
 
 import datetime as dt
 import enum
