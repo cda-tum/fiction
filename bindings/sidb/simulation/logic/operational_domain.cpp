@@ -319,6 +319,120 @@ Raises:
     IndexError: If a site has an invalid lattice basis index.
     TimeoutError: If the total time budget expires.)doc");
     m.def(
+        "operational_domain_adaptive_sampling",
+        [](const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const std::size_t samples,
+           const decltype(operational_options{}.timeout)              timeout,
+           const decltype(operational_options{}.sim_params.base)      base,
+           const decltype(operational_options{}.sim_params.mu_minus)  mu_minus,
+           const decltype(operational_options{}.sim_params.epsilon_r) epsilon_r,
+           const decltype(operational_options{}.sim_params.lambda_tf) lambda_tf,
+           const decltype(operational_options{}.sim_engine)           sim_engine,
+           const decltype(operational_options{}.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance)
+                                                                                            threshold_bdl_interdistance,
+           const decltype(operational_options{}
+                              .input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params
+                              .minimum_distance)                                            minimum_distance,
+           const decltype(operational_options{}
+                              .input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params
+                              .maximum_distance)                                            maximum_distance,
+           const decltype(operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
+           const decltype(operational_options{}.op_condition)                               op_condition,
+           const decltype(operational_options{}
+                              .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
+           const std::optional<decltype(operational_domain_options{}.sweep_dimensions)>& sweep_dimensions,
+           const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
+           const decltype(operational_domain_options{}.on_progress)&                     on_progress,
+           const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
+           operational_domain_stats*                                                     stats)
+        {
+            operational_domain_options params{
+                .operational_params =
+                    make_operational_parameters(timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
+                                                threshold_bdl_interdistance, minimum_distance, maximum_distance,
+                                                input_bdl_config, op_condition, strategy_to_analyze_operational_status),
+                .on_progress        = on_progress,
+                .on_worker_progress = on_worker_progress};
+            if (sweep_dimensions)
+            {
+                params.sweep_dimensions = *sweep_dimensions;
+            }
+            if (number_of_threads)
+            {
+                params.number_of_threads = *number_of_threads;
+            }
+            const nb::gil_scoped_release release{};
+
+            return fiction::sidb::simulation::logic::operational_domain_adaptive_sampling(lyt, spec, samples, params,
+                                                                                          stats);
+        },
+        nb::arg("lyt"), nb::arg("spec"), nb::arg("samples"), nb::kw_only(),
+        nb::arg("timeout")    = operational_domain_options{}.operational_params.timeout,
+        nb::arg("base")       = operational_domain_options{}.operational_params.sim_params.base,
+        nb::arg("mu_minus")   = operational_domain_options{}.operational_params.sim_params.mu_minus,
+        nb::arg("epsilon_r")  = operational_domain_options{}.operational_params.sim_params.epsilon_r,
+        nb::arg("lambda_tf")  = operational_domain_options{}.operational_params.sim_params.lambda_tf,
+        nb::arg("sim_engine") = operational_domain_options{}.operational_params.sim_engine,
+        nb::arg("threshold_bdl_interdistance") =
+            operational_domain_options{}
+                .operational_params.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance,
+        nb::arg("minimum_distance") =
+            operational_domain_options{}
+                .operational_params.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
+        nb::arg("maximum_distance") =
+            operational_domain_options{}
+                .operational_params.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
+        nb::arg("input_bdl_config") =
+            operational_domain_options{}.operational_params.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition") = operational_domain_options{}.operational_params.op_condition,
+        nb::arg("strategy_to_analyze_operational_status") =
+            operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
+        nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
+        nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
+        nb::arg("stats") = nullptr,
+        R"doc(Estimate the operational domain by adaptive sampling.
+
+Start with a Latin hypercube design. In each round, favor points near
+operational samples and keep the proposal farthest from its nearest
+sampled neighbor. Small disconnected regions can be missed.
+
+Args:
+    lyt: SiDB gate layout to check.
+    spec: One truth table per output, all with the same number of inputs.
+    samples: Maximum number of distinct grid points to evaluate.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+    sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+    threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+    input_bdl_config: Encode input bits by perturber presence or distance.
+    op_condition: Whether to tolerate or reject kinks along BDL wires.
+    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+    sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+        in steps of 0.1.
+    number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+    on_progress: Optional callback receiving (task, completed, total).
+        A total of zero means the amount of work is unknown.
+    on_worker_progress: Optional callback receiving (worker, count, description,
+        completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+    stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+
+Returns:
+    An operational domain mapping each evaluated point to its operational status.
+
+Raises:
+    ValueError: If the specification, physical parameters, BDL bounds, or sweep dimensions
+        are invalid, the grid is too large, or sweep coordinates coincide after rounding.
+        QuickSim requires base 2 for simulation and rejects charged defects. ClusterComplete
+        requires an unlimited budget.
+        FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
+    m.def(
         "operational_domain_flood_fill",
         [](const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const std::size_t samples,
            const decltype(operational_options{}.timeout)              timeout,
@@ -736,6 +850,122 @@ Args:
     spec: One truth table per output, all with the same number of inputs.
     samples: Maximum number of uniform random draws. Repeated points are
         evaluated once. Sampling stops when all points have been drawn.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+    sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+    threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+    input_bdl_config: Encode input bits by perturber presence or distance.
+    op_condition: Whether to tolerate or reject kinks along BDL wires.
+    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+    sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+        in steps of 0.1.
+    number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+    on_progress: Optional callback receiving (task, completed, total).
+        A total of zero means the amount of work is unknown.
+    on_worker_progress: Optional callback receiving (worker, count, description,
+        completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+    stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+
+Returns:
+    A domain mapping each evaluated point to (operational status, critical temperature
+    in K). Non-operational points have temperature 0.0.
+
+Raises:
+    ValueError: If the specification, physical parameters, BDL bounds, or sweep dimensions
+        are invalid, the grid is too large, or sweep coordinates coincide after rounding.
+        QuickSim requires base 2 for simulation and rejects charged defects. ClusterComplete
+        requires an unlimited budget.
+        FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
+    m.def(
+        "critical_temperature_domain_adaptive_sampling",
+        [](const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec, const std::size_t samples,
+           const decltype(operational_options{}.timeout)              timeout,
+           const decltype(operational_options{}.sim_params.base)      base,
+           const decltype(operational_options{}.sim_params.mu_minus)  mu_minus,
+           const decltype(operational_options{}.sim_params.epsilon_r) epsilon_r,
+           const decltype(operational_options{}.sim_params.lambda_tf) lambda_tf,
+           const decltype(operational_options{}.sim_engine)           sim_engine,
+           const decltype(operational_options{}.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance)
+                                                                                            threshold_bdl_interdistance,
+           const decltype(operational_options{}
+                              .input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params
+                              .minimum_distance)                                            minimum_distance,
+           const decltype(operational_options{}
+                              .input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params
+                              .maximum_distance)                                            maximum_distance,
+           const decltype(operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
+           const decltype(operational_options{}.op_condition)                               op_condition,
+           const decltype(operational_options{}
+                              .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
+           const std::optional<decltype(operational_domain_options{}.sweep_dimensions)>& sweep_dimensions,
+           const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
+           const decltype(operational_domain_options{}.on_progress)&                     on_progress,
+           const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
+           operational_domain_stats*                                                     stats)
+        {
+            operational_domain_options params{
+                .operational_params =
+                    make_operational_parameters(timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
+                                                threshold_bdl_interdistance, minimum_distance, maximum_distance,
+                                                input_bdl_config, op_condition, strategy_to_analyze_operational_status),
+                .on_progress        = on_progress,
+                .on_worker_progress = on_worker_progress};
+            if (sweep_dimensions)
+            {
+                params.sweep_dimensions = *sweep_dimensions;
+            }
+            if (number_of_threads)
+            {
+                params.number_of_threads = *number_of_threads;
+            }
+            const nb::gil_scoped_release release{};
+
+            return fiction::sidb::simulation::logic::critical_temperature_domain_adaptive_sampling(lyt, spec, samples,
+                                                                                                   params, stats);
+        },
+        nb::arg("lyt"), nb::arg("spec"), nb::arg("samples"), nb::kw_only(),
+        nb::arg("timeout")    = operational_domain_options{}.operational_params.timeout,
+        nb::arg("base")       = operational_domain_options{}.operational_params.sim_params.base,
+        nb::arg("mu_minus")   = operational_domain_options{}.operational_params.sim_params.mu_minus,
+        nb::arg("epsilon_r")  = operational_domain_options{}.operational_params.sim_params.epsilon_r,
+        nb::arg("lambda_tf")  = operational_domain_options{}.operational_params.sim_params.lambda_tf,
+        nb::arg("sim_engine") = operational_domain_options{}.operational_params.sim_engine,
+        nb::arg("threshold_bdl_interdistance") =
+            operational_domain_options{}
+                .operational_params.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance,
+        nb::arg("minimum_distance") =
+            operational_domain_options{}
+                .operational_params.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
+        nb::arg("maximum_distance") =
+            operational_domain_options{}
+                .operational_params.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
+        nb::arg("input_bdl_config") =
+            operational_domain_options{}.operational_params.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition") = operational_domain_options{}.operational_params.op_condition,
+        nb::arg("strategy_to_analyze_operational_status") =
+            operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
+        nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
+        nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
+        nb::arg("stats") = nullptr,
+        R"doc(Compute critical temperatures at adaptively sampled points.
+
+Start with a Latin hypercube design. In each round, favor points near
+operational samples and keep the proposal farthest from its nearest
+sampled neighbor. Small disconnected regions can be missed.
+The temperature search uses a confidence level of 0.99 and stops at 400 K.
+
+Args:
+    lyt: SiDB gate layout to check.
+    spec: One truth table per output, all with the same number of inputs.
+    samples: Maximum number of distinct grid points to evaluate.
     timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
     base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
     mu_minus: Finite neutral-to-negative transition energy in eV.

@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - `operational_domain_adaptive_sampling` and `critical_temperature_domain_adaptive_sampling` reconstruct a
+    partial domain in C++ and Python with a fixed budget and rounds independent of the worker count.
+    Select adaptive sampling in `fiction opdom` with `--algorithm adaptive_sampling --samples N`.
   - Query a computed operational domain with `nearest_non_operational` in C++ or Python to
     get the closest sampled failure, its signed offset from a target, and its Euclidean distance.
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
@@ -39,7 +42,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Documentation:
 
-  - The {ref}`operational domain guide <opdom>` compares four reconstruction methods on the SiQAD OR gate
+  - The {ref}`operational domain guide <opdom>` compares five reconstruction methods on the SiQAD OR gate
     and runs a worked nearest-failure example during the documentation build.
 
 - Python bindings:
