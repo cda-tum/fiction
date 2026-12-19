@@ -297,8 +297,7 @@ docstring-code-format = true
     "implicit-namespace-package",
     "subprocess-without-shell-equals-true",
 ]
-# `nox -s stubs` generates the stubs: their docstrings come from the Doxygen comments in
-# `include/fiction/`, and their names and signatures from the C++ API
+# `nox -s stubs` copies signatures and docstrings from the compiled Python modules.
 "*.pyi" = [
     "ambiguous-unicode-character-docstring",
     "builtin-attribute-shadowing",

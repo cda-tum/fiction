@@ -146,6 +146,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Python bindings:
 
+  - Python help and type stubs now describe each overload's arguments, results, and exceptions.
   - **Breaking:** Import bound names from their `mnt.pyfiction` submodules. Pass algorithm options
     as keyword arguments in place of parameter objects.
   - **Breaking:** Use `network_type` or `layout_type` to select variants of readers and design algorithms.
@@ -285,10 +286,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Concurrent BDL iterator calls yield distinct patterns on free-threaded CPython.
   - Equal `sidb_defect` objects and QCA, iNML, and molQCA layouts now hash alike. `lattice`, `bdl_wire`,
     and `bdl_input_iterator` are now unhashable; key collections by their fields instead.
-
-- Tooling:
-
-  - Local docstring generation now preserves spaces in include paths, compiler definitions, and header names.
 
 ## v0.8.0 - 2026-09-02
 

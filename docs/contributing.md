@@ -37,7 +37,7 @@ See {doc}`tooling` for the tools and their configuration.
 
 Keep the copyright block managed by `license-tools` at the start of each C++ source and header. Follow it with
 a Doxygen block that gives the file's purpose and lists human contributors in order. Use full names and GitHub
-handles and keep existing attribution. The docstring generator manages the generated header.
+handles and keep existing attribution.
 
 ```cpp
 /**
@@ -127,9 +127,7 @@ the C++ tests. On Codecov, check the `python` or `cpp` flag that reported the dr
 
 The change detection job compares the pull request merge commit with its first parent and selects jobs using the
 `run-*` rules in `.gitattributes`. Both names of a renamed file select jobs. Pushes to `main`, merge groups, and
-manual runs enable every job. When `🐍 Docstrings` reports a stale header, replace it
-with the `pyfiction-docstrings` artifact for the latest source changes. The
-[binding developer guide](https://github.com/cda-tum/fiction/tree/main/bindings) identifies the header.
+manual runs enable every job.
 Open the `🚨 Clang-Tidy` job summary for inline diagnostic locations and the Codecov report for uncovered lines.
 
 (code-review)=
@@ -171,6 +169,11 @@ Run `uvx nox -s docs` for a live preview or add `-- -b linkcheck` to the command
 Write executable Python examples as top-level
 `{code-cell} ipython3` blocks with the setup, output, and assertions readers need. Use the {doc}`Getting Started notebook
 <getting_started>` and the {ref}`PLANE fixture setup <plane>` as examples.
+
+For APIs exposed in both languages, update the Doxygen comments in `include/fiction/` and the Python docstrings
+in `bindings/` together, whichever you edit first. Check that units, defaults, limits, and failure conditions
+agree. Describe any conversions made by the binding in Python terms and regenerate the stubs with
+`uvx nox -s stubs`.
 
 Keep installation and environment instructions in project guides such as {doc}`getting_started`. Usage pages
 describe inputs, results, and how to use the feature.

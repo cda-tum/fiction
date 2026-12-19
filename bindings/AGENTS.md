@@ -1,7 +1,7 @@
 # AGENTS.md — `pyfiction` bindings
 
 Use these instructions for binding sources, public `mnt.pyfiction` module
-wiring, stubs, and generated binding docstrings.
+wiring, stubs, and binding docstrings.
 
 The Python bindings use **nanobind**, with one translation unit per binding to keep
 compile time and memory usage manageable. `docs/getting_started.md` §"Bindings
@@ -52,7 +52,8 @@ A new binding:
 - Let `file(GLOB_RECURSE ...)` discover binding sources.
 - Fix bindings or docstrings at the source and regenerate the `.pyi` files. Keep
   manual edits and post-processing out of the generated stubs.
-- Replace `bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp` with the
-  file from the `pyfiction-docstrings` artifact when the `🐍 Docstrings` job
-  reports a mismatch. The job generates the header from Doxygen comments in
-  `include/fiction/`.
+- Write Google-style Python docstrings as raw string literals in the bindings.
+  Match each overload's Python keywords, return values, and exceptions.
+- Check the corresponding C++ Doxygen comments whenever you edit Python help
+  and vice versa. Update both in the same change for shared behavior, including
+  units, defaults, valid ranges, side effects, and failure conditions.
