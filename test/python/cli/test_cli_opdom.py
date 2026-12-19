@@ -685,9 +685,11 @@ def test_named_algorithm(
     """Named reconstruction algorithms compute domains through simulation."""
     csv = tmp_path / "domain.csv"
     flags = ["--gate", "id", "--algorithm", algorithm, *SMALL_SWEEP]
-    if algorithm in {"random_sampling", "adaptive_sampling", "flood_fill", "contour_tracing"}:
-        flags += ["--samples", "4"]
+    if algorithm != "grid_search":
+        flags += ["--samples", "2"]
     result = run_wire_domain(shell, wire_with_canvas, csv, flags, entry_point)
+    if algorithm == "adaptive_sampling":
+        assert result["num_evaluated_parameter_combinations"] == 2
     assert result["num_evaluated_parameter_combinations"] > 0
     assert result["num_simulator_invocations"] > 0
     assert result["grid_search"] == (algorithm == "grid_search")

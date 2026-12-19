@@ -244,6 +244,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Nearest-failure queries break distance ties consistently across permutations of the sweep axes.
   - SiDB filtering preserves high output bits on Windows and rejects more than 63 output wires
     or 64 canvas SiDBs.
+  - Domain sweeps validate the specification even with zero samples and check the deadline after sampling.
   - SiDB contour tracing terminates on isolated operational points. Parameter sweeps reject
     invalid ranges and steps.
   - `operational_input_patterns` excludes patterns with no physically valid charge distribution.

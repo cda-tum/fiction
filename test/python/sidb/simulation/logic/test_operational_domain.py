@@ -286,6 +286,8 @@ def test_operational_domain_adaptive_sampling(resources_dir: Path) -> None:
     reference = operational_domain_grid_search(lyt, [create_or_tt()], **options)
 
     stats = operational_domain_stats()
+    with pytest.raises(ValueError, match="spec is empty"):
+        operational_domain_adaptive_sampling(lyt, [], 0, **options)
     domain = operational_domain_adaptive_sampling(lyt, [create_or_tt()], 50, stats=stats, **options)
     assert len(domain) == stats.num_evaluated_parameter_combinations == 50
     assert stats.num_total_parameter_points == 121
@@ -335,6 +337,13 @@ def test_critical_temperature_domain_xor_gate_100_lattice(resources_dir: Path) -
         assert status == expected_status
         assert temperature == pytest.approx(expected_temperature)
     assert stats_contour_tracing.num_operational_parameter_combinations > 0
+
+    adaptive = critical_temperature_domain_adaptive_sampling(lyt, [create_xor_tt()], 5, **options)
+    assert len(adaptive) == 5 < len(ct_domain_grid)
+    for point, (status, temperature) in adaptive.items():
+        expected_status, expected_temperature = ct_domain_grid[point]
+        assert status == expected_status
+        assert temperature == pytest.approx(expected_temperature)
 
     options["sweep_dimensions"] = [
         operational_domain_value_range(sweep_parameter.EPSILON_R, 5.60, 5.60, 0.01),
@@ -462,9 +471,9 @@ def test_operational_domain_two_bdl_pair_wire() -> None:
     assert stats_grid.num_non_operational_parameter_combinations == 8281
 
 
-@pytest.mark.parametrize("strategy", ["grid", "flood"])
+@pytest.mark.parametrize("strategy", ["grid", "flood", "adaptive"])
 def test_domain_reports_progress(resources_dir: Path, strategy: str) -> None:
-    """The parameter points are reported as they are evaluated, ending at the grid size."""
+    """Progress ends at the number of evaluated parameter points."""
     lyt = read_sqd_layout(str(resources_dir / "siqad_or_gate.sqd"))
 
     options: dict[str, Any] = {
@@ -488,14 +497,17 @@ def test_domain_reports_progress(resources_dir: Path, strategy: str) -> None:
     stats = operational_domain_stats()
     if strategy == "grid":
         operational_domain_grid_search(lyt, [create_or_tt()], stats=stats, **options)
+    elif strategy == "adaptive":
+        operational_domain_adaptive_sampling(lyt, [create_or_tt()], 50, stats=stats, **options)
     else:
         operational_domain_flood_fill(lyt, [create_or_tt()], 1, stats=stats, **options)
 
     points = [(done, total) for task, done, total in reports if task == "parameter points"]
     assert points[0] == (0, 0)  # the total is unknown until the grid is set up
     assert points == sorted(points)
-    assert points[-1][0] == stats.num_evaluated_parameter_combinations == 121
-    assert points[-1][1] == (121 if strategy == "grid" else 0)
+    expected = 50 if strategy == "adaptive" else 121
+    assert points[-1][0] == stats.num_evaluated_parameter_combinations == expected
+    assert points[-1][1] == (0 if strategy == "flood" else expected)
 
     finished = [(done, total) for worker, count, description, done, total, active in workers if not active]
     if strategy == "grid":

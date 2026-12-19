@@ -15,7 +15,8 @@ with each reconstruction method. QuickExact evaluates the OR truth table with tw
 distance-encoded inputs, tolerated kinks, and $\mu^{-} = -0.32\,\mathrm{eV}$. Both $\epsilon_r$ and
 $\lambda_{\mathrm{TF}}$ range from 1 to 10 in steps of 0.1; the latter is measured in nm.
 Purple marks operational samples, gray marks non-operational samples, and blank areas contain no samples.
-Random and adaptive sampling use 500 samples; flood fill and contour tracing start from 500 random draws.
+Adaptive sampling evaluates 500 distinct points. Random sampling, flood fill and contour tracing
+start from 500 random draws, which can include duplicates.
 These four methods can produce different samples on each run.
 
 Run this command from the checkout root to reproduce the grid-search plot. Use

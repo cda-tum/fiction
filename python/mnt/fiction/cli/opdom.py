@@ -134,7 +134,10 @@ def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
         help="reconstruction method; grid_search by default; add --sketch for filters only",
     )
     reconstruction.add_argument(
-        "--samples", type=positive_int, metavar="N", help="random samples for a named sampling method"
+        "--samples",
+        type=positive_int,
+        metavar="N",
+        help="distinct points for adaptive sampling, random draws for other sampling methods",
     )
     algorithm.add_argument("-g", "--grid-search", action="store_true", help=argparse.SUPPRESS)
     algorithm.add_argument("-r", "--random-sampling", type=positive_int, metavar="N", help=argparse.SUPPRESS)

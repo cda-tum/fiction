@@ -1345,6 +1345,16 @@ TEST_CASE("Domain algorithms share one budget across parameter points", "[operat
     params.on_worker_progress          = [&](auto, auto, auto, auto, auto, auto)
     { std::this_thread::sleep_until(params.operational_params.deadline); };
     CHECK_THROWS_AS(operational_domain_grid_search(lyt, spec, params, &stats), utils::timeout_error);
+
+    params.operational_params.deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{50};
+    params.on_worker_progress          = [&](auto, auto, auto, const auto done, const auto total, const bool active)
+    {
+        if (active && done != 0 && done == total)
+        {
+            std::this_thread::sleep_until(params.operational_params.deadline);
+        }
+    };
+    CHECK_THROWS_AS(operational_domain_adaptive_sampling(lyt, spec, 1, params, &stats), utils::timeout_error);
     CHECK(stats.num_evaluated_parameter_combinations == 42);
     CHECK(stats.num_total_parameter_points == 43);
 }
