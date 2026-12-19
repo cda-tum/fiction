@@ -93,10 +93,12 @@ Raises:
 
     m.def(
         "defect_influence_grid_search",
-        [](const fiction::sidb::layout& lyt, const fiction::sidb::model::defect& defect,
+        [](const fiction::sidb::layout& source, const fiction::sidb::model::defect& defect,
            const std::optional<std::vector<kitty::dynamic_truth_table>>& spec,
            const std::pair<std::int32_t, std::int32_t>& additional_scanning_area, const std::size_t step_size)
         {
+            // Snapshot the Python-owned layout before releasing the GIL.
+            const auto lyt   = source;
             using definition = defect_influence_params::influence_definition;
             const defect_influence_params params{.defect                   = defect,
                                                  .additional_scanning_area = additional_scanning_area,
@@ -127,7 +129,7 @@ Returns:
     A defect influence domain. Occupied sites count as non-influential.
 
 Raises:
-    ValueError: The margins are negative, the step is zero or the specification is empty.)doc");
+    ValueError: The margins are negative, the step is zero, or the specification is empty or incompatible with the gate.)doc");
 }
 
 }  // namespace pyfiction

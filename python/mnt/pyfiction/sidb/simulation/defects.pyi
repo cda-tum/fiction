@@ -92,7 +92,7 @@ def defect_influence_grid_search(
         A defect influence domain. Occupied sites count as non-influential.
 
     Raises:
-        ValueError: The margins are negative, the step is zero or the specification is empty.
+        ValueError: The margins are negative, the step is zero, or the specification is empty or incompatible with the gate.
     """
 
 class dimer_displacement_policy(enum.Enum):

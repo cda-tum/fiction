@@ -25,6 +25,8 @@
 #include "fiction/technology/sidb/simulation/domain.hpp"
 #include "fiction/technology/sidb/simulation/engines/quickexact.hpp"
 #include "fiction/technology/sidb/simulation/logic/bdl_input_iterator.hpp"
+#include "fiction/technology/sidb/simulation/logic/detect_bdl_pairs.hpp"
+#include "fiction/technology/sidb/simulation/logic/detect_bdl_wires.hpp"
 #include "fiction/technology/sidb/simulation/logic/is_operational.hpp"
 #include "fiction/utils/execution_timeout.hpp"
 #include "fiction/utils/progress.hpp"
@@ -164,7 +166,6 @@ class defect_influence_impl
      */
     defect_influence_impl(const layout& lyt, const defect_influence_params& ps, defect_influence_stats& st) :
             layout_to_analyze{lyt},
-            base_layout{lyt},
             params{logic::detail::checked_parameters(ps)},
             stats{st}
     {
@@ -349,10 +350,6 @@ class defect_influence_impl
      */
     const layout layout_to_analyze;
     /**
-     * The layout before placing the candidate defect.
-     */
-    const layout base_layout;
-    /**
      * Parameters.
      */
     const defect_influence_params params;
@@ -492,7 +489,6 @@ class defect_influence_impl
 
         const auto non_influential = [this, &defect_cell]()
         {
-            ++num_simulator_invocations;
             influence_domain.add_value(defect_cell, {defect_influence_status::NON_INFLUENTIAL});
 
             return defect_influence_status::NON_INFLUENTIAL;
@@ -500,7 +496,6 @@ class defect_influence_impl
 
         const auto influential = [this, &defect_cell]()
         {
-            ++num_simulator_invocations;
             influence_domain.add_value(defect_cell, {defect_influence_status::INFLUENTIAL});
 
             return defect_influence_status::INFLUENTIAL;
@@ -520,18 +515,17 @@ class defect_influence_impl
                 auto lyt_copy = layout_to_analyze;
                 lyt_copy.assign_defect(defect_cell, params.defect);
 
-                const auto [status, result] = logic::is_operational(lyt_copy, *spec, params.operational_params);
+                const auto [status, calls] = logic::is_operational(lyt_copy, *spec, params.operational_params);
+                num_simulator_invocations += calls;
 
                 return status == logic::operational_status::OPERATIONAL ? non_influential() : influential();
             }
 
             // ground state change for every input pattern; the defect is added by the comparison
-            logic::bdl_input_iterator bii{base_layout, params.operational_params.input_bdl_iterator_params};
+            logic::bdl_input_iterator bii{layout_to_analyze, params.operational_params.input_bdl_iterator_params};
 
             for (auto i = 0u; i < spec->front().num_bits(); ++i, ++bii)
             {
-                ++num_simulator_invocations;
-
                 if (does_defect_influence_groundstate(*bii, defect_cell) == defect_influence_status::INFLUENTIAL)
                 {
                     return influential();
@@ -543,7 +537,8 @@ class defect_influence_impl
 
         if (params.influence_def == defect_influence_params::influence_definition::GROUND_STATE_CHANGE)
         {
-            return does_defect_influence_groundstate(base_layout, defect_cell) == defect_influence_status::INFLUENTIAL ?
+            return does_defect_influence_groundstate(layout_to_analyze, defect_cell) ==
+                           defect_influence_status::INFLUENTIAL ?
                        influential() :
                        non_influential();
         }
@@ -575,16 +570,19 @@ class defect_influence_impl
                                                        engines::quickexact_params::automatic_base_number_detection::OFF,
                                                    .deadline = params.operational_params.deadline};
 
+        ++num_simulator_invocations;
         const auto ground_states = engines::quickexact(lyt_without_candidate, qe_params).groundstates();
 
         auto lyt_defect = lyt_without_candidate;
         lyt_defect.assign_defect(defect_pos, params.defect);
 
-        if (analysis::can_positive_charges_occur(lyt_defect, params.operational_params.sim_params))
+        if (params.operational_params.sim_params.base == 2 &&
+            analysis::can_positive_charges_occur(lyt_defect, params.operational_params.sim_params))
         {
             return defect_influence_status::INFLUENTIAL;
         }
 
+        ++num_simulator_invocations;
         const auto ground_states_defect = engines::quickexact(lyt_defect, qe_params).groundstates();
 
         if (ground_states.size() != ground_states_defect.size())
@@ -658,6 +656,7 @@ class defect_influence_impl
                     ++stats.num_non_influencing_defect_positions;
                 }
             });
+        utils::check_deadline(params.operational_params.deadline);
     }
     /**
      * The empty positions in the Moore neighborhood of `c` within the scanning area, in clockwise order starting
@@ -724,6 +723,32 @@ class defect_influence_impl
     }
 };
 
+/**
+ * @brief Checks whether the input patterns and gate outputs match the scan specification.
+ * @param lyt Layout to scan.
+ * @param spec Truth tables for the gate.
+ * @param params Scan settings.
+ * @throws std::invalid_argument If the specification is empty, inconsistent or incompatible with the layout.
+ */
+inline void check_defect_specification(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
+                                       const defect_influence_params& params)
+{
+    logic::detail::check_specification(spec);
+    const auto&                     input_params = params.operational_params.input_bdl_iterator_params;
+    const logic::bdl_input_iterator inputs{lyt, input_params};
+    if (!inputs.is_valid() || inputs.num_input_pairs() == 0 || inputs.num_input_pairs() != spec.front().num_vars())
+    {
+        throw std::invalid_argument("spec requires one input BDL wire per variable");
+    }
+    const auto& wires = input_params.bdl_wire_params;
+    if (params.influence_def == defect_influence_params::influence_definition::OPERATIONALITY_CHANGE &&
+        (logic::detect_bdl_pairs(lyt, dot_tag::OUTPUT, wires.bdl_pairs_params).size() != spec.size() ||
+         logic::detect_bdl_wires(lyt, wires, logic::bdl_wire_selection::OUTPUT).size() != spec.size()))
+    {
+        throw std::invalid_argument("spec requires one truth table per output BDL pair and wire");
+    }
+}
+
 }  // namespace detail
 
 /**
@@ -737,7 +762,7 @@ class defect_influence_impl
  * @param stats Statistics.
  * @return The defect influence domain of the layout.
  * @throws std::invalid_argument if `step_size` is zero.
- * @throws std::invalid_argument if `spec` is empty.
+ * @throws std::invalid_argument if `spec` is empty, inconsistent or incompatible with the layout.
  * @throws std::invalid_argument if `params.additional_scanning_area` contains a negative value.
  */
 [[nodiscard]] inline defect_influence_domain
@@ -745,10 +770,7 @@ defect_influence_grid_search(const layout& lyt, const std::vector<kitty::dynamic
                              const defect_influence_params& params = {}, const std::size_t step_size = 1,
                              defect_influence_stats* stats = nullptr)
 {
-    if (spec.empty())
-    {
-        throw std::invalid_argument{"spec must not be empty"};
-    }
+    detail::check_defect_specification(lyt, spec, params);
 
     defect_influence_stats        st{};
     detail::defect_influence_impl p{lyt, params, st};
@@ -804,7 +826,7 @@ defect_influence_grid_search(const layout& lyt, const std::vector<kitty::dynamic
  * @param params Defect influence domain computation parameters.
  * @param stats Statistics.
  * @return The (partial) defect influence domain of the layout.
- * @throws std::invalid_argument if `spec` is empty.
+ * @throws std::invalid_argument if `spec` is empty, inconsistent or incompatible with the layout.
  * @throws std::invalid_argument if `params.additional_scanning_area` contains a negative value.
  */
 [[nodiscard]] inline defect_influence_domain
@@ -812,10 +834,7 @@ defect_influence_random_sampling(const layout& lyt, const std::vector<kitty::dyn
                                  const std::size_t samples, const defect_influence_params& params = {},
                                  defect_influence_stats* stats = nullptr)
 {
-    if (spec.empty())
-    {
-        throw std::invalid_argument{"spec must not be empty"};
-    }
+    detail::check_defect_specification(lyt, spec, params);
 
     defect_influence_stats        st{};
     detail::defect_influence_impl p{lyt, params, st};
@@ -893,7 +912,7 @@ defect_influence_random_sampling(const layout& lyt, const std::size_t samples,
  * @param params Defect influence domain computation parameters.
  * @param stats Defect influence computation statistics.
  * @return The (partial) defect influence domain of the layout.
- * @throws std::invalid_argument if `spec` is empty.
+ * @throws std::invalid_argument if `spec` is empty, inconsistent or incompatible with the layout.
  * @throws std::invalid_argument if `params.additional_scanning_area` contains a negative value.
  */
 [[nodiscard]] inline defect_influence_domain
@@ -901,10 +920,7 @@ defect_influence_quicktrace(const layout& lyt, const std::vector<kitty::dynamic_
                             const std::size_t samples, const defect_influence_params& params = {},
                             defect_influence_stats* stats = nullptr)
 {
-    if (spec.empty())
-    {
-        throw std::invalid_argument{"spec must not be empty"};
-    }
+    detail::check_defect_specification(lyt, spec, params);
 
     defect_influence_stats        st{};
     detail::defect_influence_impl p{lyt, params, st};

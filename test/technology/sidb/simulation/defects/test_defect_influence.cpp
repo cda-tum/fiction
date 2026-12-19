@@ -103,6 +103,26 @@ TEST_CASE("Defect influence grid-search edge cases", "[defect-influence]")
         CHECK(value == std::optional{std::tuple{defect_influence_status::NON_INFLUENTIAL}});
     }
 
+    SECTION("a missing defect leaves a dense three-state layout unchanged")
+    {
+        layout lyt{};
+        for (int32_t x = 0; x < 6; ++x)
+        {
+            lyt.assign_sidb({x, 0}, dot_tag::NORMAL);
+        }
+        auto dense                          = params;
+        dense.additional_scanning_area      = {1, 0};
+        dense.operational_params.sim_params = simulation_parameters{3};
+        defect_influence_stats stats{};
+        const auto             domain = defect_influence_grid_search(lyt, dense, 1, &stats);
+        CHECK(domain.size() == 8);
+        CHECK(stats.num_influencing_defect_positions == 0);
+        CHECK(stats.num_simulator_invocations > 0);
+        dense.additional_scanning_area = {0, 0};
+        static_cast<void>(defect_influence_grid_search(lyt, dense, 1, &stats));
+        CHECK(stats.num_simulator_invocations == 0);
+    }
+
     SECTION("existing defect")
     {
         auto lyt = layout{};

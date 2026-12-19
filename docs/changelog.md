@@ -80,6 +80,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     displacement searches. Products larger than the result vector can hold raise `std::length_error`.
   - Gate-based critical temperature searches skip temperatures at or above the lowest threshold found so far
     and skip the temperature scan for input patterns with no erroneous states.
+  - Defect influence scans validate gate specifications and count physical simulations. Three-state scans compare
+    ground states even when the candidate layout permits positive charges.
   - Gate-based critical temperature simulation rejects mismatched inputs and outputs and QuickSim with base 3.
     Kink checks use the specified BDL distances and require one wire per input and output.
     Non-gate-based simulation rejects unsupported engines such as EXGS.
