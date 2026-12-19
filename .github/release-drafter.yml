@@ -1,93 +1,80 @@
-name-template: "fiction $RESOLVED_VERSION Release"
+name-template: "v$RESOLVED_VERSION"
 tag-template: "v$RESOLVED_VERSION"
 filter-by-commitish: true
+
 categories:
+  - type: pre-exclude
+    when:
+      labels: ["versioning", "skip-changelog", "backport", "release-prep"]
+
+  # List each PR once, under its first matching heading.
   - title: "✨ Features and Enhancements"
+    exclusive: true
     when:
-      labels:
-        - "enhancement"
-        - "cli"
+      labels: ["enhancement", "cli"]
   - title: "⚡️ Performance"
+    exclusive: true
     when:
-      labels:
-        - "performance"
+      label: "performance"
   - title: "🐛 Bug Fixes"
+    exclusive: true
     when:
-      labels:
-        - "bug"
-        - "compiler issue"
-        - "small fix"
+      labels: ["bug", "compiler issue", "small fix"]
   - title: "♻️ Refactoring"
+    exclusive: true
     when:
-      labels:
-        - "refactoring"
+      label: "refactoring"
   - title: "⚗️ Experiments"
+    exclusive: true
     when:
-      labels:
-        - "experiment"
+      label: "experiment"
   - title: "📝 Documentation"
+    exclusive: true
     when:
-      labels:
-        - "documentation"
+      label: "documentation"
   - title: "✅ Testing"
+    exclusive: true
     when:
-      labels:
-        - "test"
+      label: "test"
   - title: "🔧 Build System and Tooling"
+    exclusive: true
     when:
-      labels:
-        - "build system"
-        - "tooling"
+      labels: ["build system", "tooling"]
   - title: "👷 CI"
+    exclusive: true
     when:
-      labels:
-        - "github_actions"
+      label: "github_actions"
+      labels-mode: only
   - title: "🐋 Docker"
+    exclusive: true
     when:
-      labels:
-        - "docker"
+      label: "docker"
   - title: "⬆️ Dependencies"
     collapse-after: 5
     when:
-      labels:
-        - "dependencies"
-        - "submodules"
-        - "pre-commit"
-        - "python:uv"
-  - type: "pre-exclude"
-    when:
-      labels:
-        - "versioning"
-        - "skip-changelog"
-        - "backport"
-        - "release-prep"
-  - type: "version-resolver"
-    semver-increment: "major"
+      labels: ["dependencies", "submodules", "pre-commit", "python:uv"]
+  - title: "Other Changes"
+
+  - type: version-resolver
+    semver-increment: major
     when:
       label: "major"
-  - type: "version-resolver"
-    semver-increment: "minor"
+  - type: version-resolver
+    semver-increment: minor
     when:
       label: "minor"
-  - type: "version-resolver"
-    semver-increment: "patch"
-    when:
-      label: "patch"
-  - type: "version-resolver"
-    semver-increment: "patch"
+
 change-authors-exclude-bots: true
-change-template: "- $TITLE (#$NUMBER) ($AUTHORS)"
+change-template: "- $CHANGE_TITLE $CHANGE_AUTHORS ($CHANGE_REFERENCE)"
 change-title-escapes: '\<*_&'
+new-contributor-template: "Many thanks to $AUTHOR_MENTION for their first contribution ($CHANGE_REFERENCE) 🎉"
+no-new-contributor-template: "Many thanks to all contributors!"
 
 template: |
-  ## 👀 What Changed
+  ## 👀 What's Changed
 
-  _See the [changelog](https://github.com/$OWNER/$REPOSITORY/blob/main/docs/changelog.md) for a structured overview of the changes._
-
-  $CHANGES
-
-  ## 🤝 New Contributors
+  **Full [CHANGELOG](https://fiction.readthedocs.io/en/latest/changelog.html)**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG
 
   $NEW_CONTRIBUTORS
 
-  **Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...v$RESOLVED_VERSION
+  $CHANGES

@@ -134,6 +134,7 @@
   lockFileMaintenance: {
     enabled: true,
     automerge: true,
+    addLabels: ["dependencies"],
     // Lock file maintenance bypasses packageRules, so the emoji prefix must be set here.
     commitMessagePrefix: "⬆️🐍",
   },
@@ -162,7 +163,8 @@
         "github-actions"
       ],
       addLabels: [
-        "github_actions"
+        "github_actions",
+        "dependencies"
       ],
       commitMessagePrefix: "⬆\uFE0F\uD83D\uDC68\u200D\uD83D\uDCBB",
     },
