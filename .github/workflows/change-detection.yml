@@ -24,9 +24,6 @@ on:
       run-python-linter:
         description: Whether to type check the Python sources
         value: ${{ jobs.change-detection.outputs.run-python-linter || false }}
-      run-docstrings:
-        description: Whether to check the generated pyfiction docstring header
-        value: ${{ jobs.change-detection.outputs.run-docstrings || false }}
       run-python-tests:
         description: Whether to build the extension from source and run the Python test suite
         value: ${{ jobs.change-detection.outputs.run-python-tests || false }}
@@ -62,7 +59,6 @@ jobs:
       run-cpp-linter: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-cpp-linter == 'true' }}
       run-codeql: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-codeql == 'true' }}
       run-python-linter: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-python-linter == 'true' }}
-      run-docstrings: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-docstrings == 'true' }}
       run-python-tests: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-python-tests == 'true' }}
       run-packaging: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-packaging == 'true' }}
       run-docker: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-docker == 'true' }}

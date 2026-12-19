@@ -15,7 +15,6 @@
  * @author Simon Hofmann (simon1hofmann)
  */
 
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/types.hpp"  // NOLINT(misc-include-cleaner): defines the nanobind coordinate type casters
 
 #include <fiction/layouts/gate_layout.hpp>
@@ -52,8 +51,9 @@ void register_post_layout_optimization(nb::module_& m)
 
     // Keep the GIL for statistics construction, field access, and bounded report formatting.
     nb::class_<fiction::physical_design::post_layout_optimization_stats>(
-        m, "post_layout_optimization_stats", DOC(fiction_physical_design_post_layout_optimization_stats))
-        .def(nb::init<>(), "Default constructor.")
+        m, "post_layout_optimization_stats",
+        R"doc(Changes in layout size and wiring from ``post_layout_optimization``.)doc")
+        .def(nb::init<>(), R"doc(Create an empty statistics object to pass as ``statistics``.)doc")
         .def(
             "__repr__",
             [](const fiction::physical_design::post_layout_optimization_stats& stats)
@@ -62,27 +62,27 @@ void register_post_layout_optimization(nb::module_& m)
                 stats.report(stream);
                 return stream.str();
             },
-            "Returns a string representation of the statistics.")
+            R"doc(Return a text report of the collected statistics.)doc")
         .def_ro("time_total", &fiction::physical_design::post_layout_optimization_stats::time_total,
-                DOC(fiction_physical_design_post_layout_optimization_stats_time_total))
+                R"doc(Elapsed time as a ``datetime.timedelta``.)doc")
         .def_ro("x_size_before", &fiction::physical_design::post_layout_optimization_stats::x_size_before,
-                DOC(fiction_physical_design_post_layout_optimization_stats_x_size_before))
+                R"doc(Original width in tiles.)doc")
         .def_ro("y_size_before", &fiction::physical_design::post_layout_optimization_stats::y_size_before,
-                DOC(fiction_physical_design_post_layout_optimization_stats_y_size_before))
+                R"doc(Original height in tiles.)doc")
         .def_ro("x_size_after", &fiction::physical_design::post_layout_optimization_stats::x_size_after,
-                DOC(fiction_physical_design_post_layout_optimization_stats_x_size_after))
+                R"doc(Width in tiles after optimization.)doc")
         .def_ro("y_size_after", &fiction::physical_design::post_layout_optimization_stats::y_size_after,
-                DOC(fiction_physical_design_post_layout_optimization_stats_y_size_after))
+                R"doc(Height in tiles after optimization.)doc")
         .def_ro("area_improvement", &fiction::physical_design::post_layout_optimization_stats::area_improvement,
-                DOC(fiction_physical_design_post_layout_optimization_stats_area_improvement))
+                R"doc(Area reduction in percent, rounded to two decimals. Zero if the original area was zero.)doc")
         .def_ro("num_wires_before", &fiction::physical_design::post_layout_optimization_stats::num_wires_before,
-                DOC(fiction_physical_design_post_layout_optimization_stats_num_wires_before))
+                R"doc(Original number of wire segments.)doc")
         .def_ro("num_wires_after", &fiction::physical_design::post_layout_optimization_stats::num_wires_after,
-                DOC(fiction_physical_design_post_layout_optimization_stats_num_wires_after))
+                R"doc(Number of wire segments after optimization.)doc")
         .def_ro("num_crossings_before", &fiction::physical_design::post_layout_optimization_stats::num_crossings_before,
-                DOC(fiction_physical_design_post_layout_optimization_stats_num_crossings_before))
+                R"doc(Original number of wire crossings.)doc")
         .def_ro("num_crossings_after", &fiction::physical_design::post_layout_optimization_stats::num_crossings_after,
-                DOC(fiction_physical_design_post_layout_optimization_stats_num_crossings_after));
+                R"doc(Number of wire crossings after optimization.)doc");
 
     m.def(
         "post_layout_optimization",
@@ -108,19 +108,27 @@ void register_post_layout_optimization(nb::module_& m)
         nb::arg("planar_optimization")  = post_layout_optimization_options{}.planar_optimization,
         nb::arg("timeout") = post_layout_optimization_options{}.timeout, nb::arg("on_progress").none() = nb::none(),
         nb::arg("statistics") = nullptr,
-        R"doc(Optimize a 2DDWave-clocked Cartesian gate layout in place.
-The keyword options bound relocations and runtime; statistics receives the completed result.
-Raises ValueError for unsupported clocking or invalid occupied geometry.
-Raises OverflowError when the extent exceeds signed routing coordinates.
+        R"doc(Relocate gates and reroute wires to shrink a layout in place.
 
 Args:
-    max_gate_relocations: Maximum number of relocations to try for each gate. Defaults to the number of tiles in the given layout if not specified.
-    optimize_pos_only: Only optimize PO positions.
-    planar_optimization: Require crossing-free wiring during optimization.
-    timeout: Execution budget in milliseconds.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    statistics: Statistics object filled by the algorithm; None discards statistics.
-)doc");
+    layout: Cartesian gate layout with 2DDWave clocking.
+    max_gate_relocations: Attempt budget per non-output gate, checked after
+        each diagonal. None uses the layout area. Zero skips the gate search
+        but still allows wire reduction and final output placement, which
+        can move outputs and insert wires.
+    optimize_pos_only: Restrict relocation to primary outputs.
+    planar_optimization: Only move gates when rewiring requires no crossings.
+    timeout: Budget in milliseconds. Finishing an optimization step
+        can take the runtime past this limit.
+    on_progress: Optional callable receiving ``(task, completed, total)``
+        for relocations and wire reduction.
+    statistics: Optional ``post_layout_optimization_stats`` object to update.
+
+Raises:
+    ValueError: If the layout lacks 2DDWave clocking, an object lies outside
+        its bounds, a routing chain is disconnected or cyclic, or a wiring
+        cut selects an object that must be retained.
+    OverflowError: If the layout leaves no room for routing coordinates.)doc");
 }
 
 }  // namespace pyfiction

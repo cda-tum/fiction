@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Writers of molecular QCA cell-level layouts."""
+"""Export molecular QCA layouts as SVG drawings."""
 
 from collections.abc import Callable
 
@@ -20,16 +20,14 @@ def write_mol_qca_layout_svg(
     simple: bool = False,
 ) -> None:
     """
-    Write an SVG representation of the molQCA layout to the supplied filename.
-    simple selects a compact drawing; on_progress reports writing progress.
+    Draw a molecular QCA layout as an SVG file, coloring regular cells by clock phase.
 
     Args:
-        layout: Layout to write.
-        filename: Output file path.
-        on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-        simple: Limit details to create smaller file sizes.
+        layout: Molecular QCA layout to draw.
+        filename: Output path, conventionally ending in .svg.
+        on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
+        simple: Reduce drawing detail for a smaller file. Defaults to False.
 
     Raises:
-        RuntimeError: The file cannot be created, written, closed, or replaced, or the layout contains
-            an unsupported cell type.
+        RuntimeError: A cell type cannot be drawn or the output file cannot be created, written, closed, or replaced.
     """

@@ -242,13 +242,15 @@ port_direction_to_coordinate(const Lyt& lyt, const fiction::layouts::layout_base
 /**
  * Returns a copy of the given cell grid layout whose cells are shifted towards the origin, so that the smallest
  * occupied x- and y-coordinates become 0. Cell types, names, and, where the layout has them, cell modes move with their
- * cells. Layer coordinates, the layout name, and the clocking stay unchanged. The extent preserves trailing padding
- * and encloses translated x/y coordinates and occupied nonnegative layers.
+ * cells. Layer indices, the layout name, and the clocking scheme stay unchanged. Clock settings stay at their
+ * original zone coordinates, so a moved cell can change phase. The extent preserves trailing padding and expands
+ * as needed to enclose translated x/y coordinates and occupied nonnegative layers.
  *
  * @tparam Lyt Cell grid layout type, e.g., `qca::layout`, `mol_qca::layout`, or `inml::layout`.
  * @param lyt The layout to normalize.
  * @return Normalized copy of `lyt`.
  * @throws std::invalid_argument If the normalized extent exceeds the signed coordinate domain.
+ * @throws std::out_of_range If the normalized extent requires more than two layers.
  */
 template <typename Lyt>
     requires std::derived_from<Lyt, cartesian_layout>

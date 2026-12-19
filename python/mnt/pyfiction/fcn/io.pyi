@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Technology-independent readers and writers of cell-level layouts."""
+"""Write cell layouts in QLL format for ToPoliNano and MagCAD."""
 
 from collections.abc import Callable
 from typing import overload
@@ -30,26 +30,16 @@ def write_qll_layout(
     on_progress: Callable[[str, int, int], None] | None = None,
 ) -> None:
     """
-    Writes a QCA, molQCA, or iNML layout to a qll file that is used by
-    ToPoliNano & MagCAD (https://topolinano.polito.it/), an EDA tool and a
-    physical simulator for the iNML technology platform as well as SCERPA
-    (https://ieeexplore.ieee.org/document/8935211), a physical simulator
-    for the molQCA (mQCA) technology platform.
-
-    This overload uses a file name to create and write into.
+    Write a QLL file for ToPoliNano, MagCAD, or the molQCA simulator SCERPA.
 
     Args:
-        layout: The layout to be written.
-        filename: The file name to create and write into. Should
-                  preferably use the `.qll` extension.
-        on_progress: Receives completed serialization work.
-
-    Template Args:
-        Lyt: `qca::layout`, `mol_qca::layout`, or `inml::layout`.
+        layout: QCA, molQCA, or iNML layout to save. For iNML, inputs must be in the
+            leftmost occupied column. Counting from that column as zero, outputs
+            must be in column ``max(0, layout.width() - 1)``.
+        filename: Output path, conventionally ending in .qll.
+        on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
 
     Raises:
-        ValueError: If an iNML pin is outside its designated horizontal
-                    border or a pin name contains invalid XML 1.0 text.
-        RuntimeError: If creating, writing, closing, or replacing the
-                      output file fails.
+        ValueError: An iNML pin is on the wrong border or a pin name contains invalid XML 1.0 text.
+        RuntimeError: The output file cannot be created, written, closed, or replaced.
     """

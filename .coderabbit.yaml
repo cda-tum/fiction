@@ -16,7 +16,6 @@ reviews:
     - "!vendors/**"
     - "!benchmarks/**"
     - "!docs/_build/**"
-    - "!bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp"
 
   path_instructions:
     - path: "**/*.{hpp,cpp}"

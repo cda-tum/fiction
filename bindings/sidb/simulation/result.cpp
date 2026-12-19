@@ -15,8 +15,6 @@
  * @author Jan Drewniok (Drewniok)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/technology/sidb/simulation/result.hpp>
 
 #include <fmt/format.h>
@@ -125,24 +123,53 @@ void register_result(nb::module_& m)
     // Keep the GIL for result properties; additional_simulation_parameters creates Python objects.
     using fiction::sidb::simulation::result;
 
-    nb::class_<result>(m, "sidb_simulation_result", DOC(fiction_sidb_simulation_result))
-        .def(nb::init<>(), "Default constructor.")
-        .def_rw("algorithm_name", &result::algorithm_name, DOC(fiction_sidb_simulation_result_algorithm_name))
+    nb::class_<result>(m, "sidb_simulation_result",
+                       R"doc(Charge distributions, physical parameters, and timing for one SiDB simulation.
+
+Each distribution holds one charge state per SiDB in the layout's raster
+order and the electrostatic energy in eV.)doc")
+        .def(nb::init<>(), R"doc(Create an empty result with default physical parameters.)doc")
+        .def_rw("algorithm_name", &result::algorithm_name,
+                R"doc(Name of the simulation algorithm, initially an empty string.)doc")
         .def_rw("simulation_runtime", &result::simulation_runtime,
-                DOC(fiction_sidb_simulation_result_simulation_runtime))
-        .def_rw("layout", &result::lyt, DOC(fiction_sidb_simulation_result_lyt))
+                R"doc(Elapsed simulation time as a datetime.timedelta, initially zero seconds.
+
+Call simulation_runtime.total_seconds() to read the duration in seconds.)doc")
+        .def_rw("layout", &result::lyt, R"doc(Shared layout, initially an empty Si(100)-2x1 layout.)doc")
         .def_rw("charge_distributions", &result::charge_distributions,
-                DOC(fiction_sidb_simulation_result_charge_distributions))
-        .def_rw("simulation_parameters", &result::sim_params, DOC(fiction_sidb_simulation_result_sim_params))
+                R"doc(List of physically valid charge distributions found by the simulation, initially empty.)doc")
+        .def_rw("simulation_parameters", &result::sim_params,
+                R"doc(Physical parameters for the layout, initialized with the simulation defaults.)doc")
         .def_prop_ro(
             "additional_simulation_parameters",
             [](const result& self) { return detail::convert_map_to_py(self.additional_simulation_parameters); },
             nb::sig("def additional_simulation_parameters(self) -> dict[str, int | float | bool | str]"),
-            DOC(fiction_sidb_simulation_result_additional_simulation_parameters))
+            R"doc(Dictionary of algorithm-specific settings keyed by parameter name.
+
+Each access returns a new dictionary with int, float, bool, or str values.
+
+Raises:
+    RuntimeError: If a setting cannot be converted to a supported Python type.)doc")
         .def("charge_state", &result::charge_state, nb::arg("distribution"), nb::arg("site"),
-             parameter_doc(DOC(fiction_sidb_simulation_result_charge_state), {{"s", "site"}}).c_str())
+             R"doc(Look up the charge state at a lattice site.
+
+Args:
+    distribution: Zero-based index in charge_distributions.
+    site: Lattice site to inspect.
+
+Returns:
+    The site's charge state, or sidb_charge_state.NONE if it holds no SiDB.
+
+Raises:
+    IndexError: If distribution is at least the number of charge distributions.)doc")
         .def("groundstates", &result::groundstates, nb::call_guard<nb::gil_scoped_release>(),
-             DOC(fiction_sidb_simulation_result_groundstates))
+             R"doc(Collect the distinct lowest-energy charge distributions.
+
+Include all configurations less than 1e-6 eV above the minimum energy.
+Different configurations at the same energy count as separate ground states.
+
+Returns:
+    A list containing each ground state once, or an empty list for an empty result.)doc")
 
         ;
 }

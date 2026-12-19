@@ -222,6 +222,7 @@ class sqd_sim_result_writer
     /**
      * Writes the complete SiQAD simulation-result document.
      *
+     * @throws std::out_of_range If an SiDB has an invalid lattice basis index.
      * @throws std::invalid_argument If a distribution has different sites from the result layout, a parameter name
      * contains invalid XML name characters, or metadata contains invalid UTF-8, an illegal XML character, or a null
      * C string.
@@ -346,12 +347,14 @@ class sqd_sim_result_writer
 
 /**
  * Writes a simulation result as a SiQAD simulation result file to a stream. Metadata text is XML-escaped, and
- * additional parameter names use XML 1.0 name characters. Metadata uses UTF-8. Invalid input leaves the stream
- * unchanged. Charge distributions follow `std::weak_order` on their energies. Equivalent energies have no
- * specified relative order.
+ * additional parameter names use XML 1.0 name characters. Metadata uses UTF-8. SiDB coordinates are in ångströms,
+ * energies in eV, and runtime in seconds. Invalid metadata or inconsistent sites leave the stream unchanged.
+ * Charge distributions follow `std::weak_order` on their energies. Equivalent energies have no specified relative
+ * order.
  *
  * @param sim_result Result to write.
  * @param os Output stream to write into.
+ * @throws std::out_of_range If an SiDB has an invalid lattice basis index.
  * @throws std::invalid_argument If a distribution has different sites from the result layout, a parameter name
  * contains invalid XML name characters, or metadata contains invalid UTF-8, an illegal XML character, or a null
  * C string.
@@ -364,12 +367,14 @@ inline void write_sqd_sim_result(const sidb::simulation::result& sim_result, std
 }
 /**
  * Writes a simulation result as a SiQAD simulation result file. Invalid input preserves an existing file.
+ * SiDB coordinates are in ångströms, energies in eV, and runtime in seconds.
  * Charge distributions follow `std::weak_order` on their energies. Equivalent energies have no specified relative
  * order.
  *
  * @param sim_result Result to write.
  * @param filename File to write into.
  * @throws std::ios_base::failure If creating, writing, closing, or replacing the output file fails.
+ * @throws std::out_of_range If an SiDB has an invalid lattice basis index.
  * @throws std::invalid_argument If a distribution has different sites from the result layout, a parameter name
  * contains invalid XML name characters, or metadata contains invalid UTF-8, an illegal XML character, or a null
  * C string.

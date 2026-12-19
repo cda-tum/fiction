@@ -75,6 +75,20 @@ TEST_CASE("Time-to-solution shares a budget for its reference and repetitions",
         params.on_progress = [&](auto, auto, auto) { std::this_thread::sleep_until(params.deadline); };
         CHECK_THROWS_AS(time_to_solution(lyt, {}, params, &stats), utils::timeout_error);
     }
+    SECTION("The final progress report counts toward the budget")
+    {
+        params.repetitions = 1;
+        params.deadline    = std::chrono::steady_clock::now() + std::chrono::milliseconds{50};
+        params.on_progress = [&](auto, auto done, auto total)
+        {
+            if (done == total)
+            {
+                std::this_thread::sleep_until(params.deadline);
+            }
+        };
+        CHECK_THROWS_AS(time_to_solution(lyt, {.iteration_steps = 1, .number_threads = 1}, params, &stats),
+                        utils::timeout_error);
+    }
 #if (FICTION_ALGLIB_ENABLED)
     SECTION("ClusterComplete rejects finite budgets")
     {

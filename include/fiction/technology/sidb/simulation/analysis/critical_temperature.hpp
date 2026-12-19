@@ -69,9 +69,9 @@ struct critical_temperature_params
      */
     sidb::simulation::logic::is_operational_params operational_params{};
     /**
-     * Probability threshold for ground state population. The temperature at which the simulation finds the ground state
-     * to be populated with a probability of less than the given percentage, is determined to be the critical
-     * temperature. For gate-based simulation, this is the probability of erroneous calculations of the gate.
+     * Minimum probability of correct operation for a gate, or of ground-state occupation for a non-gate
+     * simulation. The critical temperature is the first temperature at which the probability falls below
+     * this threshold.
      */
     double confidence_level{0.99};
     /**
@@ -114,11 +114,12 @@ struct critical_temperature_stats
      */
     std::string algorithm_name{};
     /**
-     * Number of physically valid charge configurations.
+     * Number of physically valid charge configurations in the last nonempty simulation.
      */
     uint64_t num_valid_lyt{};
     /**
-     * Energy difference between the ground state and the first (erroneous) excited state (unit: meV).
+     * Minimum energy gap in meV to an erroneous excited state, or to the first excited state for a non-gate
+     * simulation. The value is infinite if no such gap was found.
      */
     double energy_between_ground_state_and_first_erroneous = std::numeric_limits<double>::infinity();
     /**
@@ -754,7 +755,7 @@ inline double critical_temperature_gate_based(const std::vector<layout>&        
 /**
  * For *Non-gate-based Critical Temperature* simulation, the Critical Temperature is defined as follows: The temperature
  * at which the excited charge distributions are populated by more than \f$1 - \eta\f$, where \f$\eta \in [0,1]\f$
- * is the confidence level for the presence of a working gate.
+ * is the confidence level for ground-state occupation.
  *
  * @param lyt The layout to simulate.
  * @param params Simulation and physical parameters.

@@ -16,7 +16,7 @@ vendors/undirected_graph/* linguist-detectable=false
 # CI selects jobs from attributes on both sides of the pull request's changes.
 [attr]ci-cpp run-cpp-tests run-cpp-linter run-codeql
 [attr]ci-python run-python-linter run-python-tests run-packaging
-[attr]ci-native ci-cpp ci-python run-docstrings run-docker
+[attr]ci-native ci-cpp ci-python run-docker
 
 include/fiction/** ci-native
 cmake/** ci-native
@@ -30,7 +30,7 @@ python/** ci-python run-docker
 *.pyi run-python-linter
 
 CMakeLists.txt ci-native
-CMakePresets.json ci-cpp run-docstrings run-python-tests run-packaging run-docker
+CMakePresets.json ci-cpp run-python-tests run-packaging run-docker
 pyproject.toml ci-python run-docker
 uv.lock ci-python
 noxfile.py ci-python
@@ -41,12 +41,6 @@ Dockerfile run-docker
 .dockerignore run-docker
 docs/_static/tabs.js run-python-linter
 test/docs/test_tabs.mjs run-python-linter
-
-# The generated header has its own comparison job. The stub check also consumes it.
-bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp !run-cpp-linter !run-codeql !run-python-tests !run-packaging !run-docker run-docstrings
-bindings/include/pyfiction/documentation.hpp !run-cpp-linter
-.github/scripts/mkdoc_compile_flags.py run-docstrings
-.github/scripts/generate_docstrings.py run-docstrings
 
 .github/workflows/** run-workflows
 .github/workflows/cpp-tests-ubuntu.yml run-cpp-tests
@@ -59,7 +53,6 @@ bindings/include/pyfiction/documentation.hpp !run-cpp-linter
 .github/workflows/codeql.yml run-codeql
 .github/codeql-config.yml run-codeql
 .github/workflows/python-linter.yml run-python-linter
-.github/workflows/docstrings.yml run-docstrings
 .github/workflows/python-tests.yml run-python-tests
 .github/workflows/python-coverage.yml run-python-tests
 .github/workflows/packaging-sdist.yml run-packaging

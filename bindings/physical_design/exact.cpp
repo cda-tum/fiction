@@ -19,7 +19,6 @@
 
 #if (FICTION_Z3_SOLVER)
 
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/types.hpp"  // NOLINT(misc-include-cleaner): preserves coordinate and extent tuple signatures.
 
 #include <fiction/layouts/gate_layout.hpp>
@@ -55,6 +54,57 @@ using exact_physical_design_options = fiction::physical_design::exact_physical_d
 
 namespace detail
 {
+/** @brief Python documentation shared by the `exact` layout overloads. */
+constexpr auto EXACT_HELP = R"doc(Place and route a network with the Z3 solver.
+
+This function is available in builds with Z3 support. The area and both
+axis bounds apply together. Constraint generation and layout extraction
+can run past the time limit.
+
+Args:
+    network: Technology network to implement.
+    layout_type: Cartesian (default), shifted Cartesian, or hexagonal
+        gate layout class.
+    statistics: Optional ``exact_stats`` object to update.
+    scheme: Clocking scheme name. Defaults to ``"2DDWave"``.
+    layout_arrangement: Row or column arrangement required for shifted
+        Cartesian and hexagonal layouts. Cartesian layouts ignore it.
+    upper_bound_area: Maximum number of tiles in the layout.
+    upper_bound_x: Maximum width in tiles.
+    upper_bound_y: Maximum height in tiles.
+    fixed_size: Only search layouts of area
+        ``min(upper_bound_area, upper_bound_x * upper_bound_y)``.
+    num_threads: Number of workers exploring aspect ratios. Using more
+        than one worker is experimental.
+    synchronization_elements: Allow extra clock delays to balance paths.
+    crossings: Allow wires to cross on separate layers.
+    border_io: Place primary inputs and outputs on the boundary.
+    straight_inverters: Require wires to run straight through inverters.
+    desynchronize: Allow unequal path lengths at gate inputs.
+    minimize_wires: Minimize the number of wire tiles.
+    minimize_crossings: Minimize the number of crossing tiles.
+    timeout: Budget in milliseconds shared by search, feasibility checks,
+        and optimization. Defaults to 4,294,967 milliseconds.
+        Zero expires immediately.
+    technology_specifics: Additional technology constraints, disabled by default.
+    on_progress: Optional callable receiving ``(task, completed, total)``
+        for aspect ratios examined.
+    on_worker_progress: Optional callable receiving
+        ``(worker, count, description, completed, total, active)``.
+        Worker IDs start at zero. A total of zero means the amount
+        of work is unknown. The callback must not raise exceptions.
+
+Returns:
+    A gate layout of the selected type, or None if the search finds no
+    solution within the bounds or the solver is inconclusive.
+
+Raises:
+    TypeError: If ``layout_type`` is not a supported gate layout class.
+    ValueError: If a required ``layout_arrangement`` is missing.
+    RuntimeError: If the clocking scheme is unsupported.
+    networks.high_degree_fanin_exception: If a node has more nonconstant inputs than the
+        topology or clocking scheme supports.)doc";
+
 /**
  * @brief Bind exact physical design for a registered output layout class.
  * @tparam Lyt Layout representation.
@@ -133,33 +183,7 @@ void register_exact(nb::module_& m, const char* signature)
               nb::arg("timeout")                  = exact_physical_design_options{}.timeout,
               nb::arg("technology_specifics")     = exact_physical_design_options{}.technology_specifics,
               nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-              nb::sig(signature), R"doc(Place and route a technology network with SMT solving.
-The layout_type keyword selects a registered gate-layout class.
-Returns a layout or None when the search finds no solution within its bounds.
-Raises ValueError when a shifted Cartesian or hexagonal layout requires layout_arrangement and none is supplied.
-
-Args:
-    layout_type: Registered gate-layout class for the returned layout.
-    statistics: Statistics object filled by the algorithm; None discards statistics.
-    scheme: Clocking scheme to be used.
-    layout_arrangement: Row or column arrangement; required for shifted Cartesian and hexagonal layouts, ignored for Cartesian layouts.
-    upper_bound_area: Maximum total tile count. Area and axis bounds apply together.
-    upper_bound_x: Maximum tile count in the x direction, combined with the area and y bounds.
-    upper_bound_y: Maximum tile count in the y direction, combined with the area and x bounds.
-    fixed_size: Search only aspect ratios with area min(upper_bound_area, upper_bound_x * upper_bound_y); axis bounds still apply.
-    num_threads: Number of workers exploring aspect ratios.
-    synchronization_elements: Allow synchronization elements to delay clock phases.
-    crossings: Allow wires to cross on separate layers.
-    border_io: Place primary inputs and outputs at the layout border.
-    straight_inverters: Require straight wires through inverters.
-    desynchronize: Allow unequal fan-in path lengths.
-    minimize_wires: Minimize the number of wire tiles.
-    minimize_crossings: Minimize the number of crossing tiles.
-    timeout: Execution budget in milliseconds.
-    technology_specifics: Constraints for the selected target technology.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
-)doc");
+              nb::sig(signature), EXACT_HELP);
     }
     else
     {
@@ -181,7 +205,7 @@ Args:
               nb::arg("timeout")                  = exact_physical_design_options{}.timeout,
               nb::arg("technology_specifics")     = exact_physical_design_options{}.technology_specifics,
               nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-              nb::sig(signature));
+              nb::sig(signature), EXACT_HELP);
     }
 }
 }  // namespace detail
@@ -192,17 +216,17 @@ Args:
  */
 void register_exact(nb::module_& m)
 {
-    nb::enum_<fiction::physical_design::technology_constraints>(m, "technology_constraints",
-                                                                DOC(fiction_physical_design_technology_constraints))
+    nb::enum_<fiction::physical_design::technology_constraints>(
+        m, "technology_constraints", R"doc(Technology-specific placement and routing constraints for ``exact``.)doc")
         .value("NONE", fiction::physical_design::technology_constraints::NONE,
-               DOC(fiction_physical_design_technology_constraints_NONE))
+               R"doc(Apply no additional technology constraints.)doc")
         .value("TOPOLINANO", fiction::physical_design::technology_constraints::TOPOLINANO,
-               DOC(fiction_physical_design_technology_constraints_TOPOLINANO));
+               R"doc(Enforce the ToPoliNano gate library constraints.)doc");
 
     // Keep the GIL for statistics construction, field access, and bounded report formatting.
     nb::class_<fiction::physical_design::exact_physical_design_stats>(
-        m, "exact_stats", DOC(fiction_physical_design_exact_physical_design_stats))
-        .def(nb::init<>(), "Default constructor.")
+        m, "exact_stats", R"doc(Solver and layout statistics from ``exact``.)doc")
+        .def(nb::init<>(), R"doc(Create an empty statistics object to pass as ``statistics``.)doc")
         .def(
             "__repr__",
             [](const fiction::physical_design::exact_physical_design_stats& stats)
@@ -211,21 +235,21 @@ void register_exact(nb::module_& m)
                 stats.report(stream);
                 return stream.str();
             },
-            "Returns a string representation of the statistics.")
+            R"doc(Return a text report of the collected statistics.)doc")
         .def_ro("time_total", &fiction::physical_design::exact_physical_design_stats::time_total,
-                DOC(fiction_physical_design_exact_physical_design_stats_time_total))
+                R"doc(Elapsed time as a ``datetime.timedelta``.)doc")
         .def_ro("x_size", &fiction::physical_design::exact_physical_design_stats::x_size,
-                DOC(fiction_physical_design_exact_physical_design_stats_x_size))
+                R"doc(Width of the resulting layout in tiles.)doc")
         .def_ro("y_size", &fiction::physical_design::exact_physical_design_stats::y_size,
-                DOC(fiction_physical_design_exact_physical_design_stats_y_size))
+                R"doc(Height of the resulting layout in tiles.)doc")
         .def_ro("num_gates", &fiction::physical_design::exact_physical_design_stats::num_gates,
-                DOC(fiction_physical_design_exact_physical_design_stats_num_gates))
+                R"doc(Number of logic gates, excluding primary inputs and outputs.)doc")
         .def_ro("num_wires", &fiction::physical_design::exact_physical_design_stats::num_wires,
-                DOC(fiction_physical_design_exact_physical_design_stats_num_wires))
+                R"doc(Number of wire segments, excluding primary inputs and outputs.)doc")
         .def_ro("num_crossings", &fiction::physical_design::exact_physical_design_stats::num_crossings,
-                DOC(fiction_physical_design_exact_physical_design_stats_num_crossings))
+                R"doc(Number of wires crossing occupied ground-layer tiles.)doc")
         .def_ro("num_aspect_ratios", &fiction::physical_design::exact_physical_design_stats::num_aspect_ratios,
-                DOC(fiction_physical_design_exact_physical_design_stats_num_aspect_ratios));
+                R"doc(Number of candidate aspect ratios examined by the solver.)doc");
 
     detail::register_exact<fiction::layouts::cartesian_gate_layout>(
         m,
@@ -311,7 +335,8 @@ void register_exact(nb::module_& m)
             "timeout: int = ..., technology_specifics: technology_constraints = ..., on_progress: Callable[[str, int, "
             "int], None] | None = ..., on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = "
             "...) -> mnt.pyfiction.layouts.cartesian_gate_layout | mnt.pyfiction.layouts.shifted_cartesian_gate_layout "
-            "| mnt.pyfiction.layouts.hexagonal_gate_layout | None"));
+            "| mnt.pyfiction.layouts.hexagonal_gate_layout | None"),
+        detail::EXACT_HELP);
 }
 
 }  // namespace pyfiction

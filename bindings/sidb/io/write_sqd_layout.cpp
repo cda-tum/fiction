@@ -60,29 +60,31 @@ void register_write_sqd_layout(nb::module_& m)
             }
         },
         nb::arg("layout"), nb::arg("filename"), nb::arg("on_progress").none() = nb::none(),
-        R"doc(Writes a SiDB layout as an SQD file for SiQAD.
+        R"doc(Save the lattice, tagged SiDBs, and surface defects in SiQAD's SQD format.
 
-The file records the layout's lattice, SiDB lattice coordinates and dot tags,
-and surface defects.
+The file stores lattice vectors and basis offsets in angstroms. Dot and
+defect sites use SiQAD's ``(n, m, l)`` lattice coordinates. Only defects
+classified as charged by ``is_charged_defect_type`` retain their Coulomb
+parameters.
 
-With on_progress, the writer copies the layout before calling Python. Callback
-mutations of the source layout do not change the exported snapshot. Without a
-callback, the writer borrows the layout; other threads must not modify the layout
-until this call returns.
+With a callback, the writer takes a snapshot before the first report.
+Callback changes to the layout cannot affect that snapshot. Without a
+callback, keep the layout unchanged until the export finishes.
 
-Callback exceptions propagate from the initial report and progress updates.
-The final report during reporter destruction ignores callback exceptions.
+Exceptions from the initial report and progress updates propagate to
+the caller. Exceptions from the final cleanup report are ignored.
 
 Args:
-    layout: Layout to write.
-    filename: File to write into.
-    on_progress: Receives completed dot and defect records; None disables progress reporting.
+    layout: Layout to export.
+    filename: Destination file path.
+    on_progress: Optional callable receiving ``(task, completed, total)``.
+        Counts include both SiDBs and defects.
 
 Raises:
-    ValueError: A lattice component is non-finite or a charged-defect material
-        parameter is non-finite or negative; the destination remains unchanged.
-    RuntimeError: Creating, writing, closing, or replacing the output file fails.
-)doc");
+    ValueError: If a lattice component is nonfinite or a charged defect
+        has a negative or nonfinite material parameter. The destination
+        remains unchanged.
+    RuntimeError: If the file cannot be created, written, closed, or replaced.)doc");
 }
 
 }  // namespace pyfiction
