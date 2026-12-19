@@ -1,69 +1,93 @@
 name-template: "v$RESOLVED_VERSION"
 tag-template: "v$RESOLVED_VERSION"
 filter-by-commitish: true
-
 categories:
-  - type: pre-exclude
-    when:
-      labels: ["versioning", "skip-changelog", "backport", "release-prep"]
-
   # List each PR once, under its first matching heading.
   - title: "✨ Features and Enhancements"
     exclusive: true
     when:
-      labels: ["enhancement", "cli"]
+      labels:
+        - "enhancement"
+        - "cli"
   - title: "⚡️ Performance"
     exclusive: true
     when:
-      label: "performance"
+      labels:
+        - "performance"
   - title: "🐛 Bug Fixes"
     exclusive: true
     when:
-      labels: ["bug", "compiler issue", "small fix"]
+      labels:
+        - "bug"
+        - "compiler issue"
+        - "small fix"
   - title: "♻️ Refactoring"
     exclusive: true
     when:
-      label: "refactoring"
+      labels:
+        - "refactoring"
   - title: "⚗️ Experiments"
     exclusive: true
     when:
-      label: "experiment"
+      labels:
+        - "experiment"
   - title: "📝 Documentation"
     exclusive: true
     when:
-      label: "documentation"
+      labels:
+        - "documentation"
   - title: "✅ Testing"
     exclusive: true
     when:
-      label: "test"
+      labels:
+        - "test"
   - title: "🔧 Build System and Tooling"
     exclusive: true
     when:
-      labels: ["build system", "tooling"]
+      labels:
+        - "build system"
+        - "tooling"
   - title: "👷 CI"
     exclusive: true
     when:
-      label: "github_actions"
+      labels:
+        - "github_actions"
       labels-mode: only
   - title: "🐋 Docker"
     exclusive: true
     when:
-      label: "docker"
+      labels:
+        - "docker"
   - title: "⬆️ Dependencies"
     collapse-after: 5
     when:
-      labels: ["dependencies", "submodules", "pre-commit", "python:uv"]
+      labels:
+        - "dependencies"
+        - "submodules"
+        - "pre-commit"
+        - "python:uv"
   - title: "Other Changes"
-
-  - type: version-resolver
-    semver-increment: major
+  - type: "pre-exclude"
+    when:
+      labels:
+        - "versioning"
+        - "skip-changelog"
+        - "backport"
+        - "release-prep"
+  - type: "version-resolver"
+    semver-increment: "major"
     when:
       label: "major"
-  - type: version-resolver
-    semver-increment: minor
+  - type: "version-resolver"
+    semver-increment: "minor"
     when:
       label: "minor"
-
+  - type: "version-resolver"
+    semver-increment: "patch"
+    when:
+      label: "patch"
+  - type: "version-resolver"
+    semver-increment: "patch"
 change-authors-exclude-bots: true
 change-template: "- $CHANGE_TITLE $CHANGE_AUTHORS ($CHANGE_REFERENCE)"
 change-title-escapes: '\<*_&'
