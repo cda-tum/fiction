@@ -74,12 +74,22 @@ void register_defect_influence(nb::module_& m)
                 }
                 return std::get<0>(*value);
             },
-            nb::arg("site"), "Return the site's influence status or raise KeyError for an unsampled site.")
+            nb::arg("site"), R"doc(Return the site's influence status.
+
+Args:
+    site: Lattice site to look up.
+
+Raises:
+    KeyError: The domain has no sample at this site.)doc")
         .def(
             "__setitem__",
             [](defect_influence_domain& self, const lattice_site& site, const defect_influence_status status)
             { self.add_value(site, {status}); }, nb::arg("site"), nb::arg("status"),
-            "Record the influence status of a new site. Existing samples keep their value.")
+            R"doc(Record the influence status of a new site. Existing samples keep their value.
+
+Args:
+    site: Lattice site to add.
+    status: Influence status at this site.)doc")
         .def("to_numpy", &detail::domain_to_numpy<defect_influence_domain>,
              R"doc(Return a NumPy snapshot of the sampled sites.
 

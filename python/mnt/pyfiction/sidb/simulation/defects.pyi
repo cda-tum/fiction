@@ -45,12 +45,22 @@ class defect_influence_domain:
 
     def __getitem__(self, site: mnt.pyfiction.sidb.lattice_site) -> defect_influence_status:
         """
-        Return the site's influence status or raise KeyError for an unsampled site.
+        Return the site's influence status.
+
+        Args:
+            site: Lattice site to look up.
+
+        Raises:
+            KeyError: The domain has no sample at this site.
         """
 
     def __setitem__(self, site: mnt.pyfiction.sidb.lattice_site, status: defect_influence_status) -> None:
         """
         Record the influence status of a new site. Existing samples keep their value.
+
+        Args:
+            site: Lattice site to add.
+            status: Influence status at this site.
         """
 
     def to_numpy(
