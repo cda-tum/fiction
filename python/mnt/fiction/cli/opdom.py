@@ -22,7 +22,7 @@ from rich.table import Table
 from rich.text import Text
 
 from mnt.fiction.cli.errors import CommandError
-from mnt.fiction.cli.opdom_plotting import plot_arguments, target_displacement_text, write_plot
+from mnt.fiction.cli.opdom_plotting import plot_arguments, plot_samples, target_displacement_text, write_plot
 from mnt.fiction.cli.opdom_preview import print_domain_preview
 from mnt.fiction.cli.output import CommandOutput, open_viewer
 from mnt.fiction.cli.parsing import finite_float, integer, positive_float, positive_int
@@ -399,7 +399,6 @@ def domain_parameters(output: CommandOutput, args: argparse.Namespace) -> tuple[
     params: dict[str, Any] = {
         **parameters,
         "on_progress": output.report_progress,
-        "on_worker_progress": output.report_worker_progress,
         "sim_engine": ENGINES[args.engine],
     }
     if args.sketch and args.strategy not in {None, "filter_only"}:
@@ -478,6 +477,10 @@ def _export_domain(output: CommandOutput, domain: operational_domain, args: argp
     groups = [paths for paths in groups if paths]
     if not groups:
         return
+
+    if len(args.plot) > 1:
+        # Share the same read-only series across renderers for this invocation.
+        args.plot_samples = plot_samples(domain, args)
 
     display = Progress(
         TextColumn("{task.description}", markup=False),
@@ -565,15 +568,6 @@ def gate_specification(
     if len(spec) != len(outputs):
         msg = f"expected 1 truth table per detected output ({len(outputs)} total), received {len(spec)}"
         raise CommandError(msg)
-    output_wires = detect_bdl_wires(
-        layout, wire_selection=bdl_wire_selection.OUTPUT, threshold_bdl_interdistance=distance, **pair_options
-    )
-    if len(output_wires) != len(outputs):
-        msg = (
-            f"detected {len(outputs)} output pairs but {len(output_wires)} output wires. "
-            f"Each output needs its own wire. Check --bdl-wire-distance (currently {distance:g} nm)."
-        )
-        raise CommandError(msg)
     widths = {table.num_vars() for table in spec}
     if len(widths) > 1:
         msg = f"all output truth tables must use the same inputs. Detected {len(inputs)} BDL input wires."
@@ -584,6 +578,15 @@ def gate_specification(
             f"BDL input wire count mismatch (expected {expected}, detected {len(inputs)} with "
             f"--bdl-wire-distance {distance:g} nm). Check the specification and input tags, or adjust the "
             "wire distance and the pair detection thresholds (--bdl-pair-min and --bdl-pair-max)."
+        )
+        raise CommandError(msg)
+    output_wires = detect_bdl_wires(
+        layout, wire_selection=bdl_wire_selection.OUTPUT, threshold_bdl_interdistance=distance, **pair_options
+    )
+    if len(output_wires) != len(outputs):
+        msg = (
+            f"detected {len(outputs)} output pairs but {len(output_wires)} output wires. "
+            f"Each output needs its own wire. Check --bdl-wire-distance (currently {distance:g} nm)."
         )
         raise CommandError(msg)
     return spec

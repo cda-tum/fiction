@@ -263,7 +263,7 @@ def _marker_scale(domain: operational_domain, args: argparse.Namespace) -> float
     return geometric_mean(factors)
 
 
-def _plot_samples(
+def plot_samples(
     domain: operational_domain, args: argparse.Namespace
 ) -> tuple[list[tuple[str, str, float, NDArray[np.float64]]], str]:
     """Group returned samples by status without interpolating missing points.
@@ -397,7 +397,7 @@ def matplotlib_figure(domain: operational_domain, args: argparse.Namespace, *, s
             axis.view_init(azim=args.azimuth % 360)
     else:
         axis = figure.add_subplot()
-    series, annotation = _plot_samples(domain, args)
+    series, annotation = getattr(args, "plot_samples", None) or plot_samples(domain, args)
     rasterize = svg and sum(len(points) for _, _, _, points in series) > SVG_VECTOR_SAMPLE_LIMIT
     for rank, (label, color, size, points) in enumerate(series):
         shades = (
@@ -472,7 +472,7 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
     dimensions = domain.get_number_of_dimensions()
     labels = [HTML_LABELS[domain.get_dimension(index)] for index in range(dimensions)]
     figure = go.Figure()
-    series, annotation = _plot_samples(domain, args)
+    series, annotation = getattr(args, "plot_samples", None) or plot_samples(domain, args)
     axis_names = ("x", "y", "z")[:dimensions]
     hover = "<br>".join(f"{label}: %{{{name}:.6g}}" for name, label in zip(axis_names, labels, strict=True))
     trace = go.Scatter3d if dimensions == DIMENSIONS_3D else go.Scatter
