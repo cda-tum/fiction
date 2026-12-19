@@ -88,7 +88,7 @@ template <typename Domain>
     }
 
     const auto capacity   = self.size();
-    const auto dimensions = [&self]()
+    const auto dimensions = [&]
     {
         if constexpr (is_defect)
         {
@@ -109,7 +109,7 @@ template <typename Domain>
     }
 
     self.for_each(
-        [&buffers, dimensions](const auto& key, const auto& value)
+        [&](const auto& key, const auto& value)
         {
             if constexpr (is_defect)
             {
