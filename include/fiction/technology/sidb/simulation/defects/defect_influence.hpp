@@ -202,7 +202,7 @@ class defect_influence_impl
             // Integer division rounds negative coordinates toward zero.
             const auto first = (lo / stride + (lo % stride > 0 ? 1 : 0)) * stride;
             const auto count = first > hi ? 0 : (hi - first) / stride + 1;
-            return std::pair{first, static_cast<std::size_t>(count)};
+            return std::pair{first, static_cast<uint64_t>(count)};
         };
         const auto [x, width]    = axis(nw_x, se_x);
         const auto [row, height] = axis(nw_row, se_row);
@@ -211,7 +211,7 @@ class defect_influence_impl
             throw std::length_error("Defect grid exceeds the addressable size");
         }
 
-        const auto               count = width * height;
+        const auto               count = static_cast<std::size_t>(width * height);
         utils::progress_reporter progress{params.on_progress, "defect positions", count};
         run_in_parallel(count, progress,
                         [&](const std::size_t i)
@@ -781,10 +781,9 @@ defect_influence_grid_search(const layout& lyt, const std::vector<kitty::dynamic
                              const defect_influence_params& params = {}, const std::size_t step_size = 1,
                              defect_influence_stats* stats = nullptr)
 {
-    detail::check_defect_specification(lyt, spec, params);
-
     defect_influence_stats        st{};
     detail::defect_influence_impl p{lyt, params, st};
+    detail::check_defect_specification(lyt, spec, params);
 
     const auto result = p.grid_search(step_size, std::optional{spec});
 
@@ -846,10 +845,9 @@ defect_influence_random_sampling(const layout& lyt, const std::vector<kitty::dyn
                                  const std::size_t samples, const defect_influence_params& params = {},
                                  defect_influence_stats* stats = nullptr)
 {
-    detail::check_defect_specification(lyt, spec, params);
-
     defect_influence_stats        st{};
     detail::defect_influence_impl p{lyt, params, st};
+    detail::check_defect_specification(lyt, spec, params);
 
     const auto result = p.random_sampling(samples, std::optional{spec});
 
@@ -932,10 +930,9 @@ defect_influence_quicktrace(const layout& lyt, const std::vector<kitty::dynamic_
                             const std::size_t samples, const defect_influence_params& params = {},
                             defect_influence_stats* stats = nullptr)
 {
-    detail::check_defect_specification(lyt, spec, params);
-
     defect_influence_stats        st{};
     detail::defect_influence_impl p{lyt, params, st};
+    detail::check_defect_specification(lyt, spec, params);
 
     const auto result = p.quicktrace(samples, std::optional{spec});
 
