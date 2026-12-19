@@ -242,8 +242,10 @@ class CommandOutput:
     def close(self) -> None:
         """Write the statistics log and report failures."""
         try:
-            if self.log_path is not None:
-                with self.log_path.open("w", encoding="utf-8") as file:
+            if (path := self.log_path) is not None:
+                # Devices and pipes receive log data directly and must never be replaced.
+                target = contextlib.nullcontext(path) if path.exists() and not path.is_file() else atomic_output(path)
+                with target as destination, destination.open("w", encoding="utf-8") as file:
                     json.dump(json_value(self.log), file, indent=2, allow_nan=False)
                     file.write("\n")
         except OSError as error:
