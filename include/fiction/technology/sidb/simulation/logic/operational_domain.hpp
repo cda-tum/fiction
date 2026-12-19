@@ -500,7 +500,11 @@ class operational_domain_impl
     operational_domain_impl(const layout& source_layout, const std::vector<kitty::dynamic_truth_table>& tt,
                             const operational_domain_params& ps, operational_domain_stats& st) :
             sidb_layout{source_layout},
-            truth_table{check_specification(tt)},
+            truth_table{[&tt]
+                        {
+                            check_specification(tt);
+                            return tt;
+                        }()},
             params{checked_parameters(ps)},
             stats{st},
             output_bdl_pairs{
@@ -1717,7 +1721,7 @@ class operational_domain_impl
      * Random number generator for all sample selection, seeded from `operational_domain_params::seed`. Only the
      * calling thread draws from it.
      */
-    std::mt19937_64 generator{};
+    std::mt19937_64 generator;
     /**
      * A step point holds one step value per sweep dimension, each from 0 to the maximum number of steps in that
      * dimension. A step point does not hold the actual parameter values, but the step values.
