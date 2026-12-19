@@ -441,7 +441,7 @@ namespace fiction::synthesis
     {
         bits[i] = (kitty::get_bit(truth_tables[i], current_input_index) != 0u);
     }
-    return bits.to_ulong();
+    return bits.to_ullong();
 }
 
 // NOLINTEND(*-pointer-arithmetic)

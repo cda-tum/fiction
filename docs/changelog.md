@@ -239,6 +239,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Network conversion preserves inverters when converting technology networks to AIG, XAG, or MIG.
   - Default A* and Yen routing find shortest paths on shifted Cartesian and hexagonal layouts.
   - Nearest-failure queries break distance ties consistently across permutations of the sweep axes.
+  - SiDB filtering preserves high output bits on Windows and rejects more than 63 output wires
+    or 64 canvas SiDBs.
   - SiDB contour tracing terminates on isolated operational points. Parameter sweeps reject
     invalid ranges and steps.
   - `operational_input_patterns` excludes patterns with no physically valid charge distribution.
