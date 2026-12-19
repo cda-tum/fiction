@@ -1117,9 +1117,11 @@ class is_operational_impl
  * @brief Checks that a specification has truth tables with a common variable count.
  *
  * @param spec The specification.
+ * @return The validated specification.
  * @throws std::invalid_argument if `spec` is empty or the truth tables have different variable counts.
  */
-inline void check_specification(const std::vector<kitty::dynamic_truth_table>& spec)
+inline const std::vector<kitty::dynamic_truth_table>&
+check_specification(const std::vector<kitty::dynamic_truth_table>& spec)
 {
     if (spec.empty())
     {
@@ -1129,6 +1131,7 @@ inline void check_specification(const std::vector<kitty::dynamic_truth_table>& s
     {
         throw std::invalid_argument("truth tables must have the same number of variables");
     }
+    return spec;
 }
 /**
  * Sanity checks shared by every entry point.

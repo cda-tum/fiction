@@ -699,12 +699,16 @@ def test_named_algorithm(
 @pytest.mark.parametrize("algorithm", ["random_sampling", "adaptive_sampling"])
 def test_seed_reproduces_sampling(xor_gate: Shell, tmp_path: Path, algorithm: str) -> None:
     """A fixed seed selects the same samples in every run."""
-    contents = []
-    for run in range(2):
+    sweep = "--x-min 5.6 --x-max 5.7 --x-step 0.01 --y-min 5 --y-max 5.1 --y-step 0.01"
+    runs = []
+    for run, seed in enumerate((42, 42, 43)):
         csv = tmp_path / f"domain_{run}.csv"
-        xor_gate.ok(f'opdom "{csv}" --algorithm {algorithm} --samples 5 --seed 42 ' + " ".join(SMALL_SWEEP))
-        contents.append(csv.read_text(encoding="utf-8"))
-    assert contents[0] == contents[1]
+        xor_gate.ok(f'opdom "{csv}" --algorithm {algorithm} --samples 5 --seed {seed} {sweep}')
+        rows = csv.read_text(encoding="utf-8").splitlines()
+        assert 1 <= len(rows) - 1 <= 5
+        runs.append(sorted(rows))
+    assert runs[0] == runs[1]
+    assert runs[0] != runs[2]
 
 
 @pytest.mark.parametrize(

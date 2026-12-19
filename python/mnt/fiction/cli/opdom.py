@@ -66,6 +66,15 @@ if TYPE_CHECKING:
     from mnt.pyfiction.sidb import sidb_layout
     from mnt.pyfiction.synthesis import dynamic_truth_table
 
+SAMPLING_METHODS = {
+    "random_sampling": operational_domain_random_sampling,
+    "adaptive_sampling": operational_domain_adaptive_sampling,
+    "flood_fill": operational_domain_flood_fill,
+    "contour_tracing": operational_domain_contour_tracing,
+}
+"""Methods that accept a sample count and an optional seed."""
+
+
 SWEEPS = {
     "epsilon_r": sweep_parameter.EPSILON_R,
     "lambda_tf": sweep_parameter.LAMBDA_TF,
@@ -130,7 +139,7 @@ def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
     algorithm = reconstruction.add_mutually_exclusive_group()
     algorithm.add_argument(
         "--algorithm",
-        choices=["grid_search", "random_sampling", "adaptive_sampling", "flood_fill", "contour_tracing"],
+        choices=["grid_search", *SAMPLING_METHODS],
         help="reconstruction method; grid_search by default; add --sketch for filters only",
     )
     reconstruction.add_argument(
@@ -254,17 +263,16 @@ def normalize_options(args: argparse.Namespace) -> argparse.Namespace:
         CommandError: The algorithm and sample count do not agree.
     """
     normalized = argparse.Namespace(**vars(args))
-    sampling_methods = ("random_sampling", "adaptive_sampling", "flood_fill", "contour_tracing")
-    if args.samples is not None and args.algorithm not in sampling_methods:
+    if args.samples is not None and args.algorithm not in SAMPLING_METHODS:
         msg = "--samples requires --algorithm random_sampling, adaptive_sampling, flood_fill, or contour_tracing"
         raise CommandError(msg)
-    legacy = next((name for name in sampling_methods if getattr(args, name, None) is not None), None)
+    legacy = next((name for name in SAMPLING_METHODS if getattr(args, name, None) is not None), None)
     normalized.algorithm = args.algorithm or legacy or "grid_search"
-    normalized.samples = getattr(args, legacy) if legacy else args.samples
-    if normalized.algorithm in sampling_methods and normalized.samples is None:
+    normalized.samples = getattr(args, legacy) if legacy is not None else args.samples
+    if normalized.algorithm in SAMPLING_METHODS and normalized.samples is None:
         msg = f"--algorithm {normalized.algorithm} requires --samples N"
         raise CommandError(msg)
-    if args.seed is not None and normalized.algorithm not in sampling_methods:
+    if args.seed is not None and normalized.algorithm not in SAMPLING_METHODS:
         msg = "--seed requires a sampling method; grid_search evaluates every point"
         raise CommandError(msg)
     normalized.sketch = args.sketch or args.strategy == "filter_only"
@@ -463,17 +471,11 @@ def compute_domain(
         The domain and native statistics.
     """
     stats = operational_domain_stats()
-    sampling = {**params, "seed": args.seed}
-    if args.algorithm == "random_sampling":
-        domain = operational_domain_random_sampling(layout, spec, args.samples, stats=stats, **sampling)
-    elif args.algorithm == "adaptive_sampling":
-        domain = operational_domain_adaptive_sampling(layout, spec, args.samples, stats=stats, **sampling)
-    elif args.algorithm == "flood_fill":
-        domain = operational_domain_flood_fill(layout, spec, args.samples, stats=stats, **sampling)
-    elif args.algorithm == "contour_tracing":
-        domain = operational_domain_contour_tracing(layout, spec, args.samples, stats=stats, **sampling)
-    else:
+    if args.algorithm == "grid_search":
         domain = operational_domain_grid_search(layout, spec, stats=stats, **params)
+    else:
+        sample = SAMPLING_METHODS[args.algorithm]
+        domain = sample(layout, spec, args.samples, seed=args.seed, stats=stats, **params)
 
     return domain, stats
 

@@ -313,23 +313,22 @@ def test_operational_domain_adaptive_sampling(resources_dir: Path) -> None:
 def test_seed_reproduces_domain(
     search: Callable[..., operational_domain | critical_temperature_domain], resources_dir: Path
 ) -> None:
-    """Two runs with the same seed produce the same domain and statistics."""
+    """One and four workers produce the same samples for a fixed seed."""
     lyt = read_sqd_layout(str(resources_dir / "siqad_or_gate.sqd"))
     options: dict[str, Any] = {
         "sim_engine": sidb_simulation_engine.QUICKEXACT,
         "base": 2,
         "mu_minus": -0.28,
         "threshold_bdl_interdistance": 1.5,
-        "number_of_threads": 4,
         "sweep_dimensions": [
             operational_domain_value_range(sweep_parameter.EPSILON_R, 5.70, 5.80, 0.01),
             operational_domain_value_range(sweep_parameter.LAMBDA_TF, 3.00, 3.10, 0.01),
         ],
     }
     runs = []
-    for _ in range(2):
+    for threads in (1, 4):
         stats = operational_domain_stats()
-        domain = search(lyt, [create_or_tt()], 20, seed=7, stats=stats, **options)
+        domain = search(lyt, [create_or_tt()], 20, seed=7, number_of_threads=threads, stats=stats, **options)
         runs.append((dict(domain.items()), stats.num_evaluated_parameter_combinations))
     assert runs[0] == runs[1]
 

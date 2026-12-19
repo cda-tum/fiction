@@ -710,7 +710,7 @@ class operational_domain_impl
     operational_domain_impl(const layout& source_layout, const std::vector<kitty::dynamic_truth_table>& tt,
                             const operational_domain_params& ps, operational_domain_stats& st) :
             sidb_layout{source_layout},
-            truth_table{tt},
+            truth_table{check_specification(tt)},
             params{checked_parameters(ps)},
             stats{st},
             output_bdl_pairs{
@@ -727,8 +727,6 @@ class operational_domain_impl
                 source_layout, params.operational_params.input_bdl_iterator_params, input_bdl_wires)},
             generator{params.seed ? *params.seed : std::random_device{}()}
     {
-        check_specification(tt);
-
         // The canvas contains the LOGIC sites that the filter-only operational analysis evaluates. The entry points
         // in `is_operational` build theirs with the same helper, so the two agree by construction.
         canvas_lyt = canvas_of(source_layout);
@@ -754,13 +752,11 @@ class operational_domain_impl
     operational_domain_impl(const layout& source_layout, const operational_domain_params& ps,
                             operational_domain_stats& st) :
             sidb_layout{source_layout},
-            truth_table{std::vector<kitty::dynamic_truth_table>{}},
+            truth_table{},
             params{checked_parameters(ps)},
             stats{st},
-            num_dimensions{params.sweep_dimensions.size()},
-            generator{params.seed ? *params.seed : std::random_device{}()}
+            num_dimensions{params.sweep_dimensions.size()}
     {
-
         initialize_sweep();
     }
     /**
@@ -1933,7 +1929,7 @@ class operational_domain_impl
      * Random number generator for all sample selection, seeded from `operational_domain_params::seed`. Only the
      * calling thread draws from it.
      */
-    std::mt19937_64 generator;
+    std::mt19937_64 generator{};
     /**
      * A step point holds one step value per sweep dimension, each from 0 to the maximum number of steps in that
      * dimension. A step point does not hold the actual parameter values, but the step values.
@@ -2227,7 +2223,7 @@ class operational_domain_impl
     }
     /**
      * Generates unique random `step_points` in the stored parameter range. The number of generated points is at most
-     * equal to `samples`. Sampling stops when every grid point has been collected. Each call owns its random generator.
+     * equal to `samples`. Sampling stops when every grid point has been collected.
      *
      * @param samples Maximum number of random `step_point`s to generate.
      * @return A vector of unique random `step_point`s in the stored parameter range of size at most equal to `samples`.
