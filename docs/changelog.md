@@ -271,6 +271,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `opdom` rejects output pairs that share a wire and preserves files on log path conflicts.
   - `opdom --target` reports distances when Windows redirects output to a legacy code page.
   - `opdom --target` uses generated sweep coordinates for targets on the decimal grid.
+  - Failed JSON log writes preserve existing regular files.
   - Script decoding errors now report the line used by the command interpreter for all supported line breaks.
 
 - Continuous integration:
