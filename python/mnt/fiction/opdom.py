@@ -75,7 +75,7 @@ def _configure_session(session: CommandOutput, args: argparse.Namespace, entry: 
         args: Parsed options.
         entry: The log entry.
     """
-    validate_outputs(args, log_path=args.log)
+    validate_outputs(args, session)
     session.log_path = args.log
     session.quiet = args.quiet
     session.log.append(entry)

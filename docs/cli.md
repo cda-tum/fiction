@@ -444,7 +444,9 @@ operational points. See {ref}`opdom` for the algorithms and their tradeoffs.
 
 `fiction opdom INPUT.sqd` reads a layout and takes an explicit specification via `--gate`, `--table`,
 or `--expression`. In the shell, `opdom OUTPUT.csv` uses the active SiDB layout and truth table, which
-the same specification options can override. Use `--csv FILE` with the dedicated command.
+the same specification options can override. Each output needs one BDL pair on its own wire.
+Use distinct paths for the log, plots and CSV. If an export shares the log path, the shell skips
+the log to preserve that file. Use `--csv FILE` with the dedicated command.
 
 The terminal preview and CSV export use the base package. For plots, run `uv run --extra plot fiction`
 from a checkout. When launching a {ref}`preview wheel <preview-wheels>` with `uvx`, append `[plot]`
@@ -479,7 +481,8 @@ Run `uv run fiction opdom --help` for sweep, simulator, and plot options.
 are operational or, for Sketch, potentially operational. The denominator includes all sampled z slices.
 
 `--target X Y [Z]` takes one coordinate per active axis within the sweep bounds. The terminal and JSON
-log report whether the target was sampled. Plots mark the target, show its signed displacement Δ to
+log use the domain's 1e-6 coordinate cells to determine whether the target was sampled.
+Distance uses the actual coordinates, so a sampled target can have a small nonzero offset. Plots mark the target, show its signed displacement Δ to
 the nearest sampled failure, and report the Euclidean distance d in unscaled sweep coordinates.
 Target coordinates on the decimal sweep grid use the same floating-point values as the sweep.
 The terminal shows the target and its status, the nearest sampled failure, and a line with both Δ

@@ -347,7 +347,7 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
         validate(origin);
 
         std::optional<nearest_non_operational_sample> nearest{};
-        std::vector<double>                           displacement(origin.size());
+        std::vector<double>                           magnitudes(origin.size());
         this->for_each(
             [&](const parameter_point& sample, const auto& value)
             {
@@ -357,19 +357,20 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
                 {
                     return;
                 }
-                double largest{};
                 for (std::size_t i = 0; i < coordinates.size(); ++i)
                 {
-                    displacement[i] = coordinates[i] - origin[i];
-                    largest         = std::max(largest, std::abs(displacement[i]));
+                    magnitudes[i] = std::abs(coordinates[i] - origin[i]);
                 }
-                double distance = largest;
+                // Sum in the same order for every permutation of the sweep axes.
+                std::ranges::sort(magnitudes);
+                const auto largest  = magnitudes.empty() ? 0.0 : magnitudes.back();
+                double     distance = largest;
                 if (largest != 0.0 && std::isfinite(largest))
                 {
                     // Power-of-two scaling keeps large and tiny offsets representable when squaring.
                     const int exponent = std::ilogb(largest);
                     double    sum{};
-                    for (const auto offset : displacement)
+                    for (const auto offset : magnitudes)
                     {
                         const auto scaled = std::scalbn(offset, -exponent);
                         sum += scaled * scaled;
@@ -379,14 +380,20 @@ class operational_domain : public sidb::simulation::domain<parameter_point, oper
                 if (!nearest ||
                     std::tie(distance, coordinates) < std::tie(nearest->distance, nearest->point.get_parameters()))
                 {
-                    nearest = nearest_non_operational_sample{.point        = sample,
-                                                             .displacement = displacement,
-                                                             .distance     = distance};
+                    nearest = nearest_non_operational_sample{.point = sample, .distance = distance};
                 }
             });
         if (nearest && !std::isfinite(nearest->distance))
         {
             throw std::overflow_error{"distance to nearest non-operational sample exceeds the range of a double"};
+        }
+        if (nearest)
+        {
+            nearest->displacement = nearest->point.get_parameters();
+            for (std::size_t i = 0; i < origin.size(); ++i)
+            {
+                nearest->displacement[i] -= origin[i];
+            }
         }
         return nearest;
     }

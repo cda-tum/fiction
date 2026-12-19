@@ -565,6 +565,15 @@ def gate_specification(
     if len(spec) != len(outputs):
         msg = f"expected 1 truth table per detected output ({len(outputs)} total), received {len(spec)}"
         raise CommandError(msg)
+    output_wires = detect_bdl_wires(
+        layout, wire_selection=bdl_wire_selection.OUTPUT, threshold_bdl_interdistance=distance, **pair_options
+    )
+    if len(output_wires) != len(outputs):
+        msg = (
+            f"detected {len(outputs)} output pairs but {len(output_wires)} output wires. "
+            f"Each output needs its own wire. Check --bdl-wire-distance (currently {distance:g} nm)."
+        )
+        raise CommandError(msg)
     widths = {table.num_vars() for table in spec}
     if len(widths) > 1:
         msg = f"all output truth tables must use the same inputs. Detected {len(inputs)} BDL input wires."

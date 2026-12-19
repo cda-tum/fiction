@@ -102,9 +102,10 @@ TEST_CASE("Nearest sampled non-operational point", "[operational-domain]")
 
     SECTION("Permuting equal-length displacements preserves the lexicographic tie")
     {
-        const parameter_point expected{{2.0, 0.5, 10.0}};
+        const auto            offset = GENERATE(5.0, 1e8);
+        const parameter_point expected{{2.0, 0.5, 5.0 + offset}};
         domain.add_value(expected, {operational_status::NON_OPERATIONAL});
-        domain.add_value(parameter_point{{6.0, 0.5, 6.0}}, {operational_status::NON_OPERATIONAL});
+        domain.add_value(parameter_point{{1.0 + offset, 0.5, 6.0}}, {operational_status::NON_OPERATIONAL});
         const auto nearest = nearest_to(target);
         CHECK(nearest.point.get_parameters() == expected.get_parameters());
     }

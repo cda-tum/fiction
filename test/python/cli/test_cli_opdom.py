@@ -143,6 +143,21 @@ def test_output_count_error(xor_gate: Shell) -> None:
     assert "--bdl-wire-distance" not in error
 
 
+def test_output_pairs_must_form_distinct_wires(shell: Shell, tmp_path: Path) -> None:
+    """Two output pairs on a single wire cannot represent two truth tables."""
+    layout = sidb_layout()
+    for x in (0, 2):
+        layout.assign_sidb(lattice_site(x, 0, 0), sidb_dot_tag.INPUT)
+    for x in (20, 22, 26, 28):
+        layout.assign_sidb(lattice_site(x, 0, 0), sidb_dot_tag.OUTPUT)
+    shell.session.cell_layouts.add(CellEntry(layout))
+    path = tmp_path / "outputs.csv"
+    error = shell.fails(f'opdom "{path}" --expression a --expression a ' + " ".join(SMALL_SWEEP))
+    assert "2 output pairs" in error
+    assert "--bdl-wire-distance" in error
+    assert not path.exists()
+
+
 def test_opdom_explicit_specification_overrides_active_table(xor_gate: Shell, tmp_path: Path) -> None:
     """Explicit specifications work inside the fiction shell too."""
     xor_gate.ok("tt -t 1000")
@@ -637,11 +652,13 @@ def test_input_is_not_an_output(
 def test_shell_log_is_not_a_plot(xor_gate: Shell, tmp_path: Path) -> None:
     """The shell rejects plots that would be replaced by its statistics log."""
     plot = tmp_path / "domain.html"
+    plot.write_text("existing plot")
     xor_gate.session.log_path = plot
     csv = tmp_path / "domain.csv"
     assert "distinct" in xor_gate.fails(f'opdom "{csv}" --plot "{plot}" ' + " ".join(SMALL_SWEEP))
+    xor_gate.session.close()
     assert not csv.exists()
-    assert not plot.exists()
+    assert plot.read_text() == "existing plot"
 
 
 def test_expression_rejects_inputs_beyond_variable_names(

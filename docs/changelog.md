@@ -238,6 +238,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     that used the old tables. Published experiment reproductions retain their original tables.
   - Network conversion preserves inverters when converting technology networks to AIG, XAG, or MIG.
   - Default A* and Yen routing find shortest paths on shifted Cartesian and hexagonal layouts.
+  - Nearest-failure queries break distance ties consistently across permutations of the sweep axes.
   - SiDB contour tracing terminates on isolated operational points. Parameter sweeps reject
     invalid ranges and steps.
   - `operational_input_patterns` excludes patterns with no physically valid charge distribution.
@@ -259,13 +260,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Build system:
 
   - Installed CMake packages now link ALGLIB for ClusterComplete consumers.
-  - Direct Python binding builds request the stable-ABI component on CMake 3.26 and newer.
   - Enabling ALGLIB preserves the parent project's library type across CMake runs.
     If an older build selected shared libraries unexpectedly, rerun its configure
     command with `-U BUILD_SHARED_LIBS` to clear the cached choice.
 
 - CLI:
 
+  - `opdom` rejects output pairs that share a wire and preserves files on log path conflicts.
   - `opdom --target` reports distances when Windows redirects output to a legacy code page.
   - `opdom --target` uses generated sweep coordinates for targets on the decimal grid.
   - Script decoding errors now report the line used by the command interpreter for all supported line breaks.

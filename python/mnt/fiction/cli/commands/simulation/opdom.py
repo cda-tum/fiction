@@ -38,7 +38,7 @@ def opdom(session: Session, args: argparse.Namespace) -> Result:
     Grid search is the default; random sampling, flood fill, and contour tracing start from N
     random samples. The x and y axes sweep epsilon_r and lambda_tf by default; -z adds a third.
     """
-    validate_outputs(args, log_path=session.log_path)
+    validate_outputs(args, session)
     layout = _active_sidb_layout(session)
     fallback = None if args.gate or args.table or args.expression else [session.truth_tables.current()]
     return run_domain(layout, session, args, fallback)

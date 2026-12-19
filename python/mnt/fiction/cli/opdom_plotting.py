@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
     from plotly.graph_objects import Figure as PlotlyFigure
 
+    from mnt.fiction.cli.output import CommandOutput
     from mnt.fiction.cli.parsing import Parser
     from mnt.pyfiction.sidb.simulation.logic import nearest_non_operational_sample, operational_domain
 
@@ -117,31 +118,36 @@ def plot_arguments(parser: Parser, files: argparse._ArgumentGroup) -> None:
     )
 
 
-def validate_outputs(args: argparse.Namespace, *, log_path: Path | None = None) -> None:
+def validate_outputs(args: argparse.Namespace, output: CommandOutput) -> None:
     """Validate destinations, dependencies, and colors before computation.
 
     Args:
         args: CSV and plot paths and appearance options.
-        log_path: An optional statistics log destination.
+        output: Shell or standalone output. A conflicting log is disabled before shutdown.
 
     Raises:
         CommandError: An output or plotting option is invalid or a dependency is missing.
         ModuleNotFoundError: An installed plotting package lacks an internal dependency.
     """
+    paths = ([args.file] if args.file is not None else []) + args.plot
+    log_path = getattr(args, "log", output.log_path)
+    if log_path is not None:
+        if any(_same_destination(log_path, path) for path in paths):
+            output.log_path = None
+            msg = "output paths must be distinct. The log will not be written"
+            raise CommandError(msg)
+        paths.append(log_path)
     if args.show and not args.plot:
         msg = "--show requires a --plot output"
         raise CommandError(msg)
-    seen: list[Path] = []
-    paths = ([args.file] if args.file is not None else []) + args.plot + ([log_path] if log_path is not None else [])
-    for path in paths:
+    for index, path in enumerate(paths):
         _validate_path(path, regular_file=path != log_path)
-        if any(_same_destination(path, other) for other in seen):
+        if path != log_path and any(_same_destination(path, other) for other in paths[:index]):
             msg = "output paths must be distinct"
             raise CommandError(msg)
         if getattr(args, "input", None) is not None and _same_destination(path, args.input):
             msg = "an output path would overwrite the input SQD file"
             raise CommandError(msg)
-        seen.append(path)
     for path in args.plot:
         if path.suffix.lower() not in {".png", ".svg", ".pdf", ".html"}:
             msg = "plot outputs require .png, .svg, .pdf, or .html"
