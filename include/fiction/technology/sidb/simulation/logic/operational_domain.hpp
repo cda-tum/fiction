@@ -827,25 +827,26 @@ class operational_domain_impl
     [[nodiscard]] OpDomain adaptive_sampling(const std::size_t   samples,
                                              const std::uint64_t seed = std::random_device{}())
     {
+        if (samples >= num_parameter_points)
+        {
+            return grid_search();
+        }
         utils::check_deadline(params.operational_params.deadline);
         const mockturtle::stopwatch stop{stats.time_total};
 
-        constexpr double      initial_fraction   = 0.2;
         constexpr double      defensive_fraction = 0.1;
         constexpr std::size_t num_candidates     = 8;
         constexpr std::size_t num_rounds         = 16;
 
-        const auto budget = std::min(samples, num_parameter_points);
-        progress.set_total(budget);
+        progress.set_total(samples);
 
         std::mt19937_64 generator{seed};
 
-        // normalized coordinates and operational status of every evaluated point, in evaluation order
+        // Coordinates include the pending batch. Only evaluated operational points can be parents.
         std::vector<std::vector<double>> coordinates{};
-        std::vector<bool>                operational{};
+        std::vector<std::size_t>         parents{};
         phmap::btree_set<step_point>     known{};
-        coordinates.reserve(budget);
-        operational.reserve(budget);
+        coordinates.reserve(samples);
 
         const auto normalize = [this](const step_point& sp)
         {
@@ -869,17 +870,19 @@ class operational_domain_impl
         const auto evaluate = [&](const std::vector<step_point>& batch)
         {
             simulate_operational_status_in_parallel(batch);
-            for (const auto& sp : batch)
+            const auto first = coordinates.size() - batch.size();
+            for (std::size_t i = 0; i < batch.size(); ++i)
             {
-                coordinates.push_back(normalize(sp));
-                const auto status = op_domain.contains(to_parameter_point(sp));
-                operational.push_back(status.has_value() && std::get<0>(*status) == operational_status::OPERATIONAL);
+                const auto status = op_domain.contains(to_parameter_point(batch[i]));
+                if (status && std::get<0>(*status) == operational_status::OPERATIONAL)
+                {
+                    parents.push_back(first + i);
+                }
             }
         };
 
         // Latin hypercube design: each dimension is split into n strata, each hit exactly once
-        const auto num_initial = std::min(
-            budget, std::max(std::size_t{1}, static_cast<std::size_t>(initial_fraction * static_cast<double>(budget))));
+        const auto                            num_initial = samples == 0 ? 0 : std::max(std::size_t{1}, samples / 5);
         std::vector<std::vector<std::size_t>> strata(num_dimensions, std::vector<std::size_t>(num_initial));
         for (auto& perm : strata)
         {
@@ -901,6 +904,7 @@ class operational_domain_impl
             }
             if (step_point sp{std::move(steps)}; known.insert(sp).second)
             {
+                coordinates.push_back(normalize(sp));
                 batch.push_back(std::move(sp));
             }
         }
@@ -938,21 +942,12 @@ class operational_domain_impl
         };
 
         // Feedback depends on the number of distinct initial points, irrespective of how many workers evaluate them.
-        const auto remaining  = budget - coordinates.size();
+        const auto remaining  = samples - coordinates.size();
         const auto batch_size = (remaining / num_rounds) + (remaining % num_rounds != 0 ? 1u : 0u);
 
-        while (coordinates.size() < budget)
+        while (coordinates.size() < samples)
         {
             utils::check_deadline(params.operational_params.deadline);
-
-            std::vector<std::size_t> parents{};
-            for (std::size_t i = 0; i < operational.size(); ++i)
-            {
-                if (operational[i])
-                {
-                    parents.push_back(i);
-                }
-            }
 
             // Scott's rule bandwidth of the operational samples, floored at one grid step
             std::vector<double> bandwidth(num_dimensions, 1.0);
@@ -979,12 +974,13 @@ class operational_domain_impl
             }
 
             // inverse local sample density: crowded parents are picked less often
-            // These scans and best-candidate selection take quadratic time in the budget. A spatial index
-            // could reduce the overhead for large budgets or inexpensive simulations.
+            // These scans and best-candidate selection take quadratic time in the sample budget. A spatial index
+            // could reduce the overhead for large sample budgets or inexpensive simulations.
             std::vector<double> weights{};
             weights.reserve(parents.size());
             for (const auto p : parents)
             {
+                utils::check_deadline(params.operational_params.deadline);
                 std::size_t crowd{};
                 for (const auto& x : coordinates)
                 {
@@ -1021,10 +1017,10 @@ class operational_domain_impl
             };
 
             batch.clear();
-            std::vector<std::vector<double>> batch_coordinates{};
-            const auto                       round_size = std::min(batch_size, budget - coordinates.size());
+            const auto round_size = std::min(batch_size, samples - coordinates.size());
             while (batch.size() < round_size)
             {
+                utils::check_deadline(params.operational_params.deadline);
                 // Mitchell's best candidate: keep the candidate farthest from every point sampled so far
                 std::optional<step_point> best{};
                 double                    best_distance = -1.0;
@@ -1040,10 +1036,11 @@ class operational_domain_impl
                     for (const auto& y : coordinates)
                     {
                         nearest = std::min(nearest, squared_distance(x, y));
-                    }
-                    for (const auto& y : batch_coordinates)
-                    {
-                        nearest = std::min(nearest, squared_distance(x, y));
+                        // More neighbors can only lower this distance. Ties keep the first candidate.
+                        if (nearest <= best_distance)
+                        {
+                            break;
+                        }
                     }
                     if (nearest > best_distance)
                     {
@@ -1053,7 +1050,7 @@ class operational_domain_impl
                 }
                 auto chosen = best.has_value() ? std::move(*best) : unknown_point();
                 known.insert(chosen);
-                batch_coordinates.push_back(normalize(chosen));
+                coordinates.push_back(normalize(chosen));
                 batch.push_back(std::move(chosen));
             }
             evaluate(batch);
