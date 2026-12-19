@@ -3075,7 +3075,7 @@ TEST_CASE("Seeded operational domain sampling is reproducible", "[operational-do
     SECTION("different seeds select different samples")
     {
         const auto first = operational_domain_random_sampling(lat, spec, 50, params);
-        params.seed      = (std::uint64_t{1} << 32) + 42;
+        params.seed      = (std::uint64_t{1} << 32U) + 42;
         const auto other = operational_domain_random_sampling(lat, spec, 50, params);
 
         std::size_t shared{};
