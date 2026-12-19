@@ -74,6 +74,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - `cartesian_combinations` now builds only complete rows for SiDB parameter sweeps and
     displacement searches. Products larger than the result vector can hold raise `std::length_error`.
+  - Gate-based critical temperature searches skip temperatures at or above the lowest threshold found so far
+    and skip the temperature scan for input patterns with no erroneous states.
   - Gate-based critical temperature simulation rejects mismatched inputs and outputs and QuickSim with base 3.
     Non-gate-based simulation rejects unsupported engines such as EXGS.
   - The critical temperature domain functions reject the operational domain sketch (`FILTER_ONLY`) with

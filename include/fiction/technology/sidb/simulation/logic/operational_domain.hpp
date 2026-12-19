@@ -1883,15 +1883,11 @@ class operational_domain_impl
         auto op_params_set_dimension_values       = params.operational_params;
         op_params_set_dimension_values.sim_params = sim_params;
 
-        const auto& [status, sim_calls] =
-            is_operational(input_pattern_layouts, truth_table, op_params_set_dimension_values, input_bdl_wires,
-                           output_bdl_wires, std::optional{canvas_lyt});
-
-        num_simulator_invocations += sim_calls;
+        auto [status, sim_calls] = is_operational(input_pattern_layouts, truth_table, op_params_set_dimension_values,
+                                                  input_bdl_wires, output_bdl_wires, std::optional{canvas_lyt});
 
         // the input pattern layouts and the BDL detection results do not depend on the swept parameters, so the ones
         // generated once in the constructor are handed to every sample point instead of being re-derived there
-        std::size_t sample_sim_calls{0};
         op_domain.add_value(param_point, domain_sample_traits<OpDomain>::evaluate(
                                              domain_sample{.status                = status,
                                                            .operational_params    = op_params_set_dimension_values,
@@ -1901,8 +1897,8 @@ class operational_domain_impl
                                                            .output_bdl_pairs      = output_bdl_pairs,
                                                            .input_bdl_wires       = input_bdl_wires,
                                                            .output_bdl_wires      = output_bdl_wires},
-                                             sample_sim_calls));
-        num_simulator_invocations += sample_sim_calls;
+                                             sim_calls));
+        num_simulator_invocations += sim_calls;
 
         return status;
     }

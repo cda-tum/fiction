@@ -268,6 +268,14 @@ TEST_CASE("Bestagon AND gate critical temperature domain computation", "[critica
             CHECK_THAT(op_domain.minimum_ct(), Catch::Matchers::WithinAbs(50.0, 1e-9));
             CHECK_THAT(op_domain.maximum_ct(), Catch::Matchers::WithinAbs(50.0, 1e-9));
         }
+        SECTION("a fractional cap leaves lower thresholds unchanged")
+        {
+            op_domain_params.max_temperature = 55.005;
+            const auto capped =
+                critical_temperature_domain_grid_search(lyt, std::vector{create_and_tt()}, op_domain_params);
+            CHECK_THAT(capped.minimum_ct(), Catch::Matchers::WithinAbs(reference.minimum_ct(), 1e-9));
+            CHECK_THAT(capped.maximum_ct(), Catch::Matchers::WithinAbs(op_domain_params.max_temperature, 1e-9));
+        }
         SECTION("a lower confidence level raises the critical temperature")
         {
             op_domain_params.confidence_level = 0.5;

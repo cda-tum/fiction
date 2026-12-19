@@ -354,17 +354,15 @@ class critical_temperature_impl
             assert(!energy_state_type.empty() && "A nonempty simulation has at least one energy label.");
             const auto min_energy = energy_state_type.cbegin()->first;
 
-            auto ground_state_is_transparent = is_ground_state_transparent(energy_state_type, min_energy);
-
-            if (ground_state_is_transparent)
+            if (!is_ground_state_transparent(energy_state_type, min_energy))
             {
-                this->determine_critical_temperature(energy_state_type);
+                critical_temperature = 0.0;
             }
-
-            else
+            else if (std::ranges::any_of(energy_state_type,
+                                         [](const auto& entry) { return entry.second == state_type::REJECTED; }))
             {
-                critical_temperature = 0.0;  // If no ground state fulfills the logic, the Critical
-                                             // Temperature is zero. May be worth it to change µ_.
+                determine_critical_temperature([&energy_state_type](const double temp)
+                                               { return occupation_probability_gate_based(energy_state_type, temp); });
             }
 
             progress.advance();
@@ -459,27 +457,8 @@ class critical_temperature_impl
                          (first_excited_state_energy - ground_state_energy) * 1000);
         }
 
-        const auto num_iterations = static_cast<uint64_t>(std::round(params.max_temperature * 100));
-        for (uint64_t i = 1; i <= num_iterations; ++i)
-        {
-            utils::check_deadline(params.operational_params.deadline);
-            const auto temp = static_cast<double>(i) / 100.0;
-            // If the occupation probability of excited states exceeds the given threshold.
-            if (occupation_probability_non_gate_based(distribution, temp) > (1 - params.confidence_level) &&
-                (temp < critical_temperature))
-            {
-                // The current temperature is stored as the critical temperature.
-                critical_temperature = temp;
-
-                break;
-            }
-
-            if (std::abs(temp - params.max_temperature) < 0.001 && (temp < critical_temperature))
-            {
-                // Maximal temperature is stored as the Critical Temperature.
-                critical_temperature = params.max_temperature;
-            }
-        }
+        determine_critical_temperature([&distribution](const double temp)
+                                       { return occupation_probability_non_gate_based(distribution, temp); });
     }
     /**
      * Returns the critical temperature.
@@ -522,36 +501,31 @@ class critical_temperature_impl
             }
         }
         return ground_state_is_transparent;
-    };
+    }
     /**
-     * The *Critical Temperature* is determined.
-     *
-     * @param energy_state_type All energies of all physically valid charge distributions with the corresponding
-     * state type (i.e. transparent, erroneous).
+     * @brief Searches for the first centikelvin at which the error probability exceeds the allowed threshold.
+     * @tparam Probability Function of temperature in K.
+     * @param probability Probability of an erroneous output or an excited state.
      */
-    void determine_critical_temperature(const energy_and_state_type& energy_state_type)
+    template <typename Probability>
+    void determine_critical_temperature(const Probability& probability)
     {
-        const auto num_iterations = static_cast<uint64_t>(params.max_temperature * 100);
-        for (uint64_t i = 1; i <= num_iterations; ++i)
+        // Higher temperatures cannot lower the minimum across input patterns.
+        for (uint64_t i = 1;; ++i)
         {
             utils::check_deadline(params.operational_params.deadline);
             const auto temp = static_cast<double>(i) / 100.0;
-            // If the occupation probability of erroneous states exceeds the given threshold...
-            if (occupation_probability_gate_based(energy_state_type, temp) > (1 - params.confidence_level) &&
-                (temp < critical_temperature))
+            if (temp >= critical_temperature)
             {
-                // The current temperature is stored as Critical Temperature.
-                critical_temperature = temp;
-                break;
+                return;
             }
-            if (std::abs(temp - params.max_temperature) < 0.001 && (temp < critical_temperature))
+            if (probability(temp) > 1 - params.confidence_level)
             {
-                // Maximal temperature is stored as Critical Temperature.
-                critical_temperature = params.max_temperature;
+                critical_temperature = temp;
+                return;
             }
         }
     }
-
     /**
      * SiDB layout.
      */
