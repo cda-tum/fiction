@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include "fiction/technology/sidb/charge_distribution.hpp"
 #include "fiction/technology/sidb/lattice.hpp"
 #include "fiction/technology/sidb/layout.hpp"
 #include "fiction/technology/sidb/model/defect.hpp"
@@ -39,9 +40,9 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <future>
 #include <limits>
+#include <mutex>
 #include <optional>
 #include <random>
 #include <stdexcept>
@@ -194,18 +195,31 @@ class defect_influence_impl
 
         const mockturtle::stopwatch stop{stats.time_total};
 
-        auto positions = all_positions();
-        std::erase_if(positions,
-                      [step_size](const auto& p)
-                      {
-                          return static_cast<std::size_t>(std::abs(int64_t{p.x})) % step_size != 0 ||
-                                 static_cast<std::size_t>(std::abs(row_of(p))) % step_size != 0;
-                      });
+        // A step wider than the full signed row range can select only the origin.
+        const auto stride = static_cast<int64_t>(std::min<uint64_t>(step_size, uint64_t{1} << 33));
+        const auto axis   = [stride](const int64_t lo, const int64_t hi)
+        {
+            // Integer division rounds negative coordinates toward zero.
+            const auto first = (lo / stride + (lo % stride > 0 ? 1 : 0)) * stride;
+            const auto count = first > hi ? 0 : (hi - first) / stride + 1;
+            return std::pair{first, static_cast<std::size_t>(count)};
+        };
+        const auto [x, width]    = axis(nw_x, se_x);
+        const auto [row, height] = axis(nw_row, se_row);
+        if (height != 0 && width > std::numeric_limits<std::size_t>::max() / sizeof(lattice_site) / height)
+        {
+            throw std::length_error("Defect grid exceeds the addressable size");
+        }
 
-        utils::progress_reporter progress{params.on_progress, "defect positions", positions.size()};
-
-        run_in_parallel(positions.size(), progress,
-                        [this, &positions, &spec](const std::size_t i) { is_defect_influential(spec, positions[i]); });
+        const auto               count = width * height;
+        utils::progress_reporter progress{params.on_progress, "defect positions", count};
+        run_in_parallel(count, progress,
+                        [&](const std::size_t i)
+                        {
+                            const auto column = x + static_cast<int64_t>(i % width) * stride;
+                            const auto y      = row + static_cast<int64_t>(i / width) * stride;
+                            is_defect_influential(spec, site_at_row(static_cast<int32_t>(column), y));
+                        });
 
         log_stats();
 
@@ -353,6 +367,10 @@ class defect_influence_impl
      * Parameters.
      */
     const defect_influence_params params;
+    /** @brief Synchronizes the first ground-state simulation of the unchanged layout. */
+    std::once_flag baseline_once{};
+    /** @brief Ground states shared by all candidates in a scan without input patterns. */
+    std::vector<charge_distribution> baseline{};
     /**
      * Statistics.
      */
@@ -418,7 +436,7 @@ class defect_influence_impl
     {
         const auto number_of_threads =
             std::max(std::min(std::max(params.number_of_threads, std::size_t{1}), n), std::size_t{1});
-        const auto slice_size = (n + number_of_threads - 1) / number_of_threads;
+        const auto slice_size = (n / number_of_threads) + (n % number_of_threads != 0 ? 1u : 0u);
 
         std::vector<std::future<void>> threads{};
         threads.reserve(number_of_threads);
@@ -487,25 +505,17 @@ class defect_influence_impl
             return std::get<0>(*op_value);
         }
 
-        const auto non_influential = [this, &defect_cell]()
+        const auto record = [this, &defect_cell](const defect_influence_status status)
         {
-            influence_domain.add_value(defect_cell, {defect_influence_status::NON_INFLUENTIAL});
-
-            return defect_influence_status::NON_INFLUENTIAL;
-        };
-
-        const auto influential = [this, &defect_cell]()
-        {
-            influence_domain.add_value(defect_cell, {defect_influence_status::INFLUENTIAL});
-
-            return defect_influence_status::INFLUENTIAL;
+            influence_domain.add_value(defect_cell, {status});
+            return status;
         };
 
         // a new defect cannot sit on an SiDB or replace an existing defect
-        if (!layout_to_analyze.is_empty_site(defect_cell) ||
+        if (layout_to_analyze.is_empty() || !layout_to_analyze.is_empty_site(defect_cell) ||
             layout_to_analyze.get_defect(defect_cell).type != model::defect_type::NONE)
         {
-            return non_influential();
+            return record(defect_influence_status::NON_INFLUENTIAL);
         }
 
         if (spec.has_value())
@@ -518,7 +528,9 @@ class defect_influence_impl
                 const auto [status, calls] = logic::is_operational(lyt_copy, *spec, params.operational_params);
                 num_simulator_invocations += calls;
 
-                return status == logic::operational_status::OPERATIONAL ? non_influential() : influential();
+                return record(status == logic::operational_status::OPERATIONAL ?
+                                  defect_influence_status::NON_INFLUENTIAL :
+                                  defect_influence_status::INFLUENTIAL);
             }
 
             // ground state change for every input pattern; the defect is added by the comparison
@@ -526,53 +538,52 @@ class defect_influence_impl
 
             for (auto i = 0u; i < spec->front().num_bits(); ++i, ++bii)
             {
-                if (does_defect_influence_groundstate(*bii, defect_cell) == defect_influence_status::INFLUENTIAL)
+                const auto& pattern = *bii;
+                if (pattern.is_empty_site(defect_cell) &&
+                    does_defect_influence_groundstate(pattern, defect_cell, ground_states_of(pattern)) ==
+                        defect_influence_status::INFLUENTIAL)
                 {
-                    return influential();
+                    return record(defect_influence_status::INFLUENTIAL);
                 }
             }
 
-            return non_influential();
+            return record(defect_influence_status::NON_INFLUENTIAL);
         }
 
         if (params.influence_def == defect_influence_params::influence_definition::GROUND_STATE_CHANGE)
         {
-            return does_defect_influence_groundstate(layout_to_analyze, defect_cell) ==
-                           defect_influence_status::INFLUENTIAL ?
-                       influential() :
-                       non_influential();
+            std::call_once(baseline_once, [this] { baseline = ground_states_of(layout_to_analyze); });
+            return record(does_defect_influence_groundstate(layout_to_analyze, defect_cell, baseline));
         }
 
-        return non_influential();
+        return record(defect_influence_status::NON_INFLUENTIAL);
     }
     /**
-     * Compares the ground states of a layout with and without the defect.
-     *
-     * @param lyt_without_candidate The layout without the candidate defect.
-     * @param defect_pos The defect position.
-     * @return Whether the defect changes the ground state.
+     * @brief Simulates a layout with the scan's physical parameters and shared deadline.
+     * @param lyt Layout to simulate.
+     * @return Distinct ground states.
      */
-    [[nodiscard]] defect_influence_status does_defect_influence_groundstate(const layout&       lyt_without_candidate,
-                                                                            const lattice_site& defect_pos)
+    [[nodiscard]] std::vector<charge_distribution> ground_states_of(const layout& lyt)
     {
-        if (layout_to_analyze.is_empty())
-        {
-            return defect_influence_status::NON_INFLUENTIAL;
-        }
-
-        if (lyt_without_candidate.get_dot_tag(defect_pos) != dot_tag::EMPTY)
-        {
-            return defect_influence_status::NON_INFLUENTIAL;
-        }
-
         const engines::quickexact_params qe_params{.sim_params = params.operational_params.sim_params,
                                                    .base_number_detection =
                                                        engines::quickexact_params::automatic_base_number_detection::OFF,
                                                    .deadline = params.operational_params.deadline};
 
         ++num_simulator_invocations;
-        const auto ground_states = engines::quickexact(lyt_without_candidate, qe_params).groundstates();
-
+        return engines::quickexact(lyt, qe_params).groundstates();
+    }
+    /**
+     * @brief Compares the ground states with and without a candidate defect.
+     * @param lyt_without_candidate Layout before placing the defect.
+     * @param defect_pos Unoccupied site for the candidate.
+     * @param ground_states Ground states without the candidate.
+     * @return Whether the defect changes the ground state.
+     */
+    [[nodiscard]] defect_influence_status
+    does_defect_influence_groundstate(const layout& lyt_without_candidate, const lattice_site& defect_pos,
+                                      const std::vector<charge_distribution>& ground_states)
+    {
         auto lyt_defect = lyt_without_candidate;
         lyt_defect.assign_defect(defect_pos, params.defect);
 
@@ -582,8 +593,7 @@ class defect_influence_impl
             return defect_influence_status::INFLUENTIAL;
         }
 
-        ++num_simulator_invocations;
-        const auto ground_states_defect = engines::quickexact(lyt_defect, qe_params).groundstates();
+        const auto ground_states_defect = ground_states_of(lyt_defect);
 
         if (ground_states.size() != ground_states_defect.size())
         {
@@ -762,6 +772,7 @@ inline void check_defect_specification(const layout& lyt, const std::vector<kitt
  * @param stats Statistics.
  * @return The defect influence domain of the layout.
  * @throws std::invalid_argument if `step_size` is zero.
+ * @throws std::length_error if the number of sampled positions exceeds the addressable size.
  * @throws std::invalid_argument if `spec` is empty, inconsistent or incompatible with the layout.
  * @throws std::invalid_argument if `params.additional_scanning_area` contains a negative value.
  */
@@ -797,6 +808,7 @@ defect_influence_grid_search(const layout& lyt, const std::vector<kitty::dynamic
  * @param stats Statistics.
  * @return The defect influence domain of the layout.
  * @throws std::invalid_argument if `step_size` is zero.
+ * @throws std::length_error if the number of sampled positions exceeds the addressable size.
  * @throws std::invalid_argument if `params.additional_scanning_area` contains a negative value.
  */
 [[nodiscard]] inline defect_influence_domain defect_influence_grid_search(const layout&                  lyt,

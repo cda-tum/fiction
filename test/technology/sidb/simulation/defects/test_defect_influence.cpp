@@ -139,6 +139,31 @@ TEST_CASE("Defect influence grid-search edge cases", "[defect-influence]")
         CHECK(domain.contains({1, 0}) == std::optional{std::tuple{defect_influence_status::NON_INFLUENTIAL}});
     }
 
+    SECTION("sparse scans align signed coordinates to multiples of the step")
+    {
+        auto sparse                     = params;
+        sparse.additional_scanning_area = {4, 5};
+        const auto domain               = defect_influence_grid_search(layout{}, sparse, 3);
+        CHECK(domain.size() == 9);
+        for (const auto x : {-3, 0, 3})
+        {
+            for (const auto row : {-3, 0, 3})
+            {
+                CHECK(domain.contains(site_at_row(x, row)).has_value());
+            }
+        }
+        CHECK(defect_influence_grid_search(layout{}, sparse, std::numeric_limits<std::size_t>::max()).size() == 1);
+
+        layout lyt{};
+        lyt.assign_sidb({1, 0}, dot_tag::NORMAL);
+        sparse.additional_scanning_area = {0, 0};
+        CHECK(defect_influence_grid_search(lyt, sparse, 3).empty());
+
+        sparse.additional_scanning_area = {std::numeric_limits<int32_t>::max(), std::numeric_limits<int32_t>::max()};
+        CHECK_THROWS_AS(defect_influence_grid_search(layout{}, sparse), std::length_error);
+        CHECK(defect_influence_grid_search(layout{}, sparse, std::numeric_limits<std::size_t>::max()).size() == 1);
+    }
+
     SECTION("maximum lattice boundary")
     {
         auto lyt = layout{};
