@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Technology-independent FCN layout properties."""
+"""Physical dimensions of field-coupled nanocomputing layouts."""
 
 from typing import overload
 
@@ -41,19 +41,19 @@ def area(
     vspace: float = 25.0,
 ) -> float:
     """
-    Return the area of the layout's Cartesian extent in square nanometers.
-    Every cell position contributes its cell dimensions, including empty positions.
-    Neighboring positions contribute their horizontal and vertical spacing.
+    Measure the footprint of a cell grid, including vacant positions and gaps between neighboring cells.
+
+    The defaults match QCADesigner for QCA, SIM(7) for molQCA, and NMLSim for iNML.
 
     Args:
         layout: QCA, molQCA, or iNML layout to measure.
-        width: Cell width in nm; defaults to the layout type's CELL_WIDTH.
-        height: Cell height in nm; defaults to the layout type's CELL_HEIGHT.
-        hspace: Horizontal spacing in nm; defaults to the layout type's CELL_HSPACE.
-        vspace: Vertical spacing in nm; defaults to the layout type's CELL_VSPACE.
+        width: Cell width in nanometers. Defaults to 18 for QCA, 2 for molQCA, and 50 for iNML.
+        height: Cell height in nanometers. Defaults to 18 for QCA, 2 for molQCA, and 100 for iNML.
+        hspace: Horizontal gap in nanometers. Defaults to 2 for QCA, 0 for molQCA, and 10 for iNML.
+        vspace: Vertical gap in nanometers. Defaults to 2 for QCA, 0 for molQCA, and 25 for iNML.
 
     Returns:
-        The area as a float in square nanometers.
+        The grid area in square nanometers, independent of the layer count.
     """
 
 @overload
@@ -65,18 +65,19 @@ def area(
     vspace: float = 0.384,
 ) -> float:
     """
-    Return the SiDB layout's bounding-box area in square nanometers.
-    The bounding box covers SiDBs and defects. Every column and single-SiDB row
-    contributes its dimensions and the spacing between neighboring columns and rows.
-    An empty layout has zero area.
+    Measure the bounding rectangle of all SiDBs and defects.
+
+    The defaults treat SiDBs as points and use SiQAD spacing. The calculation
+    counts individual SiDB rows and uses the same average gap between all rows,
+    even though SiDBs on the same dimer row are closer together.
 
     Args:
         layout: SiDB layout to measure.
-        width: Column width in nm; defaults to the layout type's CELL_WIDTH.
-        height: Row height in nm; defaults to the layout type's CELL_HEIGHT.
-        hspace: Horizontal spacing in nm; defaults to the layout type's CELL_HSPACE.
-        vspace: Vertical spacing in nm; defaults to the layout type's CELL_VSPACE.
+        width: Column width in nanometers. Defaults to 0.
+        height: Height of one SiDB row in nanometers. Defaults to 0.
+        hspace: Horizontal gap between columns in nanometers. Defaults to 0.384.
+        vspace: Average vertical gap between SiDB rows in nanometers. Defaults to 0.384.
 
     Returns:
-        The area as a float in square nanometers.
+        The area in square nanometers, or 0.0 if the layout is empty.
     """

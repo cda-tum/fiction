@@ -45,18 +45,21 @@ void register_write_fgl_layout(nb::module_& m)
         [](const Lyt& lyt, const std::string_view& filename, const fiction::utils::progress_callback& on_progress)
         { fiction::layouts::io::write_fgl_layout(lyt, filename, on_progress); }, nb::arg("layout"), nb::arg("filename"),
         nb::arg("on_progress").none() = nb::none(),
-        R"doc(Writes a finished layout to an FGL version-2 file with extent counts and declared interface order.
+        R"doc(Write a finished gate layout in FGL version 2 with dimension counts and declared terminal order.
+
+The file includes all placed objects, even those that do not drive an output.
+It preserves source indices, clock overrides, synchronization elements, explicit
+routing restrictions, and whitespace in names.
 
 Args:
-    layout: Layout to write.
-    filename: Output file path, preferably with the .fgl extension.
-    on_progress: Receives completed serialization work. Defaults to None.
+    layout: Gate layout to save.
+    filename: Output path, conventionally ending in .fgl.
+    on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
 
 Raises:
-    ValueError: If the layout is incomplete, cyclic, physically invalid, uses an unsupported scheme,
-        or contains invalid UTF-8 or illegal XML characters in a name.
-    RuntimeError: If the output file cannot be created, written, closed, or replaced.
-)doc",
+    ValueError: The layout is incomplete, cyclic, physically invalid, uses an unsupported clocking scheme,
+        or includes a name that is invalid UTF-8 or XML 1.0 text.
+    RuntimeError: The output file cannot be created, written, closed, or replaced.)doc",
         nb::call_guard<nb::gil_scoped_release>());
 }
 

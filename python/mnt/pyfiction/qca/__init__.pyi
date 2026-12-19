@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Quantum-dot Cellular Automata (QCA) cell-level layouts."""
+"""Quantum-dot cellular automata (QCA) layouts, cell roles, and modes."""
 
 import enum
 import sys
@@ -21,16 +21,13 @@ else:
     from typing_extensions import override
 
 class qca_cell_type(enum.Enum):
-    """
-    Types of Quantum-dot Cellular Automata (QCA) cells. The enumerators
-    carry the symbols of their ASCII representation.
-    """
+    """Role of a cell in a QCA layout."""
 
     EMPTY = 32
-    """No cell."""
+    """Vacant cell position."""
 
     NORMAL = 120
-    """Regular cell."""
+    """Regular QCA cell."""
 
     INPUT = 105
     """Primary input cell."""
@@ -39,39 +36,57 @@ class qca_cell_type(enum.Enum):
     """Primary output cell."""
 
     CONST_0 = 48
-    """Cell with a fixed polarization of logic 0."""
+    """Cell with polarization fixed at logic 0."""
 
     CONST_1 = 49
-    """Cell with a fixed polarization of logic 1."""
+    """Cell with polarization fixed at logic 1."""
 
 class qca_cell_mode(enum.Enum):
-    """Modes of QCA cells as known from QCADesigner."""
+    """Orientation or layer function of a QCADesigner cell."""
 
     NORMAL = 0
-    """Regular cell."""
+    """Cell in its standard orientation."""
 
     ROTATED = 1
-    """Cell rotated by 45°."""
+    """Cell rotated by 45 degrees."""
 
     VERTICAL = 2
-    """Via cell that connects the ground and the crossing layer."""
+    """Via connecting the ground and crossing layers."""
 
     CROSSOVER = 3
-    """Cell of a multilayer crossing."""
+    """Cell on a multilayer crossing."""
 
 class qca_layout(mnt.pyfiction.layouts.cartesian_layout):
     """
-    A QCA layout: QCA cells on a Cartesian grid with a ground layer (`z =
-    0`) and crossing layers (`z > 0`). Cells carry a type, a mode, and,
-    for inputs and outputs, a name. Clock zones are tiles of cells, and
-    each clock zone can be a synchronization element that extends its Hold
-    phase. The layout has value semantics; copies are independent.
+    A Cartesian grid of QCA cells with an optional crossing layer.
+
+    The ground layer is at z = 0 and the crossing layer at z = 1. Each cell has
+    a type and mode. Inputs and outputs can carry names. Tiles group cells into
+    clock zones. Use zone coordinates to assign a phase or synchronization delay
+    and cell coordinates to query the result. Copies of a layout are independent.
     """
 
     @overload
-    def __init__(self) -> None: ...
+    def __init__(self) -> None:
+        """
+        Create an empty cell grid with four-phase open clocking and one cell per zone.
+        """
+
     @overload
-    def __init__(self, extent: mnt.pyfiction.layouts.extent | tuple[int, int] | tuple[int, int, int]) -> None: ...
+    def __init__(self, extent: mnt.pyfiction.layouts.extent | tuple[int, int] | tuple[int, int, int]) -> None:
+        """
+        Create a cell grid with four-phase open clocking and one cell per zone.
+
+        Every zone starts at phase zero. Use ``assign_clock_number`` to set individual phases.
+
+        Args:
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
+                QCA keeps the layer count. iNML keeps zero and maps one or two layers to one.
+
+        Raises:
+            IndexError: The layout would have more than two layers.
+        """
+
     @overload
     def __init__(
         self,
@@ -82,364 +97,378 @@ class qca_layout(mnt.pyfiction.layouts.cartesian_layout):
         tile_size_y: int = 1,
     ) -> None:
         """
-        Creates an empty layout of the given extent, clocked by the predefined scheme of the given name, with clock zones of the given tile size. Raises ValueError for an unknown scheme or a zero tile size.
+        Create an empty cell grid with a predefined clocking scheme.
+
+        Args:
+            extent: Axis counts as an extent or a (width, height) or (width, height, layers) tuple.
+                QCA keeps the layer count. iNML keeps zero and maps one or two layers to one.
+            clocking_scheme: Case-insensitive scheme name, optionally ending in 3 or 4 to
+                select the phase count. Defaults to 2DDWave for this overload.
+            layout_name: Name of the new layout. Defaults to an empty string.
+            tile_size_x: Cell columns per clock zone, from 1 to 65535. Defaults to 1.
+            tile_size_y: Cell rows per clock zone, from 1 to 65535. Defaults to 1.
+
+        Raises:
+            ValueError: The scheme name or phase count is unsupported, or a tile dimension is zero.
+            TypeError: A tile dimension is negative or exceeds 65535.
+            IndexError: The layout would have more than two layers.
         """
 
     def get_cell_type(
         self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> qca_cell_type:
         """
-        The cell type at a position.
+        Look up the cell type at a position.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            Cell type at `c`, `EMPTY` if no cell is there.
+            The technology-specific cell type, or EMPTY for a vacant position.
         """
 
     def is_empty_cell(self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Whether no cell sits at a position.
+        Check a position for occupancy.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            `true` iff `c` holds no cell.
+            True if no cell occupies the position.
         """
 
     def assign_cell_name(
         self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int], n: str
     ) -> None:
         """
-        Assigns a name to a cell. The empty string removes the name.
+        Name a cell.
 
         Args:
-            c: Cell position.
-            n: Cell name.
+            c: Cell coordinate.
+            n: New name. Use an empty string to remove the name.
         """
 
     def get_cell_name(self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]) -> str:
         """
-        The name of a cell.
+        Look up a cell name.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            Name of the cell at `c`, or the empty string if it has none.
+            The assigned name, or an empty string if unnamed.
         """
 
     def set_layout_name(self, name: str) -> None:
         """
-        Sets the layout name.
+        Rename the layout.
 
         Args:
-            name: Layout name.
+            name: New layout name. Use an empty string to clear it.
         """
 
     def get_layout_name(self) -> str:
-        """
-        The layout name.
-
-        Returns:
-            Layout name.
-        """
+        """Return the layout name, or an empty string if unnamed."""
 
     def num_cells(self) -> int:
-        """
-        Number of cells.
-
-        Returns:
-            Number of cells.
-        """
+        """Return the number of occupied positions."""
 
     def is_empty(self) -> bool:
-        """
-        Whether the grid holds no cell.
-
-        Returns:
-            `true` iff there is no cell.
-        """
+        """Return True if the grid contains no cells."""
 
     def num_pis(self) -> int:
-        """
-        Number of primary input cells.
-
-        Returns:
-            Number of input cells.
-        """
+        """Return the number of primary input cells."""
 
     def num_pos(self) -> int:
-        """
-        Number of primary output cells.
-
-        Returns:
-            Number of output cells.
-        """
+        """Return the number of primary output cells."""
 
     def is_pi(self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Whether a cell is a primary input, i.e., of type `INPUT`.
+        Check for a primary input.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            `true` iff `c` holds an input cell.
+            True if the position holds an input cell.
         """
 
     def is_po(self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
         """
-        Whether a cell is a primary output, i.e., of type `OUTPUT`.
+        Check for a primary output.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            `true` iff `c` holds an output cell.
+            True if the position holds an output cell.
         """
 
     def cells(self) -> list[mnt.pyfiction.layouts.coordinate]:
-        """Returns the positions of all cells, in unspecified order."""
+        """Return a list of all occupied coordinates in unspecified order."""
 
     def pis(self) -> list[mnt.pyfiction.layouts.coordinate]:
-        """Returns the positions of all input cells, in unspecified order."""
+        """Return a list of input cell coordinates in unspecified order."""
 
     def pos(self) -> list[mnt.pyfiction.layouts.coordinate]:
-        """Returns the positions of all output cells, in unspecified order."""
+        """Return a list of output cell coordinates in unspecified order."""
 
     def bounding_box(self) -> tuple[mnt.pyfiction.layouts.coordinate | None, mnt.pyfiction.layouts.coordinate | None]:
         """
-        Returns the minimum and maximum corner of the bounding box.
-        A 2D bounding box object computes a minimum-sized box around all
-        non-empty coordinates in a given layout. Layouts can be of arbitrary
-        size and, thus, may be larger than their contained elements.
-        Sometimes, it might be necessary to know exactly which space the
-        associated layout internals occupy. A bounding box computes
-        coordinates that span a minimum-sized rectangle that encloses all non-
-        empty layout coordinates.
+        Find the smallest rectangle covering occupied positions on all layers, including those outside the grid.
 
         Returns:
-            The minimum  and maximum enclosing coordinate in the associated layout.
+            The inclusive minimum and maximum corners at z = 0, or (None, None) for an empty layout.
         """
 
     @override
     def __copy__(self) -> qca_layout:
-        """Returns an independent copy of the layout."""
+        """
+        Copy the layout and its contents.
+
+        Returns:
+            An independent layout.
+        """
 
     @override
     def __deepcopy__(self, memo: dict[int, Any]) -> qca_layout:
-        """Returns an independent copy of the layout."""
+        """
+        Copy the layout and its contents.
+
+        Args:
+            memo: Dictionary supplied by copy.deepcopy.
+
+        Returns:
+            An independent layout.
+        """
 
     @override
-    def __eq__(self, arg: object, /) -> bool: ...
+    def __eq__(self, arg: object, /) -> bool:
+        """
+        Compare the two layouts.
+
+        For tile-based clocking, only tile dimensions and the scheme name matter.
+        Phase counts, clock overrides, and synchronization delays are ignored.
+
+        Args:
+            arg: Layout to compare with this one.
+
+        Returns:
+            True if the extent, layout name, cell types, names, modes, and tile clocking match where applicable.
+        """
+
     @override
-    def __ne__(self, arg: object, /) -> bool: ...
+    def __ne__(self, arg: object, /) -> bool:
+        """
+        Compare the two layouts.
+
+        For tile-based clocking, only tile dimensions and the scheme name matter.
+        Phase counts, clock overrides, and synchronization delays are ignored.
+
+        Args:
+            arg: Layout to compare with this one.
+
+        Returns:
+            True if the extent, layout name, cell types, names, modes, or tile clocking differ where applicable.
+        """
+
     @override
     def __hash__(self) -> int:
         """
-        Returns a hash value of the layout's name and cells that is consistent with equality. Mutating a layout changes its hash, so do not mutate a layout while it is a set element or dictionary key.
+        Hash the layout name and the positions and types of occupied cells.
+
+        Keep the layout unchanged while using it as a dictionary key or set member.
         """
 
     def get_tile_size_x(self) -> int:
-        """
-        Tile width in cells.
-
-        Returns:
-            Tile width.
-        """
+        """Return the width of one clock zone in cells."""
 
     def set_tile_size_x(self, size: int) -> None:
         """
-        Sets the tile width.
+        Set the width of each clock zone.
 
         Args:
-            size: Tile width in cells.
+            size: Number of cell columns per zone, from 1 to 65535.
 
         Raises:
-            ValueError: if `size` is zero.
+            ValueError: The width is zero.
+            TypeError: The width is negative or exceeds 65535.
         """
 
     def get_tile_size_y(self) -> int:
-        """
-        Tile height in cells.
-
-        Returns:
-            Tile height.
-        """
+        """Return the height of one clock zone in cells."""
 
     def set_tile_size_y(self, size: int) -> None:
         """
-        Sets the tile height.
+        Set the height of each clock zone.
 
         Args:
-            size: Tile height in cells.
+            size: Number of cell rows per zone, from 1 to 65535.
 
         Raises:
-            ValueError: if `size` is zero.
+            ValueError: The height is zero.
+            TypeError: The height is negative or exceeds 65535.
         """
 
     def get_clock_zone(
         self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> mnt.pyfiction.layouts.coordinate:
         """
-        The clock zone that contains a cell: its tile on layer 0. Negative
-        axes use floor division.
+        Locate the clock zone containing a cell.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            Clock zone of `c`.
+            The zone on layer zero. Divide the column and row by their respective
+            tile dimensions and round down, including for negative indices.
         """
 
     def assign_clock_number(
         self, cz: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int], cn: int
     ) -> None:
         """
-        Overrides the clock number of a clock zone.
+        Override the phase of a clock zone.
 
         Args:
-            cz: Clock zone.
-            cn: Clock number.
+            cz: Clock zone coordinate. The layer index is ignored.
+            cn: Clock number from 0 to 255, reduced modulo the number of phases.
 
         Raises:
-            MemoryError: If allocation fails.
+            TypeError: The clock number is outside the range 0 to 255.
+            MemoryError: The clock override cannot be allocated.
         """
 
     def get_clock_number(self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]) -> int:
         """
-        The clock number of the clock zone that contains a cell.
+        Look up the clock phase at a cell.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            Clock number of `get_clock_zone(c)`.
+            The clock number of the zone containing the cell.
         """
 
     def num_clocks(self) -> int:
-        """
-        Number of clock phases.
-
-        Returns:
-            Number of clock phases.
-        """
+        """Return the number of clock phases per cycle, either 3 or 4."""
 
     def is_regularly_clocked(self) -> bool:
         """
-        Whether a regular scheme clocks the layout with no overridden zones.
-
-        Returns:
-            `true` iff the clocking is regular.
+        Return True if the scheme is regular and no clock numbers have been overridden.
         """
 
     def is_clocking_scheme(self, name: str) -> bool:
         """
-        Compares the clocking scheme against a name. Predefined names are
-        constants in `fiction::layouts::clocking`.
+        Check the active clocking scheme by name.
 
         Args:
-            name: Clocking scheme name.
+            name: Exact uppercase scheme name without a phase suffix, such as ``2DDWAVE``.
 
         Returns:
-            `true` iff the scheme is called `name`.
+            True if the active scheme has this name.
         """
 
     def get_clocking_scheme_name(self) -> str:
         """
-        Returns the name of the layout's clocking scheme, e.g., `2DDWave` or `USE`.
+        Return the uppercase scheme name without a phase suffix, such as ``2DDWAVE`` or ``USE``.
+
+        Raises:
+            MemoryError: The clocking scheme cannot be copied.
         """
 
     def replace_clocking_scheme(self, name: str) -> None:
         """
-        Replaces the clocking scheme by the predefined scheme of the given name. Clock-number overrides are discarded. Raises ValueError for an unknown name.
+        Apply a predefined clocking scheme and discard clock number overrides.
+
+        Any synchronization elements stay in place.
+
+        Args:
+            name: Case-insensitive scheme name. Append 3 or 4 to select a supported
+                phase count. BANCS defaults to 3 phases and other schemes to 4.
+                ``2DDWAVEHEX`` selects ``2DDWAVE`` on a cell grid.
+
+        Raises:
+            ValueError: The scheme name or requested phase count is unsupported.
+            MemoryError: The new scheme cannot be allocated.
         """
 
     def assign_cell_type(
         self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int], ct: qca_cell_type
     ) -> None:
         """
-        Assigns a cell type to a position. Assigning `EMPTY` removes the cell
-        with its name and mode.
+        Place or remove a QCA cell.
 
         Args:
-            c: Cell position.
-            ct: Cell type.
+            c: Cell coordinate.
+            ct: New cell type. Use qca_cell_type.EMPTY to remove the cell, its name, and its mode.
         """
 
     def assign_cell_mode(
         self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int], m: qca_cell_mode
     ) -> None:
         """
-        Assigns a mode to a cell. `cell_mode::NORMAL` removes a stored mode.
+        Set the mode at a cell position.
 
         Args:
-            c: Cell position.
-            m: Cell mode.
+            c: Cell coordinate.
+            m: New cell mode. Use qca_cell_mode.NORMAL to clear a stored mode.
         """
 
     def get_cell_mode(
         self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> qca_cell_mode:
         """
-        The mode of a cell.
+        Look up a QCA cell mode.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            Mode of the cell at `c`, `cell_mode::NORMAL` if none is stored.
+            The assigned mode, or qca_cell_mode.NORMAL if none was assigned.
         """
 
     def assign_synchronization_element(
         self, cz: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int], se: int
     ) -> None:
         """
-        Turns a clock zone into a synchronization element.
+        Extend the Hold phase of a clock zone.
 
         Args:
-            cz: Clock-zone coordinate. The z-coordinate is ignored.
-            se: Number of full clock cycles to extend the Hold phase of `cz`
-                by; 0 turns `cz` back into a normal clock zone.
+            cz: Zone coordinate. The layer index is ignored.
+            se: Additional full clock cycles from 0 to 255. Zero removes the synchronization element.
 
         Raises:
-            MemoryError: If allocation fails.
+            TypeError: The delay is outside the range 0 to 255.
+            MemoryError: The synchronization element cannot be allocated.
         """
 
     def is_synchronization_element(
         self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> bool:
         """
-        Whether the clock zone that contains a cell is a synchronization
-        element.
+        Check the clock zone containing a cell.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            `true` iff `get_clock_zone(c)` is a synchronization element.
+            True if the zone has a nonzero Hold extension.
         """
 
     def get_synchronization_element(
         self, c: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int]
     ) -> int:
         """
-        The Hold-phase extension of the clock zone that contains a cell.
+        Look up the Hold extension for the clock zone containing a cell.
 
         Args:
-            c: Cell position.
+            c: Cell coordinate.
 
         Returns:
-            Hold-phase extension of `get_clock_zone(c)` in full clock cycles.
+            The number of extra clock cycles, or zero for a zone without a synchronization element.
         """
 
     def num_se(self) -> int:
-        """
-        Number of synchronization elements.
-
-        Returns:
-            Number of clock zones with a nonzero Hold-phase extension.
-        """
+        """Return the number of clock zones with a nonzero Hold extension."""
