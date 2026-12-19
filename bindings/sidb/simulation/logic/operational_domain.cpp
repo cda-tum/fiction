@@ -16,6 +16,7 @@
  * @author Willem Lambooy (wlambooy)
  */
 
+#include "pyfiction/domain_numpy.hpp"
 #include "pyfiction/parameter_domain.hpp"
 
 #include <fiction/technology/sidb/simulation/domain.hpp>
@@ -24,8 +25,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
-#include <memory>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -33,44 +32,18 @@
 #include <vector>
 
 #include <nanobind/nanobind.h>
-#include <nanobind/ndarray.h>
-#include <nanobind/stl/array.h>          // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/chrono.h>         // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/function.h>       // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/map.h>            // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/optional.h>       // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/pair.h>           // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/set.h>            // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/shared_ptr.h>     // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/string.h>         // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/string_view.h>    // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/tuple.h>          // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/unordered_map.h>  // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/unordered_set.h>  // NOLINT(misc-include-cleaner)
-#include <nanobind/stl/vector.h>         // NOLINT(misc-include-cleaner)
-#include <pyerrors.h>
+#include <nanobind/stl/chrono.h>    // NOLINT(misc-include-cleaner)
+#include <nanobind/stl/optional.h>  // NOLINT(misc-include-cleaner)
+#include <nanobind/stl/pair.h>      // NOLINT(misc-include-cleaner)
+#include <nanobind/stl/string.h>    // NOLINT(misc-include-cleaner)
+#include <nanobind/stl/tuple.h>     // NOLINT(misc-include-cleaner)
+#include <nanobind/stl/vector.h>    // NOLINT(misc-include-cleaner)
 
 namespace pyfiction
 {
 
 namespace detail
 {
-
-/**
- * Buffers behind the NumPy arrays of `operational_domain.to_numpy`. The operational flags are bytes because
- * `std::vector<bool>` has no contiguous storage.
- */
-struct numpy_buffers
-{
-    /**
-     * Row-major (points, dimensions) parameter values.
-     */
-    std::vector<double> coordinates;
-    /**
-     * One flag per point; 1 marks an operational point.
-     */
-    std::vector<std::uint8_t> operational;
-};
 
 /**
  * @brief Registers the operational domain algorithms on `sidb_layout`.
@@ -289,62 +262,8 @@ Args:
             },
             nb::call_guard<nb::gil_scoped_release>(),
             R"doc(Return a list of (parameter point, operational status) pairs.)doc")
-        .def(
-            "to_numpy",
-            [](const fiction::sidb::simulation::logic::operational_domain& self)
-            {
-                try
-                {
-                    static_cast<void>(nb::module_::import_("numpy"));
-                }
-                catch (const nb::python_error& error)
-                {
-                    if (error.matches(PyExc_ModuleNotFoundError) && error.value().attr("name").equal(nb::str("numpy")))
-                    {
-                        throw nb::import_error("operational_domain.to_numpy() requires NumPy; install it with "
-                                               "uv add 'mnt-pyfiction[plot]'");
-                    }
-                    throw;
-                }
-
-                using fiction::sidb::simulation::logic::operational_status;
-
-                const auto capacity   = self.size();
-                const auto dimensions = self.get_number_of_dimensions();
-
-                auto buffers = std::make_unique<detail::numpy_buffers>();
-                buffers->coordinates.reserve(capacity * dimensions);
-                buffers->operational.reserve(capacity);
-
-                self.for_each(
-                    [&buffers, dimensions](const auto& key, const auto& value)
-                    {
-                        const auto& parameters = key.get_parameters();
-                        if (parameters.size() != dimensions)
-                        {
-                            throw nb::value_error("point dimensions must match the operational domain");
-                        }
-                        buffers->coordinates.insert(buffers->coordinates.end(), parameters.begin(), parameters.end());
-                        buffers->operational.push_back(std::get<0>(value) == operational_status::OPERATIONAL);
-                    });
-
-                /** @brief Buffer address retained by both returned arrays. */
-                auto* const       data = buffers.get();
-                const nb::capsule owner{data, [](void* p) noexcept
-                                        {
-                                            // the capsule is the owner and runs this when the last array dies
-                                            // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
-                                            delete static_cast<detail::numpy_buffers*>(p);
-                                        }};
-
-                std::ignore = buffers.release();
-
-                const auto points = data->operational.size();
-                return std::make_tuple(
-                    nb::ndarray<nb::numpy, double, nb::ndim<2>>{data->coordinates.data(), {points, dimensions}, owner},
-                    nb::ndarray<nb::numpy, bool, nb::ndim<1>>{data->operational.data(), {points}, owner});
-            },
-            R"doc(Return a NumPy snapshot of the sampled domain.
+        .def("to_numpy", &detail::domain_to_numpy<fiction::sidb::simulation::logic::operational_domain>,
+             R"doc(Return a NumPy snapshot of the sampled domain.
 
 Returns:
     A float64 array of shape (points, dimensions) in sweep order and a
