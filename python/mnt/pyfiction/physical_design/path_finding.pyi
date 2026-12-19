@@ -149,11 +149,11 @@ def a_star(
     Args:
         layout: Layout whose geometry and clocking constrain the search.
             Gate layouts also block occupied tiles and existing connections.
-        source: Starting coordinate.
-        target: Destination coordinate. The target tile may be occupied,
-            but the connection to it must be free.
-        crossings: Allow a route over a wire if the crossing layer is free.
-            Defaults to False.
+        source: Starting coordinate. The tile may be blocked.
+        target: Destination coordinate. The tile may be blocked, but the
+            connection to it must be free.
+        crossings: Allow a route over a crossable wire on a free crossing layer.
+            Also allow a final step to a target above a blocked tile. Defaults to False.
         obstructions: Additional coordinates and connections to avoid, or None.
             The search leaves these and the layout's obstructions unchanged.
 
@@ -213,9 +213,9 @@ def a_star_distance(
     Args:
         layout: Layout whose geometry and clocking constrain the search.
             Gate layouts also block occupied tiles and existing connections.
-        source: Starting coordinate.
-        target: Destination coordinate. The target tile may be occupied,
-            but the connection to it must be free.
+        source: Starting coordinate. The tile may be blocked.
+        target: Destination coordinate. The tile may be blocked, but the
+            connection to it must be free.
         obstructions: Additional blocked coordinates and connections. Empty
             by default. The search leaves all obstructions unchanged.
 
@@ -292,12 +292,12 @@ def yen_k_shortest_paths(
     Args:
         layout: Layout whose geometry and clocking constrain the search.
             Gate layouts also block occupied tiles and existing connections.
-        source: Starting coordinate.
-        target: Destination coordinate. The target tile may be occupied,
-            but the connection to it must be free.
+        source: Starting coordinate. The tile may be blocked.
+        target: Destination coordinate. The tile may be blocked, but the
+            connection to it must be free.
         k: Maximum number of paths. Zero skips the search and endpoint checks.
-        crossings: Allow a route over a wire if the crossing layer is free.
-            Defaults to False.
+        crossings: Allow a route over a crossable wire on a free crossing layer.
+            Also allow a final step to a target above a blocked tile. Defaults to False.
         obstructions: Additional coordinates and connections to avoid, or None.
             The search leaves these and the layout's obstructions unchanged.
 
@@ -373,11 +373,11 @@ def enumerate_all_paths(
     Args:
         layout: Layout whose geometry and clocking constrain the search.
             Gate layouts also block occupied tiles and existing connections.
-        source: Starting coordinate.
-        target: Destination coordinate. The target tile may be occupied,
-            but the connection to it must be free.
-        crossings: Allow a route over a wire if the crossing layer is free.
-            Defaults to False.
+        source: Starting coordinate. The tile may be blocked.
+        target: Destination coordinate. The tile may be blocked, but the
+            connection to it must be free.
+        crossings: Allow a route over a crossable wire on a free crossing layer.
+            Also allow a final step to a target above a blocked tile. Defaults to False.
         obstructions: Additional coordinates and connections to avoid, or None.
             The search leaves these and the layout's obstructions unchanged.
 

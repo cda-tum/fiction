@@ -143,8 +143,8 @@ def is_charged_defect_type(defect: sidb_defect) -> bool:
         defect: Surface defect to classify.
 
     Returns:
-        True for any nonzero charge, stray dangling bond, silicon vacancy,
-        or ionized arsenic defect.
+        True for any nonzero charge. Among the Python defect types, ``DB``
+        and ``SI_VACANCY`` also count at zero charge.
     """
 
 def is_neutral_defect_type(defect: sidb_defect) -> bool:
@@ -201,7 +201,7 @@ def defect_extent(
 
     The extents count unit cells in both directions along each lattice
     vector, keeping the basis index fixed. Each extent must be an integer
-    from 0 to 65535.
+    from 0 to 65535. Pass None for each override you want to leave at its default.
 
     Args:
         defect: Surface defect to classify.

@@ -123,8 +123,8 @@ Args:
     defect: Surface defect to classify.
 
 Returns:
-    True for any nonzero charge, stray dangling bond, silicon vacancy,
-    or ionized arsenic defect.)doc");
+    True for any nonzero charge. Among the Python defect types, ``DB``
+    and ``SI_VACANCY`` also count at zero charge.)doc");
     m.def("is_neutral_defect_type", &fiction::sidb::model::is_neutral_defect_type, nb::arg("defect"),
           R"doc(Check whether a defect uses the spacing for neutral defects.
 
@@ -165,7 +165,7 @@ Returns:
 
 The extents count unit cells in both directions along each lattice
 vector, keeping the basis index fixed. Each extent must be an integer
-from 0 to 65535.
+from 0 to 65535. Pass None for each override you want to leave at its default.
 
 Args:
     defect: Surface defect to classify.

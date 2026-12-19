@@ -1171,7 +1171,7 @@ def place(
     c: bool | None,
 ) -> mnt.pyfiction.layouts.layout_object_id:
     """
-    Place a gate with two source objects and an optional constant.
+    Place a gate with two source objects and a constant or None.
 
     Args:
         lyt: Gate layout to modify.
@@ -1180,9 +1180,10 @@ def place(
         n: Node to implement.
         a: Layout object ID supplying the first input.
         b: Layout object ID supplying the second input.
-        c: Pass None for a two-input function or a Boolean to fix one input
-            of a three-input function. A majority gate becomes AND for False
-            and OR for True.
+        c: Pass None for a two-input function. For a three-input function,
+            pass a Boolean to replace the last constant input, or the third
+            input if none is constant. A majority becomes AND for False and
+            OR for True.
 
     Returns:
         The new gate's layout object ID.

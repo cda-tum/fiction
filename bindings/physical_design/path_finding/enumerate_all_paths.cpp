@@ -92,11 +92,11 @@ grow exponentially. Use ``yen_k_shortest_paths`` to limit the result.
 Args:
     layout: Layout whose geometry and clocking constrain the search.
         Gate layouts also block occupied tiles and existing connections.
-    source: Starting coordinate.
-    target: Destination coordinate. The target tile may be occupied,
-        but the connection to it must be free.
-    crossings: Allow a route over a wire if the crossing layer is free.
-        Defaults to False.
+    source: Starting coordinate. The tile may be blocked.
+    target: Destination coordinate. The tile may be blocked, but the
+        connection to it must be free.
+    crossings: Allow a route over a crossable wire on a free crossing layer.
+        Also allow a final step to a target above a blocked tile. Defaults to False.
     obstructions: Additional coordinates and connections to avoid, or None.
         The search leaves these and the layout's obstructions unchanged.
 
