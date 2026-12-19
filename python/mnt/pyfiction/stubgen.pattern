@@ -10,7 +10,7 @@
 ^mnt\.pyfiction\.synthesis\.technology_mapping_stats\.mapper_stats$:
     @property
     def mapper_stats(self) -> mnt.pyfiction.synthesis.mapper_stats:
-        """Statistics for mockturtle's mapper."""
+        \doc
 
 # These native modules expose overrides on all supported Python versions.
 ^mnt\.pyfiction\.(?:layouts|inml|mol_qca|qca|sidb(?:\.model|\.simulation\.logic)?)\.__prefix__$:

@@ -63,7 +63,7 @@ struct fanout_substitution_params
     };
 
     /**
-     * Substitution strategy of high-degree fanout networks (depth-first vs. breadth-first).
+     * Build fanout trees breadth-first (default), depth-first, or randomly.
      */
     substitution_strategy strategy = substitution_strategy::BREADTH;
     /**

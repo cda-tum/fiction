@@ -16,8 +16,6 @@
  * @author Simon Hofmann (simon1hofmann)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/synthesis/technology_mapping.hpp>
 #include <fiction/types.hpp>
 
@@ -151,36 +149,46 @@ void register_technology_mapping_impl(nb::module_& m)
         nb::arg("dot")     = fiction::synthesis::technology_mapping_params{}.dot,
         nb::arg("mux")     = fiction::synthesis::technology_mapping_params{}.mux,
         nb::arg("and_xor") = fiction::synthesis::technology_mapping_params{}.and_xor, nb::arg("stats") = nullptr,
-        R"doc(Map a combinational input network to the gates enabled by the boolean keyword options.
-No gates are enabled by default; missing required gates raise missing_required_gates_exception.
-Returns an empty network on mapping failure; stats.mapper_stats.mapping_error reports the failure.
-Each source gate needs a library match, even if the overall function is representable.
-Gate-set factory dictionaries can be expanded into these keywords.
+        R"doc(Map a combinational network to a set of gates.
+
+All gates start disabled. Pass a gate-set dictionary as keyword arguments,
+for example ``technology_mapping(network, **and_or_not())``. Each source
+gate must have a library match, even if the library can express the
+network's overall function. Enable at least one non-affine gate such as
+AND or majority. AIGs require AND and INV, XAGs require AND, XOR, and
+INV, and MIGs require majority and INV.
 
 Args:
-    decay: Enforce the application of at least one constant input to three-input gates.
-    inv: 1-input NOT gate (inverter).
-    and2: 2-input AND gate.
-    nand2: 2-input NAND gate.
-    or2: 2-input OR gate.
-    nor2: 2-input NOR gate.
-    xor2: 2-input XOR gate.
-    xnor2: 2-input XNOR gate.
-    lt2: 2-input less-than gate.
-    gt2: 2-input greater-than gate.
-    le2: 2-input less-or-equal gate.
-    ge2: 2-input greater-or-equal gate.
-    and3: 3-input AND gate.
-    xor_and: 3-input XOR-AND gate.
-    or_and: 3-input OR-AND gate.
-    onehot: 3-input ONEHOT gate.
-    maj3: 3-input MAJ gate.
-    gamble: 3-input GAMBLE gate.
-    dot: 3-input DOT gate.
-    mux: 3-input MUX gate (ITE).
-    and_xor: 3-input AND-XOR gate.
-    stats: Statistics object filled by the algorithm; None discards statistics.
-)doc");
+    network: Logic network to map.
+    decay: Require at least one constant input on three-input gates.
+    inv: Enable inverters.
+    and2: Enable two-input AND.
+    nand2: Enable two-input NAND.
+    or2: Enable two-input OR.
+    nor2: Enable two-input NOR.
+    xor2: Enable two-input XOR.
+    xnor2: Enable two-input XNOR.
+    lt2: Enable less-than comparison.
+    gt2: Enable greater-than comparison.
+    le2: Enable less-than-or-equal comparison.
+    ge2: Enable greater-than-or-equal comparison.
+    and3: Enable three-input AND.
+    xor_and: Enable XOR-AND.
+    or_and: Enable OR-AND.
+    onehot: Enable three-input ONEHOT.
+    maj3: Enable three-input majority.
+    gamble: Enable three-input GAMBLE.
+    dot: Enable three-input DOT.
+    mux: Enable two-way multiplexers.
+    and_xor: Enable AND-XOR.
+    stats: Optional technology_mapping_stats object to populate in place.
+
+Returns:
+    A technology network. Mapping failure produces an empty network and
+    sets ``stats.mapper_stats.mapping_error`` when statistics are requested.
+
+Raises:
+    missing_required_gates_exception: The gate set lacks a required gate.)doc");
 }
 
 }  // namespace detail
@@ -199,25 +207,32 @@ void register_technology_mapping(nb::module_& m)
         PyExc_RuntimeError);  // NOLINT(misc-include-cleaner): included through nanobind.h
     // NOLINTEND(bugprone-throw-keyword-missing,bugprone-unused-raii)
 
+    m.attr("missing_required_gates_exception").attr("__doc__") =
+        R"doc(The selected gate set lacks gates required for technology mapping.)doc";
+
     // Keep the GIL for statistics construction, field access, and bounded report formatting.
-    nb::class_<mockturtle::emap_stats>(m, "mapper_stats", "Technology mapper results, including failure status.")
-        .def_ro("mapping_error", &mockturtle::emap_stats::mapping_error)
-        .def_ro("area", &mockturtle::emap_stats::area)
-        .def_ro("delay", &mockturtle::emap_stats::delay)
-        .def_ro("power", &mockturtle::emap_stats::power)
-        .def_ro("inverters", &mockturtle::emap_stats::inverters)
-        .def_ro("multioutput_gates", &mockturtle::emap_stats::multioutput_gates)
-        .def_ro("time_multioutput", &mockturtle::emap_stats::time_multioutput)
-        .def_ro("time_total", &mockturtle::emap_stats::time_total)
-        .def_ro("round_stats", &mockturtle::emap_stats::round_stats);
+    nb::class_<mockturtle::emap_stats>(m, "mapper_stats",
+                                       R"doc(Quality estimates, timing, and status of a mapping run.)doc")
+        .def_ro("mapping_error", &mockturtle::emap_stats::mapping_error, R"doc(True if mapping failed.)doc")
+        .def_ro("area", &mockturtle::emap_stats::area, R"doc(Estimated area of the mapped network.)doc")
+        .def_ro("delay", &mockturtle::emap_stats::delay, R"doc(Estimated delay of the critical path.)doc")
+        .def_ro("power", &mockturtle::emap_stats::power, R"doc(Estimated switching activity of the mapped network.)doc")
+        .def_ro("inverters", &mockturtle::emap_stats::inverters, R"doc(Number of inverters in the result.)doc")
+        .def_ro("multioutput_gates", &mockturtle::emap_stats::multioutput_gates,
+                R"doc(Number of gates with multiple outputs.)doc")
+        .def_ro("time_multioutput", &mockturtle::emap_stats::time_multioutput,
+                R"doc(Time spent on multi-output mapping as a timedelta.)doc")
+        .def_ro("time_total", &mockturtle::emap_stats::time_total, R"doc(Total mapper runtime as a timedelta.)doc")
+        .def_ro("round_stats", &mockturtle::emap_stats::round_stats,
+                R"doc(List of text reports for the mapping rounds.)doc");
 
     nb::class_<fiction::synthesis::technology_mapping_stats>(m, "technology_mapping_stats",
-                                                             DOC(fiction_synthesis_technology_mapping_stats))
-        .def(nb::init<>(), "Default constructor.")
+                                                             R"doc(Statistics collected by technology mapping.)doc")
+        .def(nb::init<>(), R"doc(Create an empty mapping report.)doc")
         .def("report", &fiction::synthesis::technology_mapping_stats::report,
-             DOC(fiction_synthesis_technology_mapping_stats_report))
+             R"doc(Print the mapping report to standard output.)doc")
         .def_ro("mapper_stats", &fiction::synthesis::technology_mapping_stats::mapper_stats,
-                DOC(fiction_synthesis_technology_mapping_stats_mapper_stats));
+                R"doc(Mapper results, including the mapping error flag.)doc");
 
     m.def(
         "and_or_not",
@@ -227,7 +242,7 @@ void register_technology_mapping(nb::module_& m)
             return detail::technology_mapping_keywords(params);
         },
         nb::sig("def and_or_not() -> TechnologyMappingOptions"),
-        "Return boolean mapping keywords for AND, OR, and NOT gates.");
+        R"doc(Return a dictionary of mapping options for AND, OR, and NOT gates.)doc");
 
     m.def(
         "and_or_not_maj",
@@ -237,7 +252,7 @@ void register_technology_mapping(nb::module_& m)
             return detail::technology_mapping_keywords(params);
         },
         nb::sig("def and_or_not_maj() -> TechnologyMappingOptions"),
-        "Return boolean mapping keywords for AND, OR, NOT, and MAJ gates.");
+        R"doc(Return a dictionary of mapping options for AND, OR, NOT, and MAJ gates.)doc");
 
     m.def(
         "all_standard_2_input_functions",
@@ -247,7 +262,7 @@ void register_technology_mapping(nb::module_& m)
             return detail::technology_mapping_keywords(params);
         },
         nb::sig("def all_standard_2_input_functions() -> TechnologyMappingOptions"),
-        "Return boolean mapping keywords for standard two-input functions.");
+        R"doc(Return a dictionary of mapping options for standard two-input functions.)doc");
 
     m.def(
         "all_standard_3_input_functions",
@@ -257,7 +272,7 @@ void register_technology_mapping(nb::module_& m)
             return detail::technology_mapping_keywords(params);
         },
         nb::sig("def all_standard_3_input_functions() -> TechnologyMappingOptions"),
-        "Return boolean mapping keywords for standard three-input functions.");
+        R"doc(Return a dictionary of mapping options for standard three-input functions.)doc");
 
     m.def(
         "all_supported_standard_functions",
@@ -267,7 +282,7 @@ void register_technology_mapping(nb::module_& m)
             return detail::technology_mapping_keywords(params);
         },
         nb::sig("def all_supported_standard_functions() -> TechnologyMappingOptions"),
-        "Return boolean mapping keywords for all supported standard functions.");
+        R"doc(Return a dictionary of mapping options for all supported standard functions.)doc");
 
     detail::register_technology_mapping_impl<fiction::networks::named_technology_network>(m);
     detail::register_technology_mapping_impl<fiction::networks::named_aig_network>(m);

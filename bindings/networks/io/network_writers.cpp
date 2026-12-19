@@ -75,16 +75,31 @@ void register_network_writers(nb::module_& m)
             }
         },
         nb::arg("network"), nb::arg("filename"),
-        "Writes the network as a gate-level Verilog file whose module is named `top`, as the readers expect. A "
-        "technology network is written as an equivalent XAG, because gate-level Verilog has no buffers or fan-out "
-        "nodes. A file that cannot be written raises a `RuntimeError`.",
+        R"doc(Write gate-level Verilog with a module named ``top``.
+
+Technology networks are converted to equivalent XOR-AND-inverter graphs
+to eliminate explicit buffers and fanout nodes.
+
+Args:
+    network: Logic network to write.
+    filename: Destination path.
+
+Raises:
+    RuntimeError: The file cannot be written.)doc",
         nb::call_guard<nb::gil_scoped_release>());
 
     m.def(
         "write_blif", [](const Ntk& ntk, const std::string& filename)
         { fiction::detail::atomic_write(filename, [&](std::ostream& os) { mockturtle::write_blif(ntk, os); }); },
         nb::arg("network"), nb::arg("filename"),
-        "Writes the network as a BLIF file. A file that cannot be written raises a `RuntimeError`.",
+        R"doc(Write a logic network in BLIF format.
+
+Args:
+    network: Logic network to write.
+    filename: Destination path.
+
+Raises:
+    RuntimeError: The file cannot be written.)doc",
         nb::call_guard<nb::gil_scoped_release>());
 }
 
@@ -106,8 +121,14 @@ void register_network_writers(nb::module_& m)
         "write_aiger", [](const fiction::networks::named_aig_network& ntk, const std::string& filename)
         { fiction::detail::atomic_write(filename, [&](std::ostream& os) { mockturtle::write_aiger(ntk, os); }); },
         nb::arg("network"), nb::arg("filename"),
-        "Writes the AIG as a binary AIGER file, including its input, output, and network names. A file that "
-        "cannot be written raises a `RuntimeError`.",
+        R"doc(Write a binary AIGER file with input, output, and network names.
+
+Args:
+    network: AND-inverter graph to write.
+    filename: Destination path.
+
+Raises:
+    RuntimeError: The file cannot be written.)doc",
         nb::call_guard<nb::gil_scoped_release>());
 }
 
