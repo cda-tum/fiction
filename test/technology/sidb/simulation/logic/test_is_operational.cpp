@@ -215,7 +215,7 @@ TEST_CASE("Canvas filtering rejects pattern counts that exceed 64 bits", "[is-op
     for (int i = 1; i <= outputs; ++i)
     {
         lyt.assign_sidb({20 * i, 0, 0}, dot_tag::OUTPUT);
-        lyt.assign_sidb({20 * i + 2, 0, 0}, dot_tag::OUTPUT);
+        lyt.assign_sidb({(20 * i) + 2, 0, 0}, dot_tag::OUTPUT);
     }
     const auto canvas = outputs == 1 ? 65 : 1;
     for (int i = 1; i <= canvas; ++i)

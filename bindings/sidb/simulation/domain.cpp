@@ -19,7 +19,7 @@
 #include <fiction/technology/sidb/simulation/domain.hpp>
 
 #include <fmt/format.h>
-#include <fmt/ranges.h>
+#include <fmt/ranges.h>  // IWYU pragma: keep for the vector formatter in __str__
 
 #include <cstddef>
 #include <functional>
