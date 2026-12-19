@@ -12,16 +12,17 @@ of the task the algorithm is working on, the number of work items completed so f
 where `0` stands for an unknown total. The `fiction` shell renders these reports as progress bars. Passing no callback
 turns the reporting off.
 
-Report progress while placing a small network. Show a completed count and omit the
-denominator until the algorithm supplies a total.
+Generate an AND-inverter graph to meet the two-input limit of `orthogonal`, then convert it to a technology
+network. Report the completed count and omit the denominator until the algorithm supplies a total.
 
 ```{code-cell} ipython3
 :tags: [remove-cell]
 :name: report-progress
 from threading import Event
 
-from mnt.pyfiction.networks import random_network
+from mnt.pyfiction.networks import aig_network, random_network
 from mnt.pyfiction.physical_design import orthogonal
+from mnt.pyfiction.synthesis import convert_network
 
 reported = Event()
 
@@ -32,7 +33,7 @@ def report(task: str, done: int, total: int) -> None:
     print(f"{task}: {count}")
 
 
-network = random_network(3, 4, 42)
+network = convert_network(random_network(3, 4, 42, network_type=aig_network))
 layout = orthogonal(network, on_progress=report)
 assert reported.is_set()
 ```
@@ -82,8 +83,8 @@ assert(reported);
 One run produces the following output. The total depends on the network.
 
 ```text
-placing gates: 0/17
-placing gates: 17/17
+placing gates: 0/15
+placing gates: 15/15
 ```
 
 The algorithms release the global interpreter lock while they run. Callbacks acquire the lock and may run on the calling

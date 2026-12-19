@@ -99,7 +99,7 @@ void register_path_finding(nb::module_& m);
 
 NB_MODULE(physical_design, m)
 {
-    m.doc() = "Placement and routing of logic networks into gate-level layouts.";
+    m.doc() = R"doc(Place, route, and optimize gate layouts and map them to cell layouts.)doc";
 
     // Registers the types this module names in signatures and default arguments.
     nb::module_::import_("mnt.pyfiction.layouts");
@@ -138,6 +138,7 @@ NB_MODULE(physical_design, m)
     pyfiction::register_wiring_reduction(m);
     pyfiction::register_routing_utils(m);
     pyfiction::register_placement_utils(m);
-    auto path_finding = pyfiction::def_submodule(m, "path_finding", "Path finding and distance functions on layouts.");
+    auto path_finding =
+        pyfiction::def_submodule(m, "path_finding", R"doc(Measure distances and find paths through layouts.)doc");
     pyfiction::register_path_finding(path_finding);
 }

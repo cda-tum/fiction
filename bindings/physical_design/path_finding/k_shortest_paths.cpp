@@ -85,15 +85,27 @@ void register_yen_k_shortest_paths_impl(nb::module_& m)
         nb::arg("layout"), nb::arg("source"), nb::arg("target"), nb::arg("k"), nb::kw_only(),
         nb::arg("crossings")    = yen_k_shortest_paths_options{}.astar_params.crossings,
         nb::arg("obstructions") = nb::none(), nb::call_guard<nb::gil_scoped_release>(),
-        R"doc(Find up to k shortest loop-free paths from source to target.
-The keyword options select obstructions and crossing constraints.
-If k is zero, returns an empty list without checking endpoint bounds.
-Raises ValueError when k is nonzero and source or target lies outside the layout extent.
+        R"doc(Find the shortest loop-free routes using Yen's algorithm.
 
 Args:
-    obstructions: Coordinates and connections to avoid; None supplies no additional obstructions.
-    crossings: Allow wires to cross on separate layers.
-)doc");
+    layout: Layout whose geometry and clocking constrain the search.
+        Gate layouts also block occupied tiles and existing connections.
+    source: Starting coordinate. The tile may be blocked.
+    target: Destination coordinate. The tile may be blocked, but the
+        connection to it must be free.
+    k: Maximum number of paths. Zero skips the search and endpoint checks.
+    crossings: Allow a route over a crossable wire on a free crossing layer.
+        Also allow a final step to a target above a blocked tile. Defaults to False.
+    obstructions: Additional coordinates and connections to avoid, or None.
+        The search leaves these and the layout's obstructions unchanged.
+
+Returns:
+    Up to ``k`` paths in order of increasing length, each a list of
+    coordinates including both endpoints. An unreachable target gives
+    an empty list.
+
+Raises:
+    ValueError: If ``k`` is positive and either endpoint is outside the layout.)doc");
 }
 
 }  // namespace detail

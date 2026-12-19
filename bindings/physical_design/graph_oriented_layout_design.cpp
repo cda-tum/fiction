@@ -15,8 +15,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/layouts/gate_layout.hpp>
 #include <fiction/physical_design/graph_oriented_layout_design.hpp>
 #include <fiction/types.hpp>
@@ -55,33 +53,34 @@ using graph_oriented_layout_design_options = fiction::physical_design::graph_ori
 void register_graph_oriented_layout_design(nb::module_& m)
 {
     nb::enum_<graph_oriented_layout_design_options::effort_mode>(
-        m, "gold_effort_mode", DOC(fiction_physical_design_graph_oriented_layout_design_params_effort_mode))
+        m, "gold_effort_mode", R"doc(How many alternative search graphs GOLD explores.)doc")
         .value("HIGH_EFFICIENCY", graph_oriented_layout_design_options::effort_mode::HIGH_EFFICIENCY,
-               DOC(fiction_physical_design_graph_oriented_layout_design_params_effort_mode_HIGH_EFFICIENCY))
+               R"doc(Explore two search graphs to favor short runtimes.)doc")
         .value("HIGH_EFFORT", graph_oriented_layout_design_options::effort_mode::HIGH_EFFORT,
-               DOC(fiction_physical_design_graph_oriented_layout_design_params_effort_mode_HIGH_EFFORT))
+               R"doc(Explore twelve graphs with different fanout strategies and input placements.)doc")
         .value("HIGHEST_EFFORT", graph_oriented_layout_design_options::effort_mode::HIGHEST_EFFORT,
-               DOC(fiction_physical_design_graph_oriented_layout_design_params_effort_mode_HIGHEST_EFFORT))
+               R"doc(Explore 48 graphs across cost objectives, or 60 with a custom cost.)doc")
         .value("MAXIMUM_EFFORT", graph_oriented_layout_design_options::effort_mode::MAXIMUM_EFFORT,
-               DOC(fiction_physical_design_graph_oriented_layout_design_params_effort_mode_MAXIMUM_EFFORT));
+               R"doc(Include randomized fanout and node orders for 96 graphs, or 120 with a custom cost.)doc");
 
     nb::enum_<graph_oriented_layout_design_options::cost_objective>(
-        m, "gold_cost_objective", DOC(fiction_physical_design_graph_oriented_layout_design_params_cost_objective))
+        m, "gold_cost_objective", R"doc(Metric that GOLD minimizes when selecting layouts.)doc")
         .value("AREA", graph_oriented_layout_design_options::cost_objective::AREA,
-               DOC(fiction_physical_design_graph_oriented_layout_design_params_cost_objective_AREA))
+               R"doc(Minimize the area in tiles.)doc")
         .value("WIRES", graph_oriented_layout_design_options::cost_objective::WIRES,
-               DOC(fiction_physical_design_graph_oriented_layout_design_params_cost_objective_WIRES))
+               R"doc(Minimize the number of wire segments.)doc")
         .value("CROSSINGS", graph_oriented_layout_design_options::cost_objective::CROSSINGS,
-               DOC(fiction_physical_design_graph_oriented_layout_design_params_cost_objective_CROSSINGS))
+               R"doc(Minimize the number of wire crossings.)doc")
         .value("ACP", graph_oriented_layout_design_options::cost_objective::ACP,
-               DOC(fiction_physical_design_graph_oriented_layout_design_params_cost_objective_ACP))
+               R"doc(Minimize ``area * (crossings + 1)``.)doc")
         .value("CUSTOM", graph_oriented_layout_design_options::cost_objective::CUSTOM,
-               DOC(fiction_physical_design_graph_oriented_layout_design_params_cost_objective_CUSTOM));
+               R"doc(Minimize the value returned by ``custom_cost_objective``.)doc");
 
     // Keep the GIL for statistics construction, field access, and bounded report formatting.
     nb::class_<fiction::physical_design::graph_oriented_layout_design_stats>(
-        m, "graph_oriented_layout_design_stats", DOC(fiction_physical_design_graph_oriented_layout_design_stats))
-        .def(nb::init<>(), "Default constructor.")
+        m, "graph_oriented_layout_design_stats",
+        R"doc(Search time and layout statistics from ``graph_oriented_layout_design``.)doc")
+        .def(nb::init<>(), R"doc(Create an empty statistics object to pass as ``statistics``.)doc")
         .def(
             "__repr__",
             [](const fiction::physical_design::graph_oriented_layout_design_stats& stats)
@@ -90,19 +89,19 @@ void register_graph_oriented_layout_design(nb::module_& m)
                 stats.report(stream);
                 return stream.str();
             },
-            "Returns a string representation of the statistics.")
+            R"doc(Return a text report of the collected statistics.)doc")
         .def_ro("time_total", &fiction::physical_design::graph_oriented_layout_design_stats::time_total,
-                DOC(fiction_physical_design_graph_oriented_layout_design_stats_time_total))
+                R"doc(Elapsed time as a ``datetime.timedelta``.)doc")
         .def_ro("x_size", &fiction::physical_design::graph_oriented_layout_design_stats::x_size,
-                DOC(fiction_physical_design_graph_oriented_layout_design_stats_x_size))
+                R"doc(Width of the resulting layout in tiles.)doc")
         .def_ro("y_size", &fiction::physical_design::graph_oriented_layout_design_stats::y_size,
-                DOC(fiction_physical_design_graph_oriented_layout_design_stats_y_size))
+                R"doc(Height of the resulting layout in tiles.)doc")
         .def_ro("num_gates", &fiction::physical_design::graph_oriented_layout_design_stats::num_gates,
-                DOC(fiction_physical_design_graph_oriented_layout_design_stats_num_gates))
+                R"doc(Number of logic gates, excluding primary inputs and outputs.)doc")
         .def_ro("num_wires", &fiction::physical_design::graph_oriented_layout_design_stats::num_wires,
-                DOC(fiction_physical_design_graph_oriented_layout_design_stats_num_wires))
+                R"doc(Number of wire segments, excluding primary inputs and outputs.)doc")
         .def_ro("num_crossings", &fiction::physical_design::graph_oriented_layout_design_stats::num_crossings,
-                DOC(fiction_physical_design_graph_oriented_layout_design_stats_num_crossings));
+                R"doc(Number of wires crossing occupied ground-layer tiles.)doc");
 
     m.def(
         "graph_oriented_layout_design",
@@ -159,28 +158,50 @@ void register_graph_oriented_layout_design(nb::module_& m)
             graph_oriented_layout_design_options{}.randomize_tiles_to_skip_between_pis,
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
         nb::arg("statistics") = nullptr, nb::arg("custom_cost_objective") = nullptr,
-        R"doc(Place and route a technology network by searching partial gate layouts.
-The keyword options control search effort, clocking, and progress reporting.
-tiles_to_skip_between_pis must lie in [0, 2**20]; values outside this range raise ValueError.
+        R"doc(Search partial placements and routes with graph-oriented layout design (GOLD).
+
+For reproducible results in the same build, use a fixed seed, sequential
+execution, and a deterministic cost function. A timeout or parallel worker
+scheduling can affect which candidates are evaluated.
 
 Args:
-    timeout: Wall-clock budget in milliseconds; time-limited results can vary. HIGH_EFFICIENCY defaults to 10 seconds and stops on this limit only after finding a solution.
-    num_vertex_expansions: Candidate positions explored per gate; larger values increase search effort.
+    network: Technology network to implement.
+    timeout: Wall-clock budget in milliseconds. Without an explicit limit,
+        ``HIGH_EFFICIENCY`` stops after ten seconds once a solution exists.
+    num_vertex_expansions: Number of candidate positions to try per gate.
     verbose: Print search details.
-    mode: Search effort mode.
-    cost: Layout cost objective.
-    return_first: Return the first valid layout instead of continuing cost optimization.
-    planar: Require crossing-free wiring during layout generation.
-    enable_multithreading: Explore search-space graphs in parallel; worker scheduling can affect results.
-    seed: Random seed; None selects a fresh random seed. Within one build, a fixed seed repeats sequential searches that return their first solution or exhaust the frontier before timeout, with deterministic custom costs.
-    straight_inverters: Require straight wires through inverters.
-    tiles_to_skip_between_pis: Empty tiles reserved between primary inputs; must lie in [0, 2**20].
-    randomize_tiles_to_skip_between_pis: Choose each PI spacing from max(0, tiles_to_skip_between_pis - 1) through tiles_to_skip_between_pis, using seed.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
-    statistics: Statistics object filled by the algorithm; None discards statistics.
-    custom_cost_objective: Layout cost callback used when cost is CUSTOM; must be thread-safe in parallel mode.
-)doc");
+    mode: Search effort. Defaults to ``gold_effort_mode.HIGH_EFFORT``.
+    cost: Objective to minimize. Defaults to ``gold_cost_objective.AREA``.
+    return_first: Stop after finding the first valid layout.
+    planar: Require crossing-free wiring.
+    enable_multithreading: Explore search graphs in parallel.
+    seed: Random seed for input spacing, fanout substitution, and node
+        ordering. None selects a fresh seed.
+    straight_inverters: Require wires to run straight through inverters.
+    tiles_to_skip_between_pis: Empty tiles to reserve between primary
+        inputs, from 0 through ``2**20``.
+    randomize_tiles_to_skip_between_pis: Choose the requested spacing
+        or one tile less for each input, with a minimum of zero.
+    on_progress: Optional callable receiving ``(task, completed, total)``
+        for search graph expansions.
+    on_worker_progress: Optional callable receiving
+        ``(worker, count, description, completed, total, active)``.
+        Worker IDs start at zero. A total of zero means the amount
+        of work is unknown. The callback must not raise exceptions.
+    statistics: Optional ``graph_oriented_layout_design_stats`` object to update.
+    custom_cost_objective: Callable taking a Cartesian gate layout and
+        returning a nonnegative integer cost. Required for ``CUSTOM`` and
+        must be thread-safe when running in parallel.
+
+Returns:
+    A Cartesian gate layout, or None if the search finds no solution.
+    Parallel search may return a layout that costs more than another
+    layout found by a worker.
+
+Raises:
+    ValueError: If ``CUSTOM`` has no cost function, input spacing is out
+        of range, or a zero-input node is neither a primary input nor a constant output.
+    networks.high_degree_fanin_exception: If a node has more than two nonconstant inputs.)doc");
 }
 
 }  // namespace pyfiction
