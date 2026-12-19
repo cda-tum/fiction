@@ -868,9 +868,9 @@ class graph_oriented_layout_design_impl
             });
     }
     /**
-     * Executes the graph-oriented layout design algorithm and returns the best found layout.
+     * Executes the graph-oriented layout design algorithm.
      *
-     * @return The best layout found by the algorithm.
+     * @return A complete layout, or `std::nullopt` if the search finds no solution.
      */
     std::optional<layouts::cartesian_gate_layout> run()
     {
@@ -2692,7 +2692,8 @@ class graph_oriented_layout_design_impl
  * @param custom_cost_objective A custom cost objective that is evaluated at every expansion of the search space graph.
  * Should be a function that can be calculated based on the current partial layout and returns an uint64_t that should
  * be minimized.
- * @return The best layout found for the selected objective, or `std::nullopt` if the search finds no solution.
+ * @return A complete layout, or `std::nullopt` if the search finds no solution. Parallel search may return a layout
+ * whose cost exceeds that of another layout found by a worker.
  * @throws networks::high_degree_fanin_exception If a node has more than two nonconstant fanins.
  * @throws std::invalid_argument If `CUSTOM` lacks a cost function, `ps.tiles_to_skip_between_pis` is outside
  * \f$[0, 2^{20}]\f$, or a zero-input node is neither a primary input nor a constant output.
