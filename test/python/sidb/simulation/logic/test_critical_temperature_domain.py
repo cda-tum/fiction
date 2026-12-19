@@ -191,6 +191,13 @@ def test_critical_temperature_domain_xor_gate_100_lattice(resources_dir: Path) -
         assert temperature == pytest.approx(expected_temperature)
     assert stats_contour_tracing.num_operational_parameter_combinations > 0
 
+    adaptive = critical_temperature_domain_adaptive_sampling(lyt, [create_xor_tt()], 5, seed=7, **options)
+    assert len(adaptive) == 5 < len(ct_domain_grid)
+    for point, (status, temperature) in adaptive.items():
+        expected_status, expected_temperature = ct_domain_grid[point]
+        assert status == expected_status
+        assert temperature == pytest.approx(expected_temperature)
+
     options["sweep_dimensions"] = [
         operational_domain_value_range(sweep_parameter.EPSILON_R, 5.60, 5.60, 0.01),
         operational_domain_value_range(sweep_parameter.LAMBDA_TF, 5.00, 5.00, 0.01),

@@ -1075,6 +1075,12 @@ TEST_CASE("Gate-based critical temperature rejects invalid specifications", "[cr
     const auto output_wires = detect_bdl_wires(lyt, {}, bdl_wire_selection::OUTPUT);
     /** @brief Input-pattern layouts supplied to the temperature check. */
     const auto layouts = generate_bdl_input_pattern_layouts(lyt, {}, input_wires);
+    CHECK_THROWS_AS(critical_temperature_gate_based(lyt, {create_and_tt(), create_and_tt()}), std::invalid_argument);
+    CHECK_THROWS_AS(critical_temperature_gate_based(lyt, {create_id_tt()}), std::invalid_argument);
+    /** @brief QuickSim only supports two charge states for gate simulation. */
+    const critical_temperature_params params{
+        .operational_params = {.sim_params = simulation_parameters{3}, .sim_engine = engine::QUICKSIM}};
+    CHECK_THROWS_AS(critical_temperature_gate_based(lyt, {create_and_tt()}, params), std::invalid_argument);
     /** @brief Empty or mixed-variable specification. */
     for (const auto& spec : {std::vector<kitty::dynamic_truth_table>{},
                              std::vector<kitty::dynamic_truth_table>{create_and_tt(), create_id_tt()}})

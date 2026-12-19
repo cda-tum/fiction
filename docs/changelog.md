@@ -74,6 +74,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - `cartesian_combinations` now builds only complete rows for SiDB parameter sweeps and
     displacement searches. Products larger than the result vector can hold raise `std::length_error`.
+  - Gate-based critical temperature simulation rejects mismatched inputs and outputs and QuickSim with base 3.
+    Non-gate-based simulation rejects unsupported engines such as EXGS.
   - The critical temperature domain functions reject the operational domain sketch (`FILTER_ONLY`) with
     `std::invalid_argument` in C++ and `ValueError` in Python. Its critical temperature step simulated every point
     the filters accepted, so the sketch saved nothing and stored wrongly accepted points as operational at 0 K. Use
@@ -173,6 +175,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Experiments:
 
+  - `critical_temperature_domain_bestagon` includes the shared parameter space and critical temperature domain headers.
   - The build guide and command help explain benchmark selection for `plane` and `planarization`.
 
 - I/O:

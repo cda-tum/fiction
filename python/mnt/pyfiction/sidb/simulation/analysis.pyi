@@ -206,7 +206,7 @@ def critical_temperature_gate_based(
         correct ground state.
 
     Raises:
-        ValueError: If the physical parameters or confidence level are invalid, max_temperature
+        ValueError: If the engine, specification, physical parameters or confidence level are invalid, max_temperature
             is negative, nonfinite, or too large to count in centikelvins, the BDL bounds
             are reversed or NaN, spec is empty or inconsistent, or ClusterComplete has
             a finite time budget.
@@ -281,7 +281,7 @@ def critical_temperature_gate_based(
         correct ground state.
 
     Raises:
-        ValueError: If the physical parameters or confidence level are invalid, max_temperature
+        ValueError: If the engine, specification, physical parameters or confidence level are invalid, max_temperature
             is negative, nonfinite, or too large to count in centikelvins, the BDL bounds
             are reversed or NaN, spec is empty or inconsistent, or ClusterComplete has
             a finite time budget.
@@ -332,7 +332,7 @@ def critical_temperature_non_gate_based(
         threshold or the engine finds no valid configuration.
 
     Raises:
-        ValueError: If the physical parameters or confidence level are invalid, max_temperature
+        ValueError: If the engine, physical parameters or confidence level are invalid, max_temperature
             is negative, nonfinite, or too large to count in centikelvins, or ClusterComplete
             has a finite time budget.
         IndexError: If a site has an invalid lattice basis index.

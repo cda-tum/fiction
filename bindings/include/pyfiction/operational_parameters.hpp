@@ -21,6 +21,9 @@
 #include <fiction/technology/sidb/simulation/logic/is_operational.hpp>
 
 #include <cstdint>
+#include <utility>
+
+#include <nanobind/nanobind.h>
 
 namespace pyfiction
 {
@@ -64,6 +67,30 @@ inline operational_options make_operational_parameters(
         .op_condition              = op_condition,
         .strategy_to_analyze_operational_status = strategy_to_analyze_operational_status,
         .timeout                                = timeout};
+}
+
+/**
+ * @brief Runs a simulation without the GIL and publishes its statistics under the GIL on success.
+ * @tparam Stats Native statistics type.
+ * @tparam Fn Simulation accepting a pointer to its statistics.
+ * @param stats Python-owned statistics, or null to discard them.
+ * @param run Simulation to run.
+ * @return The simulation result.
+ */
+template <typename Stats, typename Fn>
+auto run_with_stats(Stats* stats, const Fn& run)
+{
+    Stats local{};
+    auto  result = [&]
+    {
+        const nb::gil_scoped_release release{};
+        return run(&local);
+    }();
+    if (stats != nullptr)
+    {
+        *stats = std::move(local);
+    }
+    return result;
 }
 
 }  // namespace pyfiction

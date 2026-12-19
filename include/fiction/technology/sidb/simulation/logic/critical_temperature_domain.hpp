@@ -121,10 +121,7 @@ struct domain_sample_traits<critical_temperature_domain>
         {
             throw std::invalid_argument("confidence_level must be strictly between 0 and 1");
         }
-        // the critical temperature computation validates its temperature range when the first operational point is
-        // found; checking it here rejects it before any simulation
-        static_cast<void>(sidb::simulation::analysis::detail::checked_parameters(
-            sidb::simulation::analysis::critical_temperature_params{.max_temperature = params.max_temperature}));
+        sidb::simulation::analysis::detail::check_max_temperature(params.max_temperature);
     }
     /**
      * Computes the critical temperature of an operational parameter point.
@@ -207,10 +204,8 @@ critical_temperature_domain_random_sampling(const layout& lyt, const std::vector
 }
 /**
  * Computes a partial critical temperature domain of the given SiDB layout like
- * `operational_domain_adaptive_sampling`, i.e., by adaptive random sampling that is denser in and around the
- * operational domain than uniform random sampling with the same budget. The critical temperature domain consists of
- * all parameter combinations for which the layout is logically operational, along with the critical temperature of
- * each operational point. Computing the critical temperature of an operational point requires further simulations.
+ * `operational_domain_adaptive_sampling`. The search favors points near operational samples. It records the
+ * operational status of each sampled point and computes the critical temperature of each operational point.
  *
  * @param lyt Layout to compute the critical temperature domain for.
  * @param spec Expected Boolean function of the layout given as a multi-output truth table.

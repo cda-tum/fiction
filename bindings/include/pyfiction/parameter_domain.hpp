@@ -59,8 +59,9 @@ void register_domain_keys(nb::class_<Domain>& cls)
 {
     using fiction::sidb::simulation::parameter_point;
 
-    const auto keys = [](const Domain& self)
+    const auto collect_keys = [](const Domain& self)
     {
+        const nb::gil_scoped_release release{};
         std::vector<parameter_point> keys{};
         keys.reserve(self.size());
         self.for_each([&keys](const auto& key, const auto&) { keys.push_back(key); });
@@ -81,20 +82,10 @@ Returns:
             "__len__", [](const Domain& self) { return self.size(); },
             R"doc(Return the number of stored parameter points.)doc")
         .def(
-            "__iter__",
-            [keys](const Domain& self)
-            {
-                auto snapshot = [&]
-                {
-                    const nb::gil_scoped_release release{};
-                    return keys(self);
-                }();
-                return nb::iter(nb::cast(std::move(snapshot)));
-            },
+            "__iter__", [collect_keys](const Domain& self) { return nb::iter(nb::cast(collect_keys(self))); },
             nb::sig("def __iter__(self) -> collections.abc.Iterator[mnt.pyfiction.sidb.simulation.parameter_point]"),
             R"doc(Return an iterator over a snapshot of the stored parameter points.)doc")
-        .def("keys", keys, nb::call_guard<nb::gil_scoped_release>(),
-             R"doc(Return a list of the stored parameter points.)doc");
+        .def("keys", collect_keys, R"doc(Return a list of the stored parameter points.)doc");
 }
 
 /**
@@ -273,10 +264,8 @@ Raises:
                 {
                     params.number_of_threads = *number_of_threads;
                 }
-                // `params` owns Python callables, so it must be destroyed after the GIL is reacquired
-                const nb::gil_scoped_release release{};
-
-                return algorithm(lyt, spec, samples..., params, stats);
+                return run_with_stats(stats, [&](auto* local_stats)
+                                      { return algorithm(lyt, spec, samples..., params, local_stats); });
             },
             nb::arg("lyt"), nb::arg("spec"), samples_arg<Samples>()..., nb::kw_only(),
             nb::arg("timeout")    = operational_domain_options{}.operational_params.timeout,

@@ -230,6 +230,14 @@ def test_invalid_temperature_limits(maximum: float) -> None:
     assert stats.num_valid_lyt == 0
 
 
+def test_unsupported_non_gate_engine() -> None:
+    """An unsupported engine cannot publish a simulation count."""
+    stats = critical_temperature_stats()
+    with pytest.raises(ValueError, match="unsupported simulation engine"):
+        critical_temperature_non_gate_based(sidb_layout(), sim_engine=sidb_simulation_engine.EXGS, stats=stats)
+    assert stats.num_simulator_invocations == 0
+
+
 @pytest.mark.parametrize("maximum", [0.0, 5e-324, 0.005, 400.0])
 def test_empty_temperature_analysis(maximum: float) -> None:
     """Empty gate analysis returns zero; non-gate analysis returns the selected upper bound."""

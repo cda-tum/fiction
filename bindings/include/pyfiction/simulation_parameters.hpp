@@ -19,7 +19,6 @@
 
 #include <cmath>
 #include <cstdint>
-#include <limits>
 
 #include <nanobind/nanobind.h>
 
@@ -74,20 +73,6 @@ inline void validate_confidence_level(const double confidence_level)
     if (std::isnan(confidence_level) || confidence_level <= 0 || confidence_level >= 1)
     {
         throw nb::value_error("confidence_level must be strictly between 0 and 1");
-    }
-}
-
-/**
- * @brief Validate the temperature range used by the native centikelvin loop.
- * @param max_temperature Maximum temperature in K.
- * @throws nb::value_error If the temperature is negative, non-finite, or exceeds the loop's range.
- */
-inline void validate_max_temperature(const double max_temperature)
-{
-    if (std::isnan(max_temperature) || max_temperature < 0 ||
-        max_temperature >= static_cast<double>(std::numeric_limits<uint64_t>::max()) / 100)
-    {
-        throw nb::value_error("max_temperature must be nonnegative and fit the centikelvin iteration range");
     }
 }
 

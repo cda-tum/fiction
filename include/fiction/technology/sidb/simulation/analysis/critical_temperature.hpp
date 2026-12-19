@@ -124,8 +124,8 @@ struct critical_temperature_stats
      */
     double energy_between_ground_state_and_first_erroneous = std::numeric_limits<double>::infinity();
     /**
-     * Number of physical simulations performed. Gate-based simulation performs one per input pattern and stops early
-     * once the critical temperature is known to be 0 K; non-gate-based simulation performs one.
+     * Number of physical simulations performed. Gate-based simulation makes at most one call per input pattern.
+     * Non-gate-based simulation makes one call.
      */
     std::size_t num_simulator_invocations{0};
     /**
@@ -154,6 +154,20 @@ namespace detail
 {
 
 /**
+ * @brief Checks whether the temperature search fits the centikelvin counter.
+ * @param maximum Upper temperature in K.
+ * @throws std::invalid_argument If the limit is negative, non-finite or too large.
+ */
+inline void check_max_temperature(const double maximum)
+{
+    if (std::isnan(maximum) || maximum < 0 ||
+        maximum >= static_cast<double>(std::numeric_limits<uint64_t>::max()) / 100)
+    {
+        throw std::invalid_argument("max_temperature must be nonnegative and fit the centikelvin iteration range");
+    }
+}
+
+/**
  * @brief Starts the shared budget and validates the centikelvin iteration range.
  *
  * @param params Critical temperature parameters.
@@ -164,11 +178,7 @@ namespace detail
 [[nodiscard]] inline critical_temperature_params checked_parameters(critical_temperature_params params)
 {
     params = logic::detail::checked_parameters(std::move(params));
-    if (std::isnan(params.max_temperature) || params.max_temperature < 0 ||
-        params.max_temperature >= static_cast<double>(std::numeric_limits<uint64_t>::max()) / 100)
-    {
-        throw std::invalid_argument("max_temperature must be nonnegative and fit the centikelvin iteration range");
-    }
+    check_max_temperature(params.max_temperature);
     return params;
 }
 
@@ -251,112 +261,118 @@ class critical_temperature_impl
             return;
         }
 
-        assert((input_pattern_layouts != nullptr || sidb_layout.num_pis() > 0) && "gate needs input dots");
-        assert(sidb_layout.num_pos() > 0 && "gate needs output dots");
-
-        if (sidb_layout.num_dots() > 1)
+        if (input_pattern_layouts == nullptr && (!bii.is_valid() || bii.num_input_pairs() != spec.front().num_vars()))
         {
-            // the BDL detection results are taken from the caller when it supplied them, and determined here
-            // otherwise. None of them depend on the simulation parameters
-            const auto detected_output_bdl_pairs =
-                pre_detected_output_bdl_pairs != nullptr ?
-                    std::vector<logic::bdl_pair>{} :
-                    sidb::simulation::logic::detect_bdl_pairs(
-                        sidb_layout, sidb::dot_tag::OUTPUT,
-                        params.operational_params.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params);
+            throw std::invalid_argument("expected one input BDL wire per truth table variable");
+        }
+        if (params.operational_params.sim_engine == engine::QUICKSIM && params.operational_params.sim_params.base != 2)
+        {
+            throw std::invalid_argument("QuickSim requires base 2 for gate-based critical temperature simulation");
+        }
 
-            const auto& output_bdl_pairs =
-                pre_detected_output_bdl_pairs != nullptr ? *pre_detected_output_bdl_pairs : detected_output_bdl_pairs;
+        // the BDL detection results are taken from the caller when it supplied them, and determined here
+        // otherwise. None of them depend on the simulation parameters
+        const auto detected_output_bdl_pairs =
+            pre_detected_output_bdl_pairs != nullptr ?
+                std::vector<logic::bdl_pair>{} :
+                sidb::simulation::logic::detect_bdl_pairs(
+                    sidb_layout, sidb::dot_tag::OUTPUT,
+                    params.operational_params.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params);
 
-            auto detected_input_bdl_wires  = std::vector<logic::bdl_wire>{};
-            auto detected_output_bdl_wires = std::vector<logic::bdl_wire>{};
+        const auto& output_bdl_pairs =
+            pre_detected_output_bdl_pairs != nullptr ? *pre_detected_output_bdl_pairs : detected_output_bdl_pairs;
 
-            if (params.operational_params.op_condition ==
-                    sidb::simulation::logic::is_operational_params::operational_condition::REJECT_KINKS &&
-                pre_detected_input_bdl_wires == nullptr)
+        if (output_bdl_pairs.size() != spec.size())
+        {
+            throw std::invalid_argument("expected one output BDL pair per truth table");
+        }
+
+        auto detected_input_bdl_wires  = std::vector<logic::bdl_wire>{};
+        auto detected_output_bdl_wires = std::vector<logic::bdl_wire>{};
+
+        if (params.operational_params.op_condition ==
+                sidb::simulation::logic::is_operational_params::operational_condition::REJECT_KINKS &&
+            pre_detected_input_bdl_wires == nullptr)
+        {
+            detected_input_bdl_wires = sidb::simulation::logic::detect_bdl_wires(
+                sidb_layout, params.operational_params.input_bdl_iterator_params.bdl_wire_params,
+                sidb::simulation::logic::bdl_wire_selection::INPUT);
+            detected_output_bdl_wires = sidb::simulation::logic::detect_bdl_wires(
+                sidb_layout, params.operational_params.input_bdl_iterator_params.bdl_wire_params,
+                sidb::simulation::logic::bdl_wire_selection::OUTPUT);
+        }
+
+        const auto& input_bdl_wires =
+            pre_detected_input_bdl_wires != nullptr ? *pre_detected_input_bdl_wires : detected_input_bdl_wires;
+        const auto& output_bdl_wires =
+            pre_detected_output_bdl_wires != nullptr ? *pre_detected_output_bdl_wires : detected_output_bdl_wires;
+
+        utils::progress_reporter progress{params.on_progress, "input patterns", spec.front().num_bits()};
+
+        // number of different input combinations
+        for (auto i = 0u; i < spec.front().num_bits(); ++i)
+        {
+            utils::check_deadline(params.operational_params.deadline);
+            const auto& lyt_with_input_pattern = layout_with_input_pattern(i);
+
+            // if positively charged SiDBs can occur, the SiDB layout is considered as non-operational
+            if (can_positive_charges_occur(lyt_with_input_pattern, params.operational_params.sim_params))
             {
-                detected_input_bdl_wires = sidb::simulation::logic::detect_bdl_wires(
-                    sidb_layout, params.operational_params.input_bdl_iterator_params.bdl_wire_params,
-                    sidb::simulation::logic::bdl_wire_selection::INPUT);
-                detected_output_bdl_wires = sidb::simulation::logic::detect_bdl_wires(
-                    sidb_layout, params.operational_params.input_bdl_iterator_params.bdl_wire_params,
-                    sidb::simulation::logic::bdl_wire_selection::OUTPUT);
+                critical_temperature = 0.0;
+                return;
             }
 
-            const auto& input_bdl_wires =
-                pre_detected_input_bdl_wires != nullptr ? *pre_detected_input_bdl_wires : detected_input_bdl_wires;
-            const auto& output_bdl_wires =
-                pre_detected_output_bdl_wires != nullptr ? *pre_detected_output_bdl_wires : detected_output_bdl_wires;
+            // performs physical simulation of a given SiDB layout at a given input combination
+            ++stats.num_simulator_invocations;
+            const auto sim_result = physical_simulation_of_layout(lyt_with_input_pattern);
 
-            utils::progress_reporter progress{params.on_progress, "input patterns", spec.front().num_bits()};
-
-            // number of different input combinations
-            for (auto i = 0u; i < spec.front().num_bits(); ++i)
+            if (sim_result.charge_distributions.empty())
             {
-                utils::check_deadline(params.operational_params.deadline);
-                const auto& lyt_with_input_pattern = layout_with_input_pattern(i);
+                critical_temperature = 0.0;
+                return;
+            }
+            stats.num_valid_lyt     = sim_result.charge_distributions.size();
+            const bool reject_kinks = params.operational_params.op_condition ==
+                                      logic::is_operational_params::operational_condition::REJECT_KINKS;
+            const logic::is_operational_params kink_check{
+                .op_condition = logic::is_operational_params::operational_condition::REJECT_KINKS};
 
-                // if positively charged SiDBs can occur, the SiDB layout is considered as non-operational
-                if (can_positive_charges_occur(lyt_with_input_pattern, params.operational_params.sim_params))
+            const auto energy_state_type = calculate_distinct_energy_and_state_type(
+                sim_result.charge_distributions,
+                [&](const auto& cd)
                 {
-                    critical_temperature = 0.0;
-                    return;
-                }
-
-                // performs physical simulation of a given SiDB layout at a given input combination
-                ++stats.num_simulator_invocations;
-                const auto sim_result = physical_simulation_of_layout(lyt_with_input_pattern);
-
-                if (sim_result.charge_distributions.empty())
-                {
-                    critical_temperature = 0.0;
-                    return;
-                }
-                stats.num_valid_lyt     = sim_result.charge_distributions.size();
-                const bool reject_kinks = params.operational_params.op_condition ==
-                                          logic::is_operational_params::operational_condition::REJECT_KINKS;
-                assert((reject_kinks || (!output_bdl_pairs.empty() && spec.size() == output_bdl_pairs.size())) &&
-                       "Expected one output BDL pair per truth table.");
-                const logic::is_operational_params kink_check{
-                    .op_condition = logic::is_operational_params::operational_condition::REJECT_KINKS};
-
-                const auto energy_state_type = calculate_distinct_energy_and_state_type(
-                    sim_result.charge_distributions,
-                    [&](const auto& cd)
+                    if (reject_kinks)
                     {
-                        if (reject_kinks)
-                        {
-                            const auto status = logic::verify_logic_match(lyt_with_input_pattern, cd, kink_check, spec,
-                                                                          i, input_bdl_wires, output_bdl_wires);
-                            return status == logic::operational_status::OPERATIONAL ? state_type::ACCEPTED :
-                                                                                      state_type::REJECTED;
-                        }
-                        return classify_outputs(cd, output_bdl_pairs, spec, i);
-                    });
+                        const auto status = logic::verify_logic_match(lyt_with_input_pattern, cd, kink_check, spec, i,
+                                                                      input_bdl_wires, output_bdl_wires);
+                        return status == logic::operational_status::OPERATIONAL ? state_type::ACCEPTED :
+                                                                                  state_type::REJECTED;
+                    }
+                    return classify_outputs(cd, output_bdl_pairs, spec, i);
+                });
 
-                assert(!energy_state_type.empty() && "A nonempty simulation has at least one energy label.");
-                const auto min_energy = energy_state_type.cbegin()->first;
+            assert(!energy_state_type.empty() && "A nonempty simulation has at least one energy label.");
+            const auto min_energy = energy_state_type.cbegin()->first;
 
-                auto ground_state_is_transparent = is_ground_state_transparent(energy_state_type, min_energy);
+            auto ground_state_is_transparent = is_ground_state_transparent(energy_state_type, min_energy);
 
-                if (ground_state_is_transparent)
-                {
-                    this->determine_critical_temperature(energy_state_type);
-                }
-
-                else
-                {
-                    critical_temperature = 0.0;  // If no ground state fulfills the logic, the Critical
-                                                 // Temperature is zero. May be worth it to change µ_.
-                }
-
-                progress.advance();
+            if (ground_state_is_transparent)
+            {
+                this->determine_critical_temperature(energy_state_type);
             }
+
+            else
+            {
+                critical_temperature = 0.0;  // If no ground state fulfills the logic, the Critical
+                                             // Temperature is zero. May be worth it to change µ_.
+            }
+
+            progress.advance();
         }
     }
 
     /**
-     * *Gate-based Critical Temperature* Simulation of a SiDB layout for a given Boolean function.
+     * Computes the critical temperature for ground-state occupation.
      */
     void non_gate_based_simulation()
     {
@@ -415,7 +431,7 @@ class critical_temperature_impl
         }
         else
         {
-            assert(false && "unsupported simulation engine");
+            throw std::invalid_argument("unsupported simulation engine for non-gate-based critical temperature");
         }
 
         // The number of physically valid charge configurations is stored.
@@ -633,8 +649,6 @@ class critical_temperature_impl
 #endif  // FICTION_ALGLIB_ENABLED
         if (params.operational_params.sim_engine == engine::QUICKSIM)
         {
-            assert(params.operational_params.sim_params.base == 2 && "QuickSim does not support base-3 simulation");
-
             const sidb::simulation::engines::quicksim_params qs_params{.sim_params =
                                                                            params.operational_params.sim_params,
                                                                        .iteration_steps = params.iteration_steps,
@@ -650,9 +664,7 @@ class critical_temperature_impl
                               // found
         }
 
-        assert(false && "unsupported simulation engine");
-
-        return result{};
+        throw std::invalid_argument("unsupported simulation engine for gate-based critical temperature");
     }
 };
 
@@ -672,8 +684,8 @@ class critical_temperature_impl
  * @param params Simulation and physical parameters.
  * @param pst Statistics.
  * @return The critical temperature (unit: K).
- * @throws std::invalid_argument If `spec` is empty, truth-table variable counts differ, or `max_temperature` is
- * negative, non-finite, or exceeds the centikelvin iteration range.
+ * @throws std::invalid_argument If the specification is empty or incompatible with the gate's inputs or outputs,
+ * QuickSim requests base 3, or `max_temperature` is negative, non-finite, or exceeds the centikelvin iteration range.
  */
 inline double critical_temperature_gate_based(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
                                               const critical_temperature_params& params = {},
@@ -719,7 +731,8 @@ inline double critical_temperature_gate_based(const layout& lyt, const std::vect
  * @return The critical temperature (unit: K).
  * @throws std::invalid_argument If `spec` is empty, truth-table variable counts differ, the number of input pattern
  * layouts does not match the number of input combinations, or the number of output BDL pairs does not match the
- * number of truth tables, or `max_temperature` is negative, non-finite, or exceeds the centikelvin iteration range.
+ * number of truth tables, QuickSim requests base 3, or `max_temperature` is negative, non-finite, or exceeds the
+ * centikelvin iteration range.
  */
 inline double critical_temperature_gate_based(const std::vector<layout>&                     input_pattern_layouts,
                                               const std::vector<kitty::dynamic_truth_table>& spec,
@@ -770,8 +783,8 @@ inline double critical_temperature_gate_based(const std::vector<layout>&        
  * @param params Simulation and physical parameters.
  * @param pst Statistics.
  * @return The critical temperature (unit: K).
- * @throws std::invalid_argument If `max_temperature` is negative, non-finite, or exceeds the centikelvin iteration
- * range.
+ * @throws std::invalid_argument If the engine is unsupported or `max_temperature` is negative, non-finite, or
+ * exceeds the centikelvin iteration range.
  */
 inline double critical_temperature_non_gate_based(const layout& lyt, const critical_temperature_params& params = {},
                                                   critical_temperature_stats* pst = nullptr)
