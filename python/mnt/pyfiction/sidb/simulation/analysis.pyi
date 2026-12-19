@@ -140,6 +140,10 @@ class critical_temperature_stats:
         The value is math.inf if no such gap was found.
         """
 
+    @property
+    def num_simulator_invocations(self) -> int:
+        """Number of simulator calls during the critical temperature calculation."""
+
 @overload
 def critical_temperature_gate_based(
     lyt: mnt.pyfiction.sidb.sidb_layout,
@@ -590,7 +594,7 @@ class physically_valid_parameters_domain:
     def __init__(self) -> None:
         """Create an empty domain."""
 
-    def get_excited_state_number_for_parameter(self, pp: mnt.pyfiction.sidb.simulation.logic.parameter_point) -> int:
+    def get_excited_state_number_for_parameter(self, pp: mnt.pyfiction.sidb.simulation.parameter_point) -> int:
         """
         Look up the excitation number at a sampled point.
 

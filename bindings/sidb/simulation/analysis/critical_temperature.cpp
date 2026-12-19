@@ -392,6 +392,9 @@ void register_critical_temperature(nb::module_& m)
 
 For a non-gate simulation, this is the gap to the first excited state.
 The value is math.inf if no such gap was found.)doc")
+        .def_ro("num_simulator_invocations",
+                &fiction::sidb::simulation::analysis::critical_temperature_stats::num_simulator_invocations,
+                R"doc(Number of simulator calls during the critical temperature calculation.)doc")
 
         ;
 

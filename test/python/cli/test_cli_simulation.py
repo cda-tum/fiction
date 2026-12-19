@@ -18,13 +18,12 @@ import pytest
 from mnt.fiction.cli.registry import REGISTRY
 from mnt.fiction.cli.stores import CellEntry
 from mnt.pyfiction.sidb import sidb_layout
-from mnt.pyfiction.sidb.simulation import engines, sidb_simulation_engine
+from mnt.pyfiction.sidb.simulation import engines, sidb_simulation_engine, sweep_parameter
 from mnt.pyfiction.sidb.simulation.logic import (
     operational_condition,
     operational_domain_grid_search,
     operational_domain_value_range,
     operational_status,
-    sweep_parameter,
 )
 
 if TYPE_CHECKING:

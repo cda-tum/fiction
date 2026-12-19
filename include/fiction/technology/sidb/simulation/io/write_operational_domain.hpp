@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "fiction/technology/sidb/simulation/domain.hpp"
+#include "fiction/technology/sidb/simulation/logic/critical_temperature_domain.hpp"
 #include "fiction/technology/sidb/simulation/logic/is_operational.hpp"
 #include "fiction/technology/sidb/simulation/logic/operational_domain.hpp"
 #include "fiction/utils/atomic_write.hpp"
@@ -76,19 +78,19 @@ namespace detail
  * @return The string representation of the sweep parameter.
  */
 [[nodiscard]] static inline std::string
-sweep_parameter_to_string(const sidb::simulation::logic::sweep_parameter& param) noexcept
+sweep_parameter_to_string(const sidb::simulation::sweep_parameter& param) noexcept
 {
     switch (param)
     {
-        case sidb::simulation::logic::sweep_parameter::EPSILON_R:
+        case sidb::simulation::sweep_parameter::EPSILON_R:
         {
             return "epsilon_r";
         }
-        case sidb::simulation::logic::sweep_parameter::LAMBDA_TF:
+        case sidb::simulation::sweep_parameter::LAMBDA_TF:
         {
             return "lambda_tf";
         }
-        case sidb::simulation::logic::sweep_parameter::MU_MINUS:
+        case sidb::simulation::sweep_parameter::MU_MINUS:
         {
             return "mu_minus";
         }

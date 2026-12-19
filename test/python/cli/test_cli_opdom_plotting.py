@@ -26,7 +26,8 @@ from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.opdom import normalize_options
 from mnt.fiction.cli.registry import REGISTRY
 from mnt.fiction.opdom import main
-from mnt.pyfiction.sidb.simulation.logic import operational_domain, operational_status, parameter_point, sweep_parameter
+from mnt.pyfiction.sidb.simulation import parameter_point, sweep_parameter
+from mnt.pyfiction.sidb.simulation.logic import operational_domain, operational_status
 
 if TYPE_CHECKING:
     import argparse

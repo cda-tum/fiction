@@ -1150,196 +1150,11 @@ def is_kink_induced_non_operational(
         TimeoutError: If the total time budget expires.
     """
 
-class parameter_point:
-    """
-    Hashable parameter values in sweep order.
-
-    Use dimensionless values for EPSILON_R, nm for LAMBDA_TF, and eV for MU_MINUS.
-
-    Equality and hashing group coordinates into cells of width 1e-6.
-    Coordinates outside the quantization grid compare exactly. All NaNs
-    are treated as equal.
-    """
-
-    @overload
-    def __init__(self) -> None:
-        """Create a point with no coordinates."""
-
-    @overload
-    def __init__(self, values: Sequence[float]) -> None:
-        """
-        Create a point from ordered parameter values.
-
-        Args:
-            values: One numeric value for each sweep dimension.
-        """
-
-    def get_parameters(self) -> list[float]:
-        """Return a copy of the coordinates as a list in sweep order."""
-
-    @override
-    def __eq__(self, other: object) -> bool:
-        """
-        Compare two parameter points using the same rounding as hashing.
-
-        Args:
-            other: Point to compare with this one.
-
-        Returns:
-            True if the points have the same dimensions and all coordinates match.
-        """
-
-    @override
-    def __ne__(self, other: object) -> bool:
-        """
-        Check whether two parameter points differ.
-
-        Args:
-            other: Point to compare with this one.
-
-        Returns:
-            True if the dimensions or any coordinate differ after rounding.
-        """
-
-    @override
-    def __hash__(self) -> int:
-        """
-        Return a hash of the coordinate identities used in equality comparisons.
-        """
-
-    def __getitem__(self, arg: int, /) -> float:
-        """
-        Read one coordinate.
-
-        Args:
-            arg: Zero-based coordinate index.
-
-        Returns:
-            The parameter value at that position.
-
-        Raises:
-            IndexError: If arg is at least the number of coordinates.
-        """
-
-class sweep_parameter(enum.Enum):
-    """Physical parameters available as sweep dimensions."""
-
-    EPSILON_R = 0
-    """Relative permittivity of the dielectric material (dimensionless)."""
-
-    LAMBDA_TF = 1
-    """Thomas-Fermi screening length in nm."""
-
-    MU_MINUS = 2
-    """Neutral-to-negative transition energy in eV."""
-
-class critical_temperature_domain:
-    """
-    Map parameter points to (operational status, critical temperature in K) tuples.
-
-    Use the map to compare how changes in the physical parameters affect
-    the layout's critical temperature, as described in "The Operational Domain
-    Explorer" by Walter, Drewniok, and Wille (IEEE-NANO 2025).
-    """
-
-    @overload
-    def __init__(self) -> None:
-        """Create an empty critical temperature domain without dimensions."""
-
-    @overload
-    def __init__(self, dims: Sequence[sweep_parameter]) -> None:
-        """
-        Create an empty critical temperature domain with specified axes.
-
-        Args:
-            dims: Sweep parameters in coordinate order.
-        """
-
-    def get_dimension(self, index: int) -> sweep_parameter:
-        """
-        Look up a sweep dimension by position.
-
-        Args:
-            index: Zero-based position in sweep order.
-
-        Returns:
-            The sweep parameter at this position.
-
-        Raises:
-            IndexError: If index is at least the number of dimensions.
-        """
-
-    def get_number_of_dimensions(self) -> int:
-        """Return the number of sweep dimensions."""
-
-    def minimum_ct(self) -> float:
-        """
-        Return the lowest temperature in K among operational points, or math.inf if there are none.
-        """
-
-    def maximum_ct(self) -> float:
-        """
-        Return the highest temperature in K among operational points, or 0.0 if there are none.
-        """
-
-    def __getitem__(self, arg: parameter_point, /) -> tuple[operational_status, float]:
-        """
-        Look up a temperature sample.
-
-        Args:
-            arg: Parameter point to look up.
-
-        Returns:
-            A tuple of operational status and critical temperature in K.
-
-        Raises:
-            KeyError: If the point has no stored sample.
-        """
-
-    def __setitem__(self, arg0: parameter_point, arg1: tuple[operational_status, float], /) -> None:
-        """
-        Insert a temperature sample, preserving any existing value at the same point.
-
-        Args:
-            arg0: Parameter point to record.
-            arg1: Tuple of operational status and critical temperature in K.
-        """
-
-    def __contains__(self, arg: parameter_point, /) -> bool:
-        """
-        Test membership in the domain.
-
-        Args:
-            arg: Parameter point to look up.
-
-        Returns:
-            True if a result is stored for this point, otherwise False.
-        """
-
-    def __len__(self) -> int:
-        """Return the number of stored parameter points."""
-
-    def __iter__(self) -> Iterator[parameter_point]:
-        """Return an iterator over a snapshot of the stored parameter points."""
-
-    def keys(self) -> list[parameter_point]:
-        """Return a list of the stored parameter points."""
-
-    def values(self) -> list[tuple[operational_status, float]]:
-        """
-        Return a list of (operational status, critical temperature in K) tuples.
-        """
-
-    def items(self) -> list[tuple[parameter_point, tuple[operational_status, float]]]:
-        """
-        Return a list of (point, (operational status, critical temperature in K)) pairs.
-        """
-
 class nearest_non_operational_sample:
     """A sampled non-operational point and its offset from the target."""
 
     @property
-    def point(self) -> parameter_point:
+    def point(self) -> mnt.pyfiction.sidb.simulation.parameter_point:
         """Sample coordinates in sweep order."""
 
     @property
@@ -1364,7 +1179,7 @@ class operational_domain:
         """Create an empty operational domain without dimensions."""
 
     @overload
-    def __init__(self, dims: Sequence[sweep_parameter]) -> None:
+    def __init__(self, dims: Sequence[mnt.pyfiction.sidb.simulation.sweep_parameter]) -> None:
         """
         Create an empty operational domain with specified axes.
 
@@ -1372,7 +1187,7 @@ class operational_domain:
             dims: Sweep parameters in coordinate order.
         """
 
-    def add_dimension(self, dim: sweep_parameter) -> None:
+    def add_dimension(self, dim: mnt.pyfiction.sidb.simulation.sweep_parameter) -> None:
         """
         Append a sweep dimension in coordinate order, starting with x, then y.
 
@@ -1380,7 +1195,7 @@ class operational_domain:
             dim: Sweep parameter for the new axis.
         """
 
-    def get_dimension(self, index: int) -> sweep_parameter:
+    def get_dimension(self, index: int) -> mnt.pyfiction.sidb.simulation.sweep_parameter:
         """
         Look up a sweep dimension by position.
 
@@ -1416,7 +1231,9 @@ class operational_domain:
             ValueError: The axes do not match the domain dimensions.
         """
 
-    def nearest_non_operational(self, target: parameter_point) -> nearest_non_operational_sample | None:
+    def nearest_non_operational(
+        self, target: mnt.pyfiction.sidb.simulation.parameter_point
+    ) -> nearest_non_operational_sample | None:
         """
         Find the sampled failure nearest to a target by Euclidean distance.
 
@@ -1432,7 +1249,7 @@ class operational_domain:
             OverflowError: The nearest distance exceeds the range of a double.
         """
 
-    def __getitem__(self, arg: parameter_point, /) -> operational_status:
+    def __getitem__(self, arg: mnt.pyfiction.sidb.simulation.parameter_point, /) -> operational_status:
         """
         Look up the operational status of a sample.
 
@@ -1446,7 +1263,7 @@ class operational_domain:
             KeyError: If the point has no stored sample.
         """
 
-    def __setitem__(self, arg0: parameter_point, arg1: operational_status, /) -> None:
+    def __setitem__(self, arg0: mnt.pyfiction.sidb.simulation.parameter_point, arg1: operational_status, /) -> None:
         """
         Insert an operational status, preserving any existing value at the same point.
 
@@ -1455,7 +1272,7 @@ class operational_domain:
             arg1: Operational status to store.
         """
 
-    def __contains__(self, arg: parameter_point, /) -> bool:
+    def __contains__(self, arg: mnt.pyfiction.sidb.simulation.parameter_point, /) -> bool:
         """
         Test membership in the domain.
 
@@ -1469,16 +1286,16 @@ class operational_domain:
     def __len__(self) -> int:
         """Return the number of stored parameter points."""
 
-    def __iter__(self) -> Iterator[parameter_point]:
+    def __iter__(self) -> Iterator[mnt.pyfiction.sidb.simulation.parameter_point]:
         """Return an iterator over a snapshot of the stored parameter points."""
 
-    def keys(self) -> list[parameter_point]:
+    def keys(self) -> list[mnt.pyfiction.sidb.simulation.parameter_point]:
         """Return a list of the stored parameter points."""
 
     def values(self) -> list[operational_status]:
         """Return a list of the stored operational statuses."""
 
-    def items(self) -> list[tuple[parameter_point, operational_status]]:
+    def items(self) -> list[tuple[mnt.pyfiction.sidb.simulation.parameter_point, operational_status]]:
         """Return a list of (parameter point, operational status) pairs."""
 
     def to_numpy(
@@ -1509,7 +1326,7 @@ class operational_domain_value_range:
     """
 
     @overload
-    def __init__(self, dimension: sweep_parameter) -> None:
+    def __init__(self, dimension: mnt.pyfiction.sidb.simulation.sweep_parameter) -> None:
         """
         Create a range from 1.0 to 10.0 in steps of 0.1.
 
@@ -1518,7 +1335,9 @@ class operational_domain_value_range:
         """
 
     @overload
-    def __init__(self, dimension: sweep_parameter, min: float, max: float, step: float) -> None:
+    def __init__(
+        self, dimension: mnt.pyfiction.sidb.simulation.sweep_parameter, min: float, max: float, step: float
+    ) -> None:
         """
         Configure an evenly spaced sweep range.
 
@@ -1532,11 +1351,11 @@ class operational_domain_value_range:
         """
 
     @property
-    def dimension(self) -> sweep_parameter:
+    def dimension(self) -> mnt.pyfiction.sidb.simulation.sweep_parameter:
         """Physical parameter varied along this axis."""
 
     @dimension.setter
-    def dimension(self, arg: sweep_parameter, /) -> None: ...
+    def dimension(self, arg: mnt.pyfiction.sidb.simulation.sweep_parameter, /) -> None: ...
     @property
     def min(self) -> float:
         """First value in the sweep, 1.0 by default."""
@@ -1572,7 +1391,9 @@ class operational_domain_stats:
 
     @property
     def num_simulator_invocations(self) -> int:
-        """Number of calls to the physical simulator for operational checks."""
+        """
+        Number of simulator calls for operational checks and critical temperatures.
+        """
 
     @property
     def num_evaluated_parameter_combinations(self) -> int:
@@ -1653,6 +1474,7 @@ def operational_domain_grid_search(
             requires an unlimited budget.
             FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
         IndexError: If a site has an invalid lattice basis index.
+        MemoryError: If the search runs out of memory.
         TimeoutError: If the total time budget expires.
     """
 
@@ -1724,6 +1546,7 @@ def operational_domain_random_sampling(
             requires an unlimited budget.
             FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
         IndexError: If a site has an invalid lattice basis index.
+        MemoryError: If the search runs out of memory.
         TimeoutError: If the total time budget expires.
     """
 
@@ -1795,6 +1618,7 @@ def operational_domain_adaptive_sampling(
             requires an unlimited budget.
             FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
         IndexError: If a site has an invalid lattice basis index.
+        MemoryError: If the search runs out of memory.
         TimeoutError: If the total time budget expires.
     """
 
@@ -1867,8 +1691,8 @@ def operational_domain_flood_fill(
             requires an unlimited budget.
             FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
         IndexError: If a site has an invalid lattice basis index.
+        MemoryError: If the search runs out of memory.
         TimeoutError: If the total time budget expires.
-        MemoryError: If the samples or flood-fill queue cannot be allocated.
     """
 
 def operational_domain_contour_tracing(
@@ -1941,8 +1765,113 @@ def operational_domain_contour_tracing(
             requires an unlimited budget.
             FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
         IndexError: If a site has an invalid lattice basis index.
+        MemoryError: If the search runs out of memory.
         TimeoutError: If the total time budget expires.
     """
+
+class critical_temperature_domain:
+    """
+    Map parameter points to (operational status, critical temperature in K) tuples.
+
+    Use the map to compare how changes in the physical parameters affect
+    the layout's critical temperature, as described in "The Operational Domain
+    Explorer" by Walter, Drewniok, and Wille (IEEE-NANO 2025).
+    """
+
+    @overload
+    def __init__(self) -> None:
+        """Create an empty critical temperature domain without dimensions."""
+
+    @overload
+    def __init__(self, dims: Sequence[mnt.pyfiction.sidb.simulation.sweep_parameter]) -> None:
+        """
+        Create an empty critical temperature domain with specified axes.
+
+        Args:
+            dims: Sweep parameters in coordinate order.
+        """
+
+    def get_dimension(self, index: int) -> mnt.pyfiction.sidb.simulation.sweep_parameter:
+        """
+        Look up a sweep dimension by position.
+
+        Args:
+            index: Zero-based position in sweep order.
+
+        Returns:
+            The sweep parameter at this position.
+
+        Raises:
+            IndexError: If index is at least the number of dimensions.
+        """
+
+    def get_number_of_dimensions(self) -> int:
+        """Return the number of sweep dimensions."""
+
+    def minimum_ct(self) -> float:
+        """
+        Return the lowest temperature in K among operational points, or math.inf if there are none.
+        """
+
+    def maximum_ct(self) -> float:
+        """
+        Return the highest temperature in K among operational points, or 0.0 if there are none.
+        """
+
+    def __getitem__(self, arg: mnt.pyfiction.sidb.simulation.parameter_point, /) -> tuple[operational_status, float]:
+        """
+        Look up a temperature sample.
+
+        Args:
+            arg: Parameter point to look up.
+
+        Returns:
+            A tuple of operational status and critical temperature in K.
+
+        Raises:
+            KeyError: If the point has no stored sample.
+        """
+
+    def __setitem__(
+        self, arg0: mnt.pyfiction.sidb.simulation.parameter_point, arg1: tuple[operational_status, float], /
+    ) -> None:
+        """
+        Insert a temperature sample, preserving any existing value at the same point.
+
+        Args:
+            arg0: Parameter point to record.
+            arg1: Tuple of operational status and critical temperature in K.
+        """
+
+    def __contains__(self, arg: mnt.pyfiction.sidb.simulation.parameter_point, /) -> bool:
+        """
+        Test membership in the domain.
+
+        Args:
+            arg: Parameter point to look up.
+
+        Returns:
+            True if a result is stored for this point, otherwise False.
+        """
+
+    def __len__(self) -> int:
+        """Return the number of stored parameter points."""
+
+    def __iter__(self) -> Iterator[mnt.pyfiction.sidb.simulation.parameter_point]:
+        """Return an iterator over a snapshot of the stored parameter points."""
+
+    def keys(self) -> list[mnt.pyfiction.sidb.simulation.parameter_point]:
+        """Return a list of the stored parameter points."""
+
+    def values(self) -> list[tuple[operational_status, float]]:
+        """
+        Return a list of (operational status, critical temperature in K) tuples.
+        """
+
+    def items(self) -> list[tuple[mnt.pyfiction.sidb.simulation.parameter_point, tuple[operational_status, float]]]:
+        """
+        Return a list of (point, (operational status, critical temperature in K)) pairs.
+        """
 
 def critical_temperature_domain_grid_search(
     lyt: mnt.pyfiction.sidb.sidb_layout,
@@ -1964,12 +1893,14 @@ def critical_temperature_domain_grid_search(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
     Compute critical temperatures across the entire parameter grid.
 
-    Provide at least one sweep dimension. The temperature search uses a confidence level of 0.99 and stops at 400 K.
+    Provide at least one sweep dimension.
 
     Args:
         lyt: SiDB gate layout to check.
@@ -1994,6 +1925,8 @@ def critical_temperature_domain_grid_search(
             A total of zero means the amount of work is unknown.
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+        confidence_level: Required probability of correct output, strictly between 0 and 1.
+        max_temperature: Nonnegative upper limit in K for the temperature search.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -2005,8 +1938,9 @@ def critical_temperature_domain_grid_search(
             are invalid, the grid is too large, or sweep coordinates coincide after rounding.
             QuickSim requires base 2 for simulation and rejects charged defects. ClusterComplete
             requires an unlimited budget.
-            FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
+            FILTER_ONLY cannot compute temperatures. Invalid confidence levels or temperature limits also raise ValueError.
         IndexError: If a site has an invalid lattice basis index.
+        MemoryError: If the search runs out of memory.
         TimeoutError: If the total time budget expires.
     """
 
@@ -2032,12 +1966,14 @@ def critical_temperature_domain_random_sampling(
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
     seed: int | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
     Compute critical temperatures at randomly sampled grid points.
 
-    Provide at least one sweep dimension. The temperature search uses a confidence level of 0.99 and stops at 400 K.
+    Provide at least one sweep dimension.
 
     Args:
         lyt: SiDB gate layout to check.
@@ -2065,6 +2001,8 @@ def critical_temperature_domain_random_sampling(
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         seed: Seed for sample selection within one build. None draws a random seed.
+        confidence_level: Required probability of correct output, strictly between 0 and 1.
+        max_temperature: Nonnegative upper limit in K for the temperature search.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -2076,8 +2014,9 @@ def critical_temperature_domain_random_sampling(
             are invalid, the grid is too large, or sweep coordinates coincide after rounding.
             QuickSim requires base 2 for simulation and rejects charged defects. ClusterComplete
             requires an unlimited budget.
-            FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
+            FILTER_ONLY cannot compute temperatures. Invalid confidence levels or temperature limits also raise ValueError.
         IndexError: If a site has an invalid lattice basis index.
+        MemoryError: If the search runs out of memory.
         TimeoutError: If the total time budget expires.
     """
 
@@ -2103,6 +2042,8 @@ def critical_temperature_domain_adaptive_sampling(
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
     seed: int | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
@@ -2111,7 +2052,6 @@ def critical_temperature_domain_adaptive_sampling(
     Start with a Latin hypercube design. In each round, favor points near
     operational samples and keep the proposal farthest from its nearest
     sampled neighbor. Small disconnected regions can be missed.
-    The temperature search uses a confidence level of 0.99 and stops at 400 K.
 
     Args:
         lyt: SiDB gate layout to check.
@@ -2138,6 +2078,8 @@ def critical_temperature_domain_adaptive_sampling(
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         seed: Seed for sample selection within one build. None draws a random seed.
+        confidence_level: Required probability of correct output, strictly between 0 and 1.
+        max_temperature: Nonnegative upper limit in K for the temperature search.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -2149,8 +2091,9 @@ def critical_temperature_domain_adaptive_sampling(
             are invalid, the grid is too large, or sweep coordinates coincide after rounding.
             QuickSim requires base 2 for simulation and rejects charged defects. ClusterComplete
             requires an unlimited budget.
-            FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
+            FILTER_ONLY cannot compute temperatures. Invalid confidence levels or temperature limits also raise ValueError.
         IndexError: If a site has an invalid lattice basis index.
+        MemoryError: If the search runs out of memory.
         TimeoutError: If the total time budget expires.
     """
 
@@ -2176,6 +2119,8 @@ def critical_temperature_domain_flood_fill(
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
     seed: int | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
@@ -2183,8 +2128,7 @@ def critical_temperature_domain_flood_fill(
 
     Flood fill needs at least two dimensions and explores all neighbors,
     including diagonals, of each operational point. It includes a one-step
-    border and can miss regions without an operational seed. The temperature
-    search uses a confidence level of 0.99 and stops at 400 K.
+    border and can miss regions without an operational seed.
 
     Args:
         lyt: SiDB gate layout to check.
@@ -2212,6 +2156,8 @@ def critical_temperature_domain_flood_fill(
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         seed: Seed for sample selection within one build. None draws a random seed.
+        confidence_level: Required probability of correct output, strictly between 0 and 1.
+        max_temperature: Nonnegative upper limit in K for the temperature search.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -2223,10 +2169,10 @@ def critical_temperature_domain_flood_fill(
             are invalid, the grid is too large, or sweep coordinates coincide after rounding.
             QuickSim requires base 2 for simulation and rejects charged defects. ClusterComplete
             requires an unlimited budget.
-            FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
+            FILTER_ONLY cannot compute temperatures. Invalid confidence levels or temperature limits also raise ValueError.
         IndexError: If a site has an invalid lattice basis index.
+        MemoryError: If the search runs out of memory.
         TimeoutError: If the total time budget expires.
-        MemoryError: If the samples or flood-fill queue cannot be allocated.
     """
 
 def critical_temperature_domain_contour_tracing(
@@ -2251,6 +2197,8 @@ def critical_temperature_domain_contour_tracing(
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
     seed: int | None = None,
+    confidence_level: float = 0.99,
+    max_temperature: float = 400.0,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
@@ -2259,7 +2207,6 @@ def critical_temperature_domain_contour_tracing(
     At least two dimensions are required. The search follows contours in two
     dimensions and boundary surfaces in higher dimensions. It can miss unseeded
     regions and assumes regions have no holes. Only evaluated points are returned.
-    The temperature search uses a confidence level of 0.99 and stops at 400 K.
 
     Args:
         lyt: SiDB gate layout to check.
@@ -2287,6 +2234,8 @@ def critical_temperature_domain_contour_tracing(
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         seed: Seed for sample selection within one build. None draws a random seed.
+        confidence_level: Required probability of correct output, strictly between 0 and 1.
+        max_temperature: Nonnegative upper limit in K for the temperature search.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -2298,15 +2247,16 @@ def critical_temperature_domain_contour_tracing(
             are invalid, the grid is too large, or sweep coordinates coincide after rounding.
             QuickSim requires base 2 for simulation and rejects charged defects. ClusterComplete
             requires an unlimited budget.
-            FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
+            FILTER_ONLY cannot compute temperatures. Invalid confidence levels or temperature limits also raise ValueError.
         IndexError: If a site has an invalid lattice basis index.
+        MemoryError: If the search runs out of memory.
         TimeoutError: If the total time budget expires.
     """
 
 def operational_domain_ratio(
     lyt: mnt.pyfiction.sidb.sidb_layout,
     spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table],
-    pp: parameter_point,
+    pp: mnt.pyfiction.sidb.simulation.parameter_point,
     *,
     timeout: int = ...,
     base: int = 3,
