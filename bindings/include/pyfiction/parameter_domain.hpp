@@ -28,7 +28,6 @@
 #include <kitty/dynamic_truth_table.hpp>
 
 #include <optional>
-#include <utility>
 #include <vector>
 
 #include <nanobind/nanobind.h>
