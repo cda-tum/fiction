@@ -944,7 +944,7 @@ class operational_domain_impl
 
         // Feedback depends on the number of distinct initial points, irrespective of how many workers evaluate them.
         const auto remaining  = budget - coordinates.size();
-        const auto batch_size = remaining / num_rounds + (remaining % num_rounds != 0 ? 1u : 0u);
+        const auto batch_size = (remaining / num_rounds) + (remaining % num_rounds != 0 ? 1u : 0u);
 
         while (coordinates.size() < budget)
         {
