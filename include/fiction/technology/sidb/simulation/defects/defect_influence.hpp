@@ -165,8 +165,8 @@ class defect_influence_impl
      * @param ps Parameters.
      * @param st Statistics.
      */
-    defect_influence_impl(const layout& lyt, const defect_influence_params& ps, defect_influence_stats& st) :
-            layout_to_analyze{lyt},
+    defect_influence_impl(layout lyt, const defect_influence_params& ps, defect_influence_stats& st) :
+            layout_to_analyze{std::move(lyt)},
             params{logic::detail::checked_parameters(ps)},
             stats{st}
     {
@@ -196,12 +196,12 @@ class defect_influence_impl
         const mockturtle::stopwatch stop{stats.time_total};
 
         // A step wider than the full signed row range can select only the origin.
-        const auto stride = static_cast<int64_t>(std::min<uint64_t>(step_size, uint64_t{1} << 33));
+        const auto stride = static_cast<int64_t>(std::min<uint64_t>(step_size, uint64_t{1} << 33U));
         const auto axis   = [stride](const int64_t lo, const int64_t hi)
         {
             // Integer division rounds negative coordinates toward zero.
-            const auto first = (lo / stride + (lo % stride > 0 ? 1 : 0)) * stride;
-            const auto count = first > hi ? 0 : (hi - first) / stride + 1;
+            const auto first = ((lo / stride) + (lo % stride > 0 ? 1 : 0)) * stride;
+            const auto count = first > hi ? 0 : ((hi - first) / stride) + 1;
             return std::pair{first, static_cast<uint64_t>(count)};
         };
         const auto [x, width]    = axis(nw_x, se_x);
@@ -216,8 +216,8 @@ class defect_influence_impl
         run_in_parallel(count, progress,
                         [&](const std::size_t i)
                         {
-                            const auto column = x + static_cast<int64_t>(i % width) * stride;
-                            const auto y      = row + static_cast<int64_t>(i / width) * stride;
+                            const auto column = x + (static_cast<int64_t>(i % width) * stride);
+                            const auto y      = row + (static_cast<int64_t>(i / width) * stride);
                             is_defect_influential(spec, site_at_row(static_cast<int32_t>(column), y));
                         });
 
