@@ -25,7 +25,7 @@ from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.opdom_plotting import plot_arguments, plot_samples, target_displacement_text, write_plot
 from mnt.fiction.cli.opdom_preview import print_domain_preview
 from mnt.fiction.cli.output import CommandOutput, open_viewer
-from mnt.fiction.cli.parsing import finite_float, integer, positive_float, positive_int
+from mnt.fiction.cli.parsing import finite_float, integer, positive_float, positive_int, seed
 from mnt.fiction.cli.simulation import (
     DEFAULT_SWEEP_STEPS,
     ENGINES,
@@ -139,6 +139,7 @@ def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
         metavar="N",
         help="distinct points for adaptive sampling, random draws for other sampling methods",
     )
+    reconstruction.add_argument("--seed", type=seed, help="seed for sample selection (random when omitted)")
     algorithm.add_argument("-g", "--grid-search", action="store_true", help=argparse.SUPPRESS)
     algorithm.add_argument("-r", "--random-sampling", type=positive_int, metavar="N", help=argparse.SUPPRESS)
     algorithm.add_argument("-f", "--flood-fill", type=positive_int, metavar="N", help=argparse.SUPPRESS)
@@ -262,6 +263,9 @@ def normalize_options(args: argparse.Namespace) -> argparse.Namespace:
     normalized.samples = getattr(args, legacy) if legacy else args.samples
     if normalized.algorithm in sampling_methods and normalized.samples is None:
         msg = f"--algorithm {normalized.algorithm} requires --samples N"
+        raise CommandError(msg)
+    if args.seed is not None and normalized.algorithm not in sampling_methods:
+        msg = "--seed requires a sampling method; grid_search evaluates every point"
         raise CommandError(msg)
     normalized.sketch = args.sketch or args.strategy == "filter_only"
     if args.z_sweep is None and any(value is not None for value in (args.z_min, args.z_max, args.z_step)):
@@ -459,14 +463,15 @@ def compute_domain(
         The domain and native statistics.
     """
     stats = operational_domain_stats()
+    sampling = {**params, "seed": args.seed}
     if args.algorithm == "random_sampling":
-        domain = operational_domain_random_sampling(layout, spec, args.samples, stats=stats, **params)
+        domain = operational_domain_random_sampling(layout, spec, args.samples, stats=stats, **sampling)
     elif args.algorithm == "adaptive_sampling":
-        domain = operational_domain_adaptive_sampling(layout, spec, args.samples, stats=stats, **params)
+        domain = operational_domain_adaptive_sampling(layout, spec, args.samples, stats=stats, **sampling)
     elif args.algorithm == "flood_fill":
-        domain = operational_domain_flood_fill(layout, spec, args.samples, stats=stats, **params)
+        domain = operational_domain_flood_fill(layout, spec, args.samples, stats=stats, **sampling)
     elif args.algorithm == "contour_tracing":
-        domain = operational_domain_contour_tracing(layout, spec, args.samples, stats=stats, **params)
+        domain = operational_domain_contour_tracing(layout, spec, args.samples, stats=stats, **sampling)
     else:
         domain = operational_domain_grid_search(layout, spec, stats=stats, **params)
 
