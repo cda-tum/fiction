@@ -3070,7 +3070,7 @@ critical_temperature_domain_random_sampling(const layout& lyt, const std::vector
  * temperature domain consists of all parameter combinations for which the layout is logically operational, along with
  * the critical temperature for each specific parameter point.
  *
- * Selects points as in @ref operational_domain_adaptive_sampling and computes the critical temperature
+ * Selects points as in `operational_domain_adaptive_sampling` and computes the critical temperature
  * at each operational point.
  *
  * @param lyt Layout to compute the critical temperature domain for.
