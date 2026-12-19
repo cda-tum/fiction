@@ -806,6 +806,18 @@ TEST_CASE("Pre-generated input pattern layouts reject mismatched BDL data", "[cr
                                                         input_wires, output_wires),
                         std::invalid_argument);
     }
+    SECTION("kink rejection requires all input and output wires")
+    {
+        auto check                            = params;
+        check.operational_params.op_condition = is_operational_params::operational_condition::REJECT_KINKS;
+        const std::vector spec{create_and_tt()};
+        CHECK_THROWS_AS(
+            critical_temperature_gate_based(input_pattern_layouts, spec, check, output_pairs, {}, output_wires),
+            std::invalid_argument);
+        CHECK_THROWS_AS(
+            critical_temperature_gate_based(input_pattern_layouts, spec, check, output_pairs, input_wires, {}),
+            std::invalid_argument);
+    }
     SECTION("too few input pattern layouts")
     {
         REQUIRE(input_pattern_layouts.size() == 4);

@@ -171,8 +171,8 @@ Returns:
 Raises:
     ValueError: If the engine, specification, physical parameters or confidence level are invalid, max_temperature
         is negative, nonfinite, or too large to count in centikelvins, the BDL bounds
-        are reversed or NaN, spec is empty or inconsistent, or ClusterComplete has
-        a finite time budget.
+        are reversed or NaN, REJECT_KINKS lacks one wire per input and output, or
+        ClusterComplete has a finite time budget.
     IndexError: If a site has an invalid lattice basis index.
     TimeoutError: If the total time budget expires.)doc");
     m.def(
@@ -287,8 +287,8 @@ Returns:
 Raises:
     ValueError: If the engine, specification, physical parameters or confidence level are invalid, max_temperature
         is negative, nonfinite, or too large to count in centikelvins, the BDL bounds
-        are reversed or NaN, spec is empty or inconsistent, or ClusterComplete has
-        a finite time budget.
+        are reversed or NaN, REJECT_KINKS lacks one wire per input and output, or
+        ClusterComplete has a finite time budget.
         The input layout count must match the number of input patterns and the
         output pair count must match the number of truth tables.
     IndexError: If a site has an invalid lattice basis index.

@@ -34,7 +34,6 @@
 #include "fiction/technology/sidb/simulation/logic/detect_bdl_pairs.hpp"
 #include "fiction/technology/sidb/simulation/logic/detect_bdl_wires.hpp"
 #include "fiction/technology/sidb/simulation/logic/is_operational.hpp"
-#include "fiction/technology/sidb/simulation/logic/verify_logic_match.hpp"
 #include "fiction/technology/sidb/simulation/result.hpp"
 #include "fiction/utils/execution_timeout.hpp"
 #include "fiction/utils/math/math_utils.hpp"
@@ -51,6 +50,7 @@
 #include <cstdint>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -290,9 +290,9 @@ class critical_temperature_impl
         auto detected_input_bdl_wires  = std::vector<logic::bdl_wire>{};
         auto detected_output_bdl_wires = std::vector<logic::bdl_wire>{};
 
-        if (params.operational_params.op_condition ==
-                sidb::simulation::logic::is_operational_params::operational_condition::REJECT_KINKS &&
-            pre_detected_input_bdl_wires == nullptr)
+        const bool reject_kinks =
+            params.operational_params.op_condition == logic::is_operational_params::operational_condition::REJECT_KINKS;
+        if (reject_kinks && pre_detected_input_bdl_wires == nullptr)
         {
             detected_input_bdl_wires = sidb::simulation::logic::detect_bdl_wires(
                 sidb_layout, params.operational_params.input_bdl_iterator_params.bdl_wire_params,
@@ -306,6 +306,12 @@ class critical_temperature_impl
             pre_detected_input_bdl_wires != nullptr ? *pre_detected_input_bdl_wires : detected_input_bdl_wires;
         const auto& output_bdl_wires =
             pre_detected_output_bdl_wires != nullptr ? *pre_detected_output_bdl_wires : detected_output_bdl_wires;
+
+        if (reject_kinks && (input_bdl_wires.empty() || input_bdl_wires.size() != spec.front().num_vars() ||
+                             output_bdl_wires.size() != spec.size()))
+        {
+            throw std::invalid_argument("kink rejection requires one wire per input and output");
+        }
 
         utils::progress_reporter progress{params.on_progress, "input patterns", spec.front().num_bits()};
 
@@ -331,20 +337,23 @@ class critical_temperature_impl
                 critical_temperature = 0.0;
                 return;
             }
-            stats.num_valid_lyt     = sim_result.charge_distributions.size();
-            const bool reject_kinks = params.operational_params.op_condition ==
-                                      logic::is_operational_params::operational_condition::REJECT_KINKS;
-            const logic::is_operational_params kink_check{
-                .op_condition = logic::is_operational_params::operational_condition::REJECT_KINKS};
+            stats.num_valid_lyt = sim_result.charge_distributions.size();
+
+            // All charge distributions for this input use the same BDL bounds and wires.
+            std::optional<logic::detail::is_operational_impl> kink_check{};
+            if (reject_kinks)
+            {
+                kink_check.emplace(lyt_with_input_pattern, spec, params.operational_params, input_bdl_wires,
+                                   output_bdl_wires, false);
+            }
 
             const auto energy_state_type = calculate_distinct_energy_and_state_type(
                 sim_result.charge_distributions,
                 [&](const auto& cd)
                 {
-                    if (reject_kinks)
+                    if (kink_check)
                     {
-                        const auto status = logic::verify_logic_match(lyt_with_input_pattern, cd, kink_check, spec, i,
-                                                                      input_bdl_wires, output_bdl_wires);
+                        const auto status = kink_check->verify_logic_match_of_cd(cd, i).first;
                         return status == logic::operational_status::OPERATIONAL ? state_type::ACCEPTED :
                                                                                   state_type::REJECTED;
                     }
@@ -705,7 +714,8 @@ inline double critical_temperature_gate_based(const layout& lyt, const std::vect
  * @return The critical temperature (unit: K).
  * @throws std::invalid_argument If `spec` is empty, truth-table variable counts differ, the number of input pattern
  * layouts does not match the number of input combinations, or the number of output BDL pairs does not match the
- * number of truth tables, QuickSim requests base 3, or `max_temperature` is negative, non-finite, or exceeds the
+ * number of truth tables, `REJECT_KINKS` lacks one wire per input and output, QuickSim requests base 3, or
+ * `max_temperature` is negative, non-finite, or exceeds the
  * centikelvin iteration range.
  */
 inline double critical_temperature_gate_based(const std::vector<layout>&                     input_pattern_layouts,
