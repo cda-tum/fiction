@@ -270,7 +270,8 @@ namespace detail
 /**
  * @brief Resolves the coordinate that a path search enters when it steps from `current` to the adjacent coordinate
  * `successor`. The search returns to the ground layer, switches to the crossing layer to pass over a crossable wire if
- * `crossings` is set, and rejects obstructed coordinates and connections. The target is never obstructed.
+ * `crossings` is set, and rejects obstructed connections. The target itself may be blocked. With crossings
+ * enabled, a blocked ground tile also permits a step to the target directly above it.
  * @tparam Lyt Layout type.
  * @param lyt Layout.
  * @param current Coordinate that the search expands.

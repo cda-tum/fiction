@@ -103,10 +103,13 @@ class technology_network:
 
     def get_name(self, n: int) -> str:
         """
-        Return the name of a node's signal.
+        Look up a node's signal name.
 
         Args:
             n: Node ID.
+
+        Returns:
+            The name of the uncomplemented signal.
 
         Raises:
             IndexError: No name is set for this signal.
@@ -134,10 +137,13 @@ class technology_network:
 
     def get_output_name(self, index: int) -> str:
         """
-        Return a primary output name.
+        Look up a primary output by index.
 
         Args:
             index: Zero-based primary output index.
+
+        Returns:
+            The assigned output name.
 
         Raises:
             IndexError: No name is set for this output.
@@ -287,10 +293,13 @@ class technology_network:
 
     def po_at(self, index: int) -> int:
         """
-        Return the node ID driving a primary output.
+        Look up the driver of a primary output.
 
         Args:
-            index: Zero-based primary output index.
+            index: Output index in the range ``0 <= index < num_pos()``.
+
+        Returns:
+            The node ID driving this output.
         """
 
 class aig_network:
@@ -372,10 +381,13 @@ class aig_network:
 
     def get_name(self, n: int) -> str:
         """
-        Return the name of a node's signal.
+        Look up a node's signal name.
 
         Args:
             n: Node ID.
+
+        Returns:
+            The name of the uncomplemented signal.
 
         Raises:
             IndexError: No name is set for this signal.
@@ -403,10 +415,13 @@ class aig_network:
 
     def get_output_name(self, index: int) -> str:
         """
-        Return a primary output name.
+        Look up a primary output by index.
 
         Args:
             index: Zero-based primary output index.
+
+        Returns:
+            The assigned output name.
 
         Raises:
             IndexError: No name is set for this output.
@@ -544,10 +559,13 @@ class xag_network:
 
     def get_name(self, n: int) -> str:
         """
-        Return the name of a node's signal.
+        Look up a node's signal name.
 
         Args:
             n: Node ID.
+
+        Returns:
+            The name of the uncomplemented signal.
 
         Raises:
             IndexError: No name is set for this signal.
@@ -575,10 +593,13 @@ class xag_network:
 
     def get_output_name(self, index: int) -> str:
         """
-        Return a primary output name.
+        Look up a primary output by index.
 
         Args:
             index: Zero-based primary output index.
+
+        Returns:
+            The assigned output name.
 
         Raises:
             IndexError: No name is set for this output.
@@ -716,10 +737,13 @@ class mig_network:
 
     def get_name(self, n: int) -> str:
         """
-        Return the name of a node's signal.
+        Look up a node's signal name.
 
         Args:
             n: Node ID.
+
+        Returns:
+            The name of the uncomplemented signal.
 
         Raises:
             IndexError: No name is set for this signal.
@@ -747,10 +771,13 @@ class mig_network:
 
     def get_output_name(self, index: int) -> str:
         """
-        Return a primary output name.
+        Look up a primary output by index.
 
         Args:
             index: Zero-based primary output index.
+
+        Returns:
+            The assigned output name.
 
         Raises:
             IndexError: No name is set for this output.
