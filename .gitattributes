@@ -42,9 +42,6 @@ Dockerfile run-docker
 docs/_static/tabs.js run-python-linter
 test/docs/test_tabs.mjs run-python-linter
 
-bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp !run-cpp-linter !run-codeql !run-python-tests !run-packaging !run-docker
-bindings/include/pyfiction/documentation.hpp !run-cpp-linter
-
 .github/workflows/** run-workflows
 .github/workflows/cpp-tests-ubuntu.yml run-cpp-tests
 .github/workflows/cpp-tests-macos.yml run-cpp-tests

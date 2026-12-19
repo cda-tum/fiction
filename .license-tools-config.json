@@ -14,7 +14,6 @@
   "include": ["**/*.py", "**/*.pyi", "**/*.hpp", "**/*.cpp"],
   "exclude": [
     "^vendors/",
-    "^bindings/include/pyfiction/pybind11_mkdoc_docstrings\\.hpp$",
     "^benchmarks/",
     "(^|/)\\.(ai|git|nox|pytest_cache|ruff_cache|tox|venv[^/]*)/",
     "(^|/)(build|cmake-build)[^/]*/",

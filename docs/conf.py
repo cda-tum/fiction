@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import warnings
 from importlib.metadata import metadata
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -64,6 +65,10 @@ ogp_image_alt = "Munich Nanotech Toolkit logo"
 
 breathe_projects = {"fiction": "doxyxml/xml"}
 breathe_default_project = "fiction"
+# Doxygen's <conceptparts> repeats the <initializer> Breathe already reads, with syntax highlighting.
+warnings.filterwarnings(
+    "ignore", message=r'^Warning on line \d+: unexpected element "conceptparts"$', module=r"^breathe\._parser$"
+)
 autodoc_member_order = "bysource"
 # The nanobind extension uses Sphinx's class-based documenter API.
 autodoc_use_legacy_class_based = True
@@ -72,7 +77,6 @@ python_use_unqualified_type_names = True
 toc_object_entries_show_parents = "hide"
 modindex_common_prefix = ["mnt.pyfiction."]
 napoleon_numpy_docstring = False
-napoleon_custom_sections = [("Template Args", "params_style")]
 intersphinx_mapping = {
     "kitty": ("https://libkitty.readthedocs.io/en/stable/", None),
     "mockturtle": ("https://mockturtle.readthedocs.io/en/stable/", None),

@@ -423,6 +423,7 @@ struct operational_domain_params
      * The first dimension is the x dimension, the second dimension is the y dimension, etc.
      * The default sweeps dimensionless relative permittivity and Thomas-Fermi screening length in nm, each
      * from 1.0 to 10.0 in steps of 0.1.
+     * @hideinitializer
      */
     std::vector<operational_domain_value_range> sweep_dimensions{
         operational_domain_value_range{.dimension = sweep_parameter::EPSILON_R},
@@ -2732,9 +2733,3 @@ critical_temperature_domain_contour_tracing(const layout& lyt, const std::vector
 }
 
 }  // namespace fiction::sidb::simulation::logic
-
-// Sphinx cannot parse designated initializers. Keep this directive outside the binding docstring.
-/**
- * @var fiction::sidb::simulation::logic::operational_domain_params::sweep_dimensions
- * @hideinitializer
- */
