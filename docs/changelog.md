@@ -30,6 +30,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `fiction opdom` and shell `opdom` preview an operational domain and export CSV, static plots,
     or offline HTML. Use `--algorithm` to select the reconstruction and `--target` to measure the
     distance to a sampled failure. Plotting uses the optional `plot` extra.
+  - Specify a z range to export a 3D operational domain with coordinate-based shading of
+    operational points. The terminal summarizes the full 3D sweep. Set `--azimuth` to choose
+    the initial view. Offline HTML plots support drag-to-rotate, compression, and typeset axes.
+    Dense SVG plots use a compact sample layer.
   - `fiction repl` starts the shell explicitly. Leading `--help` lists the available entry points.
 
 - Documentation:
@@ -227,6 +231,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - CLI:
 
   - `opdom --target` reports distances when Windows redirects output to a legacy code page.
+  - `opdom --target` uses generated sweep coordinates for targets on the decimal grid.
 
 - Data structures:
 

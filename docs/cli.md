@@ -416,25 +416,26 @@ The operational domain is the set of parameter points at which a gate implements
 `opdom` previews it for the active SiDB layout. Add a filename to save the domain as CSV. The input BDL pairs of the layout are
 assumed to be in the order of the truth table's inputs.
 
-The preview preserves the aspect ratio of the sweep and distinguishes operational, non-operational,
-and unsampled points. Use CSV to inspect individual samples on a fine grid. For a 3D sweep, the
-preview shows the central z plane (the lower one for an even count), and statistics cover all planes.
+The 2D terminal preview preserves the aspect ratio of the sweep and distinguishes operational,
+non-operational, and unsampled points. For a 3D sweep, the terminal shows the full-domain summary.
+Use `--plot FILE` for a 3D view or CSV to inspect individual samples.
 
 `--preview auto` uses Kitty graphics or SIXEL in supported terminals and text elsewhere, including
 when output is redirected. Set `--preview text`, `--preview kitty`, or `--preview sixel` to choose
 a format explicitly.
 
-Below the map, the command reports the operational fraction of sampled points and computation time.
+The command reports the operational fraction of sampled points and computation time.
 Partial sweeps also show how many grid points were sampled. Use `--log FILE` for full statistics,
 including simulator calls and native parameters. `--quiet` keeps the map, summary, and errors.
 
 The x and y axes sweep `epsilon_r` from 1 to 10 and `lambda_tf` from 1 to 10 in steps of 0.1 by default;
 `-x`, `-y`, and `-z` name the swept parameter of each axis (`epsilon_r`, `lambda_tf`, or `mu_minus`), and
-`--x-min`, `--x-max`, `--x-step` and their `y` and `z` counterparts set the ranges. The z axis is unused unless
-`-z` names a parameter; its default range is -0.5 to -0.1 in steps of 0.025, made for `mu_minus`. Every axis
-needs its own parameter; sweeping one on two axes would produce a degenerate domain and is refused. Changing an
-axis parameter does not change its range, so set the bounds and step to match. Steps must be positive, minima must
-not exceed maxima, and `epsilon_r` and `lambda_tf` minima must be positive.
+`--x-min`, `--x-max`, `--x-step` and their `y` and `z` counterparts set the ranges. The sweep is 2D by default.
+Set `-z` or any z range option to make it 3D. A z range option on its own selects the parameter unused by
+x and y. With the default x and y, this is `mu_minus`, whose default z range is -0.5 to -0.1 in steps of 0.025.
+Each axis must use a distinct parameter. Changing an axis parameter does not change its default range, so
+set the bounds and step to match. Steps must be positive, minima must not exceed maxima, and `epsilon_r`
+and `lambda_tf` minima must be positive.
 
 Grid search (`--algorithm grid_search`) evaluates every point by default. The `random_sampling`,
 `adaptive_sampling`, `flood_fill`, and `contour_tracing` algorithms require `--samples N`. Use `--sketch` for filter-only
@@ -463,9 +464,16 @@ uv run --extra plot fiction opdom test/python/resources/siqad_or_gate.sqd --gate
 
 The 1.5 nm threshold keeps the two BDL inputs separate. The sweep finds 7 of 12 points operational.
 The target `(5, 3)` is operational, and its nearest sampled failure is `(6, 3)`.
-Repeat `--plot` for each output format. Use `--show` to open the plots after export. Each completed
-export stays on disk if another export or the viewer fails. Run `uv run fiction opdom --help` for
-sweep, simulator, and plot options.
+Repeat `--plot` for each output format. In 3D plots, only operational samples are drawn. They use
+the Operational Domain Explorer's purple and red shading based on y and z coordinates. Use
+`--operational-color` to specify a solid color. Set `--azimuth DEGREES` to choose the initial view
+around the z axis, measured from positive x toward positive y. Drag the 3D plot in an HTML export
+to rotate it without a network connection. PNG, SVG, and PDF show a fixed 3D view.
+
+Dense SVG plots embed the sample layer at 144 DPI by default (`--dpi` overrides this) and keep
+the axes and annotations as vector artwork. Use `--show` to open the plots after export.
+Each completed export stays on disk if another export or the viewer fails.
+Run `uv run fiction opdom --help` for sweep, simulator, and plot options.
 
 (sampled-fraction-and-target-distance)=
 
@@ -477,6 +485,9 @@ are operational or, for Sketch, potentially operational. The denominator include
 `--target X Y [Z]` takes one coordinate per active axis within the sweep bounds. The terminal and JSON
 log report whether the target was sampled. Plots mark the target, show its signed displacement Δ to
 the nearest sampled failure, and report the Euclidean distance d in unscaled sweep coordinates.
+Target coordinates on the decimal sweep grid use the same floating-point values as the sweep.
+The terminal shows the target and its status, the nearest sampled failure, and a line with both Δ
+and d. Zero displacement components appear as ±0.
 An unsampled target can still have a measured distance. If the sweep found no failure, the log records
 a null distance. See the {ref}`worked API example <nearest-sampled-failure>` for the same measurement.
 

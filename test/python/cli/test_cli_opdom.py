@@ -13,7 +13,6 @@ from __future__ import annotations
 import base64
 import builtins
 import csv
-import importlib
 import io
 import json
 import math
@@ -31,10 +30,11 @@ import pytest
 from rich.console import Console
 from rich.text import Text
 
-from mnt.fiction.cli.opdom import run_domain
+from mnt.fiction.cli import opdom as opdom_command
 from mnt.fiction.cli.opdom_graphics import bitmap_sequence, graphics_protocol
 from mnt.fiction.cli.registry import REGISTRY
 from mnt.fiction.cli.stores import CellEntry
+from mnt.fiction.opdom import main
 from mnt.pyfiction.sidb import lattice_site, sidb_dot_tag, sidb_layout
 from mnt.pyfiction.sidb.io import write_sqd_layout
 from mnt.pyfiction.sidb.model import sidb_defect, sidb_defect_type
@@ -67,7 +67,6 @@ def test_opdom_entry_point_csv(
     resource: Callable[[str], str], tmp_path: Path, capsys: pytest.CaptureFixture[str], *, quiet: bool
 ) -> None:
     """The dedicated command writes the same four-point domain as the shell."""
-    main = importlib.import_module("mnt.fiction.opdom").main
     csv = tmp_path / "domain.csv"
     log = tmp_path / "run.json"
     assert (
@@ -96,7 +95,6 @@ def test_opdom_entry_point_csv(
 
 def test_opdom_help_groups(shell: Shell, capsys: pytest.CaptureFixture[str]) -> None:
     """Both entry points present computation settings before preview and file output."""
-    main = importlib.import_module("mnt.fiction.opdom").main
     assert main(["--help"]) == 0
     dedicated = capsys.readouterr().out
     for help_text, destinations in ((dedicated, ("--csv", "--log")), (shell.ok("opdom --help"), ("  file ",))):
@@ -116,10 +114,8 @@ def test_opdom_help_groups(shell: Shell, capsys: pytest.CaptureFixture[str]) -> 
 
 def test_siqad_or_input_distance_hint(resource: Callable[[str], str], capsys: pytest.CaptureFixture[str]) -> None:
     """The diagnostic reports the active threshold and detects wires only once."""
-    main = importlib.import_module("mnt.fiction.opdom").main
-    command = importlib.import_module("mnt.fiction.cli.opdom")
     args = [resource("siqad_or_gate.sqd"), "--gate", "or", *SMALL_SWEEP]
-    with patch.object(command, "detect_bdl_wires", wraps=command.detect_bdl_wires) as detect:
+    with patch.object(opdom_command, "detect_bdl_wires", wraps=opdom_command.detect_bdl_wires) as detect:
         assert main(args) == 1
         detect.assert_called_once()
     error = " ".join(capsys.readouterr().err.split())
@@ -165,7 +161,6 @@ def test_preview_without_export(
     """Both routes display the same domain without creating an export."""
     monkeypatch.chdir(tmp_path)
     before = set(tmp_path.iterdir())
-    main = importlib.import_module("mnt.fiction.opdom").main
     assert main([resource("hex_21_inputsdbp_xor_v1.sqd"), "--gate", "xor", *SMALL_SWEEP]) == 0
     standalone = capsys.readouterr().out
     xor_gate.ok("opdom " + " ".join(SMALL_SWEEP))
@@ -260,13 +255,14 @@ def test_sparse_sketch_preview(xor_gate: Shell) -> None:
     assert "1/4 grid points sampled" in xor_gate.stdout
 
 
-def test_preview_shows_one_z_slice(xor_gate: Shell) -> None:
-    """The lower central z plane of an even sweep has the same map as a 2D sweep at that value."""
+def test_three_dimensional_sweep_prints_summary(xor_gate: Shell) -> None:
+    """A 3D sweep reports the full domain without drawing a 2D slice."""
     xor_gate.ok("opdom -z mu_minus --z-min -0.32 --z-max -0.31 --z-step 0.01 " + " ".join(SMALL_SWEEP))
-    assert "mu_minus [eV] = -0.32" in xor_gate.stdout
-    assert "5.1 | ####" in xor_gate.stdout
-    assert "5 | ##.." in xor_gate.stdout
-    assert "4/8 sampled points operational" in xor_gate.stdout
+    assert "Operational domain (3D)" in xor_gate.stdout
+    assert "4/8 sampled points operational (50.0%)" in xor_gate.stdout
+    assert "Computed in" in xor_gate.stdout
+    assert "Use --plot FILE for a 3D view." in xor_gate.stdout
+    assert " | " not in xor_gate.stdout
 
 
 def test_preview_fits_square_sweep(xor_gate: Shell) -> None:
@@ -310,7 +306,7 @@ def test_shared_workflow_preserves_options(shell: Shell, wire_with_canvas: sidb_
         *SMALL_SWEEP,
     ])
     requested = vars(args).copy()
-    result = run_domain(wire_with_canvas, shell.session, args)
+    result = opdom_command.run_domain(wire_with_canvas, shell.session, args)
     assert vars(args) == requested
     assert result["sketch"] is True
     assert result["grid_search"] is False
@@ -325,6 +321,7 @@ def test_shared_workflow_preserves_options(shell: Shell, wire_with_canvas: sidb_
         "--x-min 0",
         "--expression c",
         "--show",
+        "--azimuth 45",
         "--bdl-pair-min 2 --bdl-pair-max 1",
         "--sketch --condition tolerate_kinks",
         "--sketch --strategy simulation_only",
@@ -395,61 +392,35 @@ def test_too_many_bdl_inputs(shell: Shell, wire_with_canvas: sidb_layout, tmp_pa
     assert not path.exists()
 
 
-def test_without_plot_extra(resource: Callable[[str], str], tmp_path: Path) -> None:
-    """Help and CSV computation do not import either optional plotting backend."""
+@pytest.mark.parametrize(
+    "blocked_modules",
+    [
+        pytest.param("matplotlib,numpy,plotly", id="without-plot-extra"),
+        pytest.param("prompt_toolkit,mnt.fiction.cli.commands,mnt.fiction.cli.session", id="without-shell"),
+    ],
+)
+def test_dedicated_command_isolated_imports(
+    resource: Callable[[str], str], tmp_path: Path, blocked_modules: str
+) -> None:
+    """Dedicated help and CSV exports work without the plotting extra or shell."""
 
     script = """
 import importlib.abc
 import sys
-class NoPlots(importlib.abc.MetaPathFinder):
+
+blocked = sys.argv[1].split(",")
+
+class BlockImports(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path, target=None):
-        if fullname.split(".")[0] in {"matplotlib", "plotly", "numpy"}:
+        if any(fullname == module or fullname.startswith(module + ".") for module in blocked):
             raise ModuleNotFoundError(fullname)
-sys.meta_path.insert(0, NoPlots())
+
+sys.meta_path.insert(0, BlockImports())
 from mnt.fiction.cli import main
 assert main(["--help"]) == 0
 assert main(["opdom", "--help"]) == 0
-assert main(["opdom", *sys.argv[1:]]) == 0
-assert "matplotlib" not in sys.modules
-assert "plotly" not in sys.modules
-"""
-    csv = tmp_path / "base.csv"
-    result = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] -- test executables run without a shell
-        [
-            sys.executable,
-            "-c",
-            script,
-            resource("hex_21_inputsdbp_xor_v1.sqd"),
-            "--gate",
-            "xor",
-            "--csv",
-            str(csv),
-            *SMALL_SWEEP,
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr
-    assert len(csv.read_text(encoding="utf-8").splitlines()) == 5
-
-
-def test_opdom_without_shell(resource: Callable[[str], str], tmp_path: Path) -> None:
-    """Dedicated help and computation do not require the interactive shell or its stores."""
-    script = """
-import importlib.abc
-import sys
-class NoShell(importlib.abc.MetaPathFinder):
-    def find_spec(self, fullname, path=None, target=None):
-        if fullname == "prompt_toolkit" or fullname in {
-            "mnt.fiction.cli.commands", "mnt.fiction.cli.session"
-        }:
-            raise ModuleNotFoundError(fullname)
-sys.meta_path.insert(0, NoShell())
-from mnt.fiction.cli import main
-assert main(["--help"]) == 0
-assert main(["opdom", "--help"]) == 0
-assert main(["opdom", *sys.argv[1:]]) == 0
+assert main(["opdom", *sys.argv[2:]]) == 0
+assert not set(blocked).intersection(sys.modules)
 """
     csv = tmp_path / "domain.csv"
     result = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] -- isolated import boundary
@@ -457,6 +428,7 @@ assert main(["opdom", *sys.argv[1:]]) == 0
             sys.executable,
             "-c",
             script,
+            blocked_modules,
             resource("hex_21_inputsdbp_xor_v1.sqd"),
             "--gate",
             "xor",
@@ -470,6 +442,25 @@ assert main(["opdom", *sys.argv[1:]]) == 0
     )
     assert result.returncode == 0, result.stderr
     assert len(csv.read_text(encoding="utf-8").splitlines()) == 5
+
+
+def run_wire_domain(
+    shell: Shell, layout: sidb_layout, csv_path: Path, flags: list[str], entry_point: str
+) -> dict[str, Any]:
+    """Run a wire sweep through the selected entry point and return its logged result.
+
+    Returns:
+        The statistics and options recorded in the run log.
+    """
+    if entry_point == "shell":
+        shell.session.cell_layouts.add(CellEntry(layout))
+        shell.ok(f'opdom "{csv_path}" ' + " ".join(flags))
+        return shell.session.log[-1]["result"]
+
+    source, log = csv_path.with_suffix(".sqd"), csv_path.with_suffix(".json")
+    write_sqd_layout(layout, str(source))
+    assert main([str(source), "--csv", str(csv_path), "--log", str(log), *flags]) == 0
+    return json.loads(log.read_text(encoding="utf-8"))[0]["result"]
 
 
 @pytest.mark.parametrize(
@@ -493,16 +484,7 @@ def test_methods_and_sketch(
     path = tmp_path / "sketch.csv"
     z = "--z-sweep mu_minus --z-min -0.32 --z-max -0.32" if dimensions == 3 else ""
     flags = ["--gate", "id", "--sketch", *method.split(), *z.split(), *SMALL_SWEEP]
-    if entry_point == "shell":
-        shell.session.cell_layouts.add(CellEntry(wire_with_canvas))
-        shell.ok(f'opdom "{path}" ' + " ".join(flags))
-        result = shell.session.log[-1]["result"]
-    else:
-        source, log = tmp_path / "wire.sqd", tmp_path / "run.json"
-        write_sqd_layout(wire_with_canvas, str(source))
-        main = importlib.import_module("mnt.fiction.opdom").main
-        assert main([str(source), "--csv", str(path), "--log", str(log), *flags]) == 0
-        result = json.loads(log.read_text(encoding="utf-8"))[0]["result"]
+    result = run_wire_domain(shell, wire_with_canvas, path, flags, entry_point)
     assert result["num_evaluated_parameter_combinations"] > 0
     assert result["num_simulator_invocations"] == 0
     assert len(path.read_text(encoding="utf-8").splitlines()[0].split(",")) == dimensions + 1
@@ -527,7 +509,6 @@ def test_multi_output_expressions_with_unused_inputs(
 @pytest.mark.parametrize("options", [["--timeout-ms", "0"], ["--engine", "clustercomplete", "--timeout-ms", "10"]])
 def test_timeout_failures(resource: Callable[[str], str], tmp_path: Path, options: list[str]) -> None:
     """Expired or unsupported deadlines report failure without writing a partial domain."""
-    main = importlib.import_module("mnt.fiction.opdom").main
     csv = tmp_path / "domain.csv"
     assert (
         main([resource("hex_21_inputsdbp_xor_v1.sqd"), "--gate", "xor", "--csv", str(csv), *options, *SMALL_SWEEP]) != 0
@@ -636,7 +617,6 @@ def test_input_is_not_an_output(
     alias_suffix: str | None,
 ) -> None:
     """A colliding output or log path cannot overwrite the input SQD file."""
-    main = importlib.import_module("mnt.fiction.opdom").main
     path = tmp_path / "input.sqd"
     source = Path(resource("hex_21_inputsdbp_xor_v1.sqd")).read_bytes()
     path.write_bytes(source)
@@ -686,19 +666,11 @@ def test_named_algorithm(
     shell: Shell, wire_with_canvas: sidb_layout, tmp_path: Path, algorithm: str, entry_point: str
 ) -> None:
     """Named reconstruction algorithms compute domains through simulation."""
-    csv, log, source = tmp_path / "domain.csv", tmp_path / "run.json", tmp_path / "wire.sqd"
+    csv = tmp_path / "domain.csv"
     flags = ["--gate", "id", "--algorithm", algorithm, *SMALL_SWEEP]
     if algorithm in {"random_sampling", "adaptive_sampling", "flood_fill", "contour_tracing"}:
         flags += ["--samples", "4"]
-    if entry_point == "shell":
-        shell.session.cell_layouts.add(CellEntry(wire_with_canvas))
-        shell.ok(f'opdom "{csv}" ' + " ".join(flags))
-        result = shell.session.log[-1]["result"]
-    else:
-        write_sqd_layout(wire_with_canvas, str(source))
-        main = importlib.import_module("mnt.fiction.opdom").main
-        assert main([str(source), "--csv", str(csv), "--log", str(log), *flags]) == 0
-        result = json.loads(log.read_text(encoding="utf-8"))[0]["result"]
+    result = run_wire_domain(shell, wire_with_canvas, csv, flags, entry_point)
     assert result["num_evaluated_parameter_combinations"] > 0
     assert result["num_simulator_invocations"] > 0
     assert result["grid_search"] == (algorithm == "grid_search")
@@ -731,7 +703,6 @@ def test_invalid_named_algorithm(
     if entry_point == "shell":
         xor_gate.fails(f'opdom "{path}" {options} ' + " ".join(SMALL_SWEEP))
     else:
-        main = importlib.import_module("mnt.fiction.opdom").main
         assert (
             main([
                 resource("hex_21_inputsdbp_xor_v1.sqd"),
@@ -749,7 +720,6 @@ def test_invalid_named_algorithm(
 
 def test_log_accepts_null_device(xor_gate: Shell, resource: Callable[[str], str], tmp_path: Path) -> None:
     """Both entry points accept the platform's null device as a statistics log."""
-    main = importlib.import_module("mnt.fiction.opdom").main
     log = Path(os.devnull)
     xor_gate.session.log_path = log
     xor_gate.ok(f'opdom "{tmp_path / "shell.csv"}" ' + " ".join(SMALL_SWEEP))
@@ -784,8 +754,13 @@ def test_target_distance(xor_gate: Shell, target: list[str], status: str, distan
     assert metric["nearest_non_operational"] == pytest.approx([5.7, 5])
     assert metric["distance"] == pytest.approx(distance)
     assert metric["displacement"] == pytest.approx(delta)
-    assert "nearest non-operational (5.7, 5)" in xor_gate.stdout
-    assert f"delta = ({metric['displacement'][0]:+.6g}, +0 nm)   d = {metric['distance']:.6g}" in xor_gate.stdout
+    lines = [" ".join(line.split()) for line in xor_gate.stdout.splitlines()]
+    dx = f"{delta[0]:+.6g}" if delta[0] else "±0"
+    assert lines[-3:] == [
+        f"Target ({target[0]}, {target[1]}) [{status}]",
+        "Nearest non-op (5.7, 5)",
+        f"Δ = ({dx}, ±0 nm) d = {distance:g}",
+    ]
 
 
 def test_target_no_sampled_failure(xor_gate: Shell) -> None:
@@ -795,22 +770,42 @@ def test_target_no_sampled_failure(xor_gate: Shell) -> None:
     assert metric["status"] == "operational"
     assert metric["distance"] is None
     assert metric["nearest_non_operational"] is None
-    assert "d unavailable (no non-operational samples)" in xor_gate.stdout
+    lines = [" ".join(line.split()) for line in xor_gate.stdout.splitlines()]
+    assert lines[-2:] == ["Nearest non-op None sampled", "d unavailable"]
+
+
+@pytest.mark.parametrize(("x", "offset"), [("5.6", 0.0), ("5.600000001", -1e-9)])
+def test_target_decimal_grid_precision(xor_gate: Shell, x: str, offset: float) -> None:
+    """Agree with decimal grid points and retain real offsets even at sub-grid distances."""
+    xor_gate.ok(
+        "opdom --x-min 5.4 --x-max 5.7 --x-step .1 --y-min 5 --y-max 5 "
+        f"--z-min -0.32 --z-max -0.26 --z-step .02 --target {x} 5 -0.28"
+    )
+    metric = xor_gate.session.log[-1]["result"]["target"]
+    assert metric["status"] == "non-operational"
+    assert metric["nearest_non_operational"] == pytest.approx([5.6, 5, -0.28])
+    if offset == 0:
+        assert metric["displacement"] == [0, 0, 0]
+        assert metric["distance"] == 0
+        lines = [" ".join(line.split()) for line in xor_gate.stdout.splitlines()]
+        assert lines[-1] == "Δ = (±0, ±0 nm, ±0 eV) d = 0"
+    else:
+        assert metric["displacement"] == pytest.approx([offset, 0, 0], abs=1e-14)
+        assert metric["distance"] == pytest.approx(abs(offset), abs=1e-14)
 
 
 def test_target_report_with_windows_output_encoding(
     resource: Callable[[str], str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The target report works when redirected output uses a Windows code page."""
-    main = importlib.import_module("mnt.fiction.opdom").main
     output = io.BytesIO()
     with io.TextIOWrapper(output, encoding="cp1252", write_through=True) as stream, monkeypatch.context() as context:
         context.setattr(sys, "stdout", stream)
         result = main([resource("hex_21_inputsdbp_xor_v1.sqd"), "--gate", "xor", *SMALL_SWEEP, "--target", "5.6", "5"])
         report = output.getvalue().decode("cp1252")
     assert result == 0
-    assert "nearest non-operational (5.7, 5)" in report
-    assert "d = 0.1" in report
+    lines = [" ".join(line.split()) for line in report.splitlines()]
+    assert lines[-2:] == ["Nearest non-op (5.7, 5)", "delta = (+0.1, +/-0 nm) d = 0.1"]
 
 
 @pytest.mark.parametrize("target", ["--target 5", "--target 5.6 5 0", "--target 5.8 5", "-z mu_minus --target 5.6 5"])

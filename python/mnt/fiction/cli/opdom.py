@@ -12,14 +12,17 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from rich.progress import BarColumn, Progress, TextColumn, TimeElapsedColumn
+from rich.table import Table
+from rich.text import Text
 
 from mnt.fiction.cli.errors import CommandError
-from mnt.fiction.cli.opdom_plotting import plot_arguments, target_metric_text, write_plot
+from mnt.fiction.cli.opdom_plotting import plot_arguments, target_displacement_text, write_plot
 from mnt.fiction.cli.opdom_preview import print_domain_preview
 from mnt.fiction.cli.output import CommandOutput, open_viewer
 from mnt.fiction.cli.parsing import finite_float, integer, positive_float, positive_int
@@ -151,13 +154,21 @@ def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
             f"--{axis}-sweep",
             choices=list(SWEEPS),
             default=default[0] if axis != "z" else None,
-            help="the parameter",
+            help="the parameter"
+            if axis != "z"
+            else "the parameter (defaults to the remaining parameter with z bounds)",
         )
-        sweep.add_argument(f"--{axis}-min", type=finite_float, default=default[1], help="lower bound of the sweep")
-        sweep.add_argument(f"--{axis}-max", type=finite_float, default=default[2], help="upper bound of the sweep")
-        sweep.add_argument(
-            f"--{axis}-step", type=finite_float, default=DEFAULT_SWEEP_STEPS[default[0]], help="step between samples"
-        )
+        for bound, value, help_text in (
+            ("min", default[1], "lower bound of the sweep"),
+            ("max", default[2], "upper bound of the sweep"),
+            ("step", DEFAULT_SWEEP_STEPS[default[0]], "step between samples"),
+        ):
+            sweep.add_argument(
+                f"--{axis}-{bound}",
+                type=finite_float,
+                default=value if axis != "z" else None,
+                help=help_text if axis != "z" else f"{help_text} (default: {value:g})",
+            )
     simulation = parser.add_argument_group("simulation")
     engine_argument(simulation)
     simulation.add_argument("--threads", type=positive_int, help="worker threads; native default when omitted")
@@ -210,7 +221,7 @@ def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
         "--preview",
         choices=("auto", "text", "kitty", "sixel"),
         default="auto",
-        help="terminal preview format (default: detect inline graphics, otherwise text)",
+        help="2D terminal preview format (default: detect inline graphics, otherwise text)",
     )
     if standalone:
         terminal.add_argument(
@@ -227,7 +238,7 @@ def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
 
 
 def normalize_options(args: argparse.Namespace) -> argparse.Namespace:
-    """Resolve legacy algorithm flags and Sketch into a copy of the requested options.
+    """Resolve algorithm, Sketch, and z sweep defaults into a copy of the requested options.
 
     Args:
         args: Parsed options owned by the caller.
@@ -250,6 +261,12 @@ def normalize_options(args: argparse.Namespace) -> argparse.Namespace:
         msg = f"--algorithm {normalized.algorithm} requires --samples N"
         raise CommandError(msg)
     normalized.sketch = args.sketch or args.strategy == "filter_only"
+    if args.z_sweep is None and any(value is not None for value in (args.z_min, args.z_max, args.z_step)):
+        normalized.z_sweep = next(name for name in SWEEPS if name not in {args.x_sweep, args.y_sweep})
+    default_parameter, default_min, default_max = DEFAULT_SWEEPS["z"]
+    normalized.z_min = default_min if args.z_min is None else args.z_min
+    normalized.z_max = default_max if args.z_max is None else args.z_max
+    normalized.z_step = DEFAULT_SWEEP_STEPS[default_parameter] if args.z_step is None else args.z_step
     return normalized
 
 
@@ -323,7 +340,13 @@ def _report_target(output: CommandOutput, domain: operational_domain, args: argp
     Returns:
         Target status, failure coordinates, signed displacement, and distance for the statistics log.
     """
-    target = parameter_point(args.target)
+    coordinates = []
+    for axis, value in zip("xyz", args.target, strict=False):
+        low, step = getattr(args, f"{axis}_min"), getattr(args, f"{axis}_step")
+        # Match the generated coordinate when the requested decimal lies on the sweep grid.
+        index = (Fraction(str(value)) - Fraction(str(low))) / Fraction(str(step))
+        coordinates.append(low + index.numerator * step if index.denominator == 1 else value)
+    target = parameter_point(coordinates)
     status = "unsampled"
     if target in domain:
         status = "non-operational"
@@ -332,12 +355,25 @@ def _report_target(output: CommandOutput, domain: operational_domain, args: argp
     nearest = domain.nearest_non_operational(target)
     args.nearest_failure = nearest
     target_text = ", ".join(f"{value:g}" for value in args.target)
-    summary = f"Target ({target_text}): {status}"
-    endpoint = nearest.point.get_parameters() if nearest is not None else None
-    if endpoint is not None:
-        summary += " -> nearest non-operational (" + ", ".join(f"{value:g}" for value in endpoint) + ")"
-    metric = target_metric_text(domain, nearest, displacement_label="delta")
-    output.console.print(f"{summary}\n{metric}", markup=False, highlight=False)
+    endpoint = None
+    details = Table.grid(padding=(0, 2))
+    details.add_column(style="bold")
+    details.add_column()
+    details.add_row("Target", Text.assemble(f"({target_text})  ", (f"[{status}]", "dim")))
+    if nearest is None:
+        details.add_row("Nearest non-op", "None sampled")
+        metric = "d unavailable"
+    else:
+        endpoint = nearest.point.get_parameters()
+        endpoint_text = ", ".join(f"{value:g}" for value in endpoint)
+        unicode = not output.console.options.ascii_only
+        details.add_row("Nearest non-op", f"({endpoint_text})")
+        delta = "Δ" if unicode else "delta"
+        displacement = target_displacement_text(domain, nearest, zero="±0" if unicode else "+/-0")
+        metric = f"{delta} = {displacement}\td = {nearest.distance:.6g}"
+    output.console.print()
+    output.console.print(details, highlight=False)
+    output.console.print(Text(metric))
     return {
         "point": list(args.target),
         "status": status,
@@ -614,6 +650,9 @@ def _sweep_dimensions(args: argparse.Namespace) -> list[operational_domain_value
         CommandError: An axis is repeated or has invalid bounds.
     """
     axes = ("x", "y", "z") if args.z_sweep else ("x", "y")
+    if args.azimuth is not None and not args.z_sweep:
+        msg = "--azimuth requires a 3D sweep"
+        raise CommandError(msg)
     if args.target is not None and len(args.target) != len(axes):
         msg = f"--target requires {len(axes)} coordinates in sweep axis order ({', '.join(axes)})"
         raise CommandError(msg)

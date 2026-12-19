@@ -10,13 +10,17 @@
 
 from __future__ import annotations
 
+import base64
+import gzip
+from functools import cache
+from math import cos, radians, sin, sqrt
 from pathlib import Path
 from statistics import geometric_mean
 from typing import TYPE_CHECKING, cast
 
 from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.output import atomic_output
-from mnt.fiction.cli.parsing import positive_float, positive_int
+from mnt.fiction.cli.parsing import finite_float, positive_float, positive_int
 from mnt.fiction.cli.simulation import DEFAULT_SWEEP_STEPS
 from mnt.pyfiction.sidb.simulation.logic import parameter_point, sweep_parameter
 
@@ -38,12 +42,25 @@ LABELS = {
 }
 """Matplotlib and plain-text axis labels, and the unit suffix for a displacement."""
 
+HTML_LABELS = {
+    sweep_parameter.EPSILON_R: "ε<sub>r</sub>",
+    sweep_parameter.LAMBDA_TF: "λ<sub>TF</sub> [nm]",
+    sweep_parameter.MU_MINUS: "μ<sup>\N{MINUS SIGN}</sup> [eV]",
+}
+"""Interactive axis labels that render without a math typesetting library."""
+
 DIMENSIONS_3D = 3
 """Number of axes for a three-dimensional plot."""
 
+SVG_VECTOR_SAMPLE_LIMIT = 1000
+"""Above this many visible markers, SVG embeds the sample layer as a bitmap."""
 
-TARGET_COLOR = "#1D4ED8"
-"""Color shared by the target cross and its connector in both backends."""
+DEFAULT_SVG_DPI = 144
+DEFAULT_STATIC_DPI = 300
+
+TARGET_COLOR = "#171717"
+TARGET_OUTLINE = "white"
+"""The dark target, connector, and endpoint share a white outline."""
 
 PLOT_INSTALL_HINT = "Install plotting support with uv tool install 'mnt-pyfiction[plot]'."
 
@@ -66,7 +83,7 @@ def plot_arguments(parser: Parser, files: argparse._ArgumentGroup) -> None:
     )
     plot.add_argument("--show", action="store_true", help="open saved plots in the platform viewer")
     plot.add_argument("--no-legend", action="store_true", help="hide plot legends")
-    plot.add_argument("--no-non-operational", action="store_true", help="hide non-operational samples in plots")
+    plot.add_argument("--no-non-operational", action="store_true", help="hide non-operational samples in 2D plots")
     plot.add_argument(
         "--operational-fraction",
         choices=("off", "percent", "permille"),
@@ -76,8 +93,9 @@ def plot_arguments(parser: Parser, files: argparse._ArgumentGroup) -> None:
     title = plot.add_mutually_exclusive_group()
     title.add_argument("--no-title", action="store_true", help="hide plot titles")
     title.add_argument("--title", help="custom plot title")
-    plot.add_argument("--operational-color", help="operational marker color; purple, or yellow for Sketch")
+    plot.add_argument("--operational-color", help="use a solid color for operational markers")
     plot.add_argument("--non-operational-color", default="#BFBFBF", help="non-operational marker color")
+    plot.add_argument("--azimuth", type=finite_float, metavar="DEGREES", help="initial 3D view angle from +x toward +y")
     plot.add_argument(
         "--operational-size",
         type=positive_float,
@@ -94,7 +112,9 @@ def plot_arguments(parser: Parser, files: argparse._ArgumentGroup) -> None:
     plot.add_argument(
         "--height", type=positive_float, default=6.0, help="figure height in inches (96 pixels/inch for HTML)"
     )
-    plot.add_argument("--dpi", type=positive_int, default=300, help="static-image resolution")
+    plot.add_argument(
+        "--dpi", type=positive_int, help="static-image resolution (default: 144 for dense SVG, 300 otherwise)"
+    )
 
 
 def validate_outputs(args: argparse.Namespace, *, log_path: Path | None = None) -> None:
@@ -255,7 +275,7 @@ def _plot_samples(
     positive_points = coordinates[operational]
     scale = _marker_scale(domain, args)
     result = [(label, colors[0], args.operational_size or 4 * scale, positive_points)]
-    if not args.no_non_operational:
+    if domain.get_number_of_dimensions() != DIMENSIONS_3D and not args.no_non_operational:
         result.append(("Non-operational", colors[1], args.non_operational_size or 2 * scale, coordinates[~operational]))
     annotation = ""
     if args.operational_fraction != "off":
@@ -266,6 +286,27 @@ def _plot_samples(
         else:
             annotation = "η undefined (no samples)"
     return result, annotation
+
+
+def _coordinate_colors(points: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Reproduce the Operational Domain Explorer's color scheme for 3D samples.
+
+    Args:
+        points: Nonempty array of XYZ sample coordinates.
+
+    Returns:
+        RGB colors, with purple shaded by the magnitude of z and red weighted by the magnitude of y.
+    """
+    import numpy as np  # ruff: ignore[import-outside-top-level] -- optional plotting dependency
+
+    magnitudes = np.abs(points[:, 1:])
+    offsets = magnitudes - magnitudes.min(axis=0)
+    span = offsets.max(axis=0)
+    y, z = np.divide(offsets, span, out=np.zeros_like(offsets), where=span != 0).T
+    purple = np.array([128, 26, 153]) / 255
+    colors = (1 - z[:, None]) * purple
+    colors[:, 0] += y
+    return np.clip(colors, 0, 1)
 
 
 def _plot_target(domain: operational_domain, args: argparse.Namespace) -> nearest_non_operational_sample | None:
@@ -279,25 +320,35 @@ def _plot_target(domain: operational_domain, args: argparse.Namespace) -> neares
     return domain.nearest_non_operational(parameter_point(args.target))
 
 
-def target_metric_text(
-    domain: operational_domain, nearest: nearest_non_operational_sample | None, *, displacement_label: str = "Δ"
+def target_displacement_text(
+    domain: operational_domain, nearest: nearest_non_operational_sample, *, zero: str = "±0"
 ) -> str:
-    """Format the signed displacement in sweep-axis order and its Euclidean norm.
+    """Format the signed displacement in sweep-axis order.
 
     Args:
         domain: Supplies the sweep-axis order and units.
-        nearest: The measured failure, if one was sampled.
-        displacement_label: Label to print before the displacement vector.
+        nearest: The measured failure.
+        zero: Sign notation for an exactly zero component.
 
     Returns:
-        The measurement shared by the terminal and plot captions.
+        The vector with per-axis units.
+    """
+    components = ", ".join(
+        f"{format(value, '+.6g') if value else zero}{LABELS[domain.get_dimension(i)][2]}"
+        for i, value in enumerate(nearest.displacement)
+    )
+    return f"({components})"
+
+
+def _target_metric_text(domain: operational_domain, nearest: nearest_non_operational_sample | None) -> str:
+    """Format the plot caption.
+
+    Returns:
+        The signed displacement and its Euclidean norm, or an unavailable message.
     """
     if nearest is None:
         return "d unavailable (no non-operational samples)"
-    components = ", ".join(
-        f"{value:+.6g}{LABELS[domain.get_dimension(i)][2]}" for i, value in enumerate(nearest.displacement)
-    )
-    return f"{displacement_label} = ({components})   d = {nearest.distance:.6g}"
+    return f"Δ = {target_displacement_text(domain, nearest)}   d = {nearest.distance:.6g}"
 
 
 def _title(args: argparse.Namespace) -> str:
@@ -315,12 +366,13 @@ def _title(args: argparse.Namespace) -> str:
     return cast("str", args.title or default)
 
 
-def matplotlib_figure(domain: operational_domain, args: argparse.Namespace) -> Figure:
+def matplotlib_figure(domain: operational_domain, args: argparse.Namespace, *, svg: bool = False) -> Figure:
     """Build a static 2D or 3D sample plot without pyplot's global figure state.
 
     Args:
         domain: The computed samples and ordered axes.
         args: Plot appearance options.
+        svg: Rasterize the sample layers of dense SVG plots for faster viewing.
 
     Returns:
         A figure ready for PNG, SVG, or PDF export.
@@ -331,39 +383,49 @@ def matplotlib_figure(domain: operational_domain, args: argparse.Namespace) -> F
     from matplotlib.legend_handler import HandlerPathCollection  # ruff: ignore[import-outside-top-level] -- optional backend
 
     dimensions = domain.get_number_of_dimensions()
-    figure = Figure(figsize=(args.width, args.height), dpi=args.dpi, layout="constrained")
-    axis = (
-        figure.add_subplot(projection="3d", computed_zorder=False)
-        if dimensions == DIMENSIONS_3D
-        else figure.add_subplot()
-    )
+    dpi = args.dpi or (DEFAULT_SVG_DPI if svg else DEFAULT_STATIC_DPI)
+    figure = Figure(figsize=(args.width, args.height), dpi=dpi, layout="constrained")
+    if dimensions == DIMENSIONS_3D:
+        axis = figure.add_subplot(projection="3d", computed_zorder=False)
+        if args.azimuth is not None:
+            axis.view_init(azim=args.azimuth % 360)
+    else:
+        axis = figure.add_subplot()
     series, annotation = _plot_samples(domain, args)
+    rasterize = svg and sum(len(points) for _, _, _, points in series) > SVG_VECTOR_SAMPLE_LIMIT
     for rank, (label, color, size, points) in enumerate(series):
-        axis.scatter(*points.T, color=color, s=size**2, linewidths=0, label=label, zorder=2 - rank)
+        shades = (
+            _coordinate_colors(points)
+            if dimensions == DIMENSIONS_3D and args.operational_color is None and len(points)
+            else color
+        )
+        axis.scatter(
+            *points.T, color=shades, s=size**2, linewidths=0, label=label, zorder=2 - rank, rasterized=rasterize
+        )
     metric = ""
     if target := args.target:
         nearest = _plot_target(domain, args)
-        metric = target_metric_text(domain, nearest)
+        metric = _target_metric_text(domain, nearest)
         if nearest is not None:
             failure = nearest.point.get_parameters()
             axis.plot(
                 *zip(target, failure, strict=True),
                 color=TARGET_COLOR,
-                linestyle="--",
+                linewidth=1.1,
                 marker="o",
-                markersize=4,
+                markersize=3.5,
                 markevery=[1],
-                path_effects=[patheffects.withStroke(linewidth=3, foreground="white")],
+                path_effects=[patheffects.withStroke(linewidth=2.8, foreground=TARGET_OUTLINE)],
                 zorder=5,
             )
         axis.plot(
             *([value] for value in target),
             color=TARGET_COLOR,
             marker="+",
-            markersize=12,
-            markeredgewidth=2,
+            markersize=9,
+            markeredgewidth=1.2,
             linestyle="none",
-            path_effects=[patheffects.withStroke(linewidth=4, foreground="white")],
+            path_effects=[patheffects.withStroke(linewidth=3, foreground=TARGET_OUTLINE)],
             label="Target",
             zorder=6,
         )
@@ -402,40 +464,60 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
     import plotly.graph_objects as go  # ruff: ignore[import-outside-top-level] -- optional backend
 
     dimensions = domain.get_number_of_dimensions()
-    labels = [LABELS[domain.get_dimension(index)][1] for index in range(dimensions)]
+    labels = [HTML_LABELS[domain.get_dimension(index)] for index in range(dimensions)]
     figure = go.Figure()
     series, annotation = _plot_samples(domain, args)
     axis_names = ("x", "y", "z")[:dimensions]
+    hover = "<br>".join(f"{label}: %{{{name}:.6g}}" for name, label in zip(axis_names, labels, strict=True))
     trace = go.Scatter3d if dimensions == DIMENSIONS_3D else go.Scatter
     for rank in reversed(range(len(series))):
         label, color, size, points = series[rank]
         coordinates = dict(zip(axis_names, points.T, strict=True))
-        hover = "<br>".join(f"{labels[index]}: %{{{name}}}" for index, name in enumerate(coordinates))
+        shades = (
+            [
+                f"#{red:02x}{green:02x}{blue:02x}"
+                for red, green, blue in (_coordinate_colors(points) * 255).round().astype(int)
+            ]
+            if dimensions == DIMENSIONS_3D and args.operational_color is None and len(points)
+            else color
+        )
         figure.add_trace(
             trace(
                 **coordinates,
                 mode="markers",
                 name=label,
                 legendrank=rank,
-                marker={"color": color, "size": size, "line": {"width": 0}},
+                marker={"color": shades, "size": size, "line": {"width": 0}},
                 hovertemplate=hover + "<extra>" + label + "</extra>",
             )
         )
     metric = ""
     if target := args.target:
         nearest = _plot_target(domain, args)
-        metric = target_metric_text(domain, nearest)
+        metric = _target_metric_text(domain, nearest)
         if nearest is not None:
             failure = nearest.point.get_parameters()
+            segment = dict(zip(axis_names, zip(target, failure, strict=True), strict=True))
+            for color, width in ((TARGET_OUTLINE, 3.5), (TARGET_COLOR, 1.4)):
+                figure.add_trace(
+                    trace(
+                        **segment,
+                        mode="lines",
+                        legendgroup="target",
+                        showlegend=False,
+                        hoverinfo="skip",
+                        line={"color": color, "width": width},
+                    )
+                )
             figure.add_trace(
                 trace(
-                    **dict(zip(axis_names, zip(target, failure, strict=True), strict=True)),
-                    mode="lines+markers",
+                    **{name: [value] for name, value in zip(axis_names, failure, strict=True)},
+                    mode="markers",
                     name="Nearest non-operational",
                     legendgroup="target",
                     showlegend=False,
-                    line={"color": TARGET_COLOR, "width": 3, "dash": "dash"},
-                    marker={"color": TARGET_COLOR, "size": [0, 5]},
+                    marker={"color": TARGET_COLOR, "size": 6, "line": {"color": TARGET_OUTLINE, "width": 1.5}},
+                    hovertemplate=f"<b>Nearest non-operational</b><br>{hover}<extra></extra>",
                 )
             )
         figure.add_trace(
@@ -444,7 +526,13 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
                 mode="markers",
                 name="Target",
                 legendgroup="target",
-                marker={"symbol": "cross", "color": TARGET_COLOR, "size": 8, "line": {"color": "white", "width": 1}},
+                marker={
+                    "symbol": "cross",
+                    "color": TARGET_COLOR,
+                    "size": 9,
+                    "line": {"color": TARGET_OUTLINE, "width": 1.5},
+                },
+                hovertemplate=f"<b>Target</b><br>{hover}<extra></extra>",
             )
         )
     for text, y, anchor in ((annotation, 0.98, "top"), (metric, 0.02, "bottom")):
@@ -479,9 +567,73 @@ def plotly_figure(domain: operational_domain, args: argparse.Namespace) -> Plotl
         plot_bgcolor="white",
         width=max(10, round(args.width * 96)),
         height=max(10, round(args.height * 96)),
-        **({"scene": axes} if dimensions == DIMENSIONS_3D else axes),
+        **({"scene": {**axes, "dragmode": "orbit"}} if dimensions == DIMENSIONS_3D else axes),
     )
+    if dimensions == DIMENSIONS_3D and args.azimuth is not None:
+        angle = radians(args.azimuth % 360)
+        radius = 1.25 * sqrt(2)
+        figure.update_scenes(camera_eye={"x": radius * cos(angle), "y": radius * sin(angle)})
     return figure
+
+
+def _compressed_payload(text: str) -> str:
+    """Compress text for embedding in an HTML file.
+
+    Returns:
+        The gzip-compressed UTF-8 bytes encoded as base64.
+    """
+    return base64.b64encode(gzip.compress(text.encode("utf-8"), compresslevel=6, mtime=0)).decode("ascii")
+
+
+@cache
+def _compressed_plotly() -> str:
+    """Compress Plotly once, even when exporting several plots.
+
+    Returns:
+        The compressed, base64-encoded JavaScript bundle.
+    """
+    from plotly.offline import get_plotlyjs  # ruff: ignore[import-outside-top-level] -- optional backend
+
+    return _compressed_payload(get_plotlyjs())
+
+
+def _write_html(figure: PlotlyFigure, path: Path) -> None:
+    """Write a self-contained HTML plot with compressed JavaScript and figure data."""
+    # Keep data in inert script elements. Only the installed Plotly bundle is executed.
+    path.write_text(
+        f"""<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Operational domain</title></head>
+<body>
+<div id="domain">Loading operational domain…</div>
+<script id="plotly-bundle" type="application/octet-stream">{_compressed_plotly()}</script>
+<script id="plot-data" type="application/octet-stream">{_compressed_payload(figure.to_json())}</script>
+<script>
+const domain = document.getElementById("domain");
+async function unpack(id) {{
+    const bytes = Uint8Array.from(atob(document.getElementById(id).textContent), char => char.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return new Response(stream).text();
+}}
+async function draw() {{
+    const [bundle, json] = await Promise.all([unpack("plotly-bundle"), unpack("plot-data")]);
+    const script = document.createElement("script");
+    script.textContent = bundle;
+    document.head.appendChild(script);
+    const {{data, layout}} = JSON.parse(json);
+    domain.textContent = "";
+    await Plotly.newPlot(domain, data, layout, {{responsive: true}});
+}}
+draw().catch(() => {{
+    domain.textContent = "Could not render the operational domain. Try a current browser.";
+}});
+</script>
+<noscript>Enable JavaScript to view the operational domain.</noscript>
+</body>
+</html>
+""",
+        encoding="utf-8",
+    )
 
 
 def write_plot(domain: operational_domain, path: Path, args: argparse.Namespace) -> None:
@@ -492,14 +644,18 @@ def write_plot(domain: operational_domain, path: Path, args: argparse.Namespace)
         path: PNG, SVG, PDF, or HTML destination.
         args: Appearance options.
     """
+    suffix = path.suffix[1:].lower()
     with atomic_output(path) as temporary:
-        if path.suffix.lower() == ".html":
-            plotly_figure(domain, args).write_html(
-                str(temporary), include_plotlyjs=True, full_html=True, auto_open=False
-            )
-        else:
-            figure = matplotlib_figure(domain, args)
+        if suffix == "html":
+            _write_html(plotly_figure(domain, args), temporary)
+            return
+
+        from matplotlib import rc_context  # ruff: ignore[import-outside-top-level] -- optional backend
+
+        # SVG text avoids the font glyph path references that some Qt viewers truncate.
+        with rc_context({"svg.fonttype": "none"} if suffix == "svg" else None):
+            figure = matplotlib_figure(domain, args, svg=suffix == "svg")
             try:
-                figure.savefig(temporary, format=path.suffix[1:].lower(), dpi=args.dpi)
+                figure.savefig(temporary, format=suffix, dpi=figure.dpi)
             finally:
                 figure.clear()
