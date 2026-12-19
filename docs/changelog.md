@@ -77,6 +77,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Gate-based critical temperature searches skip temperatures at or above the lowest threshold found so far
     and skip the temperature scan for input patterns with no erroneous states.
   - Gate-based critical temperature simulation rejects mismatched inputs and outputs and QuickSim with base 3.
+    Kink checks use the specified BDL distances and require one wire per input and output.
     Non-gate-based simulation rejects unsupported engines such as EXGS.
   - The critical temperature domain functions reject the operational domain sketch (`FILTER_ONLY`) with
     `std::invalid_argument` in C++ and `ValueError` in Python. Its critical temperature step simulated every point
