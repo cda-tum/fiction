@@ -92,12 +92,9 @@ struct result
         return charge_distributions.at(distribution).get_charge_state(s);
     }
     /**
-     * @brief The charge distributions of minimal energy. Distributions with identical charge states count once.
+     * @brief Collects distributions less than 1e-6 eV above the minimum energy.
      *
-     * @note If degenerate states exist in the simulation result, this function returns multiple ground states that all
-     * possess the same energy.
-     *
-     * @return The charge distributions with the minimal energy.
+     * @return One distribution per distinct charge configuration, or an empty vector if there are no distributions.
      */
     [[nodiscard]] std::vector<charge_distribution> groundstates() const
     {

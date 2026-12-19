@@ -51,8 +51,9 @@ void register_physically_valid_parameters(nb::module_& m)
 {
     // Keep the GIL for domain lookups and Python exception handling; the native sweep releases it.
     nb::class_<fiction::sidb::simulation::domain<fiction::sidb::simulation::logic::parameter_point, uint64_t>>(
-        m, "physically_valid_parameters_domain")
-        .def(nb::init<>(), "Default constructor.")
+        m, "physically_valid_parameters_domain",
+        R"doc(Parameter points at which a distribution is valid, with its excitation number at each point.)doc")
+        .def(nb::init<>(), R"doc(Create an empty domain.)doc")
         .def(
             "get_excited_state_number_for_parameter",
             [](const fiction::sidb::simulation::domain<fiction::sidb::simulation::logic::parameter_point, uint64_t>&
@@ -67,7 +68,17 @@ void register_physically_valid_parameters(nb::module_& m)
                 throw nb::value_error(
                     "Invalid parameter point: no excited state number available for the provided parameter.");
             },
-            nb::arg("pp"));
+            nb::arg("pp"), R"doc(Look up the excitation number at a sampled point.
+
+Args:
+    pp: Parameter point in the domain.
+
+Returns:
+    The number of distinct levels below the distribution's energy, excluding
+    matches within 1e-6 eV. A ground state has excitation number zero.
+
+Raises:
+    ValueError: If the domain contains no result for pp.)doc");
 
     // NOTE be careful with the order of the following calls! Python will resolve the first matching overload!
     m.def(
@@ -110,22 +121,40 @@ void register_physically_valid_parameters(nb::module_& m)
         nb::arg("sim_engine")       = operational_domain_options{}.operational_params.sim_engine,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        R"doc(Sweep physical parameter values for which the supplied charge distribution is physically valid.
-The keyword options define the sweep, physical model, worker count, and progress callbacks.
-Raises ValueError for engines other than QuickExact, EXGS, and QuickSim.
+        R"doc(Find the parameter points at which a charge distribution is physically valid.
+
+A point is recorded only if a simulated energy level differs from the
+distribution's energy by less than 1e-6 eV. QuickSim searches two charge
+states and can miss valid points or lower energy levels.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    sweep_dimensions: Ordered parameter ranges; None sweeps relative permittivity and screening distance with the native ranges.
-    number_of_threads: Number of workers; None uses the native default.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
-    sim_engine: SiDB simulation engine used to count lower-energy charge distributions.
-)doc");
+    lyt: SiDB layout to simulate.
+    cd: Charge distribution whose sites should match the layout in raster order.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+    sim_engine: Simulation engine for counting lower energy levels. Use QUICKEXACT, EXGS, or QUICKSIM.
+    sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+        in steps of 0.1.
+    number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+    on_progress: Optional callback receiving (task, completed, total).
+        A total of zero means the amount of work is unknown.
+    on_worker_progress: Optional callback receiving (worker, count, description,
+        completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+
+Returns:
+    A domain mapping valid points to excitation numbers, or an empty domain if
+    the sites in cd do not match the layout in raster order.
+
+Raises:
+    ValueError: If physical parameters or the engine are invalid, a sweep range has
+        nonfinite or reversed bounds or a nonpositive or nonfinite step, the grid
+        is too large, or two points coincide after quantization.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
 }
 
 }  // namespace pyfiction

@@ -15,20 +15,13 @@ import mnt.pyfiction.sidb
 import mnt.pyfiction.sidb.simulation
 
 class automatic_base_number_detection(enum.Enum):
-    """Modes to use for the *QuickExact* algorithm."""
+    """How QuickExact selects the number of charge states."""
 
     ON = 0
-    """
-    Simulation is conducted with the required base number (i.e., if
-    positively charged SiDBs can occur, three state simulation is
-    conducted).
-    """
+    """Use three states if positive charges are possible and two otherwise."""
 
     OFF = 1
-    """
-    The base number from the physical parameters is used for the
-    simulation.
-    """
+    """Use the requested base without checking for positive charges."""
 
 def quickexact(
     lyt: mnt.pyfiction.sidb.sidb_layout,
@@ -43,19 +36,29 @@ def quickexact(
     on_progress: Callable[[str, int, int], None] | None = None,
 ) -> mnt.pyfiction.sidb.simulation.sidb_simulation_result:
     """
-    Simulate the SiDB layout with QuickExact.
-    The keyword options select physical values, base detection, external potentials, and progress reporting.
-    Raises ValueError when base is neither 2 nor 3.
+    Find all physically valid charge distributions with QuickExact.
 
     Args:
-        base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-        mu_minus: Negative-charge transition energy in eV.
-        epsilon_r: Relative permittivity (dimensionless).
-        lambda_tf: Thomas-Fermi screening distance in nm.
-        base_number_detection: ON detects whether positive charges can occur; OFF uses base unchanged.
-        local_external_potential: External electrostatic potential per lattice site in V; None uses an empty map.
-        global_potential: External electrostatic potential applied to every SiDB in V.
-        on_progress: Callback receiving (task, completed, total); None disables progress reporting.
+        lyt: SiDB layout to simulate.
+        base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+        mu_minus: Finite neutral-to-negative transition energy in eV.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+        base_number_detection: By default, use three charge states only when positive
+            charges are possible. Set automatic_base_number_detection.OFF to force the requested base.
+        local_external_potential: Map each biased SiDB or charged defect site to its
+            applied potential in V, or pass None for no local bias.
+        global_potential: Additional potential in V at every SiDB.
+        on_progress: Optional callback receiving (task, completed, total).
+            Counts enumerated charge configurations. A zero total means the total is unknown.
+
+    Returns:
+        A simulation result containing all valid distributions and their energies in eV.
+
+    Raises:
+        ValueError: If base is not 2 or 3, mu_minus is nonfinite, epsilon_r is nonpositive
+            or nonfinite, or lambda_tf is nonpositive or NaN.
+        IndexError: If a site has an invalid lattice basis index.
     """
 
 def quicksim(
@@ -73,22 +76,38 @@ def quicksim(
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
 ) -> mnt.pyfiction.sidb.simulation.sidb_simulation_result | None:
     """
-    Search for low-energy distributions of negative and neutral charges with QuickSim.
-    The keyword options select physical values, iterations, threads, runtime, and progress callbacks.
-    Returns None when the heuristic search finds no physically valid charge distribution.
-    Raises ValueError when base is neither 2 nor 3.
+    Search for low-energy charge distributions with the QuickSim heuristic.
+
+    Starting from SiDBs that must be negative, QuickSim adds negative charges
+    to randomly chosen neutral SiDBs far enough from existing negative charges.
+    It keeps physically valid intermediate states and can miss ground states.
 
     Args:
-        base: Accepts 2 or 3; QuickSim searches negative and neutral charge states for either value.
-        mu_minus: Negative-charge transition energy in eV.
-        epsilon_r: Relative permittivity (dimensionless).
-        lambda_tf: Thomas-Fermi screening distance in nm.
-        iteration_steps: Number of iterations to run the simulation for.
-        alpha: `alpha` parameter for the *QuickSim* algorithm.
-        number_threads: Number of QuickSim workers; None uses the available hardware threads.
-        timeout: Execution budget in milliseconds.
-        on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-        on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
+        lyt: SiDB layout to simulate.
+        base: Accepts 2 or 3. QuickSim searches only negative and neutral states in either case.
+        mu_minus: Finite neutral-to-negative transition energy in eV.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+        iteration_steps: Requested number of search iterations. For a positive request, each
+            worker runs up to max(1, iteration_steps // worker_count) iterations.
+        alpha: Minimum distance from negative SiDBs as a fraction of the largest candidate distance.
+        number_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        timeout: Time budget in milliseconds, unlimited by default.
+        on_progress: Optional callback receiving (task, completed, total).
+            Counts search iterations. A zero total means the total is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+
+    Returns:
+        A simulation result with the physically valid distributions found and
+        their energies in eV. Returns None if the layout is empty or has charged
+        defects, iteration_steps is zero, the search times out, or no valid
+        distribution is found.
+
+    Raises:
+        ValueError: If base is not 2 or 3, mu_minus is nonfinite, epsilon_r is nonpositive
+            or nonfinite, or lambda_tf is nonpositive or NaN.
+        IndexError: If a site has an invalid lattice basis index.
     """
 
 def exhaustive_ground_state_simulation(
@@ -101,39 +120,37 @@ def exhaustive_ground_state_simulation(
     on_progress: Callable[[str, int, int], None] | None = None,
 ) -> mnt.pyfiction.sidb.simulation.sidb_simulation_result:
     """
-    Find all physically valid charge distributions by exhaustive simulation.
-    The physical model is supplied by the scalar keyword values.
+    Enumerate all charge configurations and keep the physically valid ones.
+
+    The search includes charged surface defects and grows exponentially
+    with the number of SiDBs.
 
     Args:
-        base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-        mu_minus: Negative-charge transition energy in eV.
-        epsilon_r: Relative permittivity (dimensionless).
-        lambda_tf: Thomas-Fermi screening distance in nm.
-        on_progress: Callback receiving (task, completed, total); None disables progress reporting.
+        lyt: SiDB layout to simulate.
+        base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+        mu_minus: Finite neutral-to-negative transition energy in eV.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+        on_progress: Optional callback receiving (task, completed, total).
+            Counts enumerated charge configurations. A zero total means the total is unknown.
+
+    Returns:
+        A simulation result containing all valid distributions and their energies in eV.
+
+    Raises:
+        ValueError: If base is not 2 or 3, mu_minus is nonfinite, epsilon_r is nonpositive
+            or nonfinite, or lambda_tf is nonpositive or NaN.
+        IndexError: If a site has an invalid lattice basis index.
     """
 
 class ground_state_space_reporting(enum.Enum):
-    """
-    This enum class provides meaningful options for configuring the
-    reporting of the *Ground State Space* statistics. These statistic may
-    be used especially to configure the validity witness partitioning
-    options for *Ground State Space*, that may impair runtimes when set
-    too high, but could provide a large benefit to the complexity of the
-    unfolding process of large simulation problems by performing more
-    involved pruning procedures in the construction stage.
-    """
+    """Control the output of ClusterComplete ground state space statistics."""
 
     ON = 0
-    """
-    Enabling this option will output *Ground State Space* statistics to
-    the standard output.
-    """
+    """Print statistics to standard output."""
 
     OFF = 1
-    """
-    Disabling this option will suppress the output of *Ground State Space*
-    statistics.
-    """
+    """Suppress statistics."""
 
 def clustercomplete(
     lyt: mnt.pyfiction.sidb.sidb_layout,
@@ -152,21 +169,40 @@ def clustercomplete(
     validity_witness_partitioning_max_cluster_size_gss: int = 6,
 ) -> mnt.pyfiction.sidb.simulation.sidb_simulation_result:
     """
-    Simulate the SiDB layout with ClusterComplete.
-    The keyword options select physical values, clustering, witness searches, and available threads.
-    Raises ValueError when base is neither 2 nor 3.
+    Simulate an SiDB layout by partitioning it into clusters with ClusterComplete.
+
+    This exact search prunes configurations that cannot satisfy population
+    stability before unfolding the remaining clusters. Larger witness limits
+    can reduce unfolding work at the cost of more expensive pruning.
 
     Args:
-        base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-        mu_minus: Negative-charge transition energy in eV.
-        epsilon_r: Relative permittivity (dimensionless).
-        lambda_tf: Thomas-Fermi screening distance in nm.
-        local_external_potential: External electrostatic potential per lattice site in V; None uses an empty map.
-        global_potential: External electrostatic potential applied to every SiDB in V.
-        num_overlapping_witnesses_limit_gss: Maximum overlapping witnesses considered by validity witness partitioning.
-        available_threads: Threads available for ClusterComplete unfolding; None uses the native default.
-        report_gss_stats: Print Ground State Space statistics when ON.
-        on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-        on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
-        validity_witness_partitioning_max_cluster_size_gss: Maximum cluster size for validity witness partitioning.
+        lyt: SiDB layout to simulate.
+        base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+        mu_minus: Finite neutral-to-negative transition energy in eV.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+        local_external_potential: Map each biased SiDB or charged defect site to its
+            applied potential in V, or pass None for no local bias.
+        global_potential: Additional potential in V at every SiDB.
+        num_overlapping_witnesses_limit_gss: Maximum number of overlapping witnesses to consider
+            when pruning the ground state space. Partitioning can take factorial time
+            in the number of overlapping witnesses.
+        available_threads: Worker count for unfolding. None uses the available hardware threads
+            and zero selects a single worker.
+        report_gss_stats: Set to ground_state_space_reporting.ON to print pruning statistics
+            to standard output. Reporting is off by default.
+        on_progress: Optional callback receiving (task, completed, total).
+            Counts unfolded charge space compositions. A zero total means the total is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+        validity_witness_partitioning_max_cluster_size_gss: Largest cluster for which to partition
+            validity witnesses during ground state space construction.
+
+    Returns:
+        A simulation result containing all physically valid distributions and their energies in eV.
+
+    Raises:
+        ValueError: If base is not 2 or 3, mu_minus is nonfinite, epsilon_r is nonpositive
+            or nonfinite, or lambda_tf is nonpositive or NaN.
+        IndexError: If a site has an invalid lattice basis index.
     """

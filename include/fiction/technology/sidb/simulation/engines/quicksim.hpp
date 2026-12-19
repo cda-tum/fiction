@@ -61,7 +61,7 @@ struct quicksim_params
      */
     uint64_t iteration_steps{80};
     /**
-     * `alpha` parameter for the *QuickSim* algorithm.
+     * Minimum distance to the nearest negative SiDB as a fraction of the largest such distance among candidates.
      */
     double alpha{0.7};
     /**
@@ -89,10 +89,10 @@ struct quicksim_params
  * *QuickSim* is a heuristic ground-state simulation of SiDB layouts proposed in \"QuickSim: Efficient and Accurate
  * Physical Simulation of Silicon Dangling Bond Logic\" by J. Drewniok, M. Walter, S. S. H. Ng, K. Walus, and R. Wille
  * in IEEE NANO 2023 (https://ieeexplore.ieee.org/document/10231266). It grows candidate charge distributions from the
- * SiDBs that have to be negative by repeatedly charging the neutral SiDB farthest from every negative one, keeping
- * the physically valid intermediate states. The search uses negative and neutral charge states regardless of
- * `ps.sim_params.base`. Every worker thread owns one simulation state and shares the layout's
- * potential landscape. Charged surface defects are not supported: a layout that holds any yields `std::nullopt`.
+ * SiDBs that have to be negative. Each step randomly selects a neutral SiDB that meets the `alpha` distance
+ * threshold and charges it negatively. The search keeps physically valid intermediate states and uses only
+ * negative and neutral charge states regardless of `ps.sim_params.base`. Each worker owns a simulation state
+ * and shares the layout's potential landscape. A layout with charged defects yields `std::nullopt`.
  *
  * @param lyt Layout to simulate.
  * @param ps *QuickSim* parameters.
