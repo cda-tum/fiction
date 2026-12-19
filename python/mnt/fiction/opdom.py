@@ -56,7 +56,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         entry["status"] = "ok"
     except HelpRequested as request:
         session.console.print(request.text, markup=False, highlight=False)
-    except (Exception, KeyboardInterrupt) as error:  # ruff: ignore[blind-except] -- native failures return a CLI exit status
+    except (Exception, KeyboardInterrupt) as error:  # ruff: ignore[catch-exception-or-base-exception] -- native failures return a CLI exit status
         message = "interrupted" if isinstance(error, KeyboardInterrupt) else str(error)
         session.error(message)
         entry["error"] = message

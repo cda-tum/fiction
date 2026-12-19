@@ -83,7 +83,7 @@ void register_layouts_io(nb::module_& m);
 
 NB_MODULE(layouts, m)
 {
-    m.doc() = "Coordinates, layout topologies, clocking, and gate-level layouts.";
+    m.doc() = R"doc(Coordinates, grid topologies, clocking, and gate-level layouts.)doc";
 
     // Overloads on the cell-level layouts of `qca`, `mol_qca`, `inml`, and `sidb` import nothing: those
     // modules come later in the import chain, and an argument of their type implies that they are loaded.
@@ -97,6 +97,6 @@ NB_MODULE(layouts, m)
     pyfiction::register_gate_layout(m);
     pyfiction::register_obstructions(m);
     pyfiction::register_layout_utils(m);
-    auto io = pyfiction::def_submodule(m, "io", "Readers, writers, and drawers of gate-level layouts.");
+    auto io = pyfiction::def_submodule(m, "io", R"doc(Read, write, and draw gate-level layouts.)doc");
     pyfiction::register_layouts_io(io);
 }

@@ -9,8 +9,13 @@
 from __future__ import annotations
 
 import copy
+from typing import Any
 
+import pytest
+
+from mnt.pyfiction.inml import inml_layout, inml_magnet_type
 from mnt.pyfiction.layouts import coordinate
+from mnt.pyfiction.mol_qca import mol_qca_cell_type, mol_qca_layout
 from mnt.pyfiction.qca import qca_cell_type, qca_layout
 
 
@@ -59,3 +64,28 @@ def test_cell_grid_copy_isolates_extent_names_and_cells() -> None:
         assert layout.get_layout_name() == "original"
         assert layout.get_cell_type((0, 2)) == qca_cell_type.NORMAL
         assert not layout.get_cell_name((0, 2))
+
+
+@pytest.mark.parametrize(
+    ("layout_type", "input_type", "normal_type"),
+    [
+        (qca_layout, qca_cell_type.INPUT, qca_cell_type.NORMAL),
+        (inml_layout, inml_magnet_type.INPUT, inml_magnet_type.NORMAL),
+        (mol_qca_layout, mol_qca_cell_type.INPUT, mol_qca_cell_type.NORMAL1),
+    ],
+)
+def test_equal_cell_layouts_share_a_hash(layout_type: Any, input_type: Any, normal_type: Any) -> None:
+    """Equal layouts hash alike, whatever order their cells were assigned in."""
+    cells = [((x, y), input_type if x == 0 else normal_type) for x in range(4) for y in range(4)]
+    layout = layout_type((4, 4))
+    equal = layout_type((4, 4))
+    for position, kind in cells:
+        layout.assign_cell_type(position, kind)
+    for position, kind in reversed(cells):
+        equal.assign_cell_type(position, kind)
+    assert layout == equal
+    assert hash(layout) == hash(equal)
+    assert len({layout, equal}) == 1
+    assert {layout: "found"}[equal] == "found"
+    equal.assign_cell_type((3, 3), input_type)
+    assert len({layout, equal}) == 2

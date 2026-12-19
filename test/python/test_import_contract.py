@@ -16,10 +16,14 @@ import shutil
 import subprocess
 import sys
 from fnmatch import fnmatchcase
+from typing import TYPE_CHECKING
 
 import pytest
 
 from mnt import pyfiction
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 SUBMODULES = [
     "fcn",
@@ -67,6 +71,35 @@ def test_required_optional_export(requirement: str, module: str, name: str) -> N
     if os.getenv(requirement) != "1":
         pytest.skip(f"{requirement} is not required")
     assert hasattr(importlib.import_module(module), name)
+
+
+def test_mnt_namespace_discovers_sibling(tmp_path: Path) -> None:
+    """A second MNT distribution can live on a different Python path."""
+    sibling = tmp_path / "mnt" / "sibling.py"
+    sibling.parent.mkdir()
+    sibling.touch()
+    subprocess.run(
+        [sys.executable, "-c", "import mnt.pyfiction, mnt.sibling"],
+        cwd=tmp_path,
+        check=True,
+        timeout=30,
+    )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows DLL search paths")
+def test_windows_alglib_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only importing the bindings registers the configured ALGLIB directory."""
+    monkeypatch.setenv("ALGLIB_DIR", str(tmp_path))
+    script = (
+        "import os\n"
+        "from unittest.mock import patch\n"
+        "with patch.object(os, 'add_dll_directory', wraps=os.add_dll_directory) as register:\n"
+        "    import mnt\n"
+        "    register.assert_not_called()\n"
+        "    import mnt.pyfiction\n"
+        "    register.assert_any_call(os.environ['ALGLIB_DIR'])\n"
+    )
+    subprocess.run([sys.executable, "-c", script], check=True, timeout=30)  # ruff: ignore[subprocess-without-shell-equals-true] -- fixed interpreter and script
 
 
 def test_root_exposes_only_submodules() -> None:

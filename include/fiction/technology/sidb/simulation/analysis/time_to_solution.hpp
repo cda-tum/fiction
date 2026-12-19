@@ -58,8 +58,8 @@ struct time_to_solution_params
      */
     sidb::simulation::exact_engine engine = exact_engine::QUICKEXACT;
     /**
-     * Number of iterations of the heuristic algorithm used to determine the simulation accuracy (`repetitions = 100`
-     * means that accuracy is precise to 1 %).
+     * Number of heuristic runs used to measure accuracy. With the default 100 runs, each success adds one
+     * percentage point to the reported accuracy.
      */
     uint64_t repetitions = 100;
     /**
@@ -85,9 +85,8 @@ struct time_to_solution_params
 };
 
 /**
- * This struct stores the time-to-solution, the simulation accuracy and the average single simulation runtime of
- * *QuickSim*, the single runtime of the exact simulator used, and the number of valid charge
- * configurations found by the exact algorithm.
+ * Time-to-solution, accuracy, and mean runtime of *QuickSim*, together with the name and runtime of the
+ * exact reference simulator.
  */
 struct time_to_solution_stats
 {
@@ -104,7 +103,7 @@ struct time_to_solution_stats
      */
     double mean_single_runtime{};
     /**
-     * Single simulation runtime of the exact ground state simulation algorithm.
+     * Runtime of the exact reference simulation in seconds.
      */
     double single_runtime_exact{};
     /**
@@ -123,16 +122,15 @@ struct time_to_solution_stats
     }
 };
 /**
- * Computes the time-to-solution (TTS) of *QuickSim* from an exact result and a series of heuristic results: the
- * success fraction `p` is the fraction of heuristic runs that found the ground state, and TTS is the mean heuristic
- * runtime scaled to reach the given confidence level, `t · log(1 - c) / log(1 - p)`. The `acc` statistic reports
- * the success fraction as a percentage. An empty sample yields zero accuracy,
- * zero mean heuristic runtime, and infinite time-to-solution.
+ * Estimates time to solution for confidence `c` from the mean heuristic runtime `t` and success fraction `p`.
+ * A run succeeds when its ground states exactly match the nonempty reference set. The estimate is
+ * `t · log(1 - c) / log(1 - p)` for partial success, `t` for all successes, and infinity for no successes.
+ * The `acc` statistic gives the success percentage. An empty sample has zero accuracy and mean runtime.
  *
  * @param results_exact The result of an exact engine, which provides the ground state.
  * @param results_heuristic The results of the heuristic runs.
  * @param confidence_level Confidence level for the TTS computation.
- * @param ps Statistics.
+ * @param ps Statistics to update. The caller's `algorithm` field is preserved.
  */
 inline void time_to_solution_for_given_simulation_results(const result&              results_exact,
                                                           const std::vector<result>& results_heuristic,
@@ -157,10 +155,11 @@ inline void time_to_solution_for_given_simulation_results(const result&         
 
     auto        total_runtime_heuristic = 0.0;
     std::size_t gs_count                = 0;
+    const auto  exact_ground_states     = results_exact.groundstates();
 
     for (const auto& heuristic : results_heuristic)
     {
-        if (is_ground_state(heuristic, results_exact))
+        if (simulation::detail::matches_ground_states(heuristic, exact_ground_states))
         {
             ++gs_count;
         }
@@ -200,16 +199,19 @@ inline void time_to_solution_for_given_simulation_results(const result&         
     }
 }
 /**
- * Computes the time-to-solution (TTS) of *QuickSim* for a layout: the layout is simulated once with the exact
- * engine of the parameters and `tts_params.repetitions` times with *QuickSim*, and the runs are combined with
- * `time_to_solution_for_given_simulation_results`.
+ * Estimates *QuickSim* time to solution for a nonempty layout from one exact simulation and
+ * `tts_params.repetitions` heuristic runs. An empty layout skips all simulations. For an empty layout or
+ * zero repetitions, accuracy and mean heuristic runtime are zero and time to solution is infinite.
  *
- * Failed attempts contribute elapsed wall time; successful attempts retain the engine runtime.
+ * Attempts that return no result contribute elapsed wall time. All other attempts use the engine runtime,
+ * including those that miss a ground state. The total budget includes the final progress report.
  *
  * @param lyt The layout to simulate.
  * @param qs_params *QuickSim* parameters.
  * @param tts_params TTS parameters.
  * @param ps Statistics.
+ * @throws std::invalid_argument If ClusterComplete is selected with a finite shared deadline.
+ * @throws utils::timeout_error If the shared deadline expires. Statistics remain unchanged.
  */
 inline void time_to_solution(const layout& lyt, const engines::quicksim_params& qs_params,
                              const time_to_solution_params& tts_params = {}, time_to_solution_stats* ps = nullptr)
@@ -270,27 +272,31 @@ inline void time_to_solution(const layout& lyt, const engines::quicksim_params& 
     std::vector<result> simulation_results_quicksim{};
     simulation_results_quicksim.reserve(tts_params.repetitions);
 
-    utils::progress_reporter progress{tts_params.on_progress, "repetitions", tts_params.repetitions};
-    auto                     heuristic_params = qs_params;
-    heuristic_params.deadline                 = deadline;
-
-    for (uint64_t i = 0; i < tts_params.repetitions; ++i)
+    // Flush the final progress report before checking the shared deadline and publishing statistics.
     {
-        mockturtle::stopwatch<>::duration elapsed{};
-        auto                              heuristic =
-            mockturtle::call_with_stopwatch(elapsed, [&] { return engines::quicksim(lyt, heuristic_params); });
-        if (!heuristic)
+        utils::progress_reporter progress{tts_params.on_progress, "repetitions", tts_params.repetitions};
+        auto                     heuristic_params = qs_params;
+        heuristic_params.deadline                 = deadline;
+
+        for (uint64_t i = 0; i < tts_params.repetitions; ++i)
         {
-            heuristic.emplace();
-            heuristic->simulation_runtime = elapsed;
+            mockturtle::stopwatch<>::duration elapsed{};
+            auto                              heuristic =
+                mockturtle::call_with_stopwatch(elapsed, [&] { return engines::quicksim(lyt, heuristic_params); });
+            if (!heuristic)
+            {
+                heuristic.emplace();
+                heuristic->simulation_runtime = elapsed;
+            }
+            simulation_results_quicksim.push_back(std::move(*heuristic));
+            progress.advance();
         }
-        simulation_results_quicksim.push_back(std::move(*heuristic));
-        progress.advance();
     }
 
     time_to_solution_for_given_simulation_results(simulation_result, simulation_results_quicksim,
                                                   tts_params.confidence_level, &st);
 
+    utils::check_deadline(deadline);
     if (ps != nullptr)
     {
         *ps = st;

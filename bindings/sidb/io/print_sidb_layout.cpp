@@ -51,31 +51,29 @@ void register_print_sidb_layout(nb::module_& m)
         },
         nb::call_guard<nb::gil_scoped_release>(), nb::arg("layout"), nb::arg("charge_distribution") = nb::none(),
         nb::arg("lat_color") = true, nb::arg("crop_layout") = false, nb::arg("draw_lattice") = true,
-        R"doc(Returns a SiDB layout as a lattice picture in a string.
+        R"doc(Render the SiDB layout as a string for terminal display.
 
-The picture contains one symbol per lattice site of the bounding box, row by row,
-with a blank line between the dimer rows of an H-Si(100)-2x1 surface and an indented
-second row per unit cell of an H-Si(111)-1x1 surface. Inputs, outputs, normal SiDBs,
-defects, and empty sites differ by color and symbol. With a charge distribution,
-a charged SiDB is a filled circle colored by its sign and a neutral one a hollow circle.
-
-The printer visits every site in the bounding box and emits output for empty sites.
-Runtime and output size grow with bounding-box area even for sparse layouts.
+The diagram separates H-Si(100)-2x1 dimer rows with blank lines and
+indents alternate H-Si(111)-1x1 rows. It distinguishes SiDB roles,
+defects, and empty sites. Runtime and output size grow with the area
+of the bounding box, even for sparse layouts.
 
 Args:
-    layout: Layout to render.
-    charge_distribution: Charge distribution over the layout's SiDBs, or None to render dot tags only.
-    lat_color: Whether to color the picture.
-    crop_layout: Whether to pad the bounding box by two columns and one unit cell instead of rendering it tight.
-    draw_lattice: Whether to render empty lattice sites as dots.
+    layout: Layout to draw.
+    charge_distribution: Charge states on the same SiDB sites. Charged
+        dots appear filled and neutral dots hollow. Leave as None to
+        show dot roles instead.
+    lat_color: Include terminal color codes. Defaults to True.
+    crop_layout: If True, pad the bounding box by two columns and one
+        unit cell and include complete dimer rows. Defaults to False.
+    draw_lattice: Show empty sites as dots. Defaults to True.
 
 Returns:
-    The lattice picture.
+    A multiline diagram, or an empty-layout message for a bare surface.
 
 Raises:
-    ValueError: The charge distribution sites differ from the layout.
-    IndexError: Padding exceeds the lattice-site coordinate range.
-)doc");
+    ValueError: If the charge distribution covers different SiDB sites.
+    IndexError: If padding extends beyond the lattice coordinate range.)doc");
 }
 
 }  // namespace pyfiction

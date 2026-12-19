@@ -44,12 +44,13 @@ jobs:
       # Windows is on sccache instead, see below.
       - if: runner.os != 'Windows'
         name: Setup ccache
-        uses: hendrikmuhs/ccache-action@5ebbd400eff9e74630f759d94ddd7b6c26299639 # v1.2
+        uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
         with:
           # A key of this job's own: two workflows sharing one while producing disjoint objects
           # overwrite caches neither can use.
           key: "${{ inputs.runs-on }}-python-tests"
           save: ${{ github.ref == 'refs/heads/main' }}
+          evict-old-files: job
           max-size: 10G
 
       # MSBuild ignores CMAKE_<LANG>_COMPILER_LAUNCHER, so scikit-build-core's default Visual
@@ -91,7 +92,7 @@ jobs:
         uses: rui314/setup-mold@7e4f20ad28a2e8ca6fd0892ccf72e2abb706b9c3 # v1
 
       # `[tool.scikit-build.cmake.define]` sets `FICTION_Z3 = "ON"`, so every platform needs it.
-      # On Windows `Z3_ROOT` is also what `python/mnt/__init__.py` reads to register the DLL
+      # On Windows `Z3_ROOT` is also what `mnt.pyfiction` reads to register the DLL
       # search path.
       - name: Install Z3
         uses: cda-tum/setup-z3@0401375ea1e34d77ef35bbeb634f6203f3bcde60 # v1.7.3

@@ -16,7 +16,6 @@
  */
 
 #include "pyfiction/bdl_parameters.hpp"
-#include "pyfiction/documentation.hpp"
 
 #include <fiction/technology/sidb/lattice.hpp>
 #include <fiction/technology/sidb/layout.hpp>
@@ -57,24 +56,53 @@ void register_detect_bdl_pairs(nb::module_& m)
     using fiction::sidb::layout;
     using bdl_pair_t = fiction::sidb::simulation::logic::bdl_pair;
 
-    nb::class_<bdl_pair_t>(m, "bdl_pair", DOC(fiction_sidb_simulation_logic_bdl_pair))
-        .def(nb::init<>(), DOC(fiction_sidb_simulation_logic_bdl_pair_bdl_pair))
+    nb::class_<bdl_pair_t>(m, "bdl_pair",
+                           R"doc(Two SiDBs with the same tag that can share a charge in binary-dot logic (BDL).)doc")
+        .def(nb::init<>(), R"doc(Create a pair with default sites and tag.)doc")
         .def(nb::init<fiction::sidb::dot_tag, lattice_site, lattice_site>(), nb::arg("t"), nb::arg("u"), nb::arg("l"),
-             DOC(fiction_sidb_simulation_logic_bdl_pair_bdl_pair_2))
-        .def_ro("type", &bdl_pair_t::type, DOC(fiction_sidb_simulation_logic_bdl_pair_type))
-        .def_ro("upper", &bdl_pair_t::upper, DOC(fiction_sidb_simulation_logic_bdl_pair_upper))
-        .def_ro("lower", &bdl_pair_t::lower, DOC(fiction_sidb_simulation_logic_bdl_pair_lower))
+             R"doc(Group two SiDB sites into a BDL pair.
+
+Args:
+    t: Tag shared by the two SiDBs.
+    u: Upper lattice site.
+    l: Lower lattice site.)doc")
+        .def_ro("type", &bdl_pair_t::type, R"doc(Tag shared by the two SiDBs.)doc")
+        .def_ro("upper", &bdl_pair_t::upper, R"doc(Upper site of the pair in lattice order.)doc")
+        .def_ro("lower", &bdl_pair_t::lower, R"doc(Lower site of the pair in lattice order.)doc")
         .def(
             "__eq__", [](const bdl_pair_t& lhs, const bdl_pair_t& rhs) { return lhs == rhs; }, nb::is_operator(),
-            DOC(fiction_sidb_simulation_logic_bdl_pair_operator_eq))
+            R"doc(Compare a pair for equality.
+
+Args:
+    arg: Object to compare with this pair.
+
+Returns:
+    True if the tag and both sites match.)doc")
         .def(
-            "__ne__", [](const bdl_pair_t& lhs, const bdl_pair_t& rhs) { return lhs != rhs; }, nb::is_operator())
+            "__ne__", [](const bdl_pair_t& lhs, const bdl_pair_t& rhs) { return lhs != rhs; }, nb::is_operator(),
+            R"doc(Compare a pair for inequality.
+
+Args:
+    arg: Object to compare with this pair.
+
+Returns:
+    True if the tag or either site differs.)doc")
         .def(
             "__lt__", [](const bdl_pair_t& lhs, const bdl_pair_t& rhs) { return lhs < rhs; },
-            DOC(fiction_sidb_simulation_logic_bdl_pair_operator_lt))
-        .def("__hash__", [](const bdl_pair_t& p)
-             { return std::hash<lattice_site>{}(p.upper) ^ (std::hash<lattice_site>{}(p.lower) << 1U); })
-        .def("__repr__", [](const bdl_pair_t& p) { return "bdl_pair(" + p.upper.str() + ", " + p.lower.str() + ")"; });
+            R"doc(Compare pairs by upper site and then by lower site.
+
+Args:
+    arg: Another BDL pair.
+
+Returns:
+    True if this pair precedes arg in lattice order, ignoring the tags.)doc")
+        .def(
+            "__hash__", [](const bdl_pair_t& p)
+            { return std::hash<lattice_site>{}(p.upper) ^ (std::hash<lattice_site>{}(p.lower) << 1U); },
+            R"doc(Return a hash based on the upper and lower lattice sites.)doc")
+        .def(
+            "__repr__", [](const bdl_pair_t& p) { return "bdl_pair(" + p.upper.str() + ", " + p.lower.str() + ")"; },
+            R"doc(Return a string showing the two sites of this pair.)doc");
 
     m.def(
         "detect_bdl_pairs",
@@ -91,13 +119,25 @@ void register_detect_bdl_pairs(nb::module_& m)
         nb::arg("lyt"), nb::arg("type") = std::nullopt, nb::kw_only(),
         nb::arg("minimum_distance") = detect_bdl_pairs_options{}.minimum_distance,
         nb::arg("maximum_distance") = detect_bdl_pairs_options{}.maximum_distance,
-        R"doc(Detect uniquely paired SiDBs with the selected tag in increasing distance.
-The keyword minimum_distance and maximum_distance bound the pair separation in nm.
+        R"doc(Find disjoint BDL pairs by considering the shortest eligible distances first.
+
+Distances follow the layout's lattice. The lower bound excludes closely
+spaced dots such as those in atomic wires.
 
 Args:
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-)doc");
+    lyt: SiDB layout to inspect.
+    type: Dot tag to match, or None to search input, output, and normal SiDBs separately.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+
+Returns:
+    Pairs within the inclusive distance bounds, sorted in lattice order
+    within each tag. With type=None, input pairs come first, followed by
+    output pairs and then normal pairs.
+
+Raises:
+    ValueError: If either distance bound is NaN or minimum_distance exceeds maximum_distance.
+    IndexError: If a site has an invalid lattice basis index.)doc");
 }
 
 }  // namespace pyfiction

@@ -16,7 +16,6 @@
  */
 
 #include "pyfiction/bdl_parameters.hpp"
-#include "pyfiction/documentation.hpp"
 
 #include <fiction/technology/fcn/cell_ports.hpp>
 #include <fiction/technology/sidb/layout.hpp>
@@ -56,56 +55,97 @@ void register_detect_bdl_wires(nb::module_& m)
     using fiction::sidb::layout;
     using fiction::sidb::simulation::logic::bdl_wire;
 
-    nb::enum_<fiction::sidb::simulation::logic::bdl_wire_selection>(
-        m, "bdl_wire_selection", DOC(fiction_sidb_simulation_logic_bdl_wire_selection))
-        .value("ALL", fiction::sidb::simulation::logic::bdl_wire_selection::ALL,
-               DOC(fiction_sidb_simulation_logic_bdl_wire_selection_ALL))
+    nb::enum_<fiction::sidb::simulation::logic::bdl_wire_selection>(m, "bdl_wire_selection",
+                                                                    R"doc(Which kinds of BDL wires to detect.)doc")
+        .value("ALL", fiction::sidb::simulation::logic::bdl_wire_selection::ALL, R"doc(Find all wires.)doc")
         .value("INPUT", fiction::sidb::simulation::logic::bdl_wire_selection::INPUT,
-               DOC(fiction_sidb_simulation_logic_bdl_wire_selection_INPUT))
+               R"doc(Find wires with an input pair.)doc")
         .value("OUTPUT", fiction::sidb::simulation::logic::bdl_wire_selection::OUTPUT,
-               DOC(fiction_sidb_simulation_logic_bdl_wire_selection_OUTPUT))
+               R"doc(Find wires with an output pair.)doc")
         .export_values();
 
-    auto wire = nb::class_<bdl_wire>(m, "bdl_wire", DOC(fiction_sidb_simulation_logic_bdl_wire));
+    auto wire = nb::class_<bdl_wire>(m, "bdl_wire", R"doc(A chain of BDL pairs with a port and optional endpoints.
+
+Input and output pairs form the endpoints when present. For a wire with
+only one port, the opposite end is the farthest pair by Euclidean distance
+in lattice indices x and y, ignoring the basis index. Wires with fewer
+than two pairs or only normal pairs have no port. Direction updates leave
+their endpoints unchanged, so adding only normal pairs to an empty wire
+leaves both endpoints unset.)doc");
     // The port belongs to the wire's Python API; importing fcn here would cycle through sidb.
-    auto port =
-        nb::class_<fiction::fcn::port_direction>(wire, "port_direction", "Direction and I/O flags of a BDL wire port.");
-    nb::enum_<fiction::fcn::port_direction::cardinal>(port, "cardinal", "Cardinal port direction.")
-        .value("NORTH", fiction::fcn::port_direction::NORTH)
-        .value("NORTH_EAST", fiction::fcn::port_direction::NORTH_EAST)
-        .value("EAST", fiction::fcn::port_direction::EAST)
-        .value("SOUTH_EAST", fiction::fcn::port_direction::SOUTH_EAST)
-        .value("SOUTH", fiction::fcn::port_direction::SOUTH)
-        .value("SOUTH_WEST", fiction::fcn::port_direction::SOUTH_WEST)
-        .value("WEST", fiction::fcn::port_direction::WEST)
-        .value("NORTH_WEST", fiction::fcn::port_direction::NORTH_WEST)
-        .value("NONE", fiction::fcn::port_direction::NONE);
+    auto port = nb::class_<fiction::fcn::port_direction>(
+        wire, "port_direction", R"doc(Orientation and primary input and output flags for a wire port.)doc");
+    nb::enum_<fiction::fcn::port_direction::cardinal>(port, "cardinal",
+                                                      R"doc(Compass directions available for a wire port.)doc")
+        .value("NORTH", fiction::fcn::port_direction::NORTH, R"doc(Point north.)doc")
+        .value("NORTH_EAST", fiction::fcn::port_direction::NORTH_EAST, R"doc(Point northeast.)doc")
+        .value("EAST", fiction::fcn::port_direction::EAST, R"doc(Point east.)doc")
+        .value("SOUTH_EAST", fiction::fcn::port_direction::SOUTH_EAST, R"doc(Point southeast.)doc")
+        .value("SOUTH", fiction::fcn::port_direction::SOUTH, R"doc(Point south.)doc")
+        .value("SOUTH_WEST", fiction::fcn::port_direction::SOUTH_WEST, R"doc(Point southwest.)doc")
+        .value("WEST", fiction::fcn::port_direction::WEST, R"doc(Point west.)doc")
+        .value("NORTH_WEST", fiction::fcn::port_direction::NORTH_WEST, R"doc(Point northwest.)doc")
+        .value("NONE", fiction::fcn::port_direction::NONE, R"doc(Leave the port unoriented.)doc");
     port.def(nb::init<fiction::fcn::port_direction::cardinal, bool, bool>(),
              nb::arg("direction") = fiction::fcn::port_direction::NORTH, nb::arg("pi") = false, nb::arg("po") = false,
-             "Constructs a port with a cardinal direction and input/output flags.")
-        .def_rw("dir", &fiction::fcn::port_direction::dir, "Cardinal direction as an integer.")
-        .def_rw("pi", &fiction::fcn::port_direction::pi, "Whether the port is a primary input.")
-        .def_rw("po", &fiction::fcn::port_direction::po, "Whether the port is a primary output.");
-    wire.def(nb::init<>(), DOC(fiction_sidb_simulation_logic_bdl_wire_bdl_wire))
+             R"doc(Create a wire port.
+
+Args:
+    direction: Compass direction of the port.
+    pi: True for a primary input.
+    po: True for a primary output.)doc")
+        .def_rw("dir", &fiction::fcn::port_direction::dir, R"doc(Integer code of the compass direction.)doc")
+        .def_rw("pi", &fiction::fcn::port_direction::pi, R"doc(True if the port is a primary input.)doc")
+        .def_rw("po", &fiction::fcn::port_direction::po, R"doc(True if the port is a primary output.)doc");
+    wire.def(nb::init<>(), R"doc(Create an empty wire without endpoints.)doc")
         .def(nb::init<std::vector<fiction::sidb::simulation::logic::bdl_pair>>(),
              nb::call_guard<nb::gil_scoped_release>(), nb::arg("p"),
-             DOC(fiction_sidb_simulation_logic_bdl_wire_bdl_wire_2))
-        .def_rw("pairs", &bdl_wire::pairs, DOC(fiction_sidb_simulation_logic_bdl_wire_pairs))
-        .def_rw("direction", &bdl_wire::port, DOC(fiction_sidb_simulation_logic_bdl_wire_port))
-        .def_rw("first_bdl_pair", &bdl_wire::first_bdl_pair, DOC(fiction_sidb_simulation_logic_bdl_wire_first_bdl_pair))
-        .def_rw("last_bdl_pair", &bdl_wire::last_bdl_pair, DOC(fiction_sidb_simulation_logic_bdl_wire_last_bdl_pair))
+             R"doc(Create a wire and determine its direction.
+
+Args:
+    p: Sequence of BDL pairs. The first and last pairs initialize the endpoints.)doc")
+        .def_rw("pairs", &bdl_wire::pairs, R"doc(List of BDL pairs in the wire, initially empty.)doc")
+        .def_rw("direction", &bdl_wire::port, R"doc(Port orientation (initially NONE) and input and output flags.)doc")
+        .def_rw("first_bdl_pair", &bdl_wire::first_bdl_pair, R"doc(First pair in signal order, or None if unset.)doc")
+        .def_rw("last_bdl_pair", &bdl_wire::last_bdl_pair, R"doc(Last pair in signal order, or None if unset.)doc")
         .def("add_bdl_pair", &bdl_wire::add_bdl_pair, nb::call_guard<nb::gil_scoped_release>(), nb::arg("pair"),
-             DOC(fiction_sidb_simulation_logic_bdl_wire_add_bdl_pair))
+             R"doc(Add a pair, sort the pairs, and update the wire direction.
+
+Args:
+    pair: BDL pair to add.)doc")
         .def("erase_bdl_pair", &bdl_wire::erase_bdl_pair, nb::call_guard<nb::gil_scoped_release>(), nb::arg("pair"),
-             DOC(fiction_sidb_simulation_logic_bdl_wire_erase_bdl_pair))
+             R"doc(Remove all matching pairs and update the direction if the wire changed.
+
+Args:
+    pair: BDL pair to remove.)doc")
         .def("find_bdl_pair_by_type", &bdl_wire::find_bdl_pair_by_type, nb::call_guard<nb::gil_scoped_release>(),
-             nb::arg("t"), DOC(fiction_sidb_simulation_logic_bdl_wire_find_bdl_pair_by_type))
+             nb::arg("t"), R"doc(Find the first pair with a given tag.
+
+Args:
+    t: SiDB tag to search for.
+
+Returns:
+    The first matching BDL pair, or None if there is no match.)doc")
         .def(
             "__eq__", [](const bdl_wire& lhs, const bdl_wire& rhs) { return lhs == rhs; }, nb::is_operator(),
-            nb::call_guard<nb::gil_scoped_release>(), DOC(fiction_sidb_simulation_logic_bdl_wire_operator_eq))
+            nb::call_guard<nb::gil_scoped_release>(), R"doc(Compare wires for equality.
+
+Args:
+    arg: Object to compare with this wire.
+
+Returns:
+    True if the pairs, port, and endpoints match.)doc")
         .def(
             "__ne__", [](const bdl_wire& lhs, const bdl_wire& rhs) { return lhs != rhs; }, nb::is_operator(),
-            nb::call_guard<nb::gil_scoped_release>());
+            nb::call_guard<nb::gil_scoped_release>(), R"doc(Compare wires for inequality.
+
+Args:
+    arg: Object to compare with this wire.
+
+Returns:
+    True if the pairs, port, or endpoints differ.)doc")
+        // Mutable wires compare by value, so they must not be hashable.
+        .attr("__hash__") = nb::none();
 
     m.def(
         "detect_bdl_wires",
@@ -127,15 +167,21 @@ void register_detect_bdl_wires(nb::module_& m)
         nb::arg("minimum_distance")            = detect_bdl_wires_options{}.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance")            = detect_bdl_wires_options{}.bdl_pairs_params.maximum_distance,
         nb::arg("wire_selection")              = fiction::sidb::simulation::logic::bdl_wire_selection::ALL,
-        R"doc(Chain BDL pairs into wires along the SiDB lattice.
-The keyword options select pair-distance bounds, inter-pair distance, and wire types.
+        R"doc(Connect neighboring BDL pairs into wires.
 
 Args:
-    threshold_bdl_interdistance: Maximum separation between BDL pairs in one wire in nm.
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-    wire_selection: Select all wires, input wires, or output wires.
-)doc");
+    lyt: SiDB layout to inspect.
+    threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+    wire_selection: Select all wires or restrict the search to input or output wires.
+
+Returns:
+    A list of BDL wires matching the selection.
+
+Raises:
+    ValueError: If either distance bound is NaN or minimum_distance exceeds maximum_distance.
+    IndexError: If a site has an invalid lattice basis index.)doc");
 }
 
 }  // namespace pyfiction

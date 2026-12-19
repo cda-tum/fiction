@@ -304,18 +304,6 @@ TEST_CASE("Bestagon FO2 gate", "[is-operational]")
                   .first == operational_status::NON_OPERATIONAL);
     }
 
-    SECTION("using QuickSim")
-    {
-        CHECK(is_operational(
-                  lyt, std::vector<kitty::dynamic_truth_table>{create_fan_out_tt()},
-                  is_operational_params{.sim_params = simulation_parameters{2, -0.32}, .sim_engine = engine::QUICKSIM})
-                  .first == operational_status::OPERATIONAL);
-        CHECK(is_operational(
-                  lyt, std::vector<kitty::dynamic_truth_table>{create_fan_out_tt()},
-                  is_operational_params{.sim_params = simulation_parameters{2, -0.30}, .sim_engine = engine::QUICKSIM})
-                  .first == operational_status::NON_OPERATIONAL);
-    }
-
 #if (FICTION_ALGLIB_ENABLED)
 
     SECTION("using ClusterComplete")
@@ -331,6 +319,21 @@ TEST_CASE("Bestagon FO2 gate", "[is-operational]")
     }
 
 #endif  // FICTION_ALGLIB_ENABLED
+}
+
+TEST_CASE("QuickSim checks both input patterns of a four-SiDB wire", "[is-operational]")
+{
+    layout wire{};
+    wire.assign_sidb({0, 0, 0}, dot_tag::INPUT);
+    wire.assign_sidb({2, 0, 0}, dot_tag::INPUT);
+    wire.assign_sidb({4, 0, 0}, dot_tag::OUTPUT);
+    wire.assign_sidb({6, 0, 0}, dot_tag::OUTPUT);
+
+    // Both input patterns reach their unique ground state among QuickSim's starting configurations.
+    const is_operational_params params{.sim_params = simulation_parameters{2, -0.28}, .sim_engine = engine::QUICKSIM};
+    const kitty::dynamic_truth_table constant_zero{1};
+    CHECK(is_operational(wire, {create_id_tt()}, params).first == operational_status::OPERATIONAL);
+    CHECK(is_operational(wire, {constant_zero}, params).first == operational_status::NON_OPERATIONAL);
 }
 
 TEST_CASE("Bestagon CROSSING gate", "[is-operational]")

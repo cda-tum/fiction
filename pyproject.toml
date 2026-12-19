@@ -1,6 +1,6 @@
 [build-system]
 build-backend = "scikit_build_core.build"
-requires = [ "nanobind~=3.1.0", "scikit-build-core~=1.1.0", "vcs-versioning~=2.6.0" ]
+requires = [ "nanobind~=3.1.0", "scikit-build-core~=1.2.0", "vcs-versioning~=2.6.0" ]
 
 [project]
 name = "mnt-pyfiction"
@@ -129,7 +129,7 @@ docs = [
 ]
 build = [
     "nanobind~=3.1.0",
-    "scikit-build-core~=1.1.0",
+    "scikit-build-core~=1.2.0",
     "vcs-versioning~=2.6.0",
 ]
 
@@ -264,7 +264,7 @@ environment = { MACOSX_DEPLOYMENT_TARGET = "13.0" }
 
 [tool.ruff]
 line-length = 120
-namespace-packages = [ "mnt" ]
+namespace-packages = [ "python/mnt" ]
 src = [ "python" ]
 # `rule-codes-in-selectors` requires preview mode to allow rule names in selectors.
 preview = true
@@ -279,7 +279,7 @@ docstring-code-format = true
 [tool.ruff.lint.per-file-ignores]
 # a command's docstring is the help text `fiction` shows for it, so it describes the command for a
 # user; every command returns the log entry and raises `CommandError`, which `registry.py` documents
-"python/mnt/fiction/cli/commands/*.py" = [ "docstring-missing-exception", "docstring-missing-returns" ]
+"python/mnt/fiction/cli/commands/*.py" = [ "missing-docstring-returns-section", "undocumented-raised-exception" ]
 # E501: the expected SVG output is compared verbatim, so its lines cannot be wrapped
 "test/python/sidb/io/test_write_sidb_layout_svg.py" = [ "line-too-long" ]
 # RUF069: a test that stores a float through a binding and reads it back asserts that it
@@ -310,23 +310,20 @@ docstring-code-format = true
     "implicit-namespace-package",
     "subprocess-without-shell-equals-true",
 ]
-# `nox -s stubs` generates the stubs: their docstrings come from the Doxygen comments in
-# `include/fiction/`, and their names and signatures from the C++ API
+# `nox -s stubs` copies signatures and docstrings from the compiled Python modules.
 "*.pyi" = [
     "ambiguous-unicode-character-docstring",
-    "builtin-argument-shadowing",
     "builtin-attribute-shadowing",
+    "builtin-parameter-shadowing",
     "D",
     "docstring-in-stub",
-    "error-suffix-on-exception-name",
+    "exception-class-without-error-suffix",
     "forward-annotation-syntax-error",       # C++ type names of types without a binding
-    "invalid-class-name",
     "line-too-long",
+    "non-camel-case-class-name",
     "overload-with-docstring",
 ]
-# `mnt/__init__.py` registers the Windows DLL search path before any extension is imported, and
-# `mnt/pyfiction/__init__.py` loads the submodules lazily. A re-export-only `__init__` cannot do either
-"python/mnt/__init__.py" = [ "non-empty-init-module" ]
+# The package registers the Windows DLL search path and loads the submodules lazily
 "python/mnt/pyfiction/__init__.py" = [ "non-empty-init-module" ]
 # standalone scripts run by path, not modules anything imports, so an `__init__.py` would be wrong
 ".github/scripts/**" = [ "implicit-namespace-package" ]

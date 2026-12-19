@@ -43,12 +43,12 @@ void register_qca_io(nb::module_& m);
 
 NB_MODULE(qca, m)
 {
-    m.doc() = "Quantum-dot Cellular Automata (QCA) cell-level layouts.";
+    m.doc() = R"doc(Quantum-dot cellular automata (QCA) layouts, cell roles, and modes.)doc";
 
     // Registers the types this module names in signatures and default arguments.
     nb::module_::import_("mnt.pyfiction.layouts");
 
     pyfiction::register_qca_layout(m);
-    auto io = pyfiction::def_submodule(m, "io", "Readers and writers of QCA cell-level layouts.");
+    auto io = pyfiction::def_submodule(m, "io", R"doc(Export QCA layouts to QCADesigner and SVG files.)doc");
     pyfiction::register_qca_io(io);
 }

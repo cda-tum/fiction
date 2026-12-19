@@ -64,7 +64,7 @@ jobs:
 
       - name: Run clang-tidy
         id: linter
-        uses: cpp-linter/cpp-linter-action@f00129419240baeb5d34e89d087f5f013514b309 # v2.24.2
+        uses: cpp-linter/cpp-linter-action@c32c6e4d985df825782c47932a09537e8b3dce34 # v2.24.3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -73,7 +73,7 @@ jobs:
           database: "build-lint"
           step-summary: true
           thread-comments: ${{ ((github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && 'update') || 'false' }}
-          ignore: "build-*|libs/*|vendors/*|docs/*|benchmarks/*|bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp|bindings/include/pyfiction/documentation.hpp"
+          ignore: "build-*|libs/*|vendors/*|docs/*|benchmarks/*"
           version: "21"
 
       - if: steps.linter.outputs.checks-failed > 0

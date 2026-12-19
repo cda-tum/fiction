@@ -388,12 +388,9 @@ namespace fiction::synthesis
     return std::vector<kitty::dynamic_truth_table>{table1, table2};
 }
 /**
- * Creates and returns a vector of truth tables for a multi-output function with two variables.
+ * Creates the truth tables of a fanout with one input and two outputs.
  *
- * This function generates a vector of truth tables, each representing one of the outputs
- * of a multi-output function in two variables.
- *
- * @return Vector of truth tables, each representing an output of the identity function.
+ * @return Two copies of the one-variable identity truth table.
  */
 [[nodiscard]] inline std::vector<kitty::dynamic_truth_table> create_fan_out_tt() noexcept
 {

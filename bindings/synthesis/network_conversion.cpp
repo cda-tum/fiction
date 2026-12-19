@@ -108,6 +108,17 @@ inline nb::object convert_to_target(const any_network& network, const network_ta
     }
 }
 
+/** @brief Python help shared by network conversion overloads. */
+inline constexpr auto CONVERT_NETWORK_HELP = R"doc(Convert a logic network to a different representation.
+
+Args:
+    network: Source network, which may contain fanout and balancing buffers.
+    target: Member of ``network_target``. Defaults to ``network_target.TEC``.
+
+Returns:
+    An equivalent network of the selected type. Selecting the original
+    type makes a copy without dangling nodes.)doc";
+
 /**
  * @brief Registers the `convert_network` overload whose `target` is `Target`.
  *
@@ -132,7 +143,7 @@ void register_convert_network_to(nb::module_& m, const char* signature)
 
             return convert_to_target(network, target);
         },
-        nb::arg("network"), nb::arg("target"), nb::sig(signature));
+        nb::arg("network"), nb::arg("target"), nb::sig(signature), CONVERT_NETWORK_HELP);
 }
 
 }  // namespace detail
@@ -143,11 +154,11 @@ void register_convert_network_to(nb::module_& m, const char* signature)
  */
 void register_network_conversion(nb::module_& m)
 {
-    nb::enum_<detail::network_target>(m, "network_target", "The network types `convert_network` produces.")
-        .value("TEC", detail::network_target::TEC, "A technology network.")
-        .value("AIG", detail::network_target::AIG, "An AND-inverter graph.")
-        .value("XAG", detail::network_target::XAG, "An XOR-AND-inverter graph.")
-        .value("MIG", detail::network_target::MIG, "A majority-inverter graph.");
+    nb::enum_<detail::network_target>(m, "network_target", R"doc(Output representations for network conversion.)doc")
+        .value("TEC", detail::network_target::TEC, R"doc(A technology network.)doc")
+        .value("AIG", detail::network_target::AIG, R"doc(An AND-inverter graph.)doc")
+        .value("XAG", detail::network_target::XAG, R"doc(An XOR-AND-inverter graph.)doc")
+        .value("MIG", detail::network_target::MIG, R"doc(A majority-inverter graph.)doc");
 
     m.def(
         "convert_network",
@@ -167,17 +178,7 @@ void register_network_conversion(nb::module_& m)
             "mnt.pyfiction.networks.mig_network, target: typing.Literal[mnt.pyfiction.synthesis.network_target.TEC] = "
             "mnt.pyfiction.synthesis.network_target.TEC) "
             "-> mnt.pyfiction.networks.technology_network"),
-        R"doc(Convert a logic network to the selected network type.
-Real buffer nodes used for fanouts and path balancing are supported. Converting
-to the input network's type returns a copy with dangling nodes removed.
-
-Args:
-    network: Input logic network.
-    target: Network type to produce: TEC, AIG, XAG, or MIG. Defaults to network_target.TEC.
-
-Returns:
-    A logically equivalent network of the selected type.
-)doc");
+        detail::CONVERT_NETWORK_HELP);
     detail::register_convert_network_to<detail::network_target::AIG>(
         m, "def convert_network(network: mnt.pyfiction.networks.technology_network | "
            "mnt.pyfiction.networks.aig_network | mnt.pyfiction.networks.xag_network | "
@@ -199,7 +200,8 @@ Returns:
                   "mnt.pyfiction.networks.aig_network | mnt.pyfiction.networks.xag_network | "
                   "mnt.pyfiction.networks.mig_network, target: mnt.pyfiction.synthesis.network_target) -> "
                   "mnt.pyfiction.networks.technology_network | mnt.pyfiction.networks.aig_network | "
-                  "mnt.pyfiction.networks.xag_network | mnt.pyfiction.networks.mig_network"));
+                  "mnt.pyfiction.networks.xag_network | mnt.pyfiction.networks.mig_network"),
+          detail::CONVERT_NETWORK_HELP);
 }
 
 }  // namespace pyfiction

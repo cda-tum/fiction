@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Path finding and distance functions on layouts."""
+"""Measure distances and find paths through layouts."""
 
 from typing import overload
 
@@ -17,17 +17,14 @@ def manhattan_distance(
     target: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int],
 ) -> int:
     """
-    The Manhattan distance :math:`D` between two layout coordinates
-    :math:`(x_1, y_1)` and :math:`(x_2, y_2)` given by
-
-    :math:`D = |x_1 - x_2| + |y_1 - y_2|`
+    Measure the number of horizontal and vertical steps between two positions.
 
     Args:
-        source: Source coordinate.
-        target: Target coordinate.
+        source: Starting coordinate.
+        target: Destination coordinate.
 
     Returns:
-        Manhattan distance between `source` and `target`.
+        The sum of the absolute changes in x and y, ignoring the layer.
     """
 
 def euclidean_distance(
@@ -35,17 +32,14 @@ def euclidean_distance(
     target: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int],
 ) -> float:
     """
-    The Euclidean distance :math:`D` between two layout coordinates
-    :math:`(x_1, y_1)` and :math:`(x_2, y_2)` given by
-
-    :math:`D = \\sqrt{(x_1 - x_2)^2 + (y_1 - y_2)^2}`
+    Measure straight-line distance in the layout plane.
 
     Args:
-        source: Source coordinate.
-        target: Target coordinate.
+        source: Starting coordinate.
+        target: Destination coordinate.
 
     Returns:
-        Euclidean distance between `source` and `target`.
+        The distance as a float, ignoring the layer.
     """
 
 def squared_euclidean_distance(
@@ -53,26 +47,15 @@ def squared_euclidean_distance(
     target: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int],
 ) -> int:
     """
-    The squared Euclidean distance :math:`D` between two layout
-    coordinates :math:`(x_1, y_1)` and :math:`(x_2, y_2)` given by
-
-    :math:`D = \\sqrt{(x_1 - x_2)^2 + (y_1 - y_2)^2}^2 = (x_1 - x_2)^2 +
-    (y_1 - y_2)^2`
-
-    In contrast to the regular Euclidean distance, this function is
-    differentiable and can be used in optimization algorithms that require
-    gradients. Additionally, it is computationally cheaper by omitting the
-    square root operation.
+    Compute squared straight-line distance in the layout plane.
 
     Args:
-        source: Source coordinate.
-        target: Target coordinate.
+        source: Starting coordinate.
+        target: Destination coordinate.
 
     Returns:
-        Squared euclidean distance between `source` and `target`.
-
-    Precondition:
-        The squared distance is representable by `uint64_t`.
+        The sum of the squared x and y differences. The sum must fit in an
+        unsigned 64-bit integer.
     """
 
 def twoddwave_distance(
@@ -80,27 +63,15 @@ def twoddwave_distance(
     target: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int],
 ) -> int:
     """
-    The 2DDWave distance :math:`D` between two layout coordinates :math:`s
-    = (x_1, y_1)` and :math:`t = (x_2, y_2)` given by
-
-    :math:`D = |x_1 - x_2| + |y_1 - y_2|` iff :math:`s \\leq t` and
-    :math:`\\infty`, otherwise.
-
-    Thereby, :math:`s \\leq t` iff :math:`x_1 \\leq x_2` and :math:`y_1 \\leq
-    y_2`.
+    Measure directed distance under 2DDWave clocking.
 
     Args:
-        source: Source coordinate.
-        target: Target coordinate.
+        source: Starting coordinate.
+        target: Destination coordinate.
 
     Returns:
-        2DDWave distance between `source` and `target`.
-
-    Note:
-        Infinite distances return 4,294,967,295 (2^32 - 1)
-        (`std::numeric_limits<uint32_t>::max()` in C++). This 32-bit
-        sentinel prevents overflows when adding distances in the default
-        64-bit unsigned number range.
+        The Manhattan distance if neither x nor y decreases. Otherwise the
+        result is ``2**32 - 1``, the marker for an unreachable target.
     """
 
 def chebyshev_distance(
@@ -108,20 +79,14 @@ def chebyshev_distance(
     target: mnt.pyfiction.layouts.coordinate | tuple[int, int] | tuple[int, int, int],
 ) -> int:
     """
-    The Chebyshev distance :math:`D` between two layout coordinates
-    :math:`(x_1, y_1)` and :math:`(x_2, y_2)` given by
-
-    :math:`D = \\max(|x_2 - x_1|, |y_2 - y_1|)`
-
-    In contrast to the Manhattan distance, this function assumes the same
-    cost for diagonal moves as it does for horizontal and vertical ones.
+    Measure distance with equal costs for axial and diagonal moves.
 
     Args:
-        source: Source coordinate.
-        target: Target coordinate.
+        source: Starting coordinate.
+        target: Destination coordinate.
 
     Returns:
-        Chebyshev distance between `source` and `target`.
+        The larger of the absolute x and y differences, ignoring the layer.
     """
 
 @overload
@@ -179,13 +144,25 @@ def a_star(
     obstructions: mnt.pyfiction.layouts.obstructions | None = None,
 ) -> list[mnt.pyfiction.layouts.coordinate]:
     """
-    Find a shortest loop-free path from source to target in the layout.
-    The keyword options select obstructions and crossing constraints.
-    Raises ValueError when source or target lies outside the layout extent.
+    Find a shortest loop-free path using A* with unit step costs.
 
     Args:
-        obstructions: Coordinates and connections to avoid; None supplies no additional obstructions.
-        crossings: Allow wires to cross on separate layers.
+        layout: Layout whose geometry and clocking constrain the search.
+            Gate layouts also block occupied tiles and existing connections.
+        source: Starting coordinate. The tile may be blocked.
+        target: Destination coordinate. The tile may be blocked, but the
+            connection to it must be free.
+        crossings: Allow a route over a crossable wire on a free crossing layer.
+            Also allow a final step to a target above a blocked tile. Defaults to False.
+        obstructions: Additional coordinates and connections to avoid, or None.
+            The search leaves these and the layout's obstructions unchanged.
+
+    Returns:
+        A list of coordinates including both endpoints, or an empty list
+        if no path exists.
+
+    Raises:
+        ValueError: If either endpoint is outside the layout.
     """
 
 @overload
@@ -231,31 +208,22 @@ def a_star_distance(
     obstructions: mnt.pyfiction.layouts.obstructions = ...,
 ) -> int:
     """
-    A distance function that does not approximate but compute the actual
-    minimum path length on the given layout via A* traversal. Naturally,
-    this function cannot be evaluated in :math:`\\mathcal{O}(1)`, but has
-    the polynomial complexity of A*.
-
-    If no path between `source` and `target` exists in `layout`, the
-    returned distance is 18,446,744,073,709,551,615 (2^64 - 1)
-    (`std::numeric_limits<uint64_t>::max()` in C++).
+    Count steps along a shortest path without wire crossings.
 
     Args:
-        layout: The layout in which the distance between `source` and
-                `target` is to be determined.
-        source: Source coordinate.
-        target: Target coordinate.
-        obstructions: Additional constraints; caller and layout
-                      obstructions remain unchanged.
-
-    Template Args:
-        Lyt: Coordinate layout type.
+        layout: Layout whose geometry and clocking constrain the search.
+            Gate layouts also block occupied tiles and existing connections.
+        source: Starting coordinate. The tile may be blocked.
+        target: Destination coordinate. The tile may be blocked, but the
+            connection to it must be free.
+        obstructions: Additional blocked coordinates and connections. Empty
+            by default. The search leaves all obstructions unchanged.
 
     Returns:
-        Minimum path length between `source` and `target` in `layout`.
+        The minimum number of steps, or ``2**64 - 1`` if no path exists.
 
     Raises:
-        ValueError: If source or target lies outside the layout extent.
+        ValueError: If either endpoint is outside the layout.
     """
 
 @overload
@@ -319,14 +287,27 @@ def yen_k_shortest_paths(
     obstructions: mnt.pyfiction.layouts.obstructions | None = None,
 ) -> list[list[mnt.pyfiction.layouts.coordinate]]:
     """
-    Find up to k shortest loop-free paths from source to target.
-    The keyword options select obstructions and crossing constraints.
-    If k is zero, returns an empty list without checking endpoint bounds.
-    Raises ValueError when k is nonzero and source or target lies outside the layout extent.
+    Find the shortest loop-free routes using Yen's algorithm.
 
     Args:
-        obstructions: Coordinates and connections to avoid; None supplies no additional obstructions.
-        crossings: Allow wires to cross on separate layers.
+        layout: Layout whose geometry and clocking constrain the search.
+            Gate layouts also block occupied tiles and existing connections.
+        source: Starting coordinate. The tile may be blocked.
+        target: Destination coordinate. The tile may be blocked, but the
+            connection to it must be free.
+        k: Maximum number of paths. Zero skips the search and endpoint checks.
+        crossings: Allow a route over a crossable wire on a free crossing layer.
+            Also allow a final step to a target above a blocked tile. Defaults to False.
+        obstructions: Additional coordinates and connections to avoid, or None.
+            The search leaves these and the layout's obstructions unchanged.
+
+    Returns:
+        Up to ``k`` paths in order of increasing length, each a list of
+        coordinates including both endpoints. An unreachable target gives
+        an empty list.
+
+    Raises:
+        ValueError: If ``k`` is positive and either endpoint is outside the layout.
     """
 
 @overload
@@ -384,12 +365,26 @@ def enumerate_all_paths(
     obstructions: mnt.pyfiction.layouts.obstructions | None = None,
 ) -> list[list[mnt.pyfiction.layouts.coordinate]]:
     """
-    Enumerate all loop-free paths from source to target in the layout.
-    The number of paths, runtime, and memory use can grow exponentially with layout size.
-    The keyword options select obstructions and crossing constraints.
-    Raises ValueError when source or target lies outside the layout extent.
+    Find every loop-free route between two sites.
+
+    The number of paths and the time and memory needed to store them can
+    grow exponentially. Use ``yen_k_shortest_paths`` to limit the result.
 
     Args:
-        crossings: Allow wires to cross on separate layers.
-        obstructions: Coordinates and connections to avoid; None supplies no additional obstructions.
+        layout: Layout whose geometry and clocking constrain the search.
+            Gate layouts also block occupied tiles and existing connections.
+        source: Starting coordinate. The tile may be blocked.
+        target: Destination coordinate. The tile may be blocked, but the
+            connection to it must be free.
+        crossings: Allow a route over a crossable wire on a free crossing layer.
+            Also allow a final step to a target above a blocked tile. Defaults to False.
+        obstructions: Additional coordinates and connections to avoid, or None.
+            The search leaves these and the layout's obstructions unchanged.
+
+    Returns:
+        A list of distinct paths, each a list of coordinates including both
+        endpoints. The list is empty if no path exists.
+
+    Raises:
+        ValueError: If either endpoint is outside the layout.
     """

@@ -19,6 +19,7 @@
 
 #include "fiction/technology/fcn/cell_ports.hpp"
 #include "fiction/utils/stl/array_utils.hpp"
+#include "fiction/utils/stl/hash.hpp"
 
 #include <kitty/dynamic_truth_table.hpp>
 #include <kitty/hash.hpp>
@@ -216,7 +217,7 @@ class gate_library
      * Maps FCN gate implementations to respective port lists indicating their possible orientations.
      */
     template <typename PortType>
-    using gate_ports = std::unordered_map<gate, std::vector<port_list<PortType>>>;
+    using gate_ports = std::unordered_map<gate, std::vector<port_list<PortType>>, utils::stl::hash<gate>>;
     /**
      * Gate libraries should not be instantiated but used as static objects.
      */

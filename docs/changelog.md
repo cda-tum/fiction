@@ -33,6 +33,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     Dense SVG plots use a compact sample layer.
   - `fiction repl` starts the shell explicitly. Leading `--help` lists the available entry points.
 
+- Data structures:
+
+  - `std::hash` supports `cell_grid` and the QCA, iNML, and molQCA layouts, so they can key unordered containers.
+
 - Documentation:
 
   - The {ref}`operational domain guide <opdom>` compares four reconstruction methods on the SiQAD OR gate
@@ -58,8 +62,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - `cartesian_combinations` now builds only complete rows for SiDB parameter sweeps and
+    displacement searches. Products larger than the result vector can hold raise `std::length_error`.
   - With non-linear clocking, exact physical design now rules out routing cycles with one constraint
     per possible connection.
+  - Gate-based SiDB occupation probabilities now evaluate each state's Boltzmann factor once per temperature.
   - **Breaking:** Convert inputs to `networks::named_technology_network` before physical design.
     For shifted Cartesian and hexagonal layouts, pass `layout_arrangement` to `exact` and `orthogonal`.
   - **Breaking:** A*, path enumeration, and Yen routing avoid occupied gates and wires by default.
@@ -73,10 +80,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     construct candidate layouts in the pruning workers, reducing peak memory for large canvases.
     Both `pruning_total` and `time_total` now include enumeration and candidate construction.
   - Critical path and throughput analysis look up clock numbers only at path sources.
+  - `num_adjacent_coordinates` counts neighbors on built-in layouts without allocating a coordinate vector.
   - Cartesian 2DDWave exact design skips rectangles whose longest clocked path cannot hold the network's gate depth.
   - A* prefers smaller remaining estimates when total costs tie, reducing search work on open grids.
     It may return a different route of the same cost.
   - A* uses fewer allocations to track discovered coordinates and reconstruct routes.
+  - Multithreaded graph-oriented layout design waits for its workers instead of polling them
+    with timed sleeps, which made it slower than the sequential search, especially on Windows.
 
 - Build system:
 
@@ -103,9 +113,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Linux ARM64 wheel tests reuse source-built dependencies across CI runs.
   - Wheel jobs build with uv directly.
   - CI collects Python line coverage with `sys.monitoring` on supported interpreters.
+  - MSVC Debug test builds in CI skip the precompiled header so ccache can reuse their objects.
+  - CI trims unused ccache objects and prunes superseded compiler caches on `main`.
+  - The CI workflow removes five jobs used only to generate README badges.
 
 - Data structures:
 
+  - **Breaking:** Use `fiction::utils::stl::hash<Key>` for pair, array, set, and multiset keys in unordered containers.
+    See the {doc}`hashing guide <utils/stl/hashing>` for a C++ example.
   - **Breaking:** Update C++ includes and qualified names for the new modules. For example,
     use `fiction::sidb::simulation::engines::quickexact` and `fiction::layouts::clocking::scheme`.
     The old include paths and names have no compatibility aliases.
@@ -128,7 +143,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     installation options. See {doc}`support` to report a problem and {doc}`contributing` to make a change.
   - The Python guides run as IPython notebooks during documentation builds.
     Worked examples show a routing detour, a handled timeout, and an SQD round trip that preserves dot positions and tags.
-  - Python setup and development instructions now use uv for dependencies, scripts, and tools.
+  - Python setup and development instructions use uv for dependencies, scripts, and tools.
+    Examples let uv select the Python version.
+  - README quick-start commands install Python bindings from PyPI, launch the development CLI,
+    and use the `release` preset for C++ builds.
+  - README badges show overall CI status and platform and Python compatibility in both themes.
+  - Getting Started and Contributing focus on common workflows. The build guide covers optional
+    dependencies, CMake settings, profiling, and benchmarks.
+  - The support guide explains where to ask for help and how to identify the version in bug reports.
+
+- Experiments:
+
+  - The build guide and command help explain benchmark selection for `plane` and `planarization`.
 
 - I/O:
 
@@ -139,6 +165,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Python bindings:
 
+  - Python help and type stubs now describe each overload's arguments, results, and exceptions.
   - **Breaking:** Import bound names from their `mnt.pyfiction` submodules. Pass algorithm options
     as keyword arguments in place of parameter objects.
   - **Breaking:** Use `network_type` or `layout_type` to select variants of readers and design algorithms.
@@ -185,9 +212,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - `round_to_n_decimal_places` now preserves the exact value of 64-bit integers.
   - Choosing zero entities from any number of positions yields one empty combination.
     Asking for more entities than positions still yields no combinations.
+  - Routing conflict graphs now detect a shared interior tile in either objective order.
   - Parallel `exact` now checks the first aspect ratio and stops at the configured area and axis bounds.
+  - `aspect_ratio_iterator` now supports C++20 forward iteration and `std::distance`.
+    Legacy algorithms see an input iterator because dereferencing returns an extent by value.
   - `exact` now returns without examining a layout when the minimum tile count exceeds the area limit, including
     counts above 65,535 and fixed-size searches with dedicated I/O tiles.
   - Exact placement with OPEN clocking now considers both orientations when the layout geometry,
@@ -197,6 +228,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     and model extraction can run past the deadline.
   - QuickExact includes previously omitted charge distributions at charge transitions. Rerun
     affected simulations and analyses that depend on their ground states or excited states.
+  - Network balancing, planar rebalancing, and fanout substitution preserve complemented gate inputs. Complemented
+    outputs respect fanout limits when the destination network supports buffer nodes.
   - Technology mapping preserves constant-one signals and respects the selected comparison gates.
     Rerun mapping if you used LT, GT, LE, or GE selectors in an earlier version.
   - `exact_with_blacklist` now allows gates and wires that match only part of a forbidden
@@ -211,8 +244,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     Recheck pattern results from earlier releases if simulations returned no states.
   - SiDB ground-state comparisons preserve distinct charge distributions beyond the 64-bit
     charge-index range.
+  - SiDB result equivalence now rejects charge distributions with non-finite energies.
   - SiDB energy labeling counts each matching charge distribution once when rejecting kinks,
     and time-to-solution estimates include failed QuickSim attempts.
+  - SiDB time-to-solution now counts a heuristic run as successful only if the exact result has a ground state.
+  - `time_to_solution` now checks its deadline after the final progress report before publishing statistics.
   - `energy_distribution::degeneracy` returns the number of states at an energy. Recheck analyses
     that used earlier degeneracy values.
   - SiDB energy distributions reject non-finite energies during calculation and manual insertion.
@@ -224,11 +260,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - Installed CMake packages now link ALGLIB for ClusterComplete consumers.
   - Direct Python binding builds request the stable-ABI component on CMake 3.26 and newer.
+  - Enabling ALGLIB preserves the parent project's library type across CMake runs.
+    If an older build selected shared libraries unexpectedly, rerun its configure
+    command with `-U BUILD_SHARED_LIBS` to clear the cached choice.
 
 - CLI:
 
   - `opdom --target` reports distances when Windows redirects output to a legacy code page.
   - `opdom --target` uses generated sweep coordinates for targets on the decimal grid.
+  - Script decoding errors now report the line used by the command interpreter for all supported line breaks.
+
+- Continuous integration:
+
+  - Windows Arm64 C++ builds use native ccache and keep the shared compiler cache enabled.
+  - CI now selects jobs from every changed path, including both names of a renamed file.
 
 - Data structures:
 
@@ -239,6 +284,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Download and lock tooling requires `uv` 0.13.4 or later to reject compromised eMudhra
     certificate chains. Rebuild older Docker images to pick up the patched `uv`.
 
+- Experiments:
+
+  - The planarization failure summary now counts only benchmarks selected by the name filter.
+
 - Gate libraries:
 
   - Quarter-turn rotations now return rectangular gates with swapped dimensions.
@@ -246,6 +295,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - I/O:
 
   - FGL round trips preserve three-phase clocking and irregular clocks on crossing layers.
+  - QLL and QCC preserve XML punctuation and whitespace in pin and component names.
+  - SiDB SVG viewports enclose rotated and oblique lattice reconstructions.
   - SQD import preserves custom lattice geometry and rejects fractional coordinates and invalid
     defect parameters.
   - Transactional writers replace existing files only after successful serialization and report
@@ -254,7 +305,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Python bindings:
 
   - BDL pairs, wires, and input iterators support equality comparisons with unrelated Python objects.
+  - Other `mnt` packages on separate Python paths are now importable alongside `mnt.pyfiction`.
   - Concurrent BDL iterator calls yield distinct patterns on free-threaded CPython.
+  - Equal `sidb_defect` objects and QCA, iNML, and molQCA layouts now hash alike. `lattice`, `bdl_wire`,
+    and `bdl_input_iterator` are now unhashable; key collections by their fields instead.
 
 ## v0.8.0 - 2026-09-02
 

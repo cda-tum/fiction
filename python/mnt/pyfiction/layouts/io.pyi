@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Readers, writers, and drawers of gate-level layouts."""
+"""Read, write, and draw gate-level layouts."""
 
 from collections.abc import Callable
 from typing import overload
@@ -38,19 +38,20 @@ def write_dot_layout(
     on_progress: Callable[[str, int, int], None] | None = None,
 ) -> None:
     """
-    Writes a gate-level layout to a DOT file. Terminal names use quoted DOT strings.
+    Draw a gate layout in Graphviz DOT format using quoted terminal names.
 
-    The writer borrows layout without taking a snapshot. The callback and other threads must not modify layout until the call returns.
+    The writer reads the layout directly. Keep it unchanged in progress callbacks
+    and other threads until this call returns.
 
     Args:
-        layout: Gate-level layout to draw.
-        filename: Output file path.
-        clock_colors: Color tiles by clock number instead of gate type. Defaults to False.
-        indexes: Label tiles with object indices. Defaults to False.
-        on_progress: Receives completed drawing work. Defaults to None.
+        layout: Gate layout to draw.
+        filename: Path to the DOT file.
+        clock_colors: If True, color tiles by clock number. Defaults to False for coloring by gate type.
+        indexes: If True, label tiles with object indices. Defaults to False.
+        on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
 
     Raises:
-        RuntimeError: If the output file cannot be created or written.
+        RuntimeError: The output file cannot be created, written, closed, or replaced.
     """
 
 @overload
@@ -72,47 +73,32 @@ def write_fgl_layout(
     on_progress: Callable[[str, int, int], None] | None = None,
 ) -> None:
     """
-    Writes a finished layout to an FGL version-2 file with extent counts and declared interface order.
+    Write a finished gate layout in FGL version 2 with dimension counts and declared terminal order.
+
+    The file includes all placed objects, even those that do not drive an output.
+    It preserves source indices, clock overrides, synchronization elements, explicit
+    routing restrictions, and whitespace in names.
 
     Args:
-        layout: Layout to write.
-        filename: Output file path, preferably with the .fgl extension.
-        on_progress: Receives completed serialization work. Defaults to None.
+        layout: Gate layout to save.
+        filename: Output path, conventionally ending in .fgl.
+        on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
 
     Raises:
-        ValueError: If the layout is incomplete, cyclic, physically invalid, uses an unsupported scheme,
-            or contains invalid UTF-8 or illegal XML characters in a name.
-        RuntimeError: If the output file cannot be created, written, closed, or replaced.
+        ValueError: The layout is incomplete, cyclic, physically invalid, uses an unsupported clocking scheme,
+            or includes a name that is invalid UTF-8 or XML 1.0 text.
+        RuntimeError: The output file cannot be created, written, closed, or replaced.
     """
 
-class fgl_parsing_error(RuntimeError): ...
+class fgl_parsing_error(RuntimeError):
+    """
+    The FGL input is invalid or incompatible with the requested layout type.
+    """
 
 @overload
 def read_fgl_layout(
     filename: str, layout_name: str = "", *, layout_type: type[mnt.pyfiction.layouts.cartesian_gate_layout] = ...
-) -> mnt.pyfiction.layouts.cartesian_gate_layout:
-    """
-    Reads a gate-level layout from an FGL file.
-
-    Supports legacy maximum-index extents and version-2 extent counts, declared interface order, and manual obstructions.
-    Version 2 requires a complete, acyclic, physically valid layout whose names contain valid UTF-8 XML 1.0 text.
-
-    Args:
-        filename: Input file path.
-        layout_name: Initial layout name, overridden by a name stored in the file. Defaults to an empty string.
-            Version 2 validates this name as UTF-8 XML 1.0 text when the file has no name element.
-        layout_type: Registered gate layout class. Defaults to cartesian_gate_layout.
-
-    Returns:
-        A new layout of the selected layout_type.
-
-    Raises:
-        fgl_parsing_error: If the FGL file is malformed, incompatible with the selected layout type, or produces an invalid
-            version-2 layout.
-        RuntimeError: If the file cannot be opened.
-        TypeError: If layout_type is not a registered gate layout class.
-    """
-
+) -> mnt.pyfiction.layouts.cartesian_gate_layout: ...
 @overload
 def read_fgl_layout(
     filename: str, layout_name: str = "", *, layout_type: type[mnt.pyfiction.layouts.shifted_cartesian_gate_layout]
@@ -135,4 +121,26 @@ def read_fgl_layout(
     mnt.pyfiction.layouts.cartesian_gate_layout
     | mnt.pyfiction.layouts.shifted_cartesian_gate_layout
     | mnt.pyfiction.layouts.hexagonal_gate_layout
-): ...
+):
+    """
+    Read a gate layout from an FGL file.
+
+    The reader accepts legacy maximum indices and version 2 dimension counts.
+    Version 2 preserves terminal order and explicit routing restrictions and
+    requires a complete, acyclic, physically valid layout.
+
+    Args:
+        filename: Path to the input file.
+        layout_name: Fallback name if the file omits one. Defaults to an empty string.
+            Version 2 names must be valid UTF-8 XML 1.0 text.
+        layout_type: Gate layout class to construct, passed by keyword. Defaults to cartesian_gate_layout.
+
+    Returns:
+        A new instance of the selected gate layout class.
+
+    Raises:
+        fgl_parsing_error: The file is malformed, the topology does not match layout_type,
+            or the version 2 layout fails validation.
+        RuntimeError: The file cannot be opened.
+        TypeError: The requested layout type is not a registered gate layout class.
+    """

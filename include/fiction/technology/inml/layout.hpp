@@ -21,6 +21,7 @@
 #include "fiction/layouts/tile_clocking.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 
@@ -97,11 +98,12 @@ class layout : public layouts::cell_grid<magnet_type>, public layouts::tile_cloc
     /**
      * Creates an empty layout with open clocking.
      *
-     * @param size Half-open magnet sizes; a nonzero layer count selects one layer.
+     * @param size Half-open magnet sizes. A layer count of one or two selects one layer.
      * @param name Layout name.
      * @param tile_size_x Clock-zone width in magnets.
      * @param tile_size_y Clock-zone height in magnets.
      * @throws std::invalid_argument If a size exceeds the coordinate domain or a clock-zone size is zero.
+     * @throws std::out_of_range If the layer count exceeds two.
      */
     explicit layout(const extent& size = {}, std::string name = "", const uint16_t tile_size_x = 1u,
                     const uint16_t tile_size_y = 1u) :
@@ -112,12 +114,13 @@ class layout : public layouts::cell_grid<magnet_type>, public layouts::tile_cloc
     /**
      * Creates an empty layout clocked by the given scheme.
      *
-     * @param size Half-open magnet sizes; a nonzero layer count selects one layer.
+     * @param size Half-open magnet sizes. A layer count of one or two selects one layer.
      * @param scheme Clocking scheme over clock zones.
      * @param name Layout name.
      * @param tile_size_x Clock-zone width in magnets.
      * @param tile_size_y Clock-zone height in magnets.
      * @throws std::invalid_argument If a size exceeds the coordinate domain or a clock-zone size is zero.
+     * @throws std::out_of_range If the layer count exceeds two.
      */
     layout(const extent& size, const clocking_scheme_t& scheme, std::string name = "", const uint16_t tile_size_x = 1u,
            const uint16_t tile_size_y = 1u) :
@@ -138,3 +141,17 @@ class layout : public layouts::cell_grid<magnet_type>, public layouts::tile_cloc
 };
 
 }  // namespace fiction::inml
+
+namespace std
+{
+
+/**
+ * @brief Provides a hash implementation for `fiction::inml::layout` that is consistent with its equality.
+ *
+ * It hashes the underlying cell grid; see `std::hash<fiction::layouts::cell_grid>`.
+ */
+template <>
+struct hash<fiction::inml::layout> : hash<fiction::layouts::cell_grid<fiction::inml::magnet_type>>
+{};
+
+}  // namespace std

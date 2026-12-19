@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Influence of atomic defects on SiDB layouts."""
+"""Evaluate how surface defects affect SiDB operation."""
 
 import datetime as dt
 import enum
@@ -19,65 +19,71 @@ import mnt.pyfiction.sidb.simulation.logic
 import mnt.pyfiction.synthesis
 
 class dimer_displacement_policy(enum.Enum):
-    """Whether a displaced SiDB may leave its dimer."""
+    """Allowed movement of an SiDB relative to its original dimer."""
 
     STAY_ON_ORIGINAL_DIMER = 0
     """
-    The SiDB stays on its dimer: only the two sites of the dimer are
-    possible positions.
+    Restrict row shifts to the original pair of rows. Column shifts remain possible.
     """
 
     ALLOW_OTHER_DIMER = 1
-    """The SiDB may be displaced across dimers."""
+    """Allow the SiDB to move to another dimer."""
 
 class displacement_analysis_mode(enum.Enum):
-    """Whether every displaced layout is analyzed or only a random share."""
+    """How to select displaced layouts for analysis."""
 
     EXHAUSTIVE = 0
-    """All displaced layouts are analyzed."""
+    """Analyze all displaced layouts."""
 
     RANDOM = 1
-    """A random share of the displaced layouts is analyzed."""
+    """Analyze a random fraction of the displaced layouts."""
 
 class displacement_robustness_domain_stats:
-    """Statistics of the displacement robustness analysis."""
+    """
+    Runtime and counts by operational verdict for displaced layouts.
+
+    When filtering applies, ``FILTER_ONLY`` skips simulation and can yield false
+    positives. Kink rejection can classify a layout as non-operational even
+    when its outputs match the specification.
+    """
 
     def __init__(self) -> None:
-        """Default constructor."""
+        """Initialize the runtime and both counts to zero."""
 
     @property
     def time_total(self) -> dt.timedelta:
-        """Total runtime. Defaults to zero."""
+        """
+        Total analysis time as a datetime.timedelta. Use total_seconds() for seconds.
+        """
 
     @time_total.setter
     def time_total(self, arg: dt.timedelta, /) -> None: ...
     @property
     def num_operational_sidb_displacements(self) -> int:
-        """Number of operational displaced layouts. Defaults to 0."""
+        """Number of displaced layouts classified as operational."""
 
     @num_operational_sidb_displacements.setter
     def num_operational_sidb_displacements(self, arg: int, /) -> None: ...
     @property
     def num_non_operational_sidb_displacements(self) -> int:
-        """Number of non-operational displaced layouts. Defaults to 0."""
+        """Number of displaced layouts classified as non-operational."""
 
     @num_non_operational_sidb_displacements.setter
     def num_non_operational_sidb_displacements(self, arg: int, /) -> None: ...
 
 class displacement_robustness_domain:
-    """
-    The displacement robustness domain of an SiDB gate: every analyzed
-    displaced layout together with its operational status.
-    """
+    """Operational status of each displaced SiDB layout examined."""
 
     def __init__(self) -> None:
-        """Default constructor."""
+        """Create a domain without any displaced layouts."""
 
     @property
     def influence_information(
         self,
     ) -> list[tuple[mnt.pyfiction.sidb.sidb_layout, mnt.pyfiction.sidb.simulation.logic.operational_status]]:
-        """The displaced layouts and their operational status. Empty by default."""
+        """
+        List of (layout, operational_status) pairs for the analyzed displacements.
+        """
 
     @influence_information.setter
     def influence_information(
@@ -112,28 +118,44 @@ def determine_displacement_robustness_domain(
     percentage_of_analyzed_displaced_layouts: float = 1.0,
 ) -> displacement_robustness_domain:
     """
-    Determine robustness against displacement of SiDBs in a gate implementing the truth tables.
-    The keyword options select displacement, sampling, fixed SiDBs, and operational analysis.
+    Determine which displacements preserve the gate function.
 
     Args:
-        analysis_mode: The analysis mode.
-        displacement_variations: Maximum displacement in columns and rows; the displaced sites must remain representable.
-        timeout: Execution budget in milliseconds.
-        base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-        mu_minus: Negative-charge transition energy in eV.
-        epsilon_r: Relative permittivity (dimensionless).
-        lambda_tf: Thomas-Fermi screening distance in nm.
-        threshold_bdl_interdistance: Maximum separation between BDL pairs in one wire in nm.
-        minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-        maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-        input_bdl_config: Input encoding: perturber absence or perturber distance.
-        fixed_sidbs: SiDBs that are not displaced.
-        dimer_policy: The dimer policy.
-        number_of_threads: Number of workers; None uses the native default.
-        on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-        stats: Statistics object filled by the algorithm; None discards statistics.
-        percentage_of_analyzed_displaced_layouts: Fraction of displaced layouts analyzed in RANDOM mode, between 0 and 1.
-        sim_engine: SiDB simulation engine used for operational analysis.
-        op_condition: Require the selected operational condition for every input pattern.
-        strategy_to_analyze_operational_status: Operational-status analysis strategy.
+        layout: Original SiDB gate layout.
+        spec: One truth table per output, all with the same number of inputs.
+        analysis_mode: Select exhaustive analysis or random sampling.
+        displacement_variations: Maximum displacement in each direction as a pair
+            (columns, rows). Each row is a single SiDB row, indexed by ``2 * y + z``.
+        timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+        base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+        mu_minus: Finite neutral-to-negative transition energy in eV.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+        sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+        threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
+        minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+        maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+        input_bdl_config: Encode input bits by perturber presence or distance.
+        op_condition: Whether to tolerate or reject kinks along BDL wires.
+        strategy_to_analyze_operational_status: How to combine filtering and simulation.
+        fixed_sidbs: Set of sites to keep fixed, or None for no fixed sites.
+        dimer_policy: Whether row shifts can cross dimer boundaries. This does
+            not restrict column shifts.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        on_progress: Optional callback receiving (task, completed, total).
+            Counts analyzed displaced layouts. A zero total means the total is unknown.
+        stats: A displacement_robustness_domain_stats object to fill in place, or None.
+        percentage_of_analyzed_displaced_layouts: Sampling fraction from 0 to 1 inclusive
+            for RANDOM mode. At least one combination is tried even for zero.
+            Combinations with colliding SiDBs are discarded after sampling.
+
+    Returns:
+        A displacement robustness domain containing each analyzed layout and its status.
+
+    Raises:
+        ValueError: If the sampling fraction or physical parameters are invalid, distance
+            bounds are NaN or reversed, spec is empty or inconsistent, or the simulation
+            engine does not support the layout or time budget.
+        IndexError: If a displacement exceeds the lattice range or a basis index is invalid.
+        TimeoutError: If the total time budget expires.
     """

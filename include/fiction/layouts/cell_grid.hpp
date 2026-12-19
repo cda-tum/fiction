@@ -18,10 +18,13 @@
 
 #include "fiction/layouts/cartesian_layout.hpp"
 #include "fiction/layouts/layout_base.hpp"
+#include "fiction/utils/stl/hash.hpp"
 
 #include <phmap.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -60,6 +63,7 @@ class cell_grid : public cartesian_layout
      * @param size Half-open axis sizes of the grid.
      * @param name Layout name.
      * @throws std::invalid_argument If a size exceeds the coordinate domain.
+     * @throws std::out_of_range If the layer count exceeds two.
      */
     explicit cell_grid(const extent& size = {}, std::string name = "") :
             cartesian_layout(size),
@@ -359,3 +363,44 @@ class cell_grid : public cartesian_layout
 };
 
 }  // namespace fiction::layouts
+
+namespace std
+{
+
+/**
+ * @brief Provides a hash implementation for `fiction::layouts::cell_grid`.
+ *
+ * The hash covers the layout name and the occupied cells with their types. Equality of the grid and of every layout
+ * derived from it compares these and more, so equal grids and equal layouts hash alike. Each cell contributes
+ * independently of the unspecified traversal order.
+ *
+ * @tparam CellType Enumeration of the cell types of one technology.
+ */
+template <typename CellType>
+struct hash<fiction::layouts::cell_grid<CellType>>
+{
+    /**
+     * @brief Computes the hash value of a given cell grid.
+     *
+     * @param grid Cell grid to hash.
+     * @return Hash value of `grid`.
+     */
+    std::size_t operator()(const fiction::layouts::cell_grid<CellType>& grid) const noexcept
+    {
+        std::size_t cells{0};
+        grid.foreach_cell(
+            [&grid, &cells](const auto& c)
+            {
+                std::size_t h{0};
+                fiction::utils::stl::hash_combine(h, c, grid.get_cell_type(c));
+                cells += h;
+            });
+
+        std::size_t h{0};
+        fiction::utils::stl::hash_combine(h, grid.get_layout_name(), cells);
+
+        return h;
+    }
+};
+
+}  // namespace std

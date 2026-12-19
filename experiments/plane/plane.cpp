@@ -41,6 +41,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -124,12 +125,12 @@ std::pair<std::optional<bool>, std::string> layout_equivalent(const Ntk& ntk, co
  * table shows them as unchecked and the summary line counts them.
  *
  * Command-line Options:
- *   <filter>      Runs only the benchmarks whose name contains the given text; "" runs all of them.
+ *   <filter>      Matches a substring of the default benchmark names. An empty filter matches the full set.
  *   xor           Builds the crossing gates from XOR gates instead of AND, OR, and NOT gates.
  *   --help, -h    Prints the usage and exits.
  *
  * Example Usage:
- *   To run all benchmarks:
+ *   To run the default benchmark set:
  *   ./plane
  *
  *   To run the ISCAS85 benchmarks with XOR crossing gates:
@@ -139,20 +140,20 @@ int main(const int argc, const char** argv)
 try
 {
     const std::span<const char*> args{argv, static_cast<std::size_t>(argc)};
+    const std::string_view       filter = args.size() > 1 ? args[1] : "";
 
-    if (args.size() > 3 || (args.size() == 3 && std::string{args[2]} != "xor") ||
-        (args.size() == 2 && (std::string{args[1]} == "--help" || std::string{args[1]} == "-h")))
+    if (args.size() > 3 || (args.size() == 3 && std::string_view{args[2]} != "xor") ||
+        (args.size() == 2 && (filter == "--help" || filter == "-h")))
     {
         fmt::print("Usage: plane [<filter> [xor]]\n"
-                   "  <filter>      Runs only the benchmarks whose name contains the given text; \"\" runs all.\n"
+                   "  <filter>      Match a substring of the default benchmark names (empty matches all).\n"
+                   "                The default set omits EPFL/multiplier.\n"
                    "  xor           Builds the crossing gates from XOR gates instead of AND, OR, and NOT gates.\n"
                    "  --help, -h    Prints this usage and exits.\n");
 
         return args.size() == 2 ? EXIT_SUCCESS : EXIT_FAILURE;
     }
 
-    // an optional first argument restricts the run to benchmarks whose name contains it
-    const std::string filter = args.size() > 1 ? args[1] : "";
     // an optional second argument "xor" builds the crossing gates from XOR gates as in the paper's experiments
     const bool xor_gates = args.size() > 2;
 
@@ -176,7 +177,7 @@ try
 
     for (const auto& benchmark : benchmarks)
     {
-        if (!filter.empty() && benchmark.find(filter) == std::string::npos)
+        if (benchmark.find(filter) == std::string::npos)
         {
             continue;
         }

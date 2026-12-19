@@ -261,6 +261,8 @@ TEST_CASE("QCA SVG includes partial boundary tiles", "[write-qca-layout-svg]")
     REQUIRE(full_svg != nullptr);
     REQUIRE(partial_svg->Attribute("viewBox") != nullptr);
     REQUIRE(full_svg->Attribute("viewBox") != nullptr);
+    CHECK_THAT(std::string{partial_svg->Attribute("viewBox")},
+               Catch::Matchers::Equals(width == 1 ? "0 0 141 141" : "0 0 260 141"));
     CHECK_THAT(std::string{partial_svg->Attribute("viewBox")}, Catch::Matchers::Equals(full_svg->Attribute("viewBox")));
     CHECK(count_svg_elements(partial_document, "rect") == rectangles);
     CHECK(count_svg_elements(full_document, "rect") == rectangles);

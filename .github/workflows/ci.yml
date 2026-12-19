@@ -1,7 +1,6 @@
 name: CI
 
-# The thin caller. Every real job lives in a callable workflow beside this file; the only
-# work done here is deciding what runs and aggregating the outcome into `🚦 Check`.
+# Select jobs, aggregate their results into `🚦 Check`, and prune compiler caches on `main`.
 #
 # Deliberately no `on: paths:` filters. A workflow that `paths:` skips never reports a
 # status context, so it can never be required by branch protection — which is why
@@ -160,16 +159,6 @@ jobs:
     if: fromJSON(needs.change-detection.outputs.run-python-linter)
     uses: $/.github/workflows/python-linter.yml
 
-  # Regenerates the docstring header and fails if the committed one differs. It cannot commit
-  # the regeneration itself; `docstrings.yml` explains why.
-  docstrings:
-    name: 🐍 Docstrings
-    permissions:
-      contents: read # required to check out the repository
-    needs: change-detection
-    if: fromJSON(needs.change-detection.outputs.run-docstrings)
-    uses: $/.github/workflows/docstrings.yml
-
   # `nox -s tests` across every supported interpreter and `nox -s minimums` on Python 3.11, both
   # building the extension from source outside the wheel jobs' `cibuildwheel` path. The caller
   # job's name is the group its checks appear under, so it stays a short label: GitHub appends
@@ -256,99 +245,6 @@ jobs:
     if: fromJSON(needs.change-detection.outputs.run-workflows)
     uses: $/.github/workflows/zizmor.yml
 
-  # The next five jobs exist so the README can show one badge per platform again. Each
-  # collapses a group into a single check run with a fixed name, which is what
-  # `img.shields.io/github/check-runs/…?nameFilter=` needs: it matches the check run's name
-  # exactly, and the jobs above carry their matrix entry in theirs
-  # (`🐧 Test (ubuntu-24.04, g++-13) / 🐧 ubuntu-24.04 g++-13`), leaving nothing fixed to
-  # point at. They report failed and skipped dependencies. `!cancelled()` lets these
-  # optional summaries stop when the workflow is canceled.
-  #
-  # None of them belong in `required-checks-pass`. They restate jobs the guard already
-  # covers, and CI exposes one required context for branch protection.
-  cpp-tests-ubuntu-badge:
-    name: 🐧 Ubuntu
-    if: ${{ !cancelled() }}
-    needs:
-      - change-detection
-      - cpp-tests-ubuntu
-    runs-on: ubuntu-slim
-    steps:
-      - name: Decide whether the Ubuntu tests succeeded or failed
-        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
-        with:
-          allowed-skips: >-
-            ${{ !fromJSON(needs.change-detection.outputs.run-cpp-tests)
-            && 'cpp-tests-ubuntu' || '' }}
-          jobs: ${{ toJSON(needs) }}
-
-  cpp-tests-macos-badge:
-    name: 🍎 macOS
-    if: ${{ !cancelled() }}
-    needs:
-      - change-detection
-      - cpp-tests-macos
-    runs-on: ubuntu-slim
-    steps:
-      - name: Decide whether the macOS tests succeeded or failed
-        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
-        with:
-          allowed-skips: >-
-            ${{ !fromJSON(needs.change-detection.outputs.run-cpp-tests)
-            && 'cpp-tests-macos' || '' }}
-          jobs: ${{ toJSON(needs) }}
-
-  cpp-tests-windows-badge:
-    name: 🪟 Windows
-    if: ${{ !cancelled() }}
-    needs:
-      - change-detection
-      - cpp-tests-windows
-    runs-on: ubuntu-slim
-    steps:
-      - name: Decide whether the Windows tests succeeded or failed
-        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
-        with:
-          allowed-skips: >-
-            ${{ !fromJSON(needs.change-detection.outputs.run-cpp-tests)
-            && 'cpp-tests-windows' || '' }}
-          jobs: ${{ toJSON(needs) }}
-
-  # `🐳 Docker` produces a single check run today, so its name could be filtered directly.
-  # It gets a badge job anyway: that name embeds the called workflow's job name, and a
-  # change-detection skip would leave the badge grey.
-  docker-badge:
-    name: 🐳 Docker Image
-    if: ${{ !cancelled() }}
-    needs:
-      - change-detection
-      - docker
-    runs-on: ubuntu-slim
-    steps:
-      - name: Decide whether the Docker image build succeeded or failed
-        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
-        with:
-          allowed-skips: >-
-            ${{ !fromJSON(needs.change-detection.outputs.run-docker)
-            && 'docker' || '' }}
-          jobs: ${{ toJSON(needs) }}
-
-  codeql-badge:
-    name: 📝 CodeQL Analysis
-    if: ${{ !cancelled() }}
-    needs:
-      - change-detection
-      - codeql
-    runs-on: ubuntu-slim
-    steps:
-      - name: Decide whether the CodeQL analysis succeeded or failed
-        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
-        with:
-          allowed-skips: >-
-            ${{ !fromJSON(needs.change-detection.outputs.run-codeql)
-            && 'codeql' || '' }}
-          jobs: ${{ toJSON(needs) }}
-
   # This required check uses `always()` to report failed and canceled dependencies.
   # GitHub accepts skipped required jobs, so the guard must run after cancellation.
   required-checks-pass:
@@ -365,7 +261,6 @@ jobs:
       - cpp-coverage
       - codeql
       - python-linter
-      - docstrings
       - python-tests
       - python-coverage
       - packaging-sdist
@@ -389,8 +284,6 @@ jobs:
             && 'codeql,' || '' }}
             ${{ !fromJSON(needs.change-detection.outputs.run-python-linter)
             && 'python-linter,' || '' }}
-            ${{ !fromJSON(needs.change-detection.outputs.run-docstrings)
-            && 'docstrings,' || '' }}
             ${{ !fromJSON(needs.change-detection.outputs.run-python-tests)
             && 'python-tests,python-coverage,' || '' }}
             ${{ !fromJSON(needs.change-detection.outputs.run-packaging)
@@ -400,3 +293,27 @@ jobs:
             ${{ !fromJSON(needs.change-detection.outputs.run-workflows)
             && 'zizmor' || '' }}
           jobs: ${{ toJSON(needs) }}
+
+  prune-caches:
+    name: 🧹 Prune compiler caches
+    needs: required-checks-pass
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.required-checks-pass.result == 'success'
+    runs-on: ubuntu-slim
+    permissions:
+      actions: write # required to delete cache entries
+    steps:
+      - name: Keep the newest cache per compiler job and cache version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          gh cache list --ref refs/heads/main --limit 1000 --json id,key,version,createdAt --jq '
+            map(. + (.key | (capture("^(?<job>ccache-.+)-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"),
+                             capture("^(?<job>sccache-.+-python-tests)-[0-9]+$"))))
+            | group_by([.job, .version])[] | sort_by(.createdAt, .id) | .[:-1][].id' |
+            while read -r id; do
+              gh cache delete "$id" || echo "::warning::Could not delete cache $id"
+            done

@@ -15,7 +15,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/simulation_parameters.hpp"
 
 #include <fiction/technology/sidb/layout.hpp>
@@ -51,31 +50,39 @@ void register_physical_population_stability(nb::module_& m)
 {
     // Keep the GIL for population-stability properties; the native analysis releases it.
     nb::enum_<fiction::sidb::simulation::analysis::transition_type>(
-        m, "transition_type", DOC(fiction_sidb_simulation_analysis_transition_type))
+        m, "transition_type", R"doc(Possible changes in the charge of a single SiDB.)doc")
         .value("NEUTRAL_TO_NEGATIVE", fiction::sidb::simulation::analysis::transition_type::NEUTRAL_TO_NEGATIVE,
-               DOC(fiction_sidb_simulation_analysis_transition_type_NEUTRAL_TO_NEGATIVE))
+               R"doc(A neutral SiDB gains an electron.)doc")
         .value("NEGATIVE_TO_NEUTRAL", fiction::sidb::simulation::analysis::transition_type::NEGATIVE_TO_NEUTRAL,
-               DOC(fiction_sidb_simulation_analysis_transition_type_NEGATIVE_TO_NEUTRAL))
+               R"doc(A negative SiDB loses an electron.)doc")
         .value("NEUTRAL_TO_POSITIVE", fiction::sidb::simulation::analysis::transition_type::NEUTRAL_TO_POSITIVE,
-               DOC(fiction_sidb_simulation_analysis_transition_type_NEUTRAL_TO_POSITIVE))
+               R"doc(A neutral SiDB loses an electron.)doc")
         .value("POSITIVE_TO_NEUTRAL", fiction::sidb::simulation::analysis::transition_type::POSITIVE_TO_NEUTRAL,
-               DOC(fiction_sidb_simulation_analysis_transition_type_POSITIVE_TO_NEUTRAL));
+               R"doc(A positive SiDB gains an electron.)doc");
 
     using fiction::sidb::simulation::analysis::population_stability_information;
 
-    nb::class_<population_stability_information>(m, "population_stability_information",
-                                                 DOC(fiction_sidb_simulation_analysis_population_stability_information))
-        .def(nb::init<>(), "Default constructor.")
+    nb::class_<population_stability_information>(
+        m, "population_stability_information",
+        R"doc(Potential margins and transition distances for one charge distribution.)doc")
+        .def(nb::init<>(), R"doc(Create empty transition data with zero system energy.)doc")
         .def_rw("critical_dot", &population_stability_information::critical_dot,
-                DOC(fiction_sidb_simulation_analysis_population_stability_information_critical_dot))
+                R"doc(Site closest to a charge transition threshold, initially (0, 0, 0).)doc")
         .def_rw("transition_potentials", &population_stability_information::transition_potentials,
-                DOC(fiction_sidb_simulation_analysis_population_stability_information_transition_potentials))
-        .def_rw(
-            "distance_corresponding_to_potential",
-            &population_stability_information::distance_corresponding_to_potential,
-            DOC(fiction_sidb_simulation_analysis_population_stability_information_distance_corresponding_to_potential))
+                R"doc(Dictionary mapping each transition type to (site, required potential change in V).
+
+Each site is the SiDB closest to that transition. Unavailable transitions
+have a potential change of math.inf. The dictionary is initially empty.)doc")
+        .def_rw("distance_corresponding_to_potential",
+                &population_stability_information::distance_corresponding_to_potential,
+                R"doc(Distance in nm from a unit charge needed to trigger each transition.
+
+The initially empty dictionary maps each transition type to the distance
+at which one elementary charge induces the required potential change, with
+all other charges fixed. A zero change or an unavailable transition gives
+math.inf.)doc")
         .def_rw("system_energy", &population_stability_information::system_energy,
-                DOC(fiction_sidb_simulation_analysis_population_stability_information_system_energy));
+                R"doc(Electrostatic energy of the charge distribution in eV, initially 0.0.)doc");
 
     m.def(
         "physical_population_stability",
@@ -101,21 +108,28 @@ void register_physical_population_stability(nb::module_& m)
         nb::arg("lambda_tf") = physical_population_stability_options{}.sim_params.lambda_tf,
         nb::arg("precision_for_distance_corresponding_to_potential") =
             physical_population_stability_options{}.precision_for_distance_corresponding_to_potential,
-        R"doc(Determine the stability of the SiDB population under the physical model.
-The keyword options select simulation, potential precision, and the execution budget.
-Distance conversion bisects the distance bracket up to floating-point resolution.
-
-Raises:
-    ValueError: Invalid physical parameters or precision.
+        R"doc(Find the SiDBs most susceptible to each type of charge transition.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    precision_for_distance_corresponding_to_potential: Decimal places for distance conversion, from 0 to 15.
-)doc");
+    lyt: SiDB layout to analyze.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    base: Requested number of charge states, 2 or 3. QuickExact automatically
+        detects whether to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+    precision_for_distance_corresponding_to_potential: Decimal places for distance
+        conversion in nm, from 0 to 15. Distances round upward after bisection
+        to floating-point resolution.
+
+Returns:
+    A list of population_stability_information objects, one for each distinct
+    physically valid configuration, in ascending order of energy.
+
+Raises:
+    ValueError: If the physical parameters violate the stated bounds or precision exceeds 15.
+    IndexError: If a site has an invalid lattice basis index.
+    TimeoutError: If the total time budget expires.)doc");
 }
 
 }  // namespace pyfiction
