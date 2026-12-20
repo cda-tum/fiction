@@ -9,19 +9,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   update_release_draft:
     permissions:
       contents: write # required to create/update the draft release
-      pull-requests: write # required to label pull requests based on release-drafter.yml rules
+      pull-requests: read # required to read merged pull requests for the release notes
 
     runs-on: ubuntu-slim
     name: Draft Release
 
     steps:
       - uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
