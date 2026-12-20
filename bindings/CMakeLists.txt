@@ -22,6 +22,11 @@ find_package(
   Python 3.11
   REQUIRED
   COMPONENTS Interpreter Development.Module Development.SABIModule)
+
+# Match the extension suffix to the wheel ABI, not the build interpreter.
+if(SKBUILD_SABI_VERSION AND SKBUILD_SOABI AND Python_SOSABI)
+  set(Python_SOSABI "${SKBUILD_SOABI}")
+endif()
 execute_process(
   COMMAND "${Python_EXECUTABLE}" -m nanobind --cmake_dir
   RESULT_VARIABLE nanobind_exec_result

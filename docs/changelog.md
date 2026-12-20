@@ -282,6 +282,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Python bindings:
 
+  - Stable ABI wheels built on ordinary Python 3.15 now import on earlier supported versions.
+    Editable wheels built on 3.15 are no longer reused by older versions.
   - BDL pairs, wires, and input iterators support equality comparisons with unrelated Python objects.
   - Other `mnt` packages on separate Python paths are now importable alongside `mnt.pyfiction`.
   - Concurrent BDL iterator calls yield distinct patterns on free-threaded CPython.

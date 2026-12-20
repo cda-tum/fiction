@@ -170,6 +170,12 @@ py-api = "cp311"
 # Only install the Python package component
 components = [ "fiction_Python" ]
 
+# Python 3.15 editable wheels use a startup hook older interpreters ignore.
+[[tool.scikit-build.overrides]]
+if.python-version = ">=3.15"
+if.state = "editable$"
+wheel.py-api = "cp315"
+
 [[tool.scikit-build.overrides]]
 if.python-version = ">=3.15"
 if.abi-flags = "t"
