@@ -395,9 +395,11 @@ Raises:
         nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
         R"doc(Estimate the operational domain by adaptive sampling.
 
-Start with a Latin hypercube design. In each round, favor points near
-operational samples and keep the proposal farthest from its nearest
-sampled neighbor. Small disconnected regions can be missed.
+A budget covering the grid runs grid search directly. Otherwise, start with a
+Latin hypercube design. In each round, favor points near operational samples
+and keep the proposal farthest from its nearest sampled neighbor. Small
+disconnected regions can be missed. Distance comparisons can grow quadratically
+with the sample budget.
 
 Args:
     lyt: SiDB gate layout to check.
@@ -971,9 +973,11 @@ Raises:
         nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
         R"doc(Compute critical temperatures at adaptively sampled points.
 
-Start with a Latin hypercube design. In each round, favor points near
-operational samples and keep the proposal farthest from its nearest
-sampled neighbor. Small disconnected regions can be missed.
+A budget covering the grid runs grid search directly. Otherwise, start with a
+Latin hypercube design. In each round, favor points near operational samples
+and keep the proposal farthest from its nearest sampled neighbor. Small
+disconnected regions can be missed. Distance comparisons can grow quadratically
+with the sample budget.
 The temperature search uses a confidence level of 0.99 and stops at 400 K.
 
 Args:

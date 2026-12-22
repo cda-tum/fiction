@@ -10,13 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
-  - `operational_domain_adaptive_sampling` and `critical_temperature_domain_adaptive_sampling` reconstruct a
-    partial domain in C++ and Python with a fixed sample budget. With deterministic simulations,
-    the worker count does not affect the sampling rounds.
-    Select adaptive sampling in `fiction opdom` with `--algorithm adaptive_sampling --samples N`.
-  - Set `seed` in `operational_domain_params`, the `seed` keyword of the Python sampling functions, or `--seed` in
-    `fiction opdom` to reproduce random sampling, adaptive sampling, flood fill, and contour tracing runs. Omitting
-    it draws a random seed. The CLI records the effective seed in the JSON result for replay.
+  - `operational_domain_adaptive_sampling` and `critical_temperature_domain_adaptive_sampling`
+    reconstruct a domain within a fixed sample budget in C++ and Python. In `fiction opdom`,
+    use `--algorithm adaptive_sampling --samples N`.
+  - Set `operational_domain_params::seed` in C++, `seed` in Python or `--seed` in `fiction opdom`
+    to repeat random sampling, adaptive sampling, flood fill or contour tracing. The CLI
+    records the seed in the JSON result even when it draws one at random.
   - Query a computed operational domain with `nearest_non_operational` in C++ or Python to
     get the closest sampled failure, its signed offset from a target, and its Euclidean distance.
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
@@ -31,13 +30,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     It supports completion, scripts, JSON statistics, and progress displays.
   - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
     against its source network, including duplicated inputs.
-  - `fiction opdom` and shell `opdom` preview an operational domain and export CSV, static plots,
-    or offline HTML. Use `--algorithm` to select the reconstruction and `--target` to measure the
-    distance to a sampled failure. Plotting uses the optional `plot` extra.
-  - Specify a z range to export a 3D operational domain with coordinate-based shading of
-    operational points. The terminal summarizes the full 3D sweep. Set `--azimuth` to choose
-    the initial view. Offline HTML plots support drag-to-rotate, compression, and typeset axes.
-    Plots draw each series in sweep-axis order. Dense SVG plots use a compact sample layer.
+  - `fiction opdom` and shell `opdom` preview an operational domain and export CSV. Use
+    `--algorithm` to select the reconstruction and `--target` to measure the distance to a sampled failure.
+  - Install the `plot` extra for static plots and interactive offline HTML. Plots draw each
+    series in sweep-axis order and use a compact sample layer for dense SVG files.
+  - Specify a z range for a 3D domain with coordinate-based shading and a full sweep summary.
+    Use `--azimuth` to set the initial view or drag to rotate the HTML plot.
   - `fiction repl` starts the shell explicitly. Leading `--help` lists the available entry points.
 
 - Data structures:

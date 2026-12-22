@@ -3075,7 +3075,7 @@ critical_temperature_domain_random_sampling(const layout& lyt, const std::vector
  * the critical temperature for each specific parameter point.
  *
  * Selects points as in `operational_domain_adaptive_sampling` and computes the critical temperature
- * at each operational point.
+ * at each operational point. The temperature search uses a confidence level of 0.99 and stops at 400 K.
  *
  * @param lyt Layout to compute the critical temperature domain for.
  * @param spec Expected Boolean function of the layout given as a multi-output truth table.
