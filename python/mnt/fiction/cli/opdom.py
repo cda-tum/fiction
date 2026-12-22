@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+import secrets
 from fractions import Fraction
 from functools import partial
 from pathlib import Path
@@ -146,7 +147,9 @@ def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
         metavar="N",
         help="distinct points for adaptive sampling, random draws for other sampling methods",
     )
-    reconstruction.add_argument("--seed", type=seed, help="seed for sample selection (random when omitted)")
+    reconstruction.add_argument(
+        "--seed", type=seed, help="seed for sample selection (the log records the seed even when drawn at random)"
+    )
     algorithm.add_argument("-g", "--grid-search", action="store_true", help=argparse.SUPPRESS)
     algorithm.add_argument("-r", "--random-sampling", type=positive_int, metavar="N", help=argparse.SUPPRESS)
     algorithm.add_argument("-f", "--flood-fill", type=positive_int, metavar="N", help=argparse.SUPPRESS)
@@ -303,6 +306,8 @@ def run_domain(
         Statistics and output paths for the log.
     """
     args = normalize_options(args)
+    if args.algorithm in SAMPLING_METHODS and args.seed is None:
+        args.seed = secrets.randbits(64)
 
     with output.progress("Computing domain"):
         params, parameters = domain_parameters(output, args)
@@ -322,6 +327,7 @@ def run_domain(
         **({"target": measurement} if measurement is not None else {}),
         "engine": args.engine,
         "grid_search": args.algorithm == "grid_search",
+        **({"seed": args.seed} if args.seed is not None else {}),
         "sketch": args.sketch,
         "sweeps": [
             {"parameter": getattr(args, f"{axis}_sweep")} for axis in ("x", "y", "z") if getattr(args, f"{axis}_sweep")

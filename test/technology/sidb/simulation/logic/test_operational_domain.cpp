@@ -2982,6 +2982,7 @@ TEST_CASE("Adaptive sampling of the BDL wire operational domain", "[operational-
     }
     SECTION("a near-full budget visits distinct points even with a fixed axis")
     {
+        params.seed      = 0;
         const auto fixed = GENERATE(false, true);
         if (fixed)
         {

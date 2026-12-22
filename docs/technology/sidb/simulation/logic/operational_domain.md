@@ -18,7 +18,8 @@ Purple marks operational samples, gray marks non-operational samples, and blank 
 Adaptive sampling evaluates 500 distinct points. Random sampling, flood fill and contour tracing
 start from 500 random draws, which can include duplicates.
 These four methods draw a random seed by default. To repeat a run, set `seed` in C++ or Python, or
-`--seed` in the CLI. With the same build and deterministic simulation settings, changing the worker
+`--seed` in the CLI. The CLI log includes the chosen seed. For C++ and Python calls, supply
+a seed to replay the selection. With the same build and deterministic simulation settings, changing the worker
 count preserves the sampled points. Timing and timeout behavior can vary. Record the compiler and
 standard library when comparing runs across builds, as distributions and shuffles can differ.
 
