@@ -147,6 +147,14 @@ def test_sample_layer_order_and_step_sizes(domain: operational_domain) -> None:
     assert sizes() == ([3, 7] if dimensions == 2 else [7])
 
 
+def test_plot_order(domain: operational_domain) -> None:
+    """Draw each series in sweep-axis order regardless of sampling order."""
+    for x in (4.0, 7.0, 6.0):
+        domain[parameter_point([x, 5.6, -0.32][: domain.get_number_of_dimensions()])] = operational_status.OPERATIONAL
+    (trace,) = plotting.plotly_figure(domain, options("--no-non-operational")).data
+    assert list(trace.x) == [4.0, 5.0, 6.0, 7.0]
+
+
 def test_interactive_samples_and_visibility(domain: operational_domain) -> None:
     """HTML plots omit hidden samples, label Sketch positives, and hide legends on request."""
     figure = plotting.plotly_figure(
@@ -394,6 +402,18 @@ def test_entry_points_share_results_and_compute_once(
     )
     assert png.read_bytes().startswith(b"\x89PNG")
     assert b"Plotly.newPlot" in html.read_bytes()
+
+
+def test_export_stops_at_first_error(xor_gate: Shell, tmp_path: Path) -> None:
+    """An export failure preserves completed files and leaves later destinations alone."""
+    csv, png, html = (tmp_path / f"domain.{suffix}" for suffix in ("csv", "png", "html"))
+    html.write_bytes(b"keep")
+    with patch.object(plotting, "matplotlib_figure", side_effect=OSError("cannot render")):
+        error = xor_gate.fails(f'opdom "{csv}" --plot "{png}" --plot "{html}" {SINGLE_POINT_SWEEP}')
+    assert "cannot render" in error
+    assert csv.is_file()
+    assert not png.exists()
+    assert html.read_bytes() == b"keep"
 
 
 def test_log_only_keeps_existing_plot(

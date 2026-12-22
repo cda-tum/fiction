@@ -78,7 +78,9 @@ Contour tracing follows the operational boundary and retains its initial random 
 After reconstruction, use `domain.nearest_non_operational(target)` to measure the distance to a
 sampled failure without further simulation. Supply a `parameter_point` in sweep-axis order. The
 result contains the selected point, its signed displacement from the target, and the Euclidean
-distance in the original numeric coordinates. If no sampled failure exists, the result is empty
+distance in the original numeric coordinates. The distance combines different units without
+rescaling, so use the signed displacement to interpret each axis separately.
+If no sampled failure exists, the result is empty
 (`std::nullopt` in C++, `None` in Python). Off-grid targets are supported. Sweep resolution and
 coverage determine how closely this distance approximates a physical boundary.
 

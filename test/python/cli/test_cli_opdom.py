@@ -178,7 +178,8 @@ def test_preview_without_export(
     before = set(tmp_path.iterdir())
     assert main([resource("hex_21_inputsdbp_xor_v1.sqd"), "--gate", "xor", *SMALL_SWEEP]) == 0
     standalone = capsys.readouterr().out
-    xor_gate.ok("opdom " + " ".join(SMALL_SWEEP))
+    # The upper bound falls between grid points. The preview must stop at the last sampled coordinate.
+    xor_gate.ok("opdom --x-min 5.6 --x-max 5.76 --x-step 0.1 --y-min 5 --y-max 5.1 --y-step 0.1")
     for output in (standalone, xor_gate.output):
         assert "5.1 | ####" in output
         assert "5 | ##.." in output

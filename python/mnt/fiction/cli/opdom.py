@@ -11,13 +11,11 @@
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from rich.progress import BarColumn, Progress, TextColumn, TimeElapsedColumn
 from rich.table import Table
 from rich.text import Text
 
@@ -474,49 +472,18 @@ def compute_domain(
 
 
 def _export_domain(output: CommandOutput, domain: operational_domain, args: argparse.Namespace) -> None:
-    """Write independent formats concurrently, serializing exports that share a plotting backend."""
-    groups = [
-        [args.file] if args.file is not None else [],
-        [path for path in args.plot if path.suffix.lower() == ".html"],
-        [path for path in args.plot if path.suffix.lower() != ".html"],
-    ]
-    groups = [paths for paths in groups if paths]
-    if not groups:
-        return
+    """Write CSV first, then render plots in the requested order."""
+    if args.file is not None:
+        with output.progress("Writing CSV"):
+            write_csv(domain, args)
+        output.info(f"wrote {args.file}")
 
     if len(args.plot) > 1:
-        # Share the same read-only series across renderers for this invocation.
         args.plot_samples = plot_samples(domain, args)
-
-    display = Progress(
-        TextColumn("{task.description}", markup=False),
-        BarColumn(),
-        TimeElapsedColumn(),
-        console=output.console,
-        transient=True,
-        disable=output.quiet or not output.console.is_terminal,
-    )
-
-    def write_files(paths: list[Path]) -> None:
-        """Show each destination while its backend converts and writes the domain."""
-        for path in paths:
-            kind = "CSV" if path == args.file else path.suffix[1:].upper()
-            task = display.add_task(f"Writing {kind} · {path.name}", total=None)
-            try:
-                if path == args.file:
-                    write_csv(domain, args)
-                else:
-                    write_plot(domain, path, args)
-            finally:
-                display.remove_task(task)
-            output.info(f"wrote {path}")
-
-    with display:
-        if len(groups) == 1:
-            write_files(groups[0])
-        else:
-            with ThreadPoolExecutor(max_workers=len(groups)) as pool:
-                list(pool.map(write_files, groups))
+    for path in args.plot:
+        with output.progress(f"Writing {path.suffix[1:].upper()}"):
+            write_plot(domain, path, args)
+        output.info(f"wrote {path}")
 
 
 def write_csv(domain: operational_domain, args: argparse.Namespace) -> None:
