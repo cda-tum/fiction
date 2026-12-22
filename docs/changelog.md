@@ -30,7 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Specify a z range to export a 3D operational domain with coordinate-based shading of
     operational points. The terminal summarizes the full 3D sweep. Set `--azimuth` to choose
     the initial view. Offline HTML plots support drag-to-rotate, compression, and typeset axes.
-    Dense SVG plots use a compact sample layer.
+    Plots draw each series in sweep-axis order. Dense SVG plots use a compact sample layer.
   - `fiction repl` starts the shell explicitly. Leading `--help` lists the available entry points.
 
 - Data structures:

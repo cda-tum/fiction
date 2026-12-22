@@ -275,14 +275,29 @@ def plot_samples(
     Returns:
         Visible series (label, color, diameter, coordinates) and an optional annotation for the full sample set.
     """
+    import numpy as np  # ruff: ignore[import-outside-top-level] -- optional plotting dependency
+
+    def ordered(points: NDArray[np.float64]) -> NDArray[np.float64]:
+        """Keep marker overlap independent of worker scheduling.
+
+        Returns:
+            Samples sorted by the sweep axes, with the first axis as the primary key.
+        """
+        return points[np.lexsort(points.T[::-1])]
+
     colors = _colors(args)
     coordinates, operational = domain.to_numpy()
     label = "Potentially operational" if args.sketch else "Operational"
-    positive_points = coordinates[operational]
+    positive_points = ordered(coordinates[operational])
     scale = _marker_scale(domain, args)
     result = [(label, colors[0], args.operational_size or 4 * scale, positive_points)]
     if domain.get_number_of_dimensions() != DIMENSIONS_3D and not args.no_non_operational:
-        result.append(("Non-operational", colors[1], args.non_operational_size or 2 * scale, coordinates[~operational]))
+        result.append((
+            "Non-operational",
+            colors[1],
+            args.non_operational_size or 2 * scale,
+            ordered(coordinates[~operational]),
+        ))
     annotation = ""
     if args.operational_fraction != "off":
         if len(operational):
