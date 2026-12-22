@@ -711,6 +711,8 @@ def test_seed_reproduces_sampling(xor_gate: Shell, tmp_path: Path, algorithm: st
         option = "" if seed is None else f"--seed {seed}"
         xor_gate.ok(f'opdom "{csv}" --algorithm {algorithm} --samples 5 {option} {sweep}')
         seed = xor_gate.session.log[-1]["result"]["seed"]
+        if run == 0:
+            assert f"sampling seed {seed}" in xor_gate.output
         rows = csv.read_text(encoding="utf-8").splitlines()
         assert 1 <= len(rows) - 1 <= 5
         runs.append(sorted(rows))

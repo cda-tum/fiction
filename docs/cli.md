@@ -435,8 +435,8 @@ and `lambda_tf` minima must be positive.
 
 Grid search (`--algorithm grid_search`) evaluates every point by default. The `random_sampling`,
 `adaptive_sampling`, `flood_fill`, and `contour_tracing` algorithms require `--samples N`. Use `--seed S` to repeat
-sample selection with the same build and deterministic simulation settings. The JSON result records the
-sampling seed even when the command draws it at random. The `grid_search` flag identifies the requested
+sample selection with the same build and deterministic simulation settings. Unless quiet, the command prints a
+randomly drawn seed before simulation. The JSON result records the sampling seed. The `grid_search` flag identifies the requested
 method. An adaptive budget covering the grid evaluates every point. Use `--sketch` for filter-only
 analysis on layouts with `LOGIC` dots. Sketch implies kink rejection and reports potentially
 operational points. See {ref}`opdom` for the algorithms and their tradeoffs.
