@@ -16,6 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Set `operational_domain_params::seed` in C++, `seed` in Python or `--seed` in `fiction opdom`
     to repeat random sampling, adaptive sampling, flood fill or contour tracing. The CLI
     records the seed in the JSON result even when it draws one at random.
+  - Set `confidence_level` and `max_temperature` in `operational_domain_params`, or as keywords of the Python
+    `critical_temperature_domain_*` functions, to control the critical temperature computed at each operational point.
+    The defaults are 0.99 and 400 K.
+  - `critical_temperature_stats` reports `num_simulator_invocations` in C++ and Python.
   - Query a computed operational domain with `nearest_non_operational` in C++ or Python to
     get the closest sampled failure, its signed offset from a target, and its Euclidean distance.
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
@@ -69,6 +73,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - `cartesian_combinations` now builds only complete rows for SiDB parameter sweeps and
     displacement searches. Products larger than the result vector can hold raise `std::length_error`.
+  - Gate-based critical temperature searches skip temperatures at or above the lowest threshold found so far
+    and skip the temperature scan for input patterns with no erroneous states.
+  - Gate-based critical temperature simulation rejects mismatched inputs and outputs and QuickSim with base 3.
+    Kink checks use the specified BDL distances and require one wire per input and output.
+  - Non-gate-based critical temperature simulation rejects unsupported engines such as EXGS.
+  - The critical temperature domain functions reject the operational domain sketch (`FILTER_ONLY`) with
+    `std::invalid_argument` in C++ and `ValueError` in Python. Use `FILTER_THEN_SIMULATION` instead.
+  - `num_simulator_invocations` of the critical temperature domain functions now includes the simulations of the
+    critical temperature computation, so it is higher than before for domains with operational points.
   - With non-linear clocking, exact physical design now rules out routing cycles with one constraint
     per possible connection.
   - Gate-based SiDB occupation probabilities now evaluate each state's Boltzmann factor once per temperature.
@@ -126,6 +139,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - **Breaking:** Use `fiction::utils::stl::hash<Key>` for pair, array, set, and multiset keys in unordered containers.
     See the {doc}`hashing guide <utils/stl/hashing>` for a C++ example.
+  - **Breaking:** Include `fiction/technology/sidb/simulation/logic/critical_temperature_domain.hpp`
+    for the critical temperature domain. Use `sidb::simulation` for `parameter_point`, `sweep_parameter`
+    and the new `parameter_domain` in `domain.hpp`.
+  - **Breaking:** Import `parameter_point` and `sweep_parameter` from `mnt.pyfiction.sidb.simulation` in Python.
   - **Breaking:** Update C++ includes and qualified names for the new modules. For example,
     use `fiction::sidb::simulation::engines::quickexact` and `fiction::layouts::clocking::scheme`.
     The old include paths and names have no compatibility aliases.
@@ -159,6 +176,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Experiments:
 
+  - `critical_temperature_domain_bestagon` includes the shared parameter space and critical temperature domain headers.
   - The build guide and command help explain benchmark selection for `plane` and `planarization`.
 
 - I/O:

@@ -90,7 +90,6 @@ inline void register_critical_temperature_functions(nb::module_& m)
            critical_temperature_stats*                                        stats)
         {
             validate_confidence_level(confidence_level);
-            validate_max_temperature(max_temperature);
             const critical_temperature_options params{
                 .operational_params =
                     make_operational_parameters(timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
@@ -100,8 +99,12 @@ inline void register_critical_temperature_functions(nb::module_& m)
                 .max_temperature    = max_temperature,
                 .on_progress        = on_progress,
                 .on_worker_progress = on_worker_progress};
-            const nb::gil_scoped_release release{};
-            return fiction::sidb::simulation::analysis::critical_temperature_gate_based(lyt, spec, params, stats);
+            return run_with_stats(stats,
+                                  [&](auto* local_stats)
+                                  {
+                                      return fiction::sidb::simulation::analysis::critical_temperature_gate_based(
+                                          lyt, spec, params, local_stats);
+                                  });
         },
         nb::arg("lyt"), nb::arg("spec"), nb::kw_only(),
         nb::arg("timeout")    = critical_temperature_options{}.operational_params.timeout,
@@ -166,10 +169,11 @@ Returns:
     correct ground state.
 
 Raises:
-    ValueError: If the physical parameters or confidence level are invalid, max_temperature
+    ValueError: If the engine, specification, physical parameters or confidence level are invalid, max_temperature
         is negative, nonfinite, or too large to count in centikelvins, the BDL bounds
-        are reversed or NaN, spec is empty or inconsistent, or ClusterComplete has
-        a finite time budget.
+        are reversed or NaN, or ClusterComplete has a finite time budget.
+        A nonempty layout requires one input BDL wire per truth table variable and
+        one output BDL pair per truth table. REJECT_KINKS also requires one wire per output.
     IndexError: If a site has an invalid lattice basis index.
     TimeoutError: If the total time budget expires.)doc");
     m.def(
@@ -199,7 +203,6 @@ Raises:
            critical_temperature_stats*                                        stats)
         {
             validate_confidence_level(confidence_level);
-            validate_max_temperature(max_temperature);
             const critical_temperature_options params{
                 .operational_params = make_operational_parameters(
                     timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
@@ -211,10 +214,13 @@ Raises:
                 .max_temperature    = max_temperature,
                 .on_progress        = on_progress,
                 .on_worker_progress = on_worker_progress};
-            const nb::gil_scoped_release release{};
-
-            return fiction::sidb::simulation::analysis::critical_temperature_gate_based(
-                input_pattern_layouts, spec, params, output_bdl_pairs, input_bdl_wires, output_bdl_wires, stats);
+            return run_with_stats(stats,
+                                  [&](auto* local_stats)
+                                  {
+                                      return fiction::sidb::simulation::analysis::critical_temperature_gate_based(
+                                          input_pattern_layouts, spec, params, output_bdl_pairs, input_bdl_wires,
+                                          output_bdl_wires, local_stats);
+                                  });
         },
         nb::arg("input_pattern_layouts"), nb::arg("spec"), nb::arg("output_bdl_pairs"), nb::arg("input_bdl_wires"),
         nb::arg("output_bdl_wires"), nb::kw_only(),
@@ -280,10 +286,10 @@ Returns:
     correct ground state.
 
 Raises:
-    ValueError: If the physical parameters or confidence level are invalid, max_temperature
+    ValueError: If the engine, specification, physical parameters or confidence level are invalid, max_temperature
         is negative, nonfinite, or too large to count in centikelvins, the BDL bounds
-        are reversed or NaN, spec is empty or inconsistent, or ClusterComplete has
-        a finite time budget.
+        are reversed or NaN, REJECT_KINKS lacks one wire per input and output, or
+        ClusterComplete has a finite time budget.
         The input layout count must match the number of input patterns and the
         output pair count must match the number of truth tables.
     IndexError: If a site has an invalid lattice basis index.
@@ -303,7 +309,6 @@ Raises:
            critical_temperature_stats*                                        stats)
         {
             validate_confidence_level(confidence_level);
-            validate_max_temperature(max_temperature);
             const critical_temperature_options params{
                 .operational_params = {.sim_params = make_simulation_parameters(base, mu_minus, epsilon_r, lambda_tf),
                                        .sim_engine = sim_engine,
@@ -312,8 +317,12 @@ Raises:
                 .max_temperature    = max_temperature,
                 .on_progress        = on_progress,
                 .on_worker_progress = on_worker_progress};
-            const nb::gil_scoped_release release{};
-            return fiction::sidb::simulation::analysis::critical_temperature_non_gate_based(lyt, params, stats);
+            return run_with_stats(stats,
+                                  [&](auto* local_stats)
+                                  {
+                                      return fiction::sidb::simulation::analysis::critical_temperature_non_gate_based(
+                                          lyt, params, local_stats);
+                                  });
         },
         nb::arg("lyt"), nb::kw_only(), nb::arg("timeout") = critical_temperature_options{}.operational_params.timeout,
         nb::arg("base")               = critical_temperature_options{}.operational_params.sim_params.base,
@@ -350,7 +359,7 @@ Returns:
     threshold or the engine finds no valid configuration.
 
 Raises:
-    ValueError: If the physical parameters or confidence level are invalid, max_temperature
+    ValueError: If the engine, physical parameters or confidence level are invalid, max_temperature
         is negative, nonfinite, or too large to count in centikelvins, or ClusterComplete
         has a finite time budget.
     IndexError: If a site has an invalid lattice basis index.
@@ -392,6 +401,9 @@ void register_critical_temperature(nb::module_& m)
 
 For a non-gate simulation, this is the gap to the first excited state.
 The value is math.inf if no such gap was found.)doc")
+        .def_ro("num_simulator_invocations",
+                &fiction::sidb::simulation::analysis::critical_temperature_stats::num_simulator_invocations,
+                R"doc(Number of simulator calls during the critical temperature calculation.)doc")
 
         ;
 
