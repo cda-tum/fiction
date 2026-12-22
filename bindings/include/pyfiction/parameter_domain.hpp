@@ -179,7 +179,7 @@ Args:
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Whether to tolerate or reject kinks along BDL wires.
     strategy_to_analyze_operational_status: How to combine filtering and simulation.
-    sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+    sweep_dimensions: One or more ordered ranges overriding the corresponding physical parameters.
         None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
         in steps of 0.1.
     number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
@@ -187,7 +187,7 @@ Args:
         A total of zero means the amount of work is unknown.
     on_worker_progress: Optional callback receiving (worker, count, description,
         completed, total, active). Worker IDs start at zero. A zero total means unknown work.
-{}{}    stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+{}{}    stats: An operational_domain_stats object to fill on success, or None to discard the statistics.
 
 Returns:
 {}
@@ -200,7 +200,7 @@ Raises:
         {}
     IndexError: If a site has an invalid lattice basis index.
     MemoryError: If the search runs out of memory.
-    TimeoutError: If the total time budget expires.)doc",
+    TimeoutError: If the time budget expires. The search discards partial results.)doc",
             summary, samples_doc,
             sizeof...(Samples) == 0 ?
                 "" :

@@ -75,7 +75,9 @@ returned can be smaller than samples.)doc",
 
 Start with a Latin hypercube design. In each round, favor points near
 operational samples and keep the proposal farthest from its nearest
-sampled neighbor. Small disconnected regions can be missed.)doc",
+sampled neighbor. Small disconnected regions can be missed.
+Distance comparisons can grow quadratically with the sample budget.
+A budget covering the grid runs grid search directly.)doc",
         R"doc(    samples: Maximum number of distinct grid points to evaluate.
 )doc");
     domain_algorithm_registrar<>::register_algorithm<std::size_t>(

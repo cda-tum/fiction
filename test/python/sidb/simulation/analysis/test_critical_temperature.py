@@ -26,6 +26,7 @@ from mnt.pyfiction.sidb.simulation.logic import (
     detect_bdl_pairs,
     detect_bdl_wires,
     generate_bdl_input_pattern_layouts,
+    operational_condition,
 )
 from mnt.pyfiction.synthesis import create_and_tt, create_not_tt, create_xor_tt
 
@@ -80,6 +81,23 @@ def test_gate_based_simulation(resources_dir: Path) -> None:
     assert critical_temperature_gate_based(layout, spec, stats=stats, **options) <= 200
 
     assert stats.algorithm_name == "QuickExact"
+
+
+def test_gate_requires_input_wires() -> None:
+    """A single SiDB cannot supply the input wire of an inverter."""
+    layout = sidb_layout()
+    layout.assign_sidb(lattice_site(0, 0, 1), sidb_dot_tag.NORMAL)
+    with pytest.raises(ValueError, match="input BDL wire"):
+        critical_temperature_gate_based(layout, [create_not_tt()])
+
+
+def test_kink_rejection_uses_wire_distance(resources_dir: Path) -> None:
+    """A shorter BDL distance splits the inverter wires and changes the critical temperature."""
+    layout = read_sqd_layout(str(resources_dir / "hex_11_inputsdbp_inv_straight_v0_manual.sqd"))
+    options: dict[str, Any] = {"base": 2, "op_condition": operational_condition.REJECT_KINKS}
+    spec = [create_not_tt()]
+    assert critical_temperature_gate_based(layout, spec, threshold_bdl_interdistance=2.0, **options) > 0
+    assert critical_temperature_gate_based(layout, spec, threshold_bdl_interdistance=1.5, **options) == 0
 
 
 def test_bestagon_inv(resources_dir: Path) -> None:

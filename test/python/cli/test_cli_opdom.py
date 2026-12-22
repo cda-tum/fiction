@@ -176,9 +176,11 @@ def test_preview_without_export(
     """Both routes display the same domain without creating an export."""
     monkeypatch.chdir(tmp_path)
     before = set(tmp_path.iterdir())
-    assert main([resource("hex_21_inputsdbp_xor_v1.sqd"), "--gate", "xor", *SMALL_SWEEP]) == 0
+    # Both previews stop at the last sampled coordinate below the upper bound.
+    sweep = "--x-min 5.6 --x-max 5.76 --x-step 0.1 --y-min 5 --y-max 5.1 --y-step 0.1"
+    assert main([resource("hex_21_inputsdbp_xor_v1.sqd"), "--gate", "xor", *sweep.split()]) == 0
     standalone = capsys.readouterr().out
-    xor_gate.ok("opdom " + " ".join(SMALL_SWEEP))
+    xor_gate.ok(f"opdom {sweep}")
     for output in (standalone, xor_gate.output):
         assert "5.1 | ####" in output
         assert "5 | ##.." in output
@@ -693,22 +695,35 @@ def test_named_algorithm(
     assert result["num_evaluated_parameter_combinations"] > 0
     assert result["num_simulator_invocations"] > 0
     assert result["grid_search"] == (algorithm == "grid_search")
+    if algorithm != "grid_search":
+        assert 0 <= result["seed"] < 2**64
     assert csv.exists()
 
 
 @pytest.mark.parametrize("algorithm", ["random_sampling", "adaptive_sampling"])
 def test_seed_reproduces_sampling(xor_gate: Shell, tmp_path: Path, algorithm: str) -> None:
-    """A fixed seed selects the same samples in every run."""
+    """Replay the logged seed to recover the same samples."""
     sweep = "--x-min 5.6 --x-max 5.7 --x-step 0.01 --y-min 5 --y-max 5.1 --y-step 0.01"
     runs = []
-    for run, seed in enumerate((42, 42, 43)):
+    seed = None
+    for run in range(2):
         csv = tmp_path / f"domain_{run}.csv"
-        xor_gate.ok(f'opdom "{csv}" --algorithm {algorithm} --samples 5 --seed {seed} {sweep}')
+        option = "" if seed is None else f"--seed {seed}"
+        xor_gate.ok(f'opdom "{csv}" --algorithm {algorithm} --samples 5 {option} {sweep}')
+        seed = xor_gate.session.log[-1]["result"]["seed"]
+        if run == 0:
+            assert f"sampling seed {seed}" in xor_gate.output
         rows = csv.read_text(encoding="utf-8").splitlines()
         assert 1 <= len(rows) - 1 <= 5
         runs.append(sorted(rows))
     assert runs[0] == runs[1]
-    assert runs[0] != runs[2]
+
+
+@pytest.mark.parametrize("seed", [0, 2**64 - 1])
+def test_legacy_sampling_seed(xor_gate: Shell, seed: int) -> None:
+    """The short random-sampling flag accepts both endpoints of the seed range."""
+    xor_gate.ok(f"opdom -r 2 --seed {seed} " + " ".join(SMALL_SWEEP))
+    assert xor_gate.session.log[-1]["result"]["seed"] == seed
 
 
 @pytest.mark.parametrize(
@@ -723,6 +738,7 @@ def test_seed_reproduces_sampling(xor_gate: Shell, tmp_path: Path, algorithm: st
         "--algorithm grid_search --samples 4",
         "--algorithm grid_search --seed 1",
         "--algorithm random_sampling --samples 4 --seed -1",
+        f"-r 2 --seed {2**64}",
         "--samples 4",
         "--algorithm random_sampling --samples 0",
         "--algorithm grid_search --flood-fill 4",
