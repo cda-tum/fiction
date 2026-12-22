@@ -67,11 +67,11 @@ Provide at least one sweep dimension.)doc",
         m, "critical_temperature_domain_adaptive_sampling", &logic::critical_temperature_domain_adaptive_sampling,
         R"doc(Compute critical temperatures at adaptively sampled points.
 
-Start with a Latin hypercube design. In each round, favor points near
-operational samples and keep the proposal farthest from its nearest
-sampled neighbor. Small disconnected regions can be missed.
-Distance comparisons can grow quadratically with the sample budget.
-A budget covering the grid runs grid search directly.)doc",
+A budget covering the grid runs grid search directly. Otherwise, start with a
+Latin hypercube design. In each round, favor points near operational samples
+and keep the proposal farthest from its nearest sampled neighbor. Small
+disconnected regions can be missed. Distance comparisons can grow quadratically
+with the sample budget.)doc",
         R"doc(    samples: Maximum number of distinct grid points to evaluate.
 )doc");
     domain_algorithm_registrar<double>::register_algorithm<std::size_t>(
