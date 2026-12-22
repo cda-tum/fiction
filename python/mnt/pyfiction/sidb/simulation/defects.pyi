@@ -85,6 +85,8 @@ def defect_influence_grid_search(
     spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table] | None = None,
     additional_scanning_area: tuple[int, int] = (50, 6),
     step_size: int = 1,
+    timeout: int = ...,
+    number_of_threads: int | None = None,
 ) -> defect_influence_domain:
     """
     Scan a defect across a layout with the default simulation settings.
@@ -97,12 +99,16 @@ def defect_influence_grid_search(
         additional_scanning_area: Extra columns and rows on each side of the layout.
         step_size: Sample sites whose x coordinate and row (2 * y + z) are both
             divisible by this positive integer.
+        timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
 
     Returns:
         A defect influence domain. Occupied sites count as non-influential.
 
     Raises:
-        ValueError: The margins are negative, the step is zero, or the specification is empty or incompatible with the gate.
+        ValueError: The margins are negative, the step is zero, the grid exceeds the addressable size,
+            or the specification is empty or incompatible with the gate.
+        TimeoutError: If the time budget expires. The search discards partial results.
     """
 
 class dimer_displacement_policy(enum.Enum):

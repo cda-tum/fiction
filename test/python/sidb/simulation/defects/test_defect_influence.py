@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from mnt.pyfiction.sidb import lattice_site, sidb_layout
+from mnt.pyfiction.sidb import lattice_site, sidb_dot_tag, sidb_layout
 from mnt.pyfiction.sidb.model import sidb_defect, sidb_defect_type
 from mnt.pyfiction.sidb.simulation.defects import (
     defect_influence_domain,
@@ -64,12 +64,34 @@ def test_defect_grid_numpy_matches_lookups(wire_with_canvas: sidb_layout) -> Non
         assert flag == (domain[lattice_site(x, y, z)] == defect_influence_status.INFLUENTIAL)
 
 
-def test_ground_state_scan_and_invalid_options() -> None:
-    """An empty layout has no influential positions and invalid scans raise ValueError."""
+def test_ground_state_scan_workers() -> None:
+    """A nearby defect changes the ground state regardless of the worker count."""
+    pytest.importorskip("numpy")
+    layout = sidb_layout()
+    layout.assign_sidb(lattice_site(0, 0, 1), sidb_dot_tag.NORMAL)
+    defect = sidb_defect(sidb_defect_type.DB, -1, 5.6, 5.0)
+    scans = []
+    for workers in (1, 4):
+        domain = defect_influence_grid_search(
+            layout, defect, additional_scanning_area=(8, 3), step_size=2, number_of_threads=workers
+        )
+        assert domain[lattice_site(0, 0, 0)] == defect_influence_status.INFLUENTIAL
+        assert domain[lattice_site(-8, 0, 0)] == defect_influence_status.NON_INFLUENTIAL
+        sites, flags = domain.to_numpy()
+        scans.append(sorted(zip(sites.tolist(), flags.tolist(), strict=True)))
+    assert scans[0] == scans[1]
+
+
+def test_ground_state_scan_and_invalid_options(wire_with_canvas: sidb_layout) -> None:
+    """Empty layouts have no influential positions. Invalid and expired scans report errors."""
     layout = sidb_layout()
     defect = sidb_defect(sidb_defect_type.DB, -1, 5.6, 5.0)
     domain = defect_influence_grid_search(layout, defect, additional_scanning_area=(0, 0))
     assert domain[lattice_site(0, 0, 0)] == defect_influence_status.NON_INFLUENTIAL
+    with pytest.raises(TimeoutError):
+        defect_influence_grid_search(wire_with_canvas, defect, timeout=0)
+    with pytest.raises(ValueError, match="output BDL"):
+        defect_influence_grid_search(wire_with_canvas, defect, spec=[create_id_tt(), create_id_tt()])
     with pytest.raises(ValueError, match="step_size"):
         defect_influence_grid_search(layout, defect, step_size=0)
     with pytest.raises(ValueError, match="spec"):

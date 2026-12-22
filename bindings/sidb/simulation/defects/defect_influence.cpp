@@ -107,14 +107,20 @@ Raises:
         // NOLINTNEXTLINE(performance-unnecessary-value-param)
         [](const fiction::sidb::layout lyt, const fiction::sidb::model::defect& defect,
            const std::optional<std::vector<kitty::dynamic_truth_table>>& spec,
-           const std::pair<std::int32_t, std::int32_t>& additional_scanning_area, const std::size_t step_size)
+           const std::pair<std::int32_t, std::int32_t>& additional_scanning_area, const std::size_t step_size,
+           const std::uint64_t timeout, const std::optional<std::size_t> number_of_threads)
         {
             using definition = defect_influence_params::influence_definition;
-            const defect_influence_params params{.defect                   = defect,
-                                                 .additional_scanning_area = additional_scanning_area,
-                                                 .influence_def            = spec ? definition::OPERATIONALITY_CHANGE :
-                                                                                    definition::GROUND_STATE_CHANGE};
-            const nb::gil_scoped_release  release{};
+            defect_influence_params params{.defect                   = defect,
+                                           .operational_params       = {.timeout = timeout},
+                                           .additional_scanning_area = additional_scanning_area,
+                                           .influence_def            = spec ? definition::OPERATIONALITY_CHANGE :
+                                                                              definition::GROUND_STATE_CHANGE};
+            if (number_of_threads)
+            {
+                params.number_of_threads = *number_of_threads;
+            }
+            const nb::gil_scoped_release release{};
             if (spec)
             {
                 return fiction::sidb::simulation::defects::defect_influence_grid_search(lyt, *spec, params, step_size);
@@ -123,7 +129,8 @@ Raises:
         },
         nb::arg("layout"), nb::arg("defect"), nb::kw_only(), nb::arg("spec") = nb::none(),
         nb::arg("additional_scanning_area") = defect_influence_params{}.additional_scanning_area,
-        nb::arg("step_size")                = 1,
+        nb::arg("step_size") = 1, nb::arg("timeout") = defect_influence_params{}.operational_params.timeout,
+        nb::arg("number_of_threads") = nb::none(),
         R"doc(Scan a defect across a layout with the default simulation settings.
 
 Args:
@@ -134,12 +141,16 @@ Args:
     additional_scanning_area: Extra columns and rows on each side of the layout.
     step_size: Sample sites whose x coordinate and row (2 * y + z) are both
         divisible by this positive integer.
+    timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+    number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
 
 Returns:
     A defect influence domain. Occupied sites count as non-influential.
 
 Raises:
-    ValueError: The margins are negative, the step is zero, or the specification is empty or incompatible with the gate.)doc");
+    ValueError: The margins are negative, the step is zero, the grid exceeds the addressable size,
+        or the specification is empty or incompatible with the gate.
+    TimeoutError: If the time budget expires. The search discards partial results.)doc");
 }
 
 }  // namespace pyfiction
