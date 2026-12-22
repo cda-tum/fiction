@@ -244,7 +244,7 @@ def cpp_lint(session: nox.Session) -> None:
             "--lines-changed-only=false",
             f"--files-changed-only={'false' if args.all_files else 'true'}",
             f"--ignore={'|'.join(CPP_LINT_IGNORED_PATHS)}",
-            "--file-annotations=false",
+            "--file-annotations=true",
             "--strict=true",
         ]
         if args.diff_base:
