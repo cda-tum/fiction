@@ -12,7 +12,10 @@ import datetime as dt
 import enum
 import sys
 from collections.abc import Callable, Iterator, Sequence
-from typing import Self, overload
+from typing import Annotated, Self, overload
+
+import numpy as np
+from numpy.typing import NDArray
 
 import mnt.pyfiction.sidb
 import mnt.pyfiction.sidb.simulation
@@ -707,7 +710,8 @@ def is_operational(
         ValueError: If spec is empty or has inconsistent input counts, physical parameters
             are invalid, distance bounds are NaN or reversed, or ClusterComplete has
             a finite budget. QuickSim rejects charged defects and requires base 2
-            for operational simulation.
+            for operational simulation. Filtering supports at most 63 output wires
+            and 64 canvas SiDBs.
         IndexError: If a site has an invalid lattice basis index.
         TimeoutError: If the total time budget expires.
     """
@@ -766,7 +770,8 @@ def is_operational(
         ValueError: If spec is empty or has inconsistent input counts, physical parameters
             are invalid, distance bounds are NaN or reversed, or ClusterComplete has
             a finite budget. QuickSim rejects charged defects and requires base 2
-            for operational simulation.
+            for operational simulation. Filtering supports at most 63 output wires
+            and 64 canvas SiDBs.
             Filtering with kink rejection also fails if a canvas site is absent from the layout.
         IndexError: If a site has an invalid lattice basis index.
         TimeoutError: If the total time budget expires.
@@ -826,7 +831,8 @@ def is_operational(
         ValueError: If spec is empty or has inconsistent input counts, physical parameters
             are invalid, distance bounds are NaN or reversed, or ClusterComplete has
             a finite budget. QuickSim rejects charged defects and requires base 2
-            for operational simulation.
+            for operational simulation. Filtering supports at most 63 output wires
+            and 64 canvas SiDBs.
             Filtering with kink rejection also fails if a canvas site is absent from the layout.
             The layout count must equal the number of input patterns.
         IndexError: If a site has an invalid lattice basis index.
@@ -1329,6 +1335,21 @@ class critical_temperature_domain:
         Return a list of (point, (operational status, critical temperature in K)) pairs.
         """
 
+class nearest_non_operational_sample:
+    """A sampled non-operational point and its offset from the target."""
+
+    @property
+    def point(self) -> parameter_point:
+        """Sample coordinates in sweep order."""
+
+    @property
+    def displacement(self) -> list[float]:
+        """Sample minus target on each axis in sweep order."""
+
+    @property
+    def distance(self) -> float:
+        """Euclidean distance in the original numeric coordinates."""
+
 class operational_domain:
     """
     Mapping from sampled parameter points to their operational status.
@@ -1375,6 +1396,41 @@ class operational_domain:
 
     def get_number_of_dimensions(self) -> int:
         """Return the number of sweep dimensions."""
+
+    def sample_status_grid(
+        self, x: Sequence[float], y: Sequence[float], fixed_coordinates: Sequence[float] = []
+    ) -> list[bytes]:
+        """
+        Look up a rectangular slice of the sampled domain.
+
+        Args:
+            x: Coordinates on the first axis.
+            y: Coordinates on the second axis.
+            fixed_coordinates: One coordinate per remaining axis in sweep order.
+
+        Returns:
+            One row of bytes per y coordinate, with columns in x order. Values are
+            0 for unsampled, 1 for non-operational and 2 for operational.
+
+        Raises:
+            ValueError: The axes do not match the domain dimensions.
+        """
+
+    def nearest_non_operational(self, target: parameter_point) -> nearest_non_operational_sample | None:
+        """
+        Find the sampled failure nearest to a target by Euclidean distance.
+
+        Args:
+            target: Finite coordinates in sweep order, possibly off the sampled grid.
+
+        Returns:
+            The nearest non-operational sample or None if none exists. Ties select
+            the lexicographically smallest point in sweep order.
+
+        Raises:
+            ValueError: A target or sample lacks one finite coordinate per dimension.
+            OverflowError: The nearest distance exceeds the range of a double.
+        """
 
     def __getitem__(self, arg: parameter_point, /) -> operational_status:
         """
@@ -1424,6 +1480,24 @@ class operational_domain:
 
     def items(self) -> list[tuple[parameter_point, operational_status]]:
         """Return a list of (parameter point, operational status) pairs."""
+
+    def to_numpy(
+        self,
+    ) -> tuple[
+        Annotated[NDArray[np.float64], {"shape": (None, None)}], Annotated[NDArray[np.bool_], {"shape": (None,)}]
+    ]:
+        """
+        Return a NumPy snapshot of the sampled domain.
+
+        Returns:
+            A float64 array of shape (points, dimensions) in sweep order and a
+            boolean array of length points that is True for operational samples.
+            Row order is unspecified.
+
+        Raises:
+            ImportError: NumPy cannot be imported. Install mnt-pyfiction[plot].
+            ValueError: A point does not match the domain dimension count.
+        """
 
 class operational_domain_value_range:
     """

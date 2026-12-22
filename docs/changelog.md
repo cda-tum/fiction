@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - Query a computed operational domain with `nearest_non_operational` in C++ or Python to
+    get the closest sampled failure, its signed offset from a target, and its Euclidean distance.
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
     equivalence-checking APIs support planarization with duplicated inputs. See the
     {ref}`PLANE guide <plane>` for C++ and Python examples using the input mapping.
@@ -22,13 +24,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     It supports completion, scripts, JSON statistics, and progress displays.
   - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
     against its source network, including duplicated inputs.
+  - `fiction opdom` and shell `opdom` preview an operational domain and export CSV. Use
+    `--algorithm` to select the reconstruction and `--target` to measure the distance to a sampled failure.
+  - Install the `plot` extra for static plots and interactive offline HTML. Plots draw each
+    series in sweep-axis order and use a compact sample layer for dense SVG files.
+  - Specify a z range for a 3D domain with coordinate-based shading and a full sweep summary.
+    Use `--azimuth` to set the initial view or drag to rotate the HTML plot.
+  - `fiction repl` starts the shell explicitly. Leading `--help` lists the available entry points.
 
 - Data structures:
 
   - `std::hash` supports `cell_grid` and the QCA, iNML, and molQCA layouts, so they can key unordered containers.
 
+- Documentation:
+
+  - The {ref}`operational domain guide <opdom>` compares four reconstruction methods on the SiQAD OR gate
+    and runs a worked nearest-failure example during the documentation build.
+
 - Python bindings:
 
+  - `operational_domain.sample_status_grid()` looks up a rectangular slice of sampled statuses in
+    one native call. The CLI uses it for the terminal preview.
+  - `operational_domain.to_numpy()` returns sampled coordinates and operational flags as NumPy
+    arrays. It rejects mismatched dimensions and reports an installation hint when NumPy is missing.
   - Added AIG, XAG, and MIG support for network I/O, conversion, mapping, and simulation.
   - Added on-the-fly SiDB circuit design from routed hexagonal gate layouts.
   - `mnt.pyfiction` ships type stubs and a `py.typed` marker.
@@ -219,6 +237,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     that used the old tables. Published experiment reproductions retain their original tables.
   - Network conversion preserves inverters when converting technology networks to AIG, XAG, or MIG.
   - Default A* and Yen routing find shortest paths on shifted Cartesian and hexagonal layouts.
+  - Nearest-failure queries break distance ties consistently across permutations of the sweep axes.
+  - SiDB filtering preserves high output bits on Windows and rejects more than 63 output wires
+    or 64 canvas SiDBs.
   - SiDB contour tracing terminates on isolated operational points. Parameter sweeps reject
     invalid ranges and steps.
   - `operational_input_patterns` excludes patterns with no physically valid charge distribution.
@@ -246,6 +267,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - CLI:
 
+  - `opdom` rejects output pairs that share a wire and preserves files on log path conflicts.
+  - `opdom --target` reports distances when Windows redirects output to a legacy code page.
+  - `opdom --target` uses generated sweep coordinates for targets on the decimal grid.
+  - Failed JSON log writes preserve existing regular files.
   - Script decoding errors now report the line used by the command interpreter for all supported line breaks.
 
 - Continuous integration:
