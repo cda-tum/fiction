@@ -307,6 +307,7 @@ def run_domain(
     args = normalize_options(args)
     if args.algorithm in SAMPLING_METHODS and args.seed is None:
         args.seed = secrets.randbits(64)
+        output.info(f"sampling seed {args.seed}")
 
     with output.progress("Computing domain"):
         params, parameters = domain_parameters(output, args)
