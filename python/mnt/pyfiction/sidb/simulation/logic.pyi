@@ -1454,7 +1454,7 @@ def operational_domain_grid_search(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        sweep_dimensions: One or more ordered ranges overriding the corresponding physical parameters.
             None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
             in steps of 0.1.
         number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
@@ -1462,7 +1462,7 @@ def operational_domain_grid_search(
             A total of zero means the amount of work is unknown.
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
-        stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+        stats: An operational_domain_stats object to fill on success, or None to discard the statistics.
 
     Returns:
         An operational domain mapping each evaluated point to its operational status.
@@ -1475,7 +1475,7 @@ def operational_domain_grid_search(
             FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
         IndexError: If a site has an invalid lattice basis index.
         MemoryError: If the search runs out of memory.
-        TimeoutError: If the total time budget expires.
+        TimeoutError: If the time budget expires. The search discards partial results.
     """
 
 def operational_domain_random_sampling(
@@ -1525,7 +1525,7 @@ def operational_domain_random_sampling(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        sweep_dimensions: One or more ordered ranges overriding the corresponding physical parameters.
             None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
             in steps of 0.1.
         number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
@@ -1534,7 +1534,7 @@ def operational_domain_random_sampling(
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         seed: Seed for sample selection within one build. None draws a random seed.
-        stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+        stats: An operational_domain_stats object to fill on success, or None to discard the statistics.
 
     Returns:
         An operational domain mapping each evaluated point to its operational status.
@@ -1547,7 +1547,7 @@ def operational_domain_random_sampling(
             FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
         IndexError: If a site has an invalid lattice basis index.
         MemoryError: If the search runs out of memory.
-        TimeoutError: If the total time budget expires.
+        TimeoutError: If the time budget expires. The search discards partial results.
     """
 
 def operational_domain_adaptive_sampling(
@@ -1580,6 +1580,8 @@ def operational_domain_adaptive_sampling(
     Start with a Latin hypercube design. In each round, favor points near
     operational samples and keep the proposal farthest from its nearest
     sampled neighbor. Small disconnected regions can be missed.
+    Distance comparisons can grow quadratically with the sample budget.
+    A budget covering the grid runs grid search directly.
 
     Args:
         lyt: SiDB gate layout to check.
@@ -1597,7 +1599,7 @@ def operational_domain_adaptive_sampling(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        sweep_dimensions: One or more ordered ranges overriding the corresponding physical parameters.
             None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
             in steps of 0.1.
         number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
@@ -1606,7 +1608,7 @@ def operational_domain_adaptive_sampling(
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         seed: Seed for sample selection within one build. None draws a random seed.
-        stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+        stats: An operational_domain_stats object to fill on success, or None to discard the statistics.
 
     Returns:
         An operational domain mapping each evaluated point to its operational status.
@@ -1619,7 +1621,7 @@ def operational_domain_adaptive_sampling(
             FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
         IndexError: If a site has an invalid lattice basis index.
         MemoryError: If the search runs out of memory.
-        TimeoutError: If the total time budget expires.
+        TimeoutError: If the time budget expires. The search discards partial results.
     """
 
 def operational_domain_flood_fill(
@@ -1670,7 +1672,7 @@ def operational_domain_flood_fill(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        sweep_dimensions: One or more ordered ranges overriding the corresponding physical parameters.
             None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
             in steps of 0.1.
         number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
@@ -1679,7 +1681,7 @@ def operational_domain_flood_fill(
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         seed: Seed for sample selection within one build. None draws a random seed.
-        stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+        stats: An operational_domain_stats object to fill on success, or None to discard the statistics.
 
     Returns:
         An operational domain mapping each evaluated point to its operational status.
@@ -1692,7 +1694,7 @@ def operational_domain_flood_fill(
             FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
         IndexError: If a site has an invalid lattice basis index.
         MemoryError: If the search runs out of memory.
-        TimeoutError: If the total time budget expires.
+        TimeoutError: If the time budget expires. The search discards partial results.
     """
 
 def operational_domain_contour_tracing(
@@ -1744,7 +1746,7 @@ def operational_domain_contour_tracing(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        sweep_dimensions: One or more ordered ranges overriding the corresponding physical parameters.
             None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
             in steps of 0.1.
         number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
@@ -1753,7 +1755,7 @@ def operational_domain_contour_tracing(
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         seed: Seed for sample selection within one build. None draws a random seed.
-        stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+        stats: An operational_domain_stats object to fill on success, or None to discard the statistics.
 
     Returns:
         An operational domain mapping each evaluated point to its operational status.
@@ -1766,7 +1768,7 @@ def operational_domain_contour_tracing(
             FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
         IndexError: If a site has an invalid lattice basis index.
         MemoryError: If the search runs out of memory.
-        TimeoutError: If the total time budget expires.
+        TimeoutError: If the time budget expires. The search discards partial results.
     """
 
 class critical_temperature_domain:
@@ -1917,7 +1919,7 @@ def critical_temperature_domain_grid_search(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        sweep_dimensions: One or more ordered ranges overriding the corresponding physical parameters.
             None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
             in steps of 0.1.
         number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
@@ -1927,7 +1929,7 @@ def critical_temperature_domain_grid_search(
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
         confidence_level: Required probability of correct output, strictly between 0 and 1.
         max_temperature: Nonnegative upper limit in K for the temperature search.
-        stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+        stats: An operational_domain_stats object to fill on success, or None to discard the statistics.
 
     Returns:
         A domain mapping each evaluated point to (operational status, critical temperature
@@ -1941,7 +1943,7 @@ def critical_temperature_domain_grid_search(
             FILTER_ONLY cannot compute temperatures. Invalid confidence levels or temperature limits also raise ValueError.
         IndexError: If a site has an invalid lattice basis index.
         MemoryError: If the search runs out of memory.
-        TimeoutError: If the total time budget expires.
+        TimeoutError: If the time budget expires. The search discards partial results.
     """
 
 def critical_temperature_domain_random_sampling(
@@ -1992,7 +1994,7 @@ def critical_temperature_domain_random_sampling(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        sweep_dimensions: One or more ordered ranges overriding the corresponding physical parameters.
             None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
             in steps of 0.1.
         number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
@@ -2003,7 +2005,7 @@ def critical_temperature_domain_random_sampling(
         seed: Seed for sample selection within one build. None draws a random seed.
         confidence_level: Required probability of correct output, strictly between 0 and 1.
         max_temperature: Nonnegative upper limit in K for the temperature search.
-        stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+        stats: An operational_domain_stats object to fill on success, or None to discard the statistics.
 
     Returns:
         A domain mapping each evaluated point to (operational status, critical temperature
@@ -2017,7 +2019,7 @@ def critical_temperature_domain_random_sampling(
             FILTER_ONLY cannot compute temperatures. Invalid confidence levels or temperature limits also raise ValueError.
         IndexError: If a site has an invalid lattice basis index.
         MemoryError: If the search runs out of memory.
-        TimeoutError: If the total time budget expires.
+        TimeoutError: If the time budget expires. The search discards partial results.
     """
 
 def critical_temperature_domain_adaptive_sampling(
@@ -2052,6 +2054,8 @@ def critical_temperature_domain_adaptive_sampling(
     Start with a Latin hypercube design. In each round, favor points near
     operational samples and keep the proposal farthest from its nearest
     sampled neighbor. Small disconnected regions can be missed.
+    Distance comparisons can grow quadratically with the sample budget.
+    A budget covering the grid runs grid search directly.
 
     Args:
         lyt: SiDB gate layout to check.
@@ -2069,7 +2073,7 @@ def critical_temperature_domain_adaptive_sampling(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        sweep_dimensions: One or more ordered ranges overriding the corresponding physical parameters.
             None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
             in steps of 0.1.
         number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
@@ -2080,7 +2084,7 @@ def critical_temperature_domain_adaptive_sampling(
         seed: Seed for sample selection within one build. None draws a random seed.
         confidence_level: Required probability of correct output, strictly between 0 and 1.
         max_temperature: Nonnegative upper limit in K for the temperature search.
-        stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+        stats: An operational_domain_stats object to fill on success, or None to discard the statistics.
 
     Returns:
         A domain mapping each evaluated point to (operational status, critical temperature
@@ -2094,7 +2098,7 @@ def critical_temperature_domain_adaptive_sampling(
             FILTER_ONLY cannot compute temperatures. Invalid confidence levels or temperature limits also raise ValueError.
         IndexError: If a site has an invalid lattice basis index.
         MemoryError: If the search runs out of memory.
-        TimeoutError: If the total time budget expires.
+        TimeoutError: If the time budget expires. The search discards partial results.
     """
 
 def critical_temperature_domain_flood_fill(
@@ -2147,7 +2151,7 @@ def critical_temperature_domain_flood_fill(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        sweep_dimensions: One or more ordered ranges overriding the corresponding physical parameters.
             None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
             in steps of 0.1.
         number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
@@ -2158,7 +2162,7 @@ def critical_temperature_domain_flood_fill(
         seed: Seed for sample selection within one build. None draws a random seed.
         confidence_level: Required probability of correct output, strictly between 0 and 1.
         max_temperature: Nonnegative upper limit in K for the temperature search.
-        stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+        stats: An operational_domain_stats object to fill on success, or None to discard the statistics.
 
     Returns:
         A domain mapping each evaluated point to (operational status, critical temperature
@@ -2172,7 +2176,7 @@ def critical_temperature_domain_flood_fill(
             FILTER_ONLY cannot compute temperatures. Invalid confidence levels or temperature limits also raise ValueError.
         IndexError: If a site has an invalid lattice basis index.
         MemoryError: If the search runs out of memory.
-        TimeoutError: If the total time budget expires.
+        TimeoutError: If the time budget expires. The search discards partial results.
     """
 
 def critical_temperature_domain_contour_tracing(
@@ -2225,7 +2229,7 @@ def critical_temperature_domain_contour_tracing(
         input_bdl_config: Encode input bits by perturber presence or distance.
         op_condition: Whether to tolerate or reject kinks along BDL wires.
         strategy_to_analyze_operational_status: How to combine filtering and simulation.
-        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+        sweep_dimensions: One or more ordered ranges overriding the corresponding physical parameters.
             None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
             in steps of 0.1.
         number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
@@ -2236,7 +2240,7 @@ def critical_temperature_domain_contour_tracing(
         seed: Seed for sample selection within one build. None draws a random seed.
         confidence_level: Required probability of correct output, strictly between 0 and 1.
         max_temperature: Nonnegative upper limit in K for the temperature search.
-        stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+        stats: An operational_domain_stats object to fill on success, or None to discard the statistics.
 
     Returns:
         A domain mapping each evaluated point to (operational status, critical temperature
@@ -2250,7 +2254,7 @@ def critical_temperature_domain_contour_tracing(
             FILTER_ONLY cannot compute temperatures. Invalid confidence levels or temperature limits also raise ValueError.
         IndexError: If a site has an invalid lattice basis index.
         MemoryError: If the search runs out of memory.
-        TimeoutError: If the total time budget expires.
+        TimeoutError: If the time budget expires. The search discards partial results.
     """
 
 def operational_domain_ratio(
