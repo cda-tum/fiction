@@ -172,8 +172,8 @@ Raises:
     ValueError: If the engine, specification, physical parameters or confidence level are invalid, max_temperature
         is negative, nonfinite, or too large to count in centikelvins, the BDL bounds
         are reversed or NaN, or ClusterComplete has a finite time budget.
-        A nonempty layout requires one input BDL wire per truth table variable.
-        REJECT_KINKS also requires one wire per output.
+        A nonempty layout requires one input BDL wire per truth table variable and
+        one output BDL pair per truth table. REJECT_KINKS also requires one wire per output.
     IndexError: If a site has an invalid lattice basis index.
     TimeoutError: If the total time budget expires.)doc");
     m.def(

@@ -100,11 +100,11 @@ returned can be smaller than samples.)doc",
         m, "operational_domain_adaptive_sampling", &logic::operational_domain_adaptive_sampling,
         R"doc(Estimate the operational domain by adaptive sampling.
 
-Start with a Latin hypercube design. In each round, favor points near
-operational samples and keep the proposal farthest from its nearest
-sampled neighbor. Small disconnected regions can be missed.
-Distance comparisons can grow quadratically with the sample budget.
-A budget covering the grid runs grid search directly.)doc",
+A budget covering the grid runs grid search directly. Otherwise, start with a
+Latin hypercube design. In each round, favor points near operational samples
+and keep the proposal farthest from its nearest sampled neighbor. Small
+disconnected regions can be missed. Distance comparisons can grow quadratically
+with the sample budget.)doc",
         R"doc(    samples: Maximum number of distinct grid points to evaluate.
 )doc");
     domain_algorithm_registrar<>::register_algorithm<std::size_t>(

@@ -204,8 +204,9 @@ critical_temperature_domain_random_sampling(const layout& lyt, const std::vector
 }
 /**
  * Computes a partial critical temperature domain of the given SiDB layout like
- * `operational_domain_adaptive_sampling`. The search favors points near operational samples. It records the
- * operational status of each sampled point and computes the critical temperature of each operational point.
+ * `operational_domain_adaptive_sampling`. A budget covering the grid runs grid search directly. The search
+ * computes the critical temperature of each operational point with a default confidence level of 0.99
+ * and a default upper limit of 400 K.
  *
  * @param lyt Layout to compute the critical temperature domain for.
  * @param spec Expected Boolean function of the layout given as a multi-output truth table.
