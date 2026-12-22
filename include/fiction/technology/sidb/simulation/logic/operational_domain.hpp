@@ -564,8 +564,8 @@ struct operational_domain_params
      */
     std::size_t number_of_threads{std::max(std::size_t{std::thread::hardware_concurrency()}, std::size_t{1})};
     /**
-     * Callback that receives the number of evaluated parameter points. The total is known for grid search and random
-     * sampling only.
+     * Callback that receives the number of evaluated parameter points. The total is known for grid search, random
+     * sampling, and adaptive sampling only.
      */
     utils::progress_callback on_progress{};
     /** @brief Reports logical worker activity with a fixed worker count for each invocation. */
@@ -719,6 +719,8 @@ class operational_domain_impl
             input_pattern_layouts{generate_bdl_input_pattern_layouts(
                 source_layout, params.operational_params.input_bdl_iterator_params, input_bdl_wires)}
     {
+        check_specification(tt);
+
         // The canvas contains the LOGIC sites that the filter-only operational analysis evaluates. The entry points
         // in `is_operational` build theirs with the same helper, so the two agree by construction.
         canvas_lyt = canvas_of(source_layout);
@@ -803,6 +805,256 @@ class operational_domain_impl
         progress.set_total(step_point_samples.size());
 
         simulate_operational_status_in_parallel(step_point_samples);
+
+        log_stats();
+
+        return op_domain;
+    }
+    /**
+     * Samples up to `samples` distinct grid points, concentrating them around operational samples while keeping
+     * them spread out. The first fifth of the budget is a Latin hypercube design over the whole grid. The rest is
+     * drawn in rounds, each from a defensive mixture: with probability 0.1, a uniform grid point; otherwise, a
+     * Gaussian step around an operational sample. The parent is chosen with probability inversely proportional to
+     * the number of samples within one bandwidth of it, and the per-dimension bandwidth follows Scott's rule for
+     * the operational samples, floored at one grid step. Each new point is the best of eight such candidates under
+     * Mitchell's criterion, i.e., the one farthest from all samples taken so far. Distances use coordinates
+     * normalized to `[0, 1]` per dimension. Every round is evaluated in parallel before the next one is drawn.
+     *
+     * @param samples Maximum number of distinct grid points to evaluate.
+     * @param seed Seed for the initial design and subsequent candidate draws.
+     * @return The (partial) operational domain of the layout.
+     */
+    [[nodiscard]] OpDomain adaptive_sampling(const std::size_t   samples,
+                                             const std::uint64_t seed = std::random_device{}())
+    {
+        if (samples >= num_parameter_points)
+        {
+            return grid_search();
+        }
+        utils::check_deadline(params.operational_params.deadline);
+        const mockturtle::stopwatch stop{stats.time_total};
+
+        constexpr double      defensive_fraction = 0.1;
+        constexpr std::size_t num_candidates     = 8;
+        constexpr std::size_t num_rounds         = 16;
+
+        progress.set_total(samples);
+
+        std::mt19937_64 generator{seed};
+
+        // Coordinates include the pending batch. Only evaluated operational points can be parents.
+        std::vector<std::vector<double>> coordinates{};
+        std::vector<std::size_t>         parents{};
+        phmap::btree_set<step_point>     known{};
+        coordinates.reserve(samples);
+
+        const auto normalize = [this](const step_point& sp)
+        {
+            std::vector<double> x(num_dimensions);
+            for (auto d = 0u; d < num_dimensions; ++d)
+            {
+                const auto last = indices[d].size() - 1;
+                x[d]            = last == 0 ? 0.0 : static_cast<double>(sp.step_values[d]) / static_cast<double>(last);
+            }
+            return x;
+        };
+        const auto squared_distance = [](const std::vector<double>& a, const std::vector<double>& b)
+        {
+            double sum{};
+            for (std::size_t d = 0; d < a.size(); ++d)
+            {
+                sum += (a[d] - b[d]) * (a[d] - b[d]);
+            }
+            return sum;
+        };
+        const auto evaluate = [&](const std::vector<step_point>& batch)
+        {
+            simulate_operational_status_in_parallel(batch);
+            const auto first = coordinates.size() - batch.size();
+            for (std::size_t i = 0; i < batch.size(); ++i)
+            {
+                const auto status = op_domain.contains(to_parameter_point(batch[i]));
+                if (status && std::get<0>(*status) == operational_status::OPERATIONAL)
+                {
+                    parents.push_back(first + i);
+                }
+            }
+        };
+
+        // Latin hypercube design: each dimension is split into n strata, each hit exactly once
+        const auto                            num_initial = samples == 0 ? 0 : std::max(std::size_t{1}, samples / 5);
+        std::vector<std::vector<std::size_t>> strata(num_dimensions, std::vector<std::size_t>(num_initial));
+        for (auto& perm : strata)
+        {
+            std::iota(perm.begin(), perm.end(), std::size_t{0});
+            std::ranges::shuffle(perm, generator);
+        }
+        std::uniform_real_distribution<double> unit{0.0, 1.0};
+        std::vector<step_point>                batch{};
+        for (std::size_t i = 0; i < num_initial; ++i)
+        {
+            utils::check_deadline(params.operational_params.deadline);
+            std::vector<std::size_t> steps(num_dimensions);
+            for (auto d = 0u; d < num_dimensions; ++d)
+            {
+                const auto m = indices[d].size();
+                steps[d]     = std::min(
+                    m - 1, static_cast<std::size_t>((static_cast<double>(strata[d][i]) + unit(generator)) /
+                                                    static_cast<double>(num_initial) * static_cast<double>(m)));
+            }
+            if (step_point sp{std::move(steps)}; known.insert(sp).second)
+            {
+                coordinates.push_back(normalize(sp));
+                batch.push_back(std::move(sp));
+            }
+        }
+        evaluate(batch);
+
+        const auto uniform_point = [&]()
+        {
+            std::vector<std::size_t> steps(num_dimensions);
+            for (auto d = 0u; d < num_dimensions; ++d)
+            {
+                steps[d] = std::uniform_int_distribution<std::size_t>{0, indices[d].size() - 1}(generator);
+            }
+            return step_point{std::move(steps)};
+        };
+        // If all candidates are known, scan cyclically from a random index to the first unknown point.
+        const auto unknown_point = [&]()
+        {
+            auto linear = std::uniform_int_distribution<std::size_t>{0, num_parameter_points - 1}(generator);
+            while (true)
+            {
+                utils::check_deadline(params.operational_params.deadline);
+                std::vector<std::size_t> steps(num_dimensions);
+                auto                     rest = linear;
+                for (auto d = 0u; d < num_dimensions; ++d)
+                {
+                    steps[d] = rest % indices[d].size();
+                    rest /= indices[d].size();
+                }
+                if (step_point sp{std::move(steps)}; !known.contains(sp))
+                {
+                    return sp;
+                }
+                linear = (linear + 1) % num_parameter_points;
+            }
+        };
+
+        // Feedback depends on the number of distinct initial points, irrespective of how many workers evaluate them.
+        const auto remaining  = samples - coordinates.size();
+        const auto batch_size = (remaining / num_rounds) + (remaining % num_rounds != 0 ? 1u : 0u);
+
+        while (coordinates.size() < samples)
+        {
+            utils::check_deadline(params.operational_params.deadline);
+
+            // Scott's rule bandwidth of the operational samples, floored at one grid step
+            std::vector<double> bandwidth(num_dimensions, 1.0);
+            const auto          scott = std::pow(static_cast<double>(std::max(parents.size(), std::size_t{1})),
+                                                 -1.0 / (static_cast<double>(num_dimensions) + 4.0));
+            for (auto d = 0u; d < num_dimensions; ++d)
+            {
+                // standard deviation of a uniform distribution on [0, 1], used until two operational points exist
+                double sigma = 1.0 / std::sqrt(12.0);
+                if (parents.size() >= 2)
+                {
+                    double mean{};
+                    double sq{};
+                    for (const auto p : parents)
+                    {
+                        mean += coordinates[p][d];
+                        sq += coordinates[p][d] * coordinates[p][d];
+                    }
+                    mean /= static_cast<double>(parents.size());
+                    sigma = std::sqrt(std::max(0.0, (sq / static_cast<double>(parents.size())) - (mean * mean)));
+                }
+                const auto last = indices[d].size() - 1;
+                bandwidth[d]    = std::max(sigma * scott, last == 0 ? 1.0 : 1.0 / static_cast<double>(last));
+            }
+
+            // inverse local sample density: crowded parents are picked less often
+            // These scans and best-candidate selection take quadratic time in the sample budget. A spatial index
+            // could reduce the overhead for large sample budgets or inexpensive simulations.
+            std::vector<double> weights{};
+            weights.reserve(parents.size());
+            for (const auto p : parents)
+            {
+                utils::check_deadline(params.operational_params.deadline);
+                std::size_t crowd{};
+                for (const auto& x : coordinates)
+                {
+                    double scaled{};
+                    for (auto d = 0u; d < num_dimensions; ++d)
+                    {
+                        const auto z = (x[d] - coordinates[p][d]) / bandwidth[d];
+                        scaled += z * z;
+                    }
+                    crowd += scaled <= 1.0 ? 1 : 0;
+                }
+                weights.push_back(1.0 / static_cast<double>(crowd));
+            }
+            std::discrete_distribution<std::size_t> pick_parent{weights.cbegin(), weights.cend()};
+            std::normal_distribution<double>        gaussian{0.0, 1.0};
+
+            const auto propose = [&]()
+            {
+                if (parents.empty() || unit(generator) < defensive_fraction)
+                {
+                    return uniform_point();
+                }
+                const auto&              parent = coordinates[parents[pick_parent(generator)]];
+                std::vector<std::size_t> steps(num_dimensions);
+                for (auto d = 0u; d < num_dimensions; ++d)
+                {
+                    // reflect at the borders to keep the kernel mass inside the grid
+                    auto x          = std::fabs(parent[d] + (bandwidth[d] * gaussian(generator)));
+                    x               = 1.0 - std::fabs(1.0 - std::fmod(x, 2.0));
+                    const auto last = indices[d].size() - 1;
+                    steps[d]        = static_cast<std::size_t>(std::round(x * static_cast<double>(last)));
+                }
+                return step_point{std::move(steps)};
+            };
+
+            batch.clear();
+            const auto round_size = std::min(batch_size, samples - coordinates.size());
+            while (batch.size() < round_size)
+            {
+                utils::check_deadline(params.operational_params.deadline);
+                // Mitchell's best candidate: keep the candidate farthest from every point sampled so far
+                std::optional<step_point> best{};
+                double                    best_distance = -1.0;
+                for (std::size_t c = 0; c < num_candidates; ++c)
+                {
+                    auto candidate = propose();
+                    if (known.contains(candidate))
+                    {
+                        continue;
+                    }
+                    const auto x       = normalize(candidate);
+                    auto       nearest = std::numeric_limits<double>::infinity();
+                    for (const auto& y : coordinates)
+                    {
+                        nearest = std::min(nearest, squared_distance(x, y));
+                        // More neighbors can only lower this distance. Ties keep the first candidate.
+                        if (nearest <= best_distance)
+                        {
+                            break;
+                        }
+                    }
+                    if (nearest > best_distance)
+                    {
+                        best_distance = nearest;
+                        best          = std::move(candidate);
+                    }
+                }
+                auto chosen = best.has_value() ? std::move(*best) : unknown_point();
+                known.insert(chosen);
+                coordinates.push_back(normalize(chosen));
+                batch.push_back(std::move(chosen));
+            }
+            evaluate(batch);
+        }
 
         log_stats();
 
@@ -2475,6 +2727,7 @@ class operational_domain_impl
             });
 
         stats.num_total_parameter_points = num_parameter_points;
+        utils::check_deadline(params.operational_params.deadline);
     }
 };
 
@@ -2499,7 +2752,8 @@ class operational_domain_impl
  * @param params Parameters for the operational domain computation.
  * @param stats Statistics of the process.
  * @return The operational domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
+ * @throws std::invalid_argument if the specification is empty, the truth tables have different input counts,
+ * the sweep parameters are invalid, or the operational domain sketch
  * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
  * dimension is required.
  */
@@ -2541,7 +2795,8 @@ operational_domain_grid_search(const layout& lyt, const std::vector<kitty::dynam
  * @param params Operational domain computation parameters.
  * @param stats Operational domain computation statistics.
  * @return The operational domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
+ * @throws std::invalid_argument if the specification is empty, the truth tables have different input counts,
+ * the sweep parameters are invalid, or the operational domain sketch
  * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
  * dimension is required.
  */
@@ -2557,6 +2812,51 @@ operational_domain_random_sampling(const layout& lyt, const std::vector<kitty::d
     fiction::sidb::simulation::logic::detail::operational_domain_impl<operational_domain> p{lyt, spec, params, st};
 
     const auto result = p.random_sampling(samples);
+
+    if (stats != nullptr)
+    {
+        *stats = st;
+    }
+
+    return result;
+}
+/**
+ * Computes a partial operational domain of the given SiDB layout by adaptive random sampling. The operational domain
+ * is the set of all parameter combinations for which the layout is logically operational. The input BDL pairs of the
+ * layout are assumed to be in the same order as the inputs of the truth table.
+ *
+ * A budget covering the grid runs grid search. Otherwise a Latin hypercube design uses about a fifth of the
+ * budget. Each subsequent round proposes uniform grid points until an operational point is known. Then each
+ * proposal is uniform with probability 0.1. The other proposals follow a Gaussian around an operational point,
+ * favoring less crowded points. The bandwidth follows Scott's rule with a minimum of one grid step.
+ *
+ * Of eight proposals, select the unsampled point farthest from its nearest sampled neighbor in normalized
+ * coordinates. If all proposals are known, scan from a random grid index to the next unsampled point.
+ * Each round runs in parallel. Small disconnected operational regions can be missed.
+ *
+ * @param lyt Layout to compute the operational domain for.
+ * @param spec Expected Boolean function of the layout given as a multi-output truth table.
+ * @param samples Maximum number of distinct grid points to evaluate.
+ * @param params Operational domain computation parameters.
+ * @param stats Operational domain computation statistics.
+ * @return The (partial) operational domain of the layout.
+ * @throws std::invalid_argument if the specification is empty, the truth tables have different input counts,
+ * the sweep parameters are invalid, or the operational domain sketch
+ * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
+ * dimension is required.
+ */
+[[nodiscard]] inline operational_domain
+operational_domain_adaptive_sampling(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
+                                     const std::size_t samples, const operational_domain_params& params = {},
+                                     operational_domain_stats* stats = nullptr)
+{
+    // this may throw an `std::invalid_argument` exception
+    detail::validate_operational_domain_params(lyt, params);
+
+    operational_domain_stats                                                              st{};
+    fiction::sidb::simulation::logic::detail::operational_domain_impl<operational_domain> p{lyt, spec, params, st};
+
+    const auto result = p.adaptive_sampling(samples);
 
     if (stats != nullptr)
     {
@@ -2593,7 +2893,8 @@ operational_domain_random_sampling(const layout& lyt, const std::vector<kitty::d
  * @param params Operational domain computation parameters.
  * @param stats Operational domain computation statistics.
  * @return The operational domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
+ * @throws std::invalid_argument if the specification is empty, the truth tables have different input counts,
+ * the sweep parameters are invalid, or the operational domain sketch
  * is requested without rejecting kinks or on a layout without `LOGIC` dots. Flood fill and contour
  * tracing additionally require at least two sweep dimensions; grid search and random sampling require
  * at least one.
@@ -2645,7 +2946,8 @@ operational_domain_flood_fill(const layout& lyt, const std::vector<kitty::dynami
  * @param params Operational domain computation parameters.
  * @param stats Operational domain computation statistics.
  * @return The operational domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
+ * @throws std::invalid_argument if the specification is empty, the truth tables have different input counts,
+ * the sweep parameters are invalid, or the operational domain sketch
  * is requested without rejecting kinks or on a layout without `LOGIC` dots. Flood fill and contour
  * tracing additionally require at least two sweep dimensions; grid search and random sampling require
  * at least one.
@@ -2688,7 +2990,8 @@ operational_domain_contour_tracing(const layout& lyt, const std::vector<kitty::d
  * @param params Operational domain computation parameters.
  * @param stats Operational domain computation statistics.
  * @return The critical temperature domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
+ * @throws std::invalid_argument if the specification is empty, the truth tables have different input counts,
+ * the sweep parameters are invalid, or the operational domain sketch
  * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
  * dimension is required.
  */
@@ -2731,7 +3034,8 @@ critical_temperature_domain_grid_search(const layout& lyt, const std::vector<kit
  * @param params Operational domain computation parameters.
  * @param stats Operational domain computation statistics.
  * @return The critical temperature domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
+ * @throws std::invalid_argument if the specification is empty, the truth tables have different input counts,
+ * the sweep parameters are invalid, or the operational domain sketch
  * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
  * dimension is required.
  */
@@ -2748,6 +3052,46 @@ critical_temperature_domain_random_sampling(const layout& lyt, const std::vector
                                                                                                      st};
 
     const auto result = p.random_sampling(samples);
+
+    if (stats != nullptr)
+    {
+        *stats = st;
+    }
+
+    return result;
+}
+/**
+ * Computes a partial critical temperature domain of the given SiDB layout by adaptive random sampling. The critical
+ * temperature domain consists of all parameter combinations for which the layout is logically operational, along with
+ * the critical temperature for each specific parameter point.
+ *
+ * Selects points as in `operational_domain_adaptive_sampling` and computes the critical temperature
+ * at each operational point. The temperature search uses a confidence level of 0.99 and stops at 400 K.
+ *
+ * @param lyt Layout to compute the critical temperature domain for.
+ * @param spec Expected Boolean function of the layout given as a multi-output truth table.
+ * @param samples Maximum number of distinct grid points to evaluate.
+ * @param params Operational domain computation parameters.
+ * @param stats Operational domain computation statistics.
+ * @return The (partial) critical temperature domain of the layout.
+ * @throws std::invalid_argument if the specification is empty, the truth tables have different input counts,
+ * the sweep parameters are invalid, or the operational domain sketch
+ * is requested without rejecting kinks or on a layout without `LOGIC` dots. At least one sweep
+ * dimension is required.
+ */
+[[nodiscard]] inline critical_temperature_domain
+critical_temperature_domain_adaptive_sampling(const layout& lyt, const std::vector<kitty::dynamic_truth_table>& spec,
+                                              const std::size_t samples, const operational_domain_params& params = {},
+                                              operational_domain_stats* stats = nullptr)
+{
+    // this may throw an `std::invalid_argument` exception
+    detail::validate_operational_domain_params(lyt, params);
+
+    operational_domain_stats                                                                       st{};
+    fiction::sidb::simulation::logic::detail::operational_domain_impl<critical_temperature_domain> p{lyt, spec, params,
+                                                                                                     st};
+
+    const auto result = p.adaptive_sampling(samples);
 
     if (stats != nullptr)
     {
@@ -2779,7 +3123,8 @@ critical_temperature_domain_random_sampling(const layout& lyt, const std::vector
  * @param params Operational domain computation parameters.
  * @param stats Operational domain computation statistics.
  * @return The critical temperature domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
+ * @throws std::invalid_argument if the specification is empty, the truth tables have different input counts,
+ * the sweep parameters are invalid, or the operational domain sketch
  * is requested without rejecting kinks or on a layout without `LOGIC` dots. Flood fill and contour
  * tracing additionally require at least two sweep dimensions; grid search and random sampling require
  * at least one.
@@ -2831,7 +3176,8 @@ critical_temperature_domain_flood_fill(const layout& lyt, const std::vector<kitt
  * @param params Operational domain computation parameters.
  * @param stats Operational domain computation statistics.
  * @return The critical temperature domain of the layout.
- * @throws std::invalid_argument if the given sweep parameters are invalid, or if the operational domain sketch
+ * @throws std::invalid_argument if the specification is empty, the truth tables have different input counts,
+ * the sweep parameters are invalid, or the operational domain sketch
  * is requested without rejecting kinks or on a layout without `LOGIC` dots. Flood fill and contour
  * tracing additionally require at least two sweep dimensions; grid search and random sampling require
  * at least one.

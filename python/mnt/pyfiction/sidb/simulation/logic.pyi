@@ -1725,6 +1725,77 @@ def operational_domain_random_sampling(
         TimeoutError: If the total time budget expires.
     """
 
+def operational_domain_adaptive_sampling(
+    lyt: mnt.pyfiction.sidb.sidb_layout,
+    spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table],
+    samples: int,
+    *,
+    timeout: int = ...,
+    base: int = 3,
+    mu_minus: float = -0.32,
+    epsilon_r: float = 5.6,
+    lambda_tf: float = 5.0,
+    sim_engine: mnt.pyfiction.sidb.simulation.sidb_simulation_engine = ...,
+    threshold_bdl_interdistance: float = 2.0,
+    minimum_distance: float = 0.75,
+    maximum_distance: float = 1.5,
+    input_bdl_config: input_bdl_configuration = ...,
+    op_condition: operational_condition = ...,
+    strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
+    sweep_dimensions: Sequence[operational_domain_value_range] | None = None,
+    number_of_threads: int | None = None,
+    on_progress: Callable[[str, int, int], None] | None = None,
+    on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    stats: operational_domain_stats | None = None,
+) -> operational_domain:
+    """
+    Estimate the operational domain by adaptive sampling.
+
+    A budget covering the grid runs grid search directly. Otherwise, start with a
+    Latin hypercube design. In each round, favor points near operational samples
+    and keep the proposal farthest from its nearest sampled neighbor. Small
+    disconnected regions can be missed. Distance comparisons can grow quadratically
+    with the sample budget.
+
+    Args:
+        lyt: SiDB gate layout to check.
+        spec: One truth table per output, all with the same number of inputs.
+        samples: Maximum number of distinct grid points to evaluate.
+        timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+        base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+        mu_minus: Finite neutral-to-negative transition energy in eV.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+        sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+        threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
+        minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+        maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+        input_bdl_config: Encode input bits by perturber presence or distance.
+        op_condition: Whether to tolerate or reject kinks along BDL wires.
+        strategy_to_analyze_operational_status: How to combine filtering and simulation.
+        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+            None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+            in steps of 0.1.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        on_progress: Optional callback receiving (task, completed, total).
+            A total of zero means the amount of work is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+        stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+
+    Returns:
+        An operational domain mapping each evaluated point to its operational status.
+
+    Raises:
+        ValueError: If the specification, physical parameters, BDL bounds, or sweep dimensions
+            are invalid, the grid is too large, or sweep coordinates coincide after rounding.
+            QuickSim requires base 2 for simulation and rejects charged defects. ClusterComplete
+            requires an unlimited budget.
+            FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
+        IndexError: If a site has an invalid lattice basis index.
+        TimeoutError: If the total time budget expires.
+    """
+
 def operational_domain_flood_fill(
     lyt: mnt.pyfiction.sidb.sidb_layout,
     spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table],
@@ -1966,6 +2037,79 @@ def critical_temperature_domain_random_sampling(
         spec: One truth table per output, all with the same number of inputs.
         samples: Maximum number of uniform random draws. Repeated points are
             evaluated once. Sampling stops when all points have been drawn.
+        timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+        base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+        mu_minus: Finite neutral-to-negative transition energy in eV.
+        epsilon_r: Positive, finite relative permittivity (dimensionless).
+        lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+        sim_engine: SiDB simulation engine. ClusterComplete requires an unlimited budget.
+        threshold_bdl_interdistance: Adjacent BDL pairs must be closer than this distance in nm.
+        minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+        maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+        input_bdl_config: Encode input bits by perturber presence or distance.
+        op_condition: Whether to tolerate or reject kinks along BDL wires.
+        strategy_to_analyze_operational_status: How to combine filtering and simulation.
+        sweep_dimensions: Ordered ranges overriding the corresponding physical parameters.
+            None sweeps dimensionless epsilon_r and lambda_tf in nm, each from 1.0 to 10.0
+            in steps of 0.1.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+        on_progress: Optional callback receiving (task, completed, total).
+            A total of zero means the amount of work is unknown.
+        on_worker_progress: Optional callback receiving (worker, count, description,
+            completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+        stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
+
+    Returns:
+        A domain mapping each evaluated point to (operational status, critical temperature
+        in K). Non-operational points have temperature 0.0.
+
+    Raises:
+        ValueError: If the specification, physical parameters, BDL bounds, or sweep dimensions
+            are invalid, the grid is too large, or sweep coordinates coincide after rounding.
+            QuickSim requires base 2 for simulation and rejects charged defects. ClusterComplete
+            requires an unlimited budget.
+            FILTER_ONLY requires REJECT_KINKS and at least one LOGIC site.
+        IndexError: If a site has an invalid lattice basis index.
+        TimeoutError: If the total time budget expires.
+    """
+
+def critical_temperature_domain_adaptive_sampling(
+    lyt: mnt.pyfiction.sidb.sidb_layout,
+    spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table],
+    samples: int,
+    *,
+    timeout: int = ...,
+    base: int = 3,
+    mu_minus: float = -0.32,
+    epsilon_r: float = 5.6,
+    lambda_tf: float = 5.0,
+    sim_engine: mnt.pyfiction.sidb.simulation.sidb_simulation_engine = ...,
+    threshold_bdl_interdistance: float = 2.0,
+    minimum_distance: float = 0.75,
+    maximum_distance: float = 1.5,
+    input_bdl_config: input_bdl_configuration = ...,
+    op_condition: operational_condition = ...,
+    strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
+    sweep_dimensions: Sequence[operational_domain_value_range] | None = None,
+    number_of_threads: int | None = None,
+    on_progress: Callable[[str, int, int], None] | None = None,
+    on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    stats: operational_domain_stats | None = None,
+) -> critical_temperature_domain:
+    """
+    Compute critical temperatures at adaptively sampled points.
+
+    A budget covering the grid runs grid search directly. Otherwise, start with a
+    Latin hypercube design. In each round, favor points near operational samples
+    and keep the proposal farthest from its nearest sampled neighbor. Small
+    disconnected regions can be missed. Distance comparisons can grow quadratically
+    with the sample budget.
+    The temperature search uses a confidence level of 0.99 and stops at 400 K.
+
+    Args:
+        lyt: SiDB gate layout to check.
+        spec: One truth table per output, all with the same number of inputs.
+        samples: Maximum number of distinct grid points to evaluate.
         timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
         base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
         mu_minus: Finite neutral-to-negative transition energy in eV.

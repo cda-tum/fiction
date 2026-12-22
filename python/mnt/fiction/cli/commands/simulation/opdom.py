@@ -35,8 +35,9 @@ def opdom(session: Session, args: argparse.Namespace) -> Result:
     """Preview the operational domain of the active SiDB gate and optionally save CSV or plots.
 
     The domain is the set of parameter points where the gate implements the expected functions.
-    Grid search is the default; random sampling, flood fill, and contour tracing start from N
-    random samples. The x and y axes sweep epsilon_r and lambda_tf by default; -z adds a third.
+    Grid search is the default. Adaptive sampling uses up to N distinct points. Random sampling,
+    flood fill and contour tracing start from N random draws. The x and y axes sweep epsilon_r
+    and lambda_tf by default. Use -z for a third axis.
     """
     validate_outputs(args, session)
     layout = _active_sidb_layout(session)

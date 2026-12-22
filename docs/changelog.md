@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - `operational_domain_adaptive_sampling` and `critical_temperature_domain_adaptive_sampling`
+    reconstruct a domain within a fixed sample budget in C++ and Python. In `fiction opdom`,
+    use `--algorithm adaptive_sampling --samples N`.
   - Query a computed operational domain with `nearest_non_operational` in C++ or Python to
     get the closest sampled failure, its signed offset from a target, and its Euclidean distance.
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
@@ -38,7 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Documentation:
 
-  - The {ref}`operational domain guide <opdom>` compares four reconstruction methods on the SiQAD OR gate
+  - The {ref}`operational domain guide <opdom>` compares five reconstruction methods on the SiQAD OR gate
     and runs a worked nearest-failure example during the documentation build.
 
 - Python bindings:
@@ -240,6 +243,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Nearest-failure queries break distance ties consistently across permutations of the sweep axes.
   - SiDB filtering preserves high output bits on Windows and rejects more than 63 output wires
     or 64 canvas SiDBs.
+  - Domain sweeps validate the specification even with zero samples and check the deadline after sampling.
   - SiDB contour tracing terminates on isolated operational points. Parameter sweeps reject
     invalid ranges and steps.
   - `operational_input_patterns` excludes patterns with no physically valid charge distribution.

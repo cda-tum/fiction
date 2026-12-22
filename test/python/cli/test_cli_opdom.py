@@ -676,7 +676,9 @@ def test_expression_rejects_inputs_beyond_variable_names(
     assert not path.exists()
 
 
-@pytest.mark.parametrize("algorithm", ["grid_search", "random_sampling", "flood_fill", "contour_tracing"])
+@pytest.mark.parametrize(
+    "algorithm", ["grid_search", "random_sampling", "adaptive_sampling", "flood_fill", "contour_tracing"]
+)
 @pytest.mark.parametrize("entry_point", ["shell", "standalone"])
 def test_named_algorithm(
     shell: Shell, wire_with_canvas: sidb_layout, tmp_path: Path, algorithm: str, entry_point: str
@@ -684,9 +686,11 @@ def test_named_algorithm(
     """Named reconstruction algorithms compute domains through simulation."""
     csv = tmp_path / "domain.csv"
     flags = ["--gate", "id", "--algorithm", algorithm, *SMALL_SWEEP]
-    if algorithm in {"random_sampling", "flood_fill", "contour_tracing"}:
-        flags += ["--samples", "4"]
+    if algorithm != "grid_search":
+        flags += ["--samples", "2"]
     result = run_wire_domain(shell, wire_with_canvas, csv, flags, entry_point)
+    if algorithm == "adaptive_sampling":
+        assert result["num_evaluated_parameter_combinations"] == 2
     assert result["num_evaluated_parameter_combinations"] > 0
     assert result["num_simulator_invocations"] > 0
     assert result["grid_search"] == (algorithm == "grid_search")
@@ -699,6 +703,7 @@ def test_named_algorithm(
         "--algorithm invalid",
         "--algorithm sketch",
         "--algorithm random_sampling",
+        "--algorithm adaptive_sampling",
         "--algorithm flood_fill",
         "--algorithm contour_tracing",
         "--algorithm grid_search --samples 4",
