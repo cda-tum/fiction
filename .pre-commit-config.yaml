@@ -155,7 +155,7 @@ repos:
 
   # Ensure uv lock file is up-to-date
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.16
+    rev: 0.13.17
     hooks:
       - id: uv-lock
         priority: 0
@@ -217,7 +217,7 @@ repos:
   # `docs/conf.py` and its Sphinx extension
   # If ty applies a fix, rerun the hooks so Ruff formats and checks the updated code.
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v1.4.0
+    rev: v1.5.0
     hooks:
       - id: ty
         args: [--fix, --no-install-project, --group, docs, --extra, plot]

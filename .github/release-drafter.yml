@@ -1,115 +1,104 @@
-name-template: "v$RESOLVED_VERSION (not yet released)"
+name-template: "v$RESOLVED_VERSION"
 tag-template: "v$RESOLVED_VERSION"
+filter-by-commitish: true
 categories:
+  # List each PR once, under its first matching heading.
   - title: "✨ Features and Enhancements"
-    labels:
-      - "enhancement"
-      - "cli"
+    exclusive: true
+    when:
+      labels:
+        - "enhancement"
+        - "cli"
   - title: "⚡️ Performance"
-    labels:
-      - "performance"
+    exclusive: true
+    when:
+      labels:
+        - "performance"
   - title: "🐛 Bug Fixes"
-    labels:
-      - "bug"
-      - "compiler issue"
-      - "small fix"
+    exclusive: true
+    when:
+      labels:
+        - "bug"
+        - "compiler issue"
+        - "small fix"
   - title: "♻️ Refactoring"
-    labels:
-      - "refactoring"
+    exclusive: true
+    when:
+      labels:
+        - "refactoring"
   - title: "⚗️ Experiments"
-    labels:
-      - "experiment"
+    exclusive: true
+    when:
+      labels:
+        - "experiment"
   - title: "📝 Documentation"
-    labels:
-      - "documentation"
+    exclusive: true
+    when:
+      labels:
+        - "documentation"
   - title: "✅ Testing"
-    labels:
-      - "test"
+    exclusive: true
+    when:
+      labels:
+        - "test"
   - title: "🔧 Build System and Tooling"
-    labels:
-      - "build system"
-      - "tooling"
+    exclusive: true
+    when:
+      labels:
+        - "build system"
+        - "tooling"
   - title: "👷 CI"
-    labels:
-      - "github_actions"
+    exclusive: true
+    when:
+      labels:
+        - "github_actions"
+      labels-mode: only
   - title: "🐋 Docker"
-    labels:
-      - "docker"
+    exclusive: true
+    when:
+      labels:
+        - "docker"
   - title: "⬆️ Dependencies"
     collapse-after: 5
-    labels:
-      - "dependencies"
-      - "submodules"
-      - "pre-commit"
-      - "python:uv"
-exclude-labels:
-  - "versioning"
-  - "skip-changelog"
-change-template: "- $TITLE @$AUTHOR (#$NUMBER)"
+    when:
+      labels:
+        - "dependencies"
+        - "submodules"
+        - "pre-commit"
+        - "python:uv"
+  - title: "Other Changes"
+  - type: "pre-exclude"
+    when:
+      labels:
+        - "versioning"
+        - "skip-changelog"
+        - "backport"
+        - "release-prep"
+  - type: "version-resolver"
+    semver-increment: "major"
+    when:
+      label: "major"
+  - type: "version-resolver"
+    semver-increment: "minor"
+    when:
+      label: "minor"
+  - type: "version-resolver"
+    semver-increment: "patch"
+    when:
+      label: "patch"
+  - type: "version-resolver"
+    semver-increment: "patch"
+change-authors-exclude-bots: true
+change-template: "- $CHANGE_TITLE $CHANGE_AUTHORS ($CHANGE_REFERENCE)"
 change-title-escapes: '\<*_&'
-version-resolver:
-  major:
-    labels:
-      - "major"
-  minor:
-    labels:
-      - "minor"
-  patch:
-    labels:
-      - "patch"
-  default: patch
-autolabeler:
-  - label: "dependencies"
-    title:
-      - "/update pre-commit hooks/i"
-  # Gitmoji-based fallbacks (https://gitmoji.dev) for PRs that were merged
-  # without an explicit label, so they still land in the right section.
-  - label: "documentation"
-    title:
-      - "/^:memo:/"
-      - "/^📝/"
-  - label: "tooling"
-    title:
-      - "/^:wrench:/"
-      - "/^🔧/"
-  - label: "github_actions"
-    title:
-      - "/^:construction_worker:/"
-      - "/^👷/"
-  - label: "refactoring"
-    title:
-      - "/^:recycle:/"
-      - "/^♻️/"
-  - label: "bug"
-    title:
-      - "/^:bug:/"
-      - "/^🐛/"
-  - label: "performance"
-    title:
-      - "/^:zap:/"
-      - "/^⚡️/"
-  - label: "experiment"
-    title:
-      - "/^:alembic:/"
-      - "/^⚗️/"
-  - label: "test"
-    title:
-      - "/^:white_check_mark:/"
-      - "/^✅/"
-  - label: "docker"
-    title:
-      - "/^:whale:/"
-      - "/^🐋/"
-  - label: "dependencies"
-    title:
-      - "/^:arrow_up:/"
-      - "/^⬆️/"
-footer: |
-  Many thanks to all contributors!
+new-contributor-template: "Many thanks to $AUTHOR_MENTION for their first contribution ($CHANGE_REFERENCE) 🎉"
+no-new-contributor-template: "Many thanks to all contributors!"
 
 template: |
   ## 👀 What's Changed
 
-  $CHANGES
+  **Full [CHANGELOG](https://fiction.readthedocs.io/en/latest/changelog.html)**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG
 
-  **Full [CHANGELOG](https://fiction.readthedocs.io/en/latest/changelog.html)**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...v$RESOLVED_VERSION
+  $NEW_CONTRIBUTORS
+
+  $CHANGES
