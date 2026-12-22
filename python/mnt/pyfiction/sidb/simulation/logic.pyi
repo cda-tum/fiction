@@ -1875,6 +1875,27 @@ class critical_temperature_domain:
         Return a list of (point, (operational status, critical temperature in K)) pairs.
         """
 
+    def to_numpy(
+        self,
+    ) -> tuple[
+        Annotated[NDArray[np.float64], {"shape": (None, None)}],
+        Annotated[NDArray[np.bool_], {"shape": (None,)}],
+        Annotated[NDArray[np.float64], {"shape": (None,)}],
+    ]:
+        """
+        Return a NumPy snapshot of the sampled domain.
+
+        Returns:
+            A float64 array of shape (points, dimensions) in sweep order, a Boolean
+            array of operational flags and a float64 array of temperatures in K.
+            The last two arrays have shape (points,). All three arrays use the same
+            unspecified point order and outlive the domain.
+
+        Raises:
+            ImportError: NumPy cannot be imported. Install mnt-pyfiction[plot].
+            ValueError: A point does not match the domain dimension count.
+        """
+
 def critical_temperature_domain_grid_search(
     lyt: mnt.pyfiction.sidb.sidb_layout,
     spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table],

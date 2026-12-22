@@ -52,6 +52,10 @@ computed by simulation, so the sketch would save nothing.
 The functions take the keyword options of the operational domain functions, plus `confidence_level`
 and `max_temperature`. The operational domain sketch (`FILTER_ONLY`) raises `ValueError`.
 
+Use `coordinates, operational, kelvin = domain.to_numpy()` to retrieve all sampled points.
+Select `coordinates[operational]` and `kelvin[operational]` together. A temperature
+of zero alone does not determine operational status.
+
 ```{eval-rst}
 .. autoclass:: mnt.pyfiction.sidb.simulation.logic.critical_temperature_domain
    :members:

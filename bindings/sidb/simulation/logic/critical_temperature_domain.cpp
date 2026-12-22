@@ -16,6 +16,7 @@
  * @author Willem Lambooy (wlambooy)
  */
 
+#include "pyfiction/domain_numpy.hpp"
 #include "pyfiction/parameter_domain.hpp"
 
 #include <fiction/technology/sidb/simulation/domain.hpp>
@@ -198,7 +199,19 @@ Args:
                 return items;
             },
             nb::call_guard<nb::gil_scoped_release>(),
-            R"doc(Return a list of (point, (operational status, critical temperature in K)) pairs.)doc");
+            R"doc(Return a list of (point, (operational status, critical temperature in K)) pairs.)doc")
+        .def("to_numpy", &detail::domain_to_numpy<fiction::sidb::simulation::logic::critical_temperature_domain>,
+             R"doc(Return a NumPy snapshot of the sampled domain.
+
+Returns:
+    A float64 array of shape (points, dimensions) in sweep order, a Boolean
+    array of operational flags and a float64 array of temperatures in K.
+    The last two arrays have shape (points,). All three arrays use the same
+    unspecified point order and outlive the domain.
+
+Raises:
+    ImportError: NumPy cannot be imported. Install mnt-pyfiction[plot].
+    ValueError: A point does not match the domain dimension count.)doc");
 
     detail::register_critical_temperature_domain_functions(m);
 }

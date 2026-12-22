@@ -53,6 +53,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Python bindings:
 
+  - Python's `defect_influence_grid_search()` uses the default physical parameters and accepts a timeout and
+    worker count. The domain's `to_numpy()` method exports lattice sites and influence flags.
+  - `critical_temperature_domain.to_numpy()` returns aligned coordinates, operational flags and
+    temperatures in kelvin for the sampled points.
   - `operational_domain.sample_status_grid()` looks up a rectangular slice of sampled statuses in
     one native call. The CLI uses it for the terminal preview.
   - `operational_domain.to_numpy()` returns sampled coordinates and operational flags as NumPy
@@ -75,6 +79,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     displacement searches. Products larger than the result vector can hold raise `std::length_error`.
   - Gate-based critical temperature searches skip temperatures at or above the lowest threshold found so far
     and skip the temperature scan for input patterns with no erroneous states.
+  - Defect grid searches generate only the sampled lattice sites. Ground-state scans without a specification
+    reuse the ground states of the unchanged layout.
+  - Defect influence scans validate gate specifications and count physical simulations. Three-state scans compare
+    ground states even when the candidate layout permits positive charges.
   - Gate-based critical temperature simulation rejects mismatched inputs and outputs and QuickSim with base 3.
     Kink checks use the specified BDL distances and require one wire per input and output.
   - Non-gate-based critical temperature simulation rejects unsupported engines such as EXGS.

@@ -12,11 +12,104 @@ import datetime as dt
 import enum
 from collections.abc import Callable, Sequence
 from collections.abc import Set as AbstractSet
+from typing import Annotated
+
+import numpy as np
+from numpy.typing import NDArray
 
 import mnt.pyfiction.sidb
+import mnt.pyfiction.sidb.model
 import mnt.pyfiction.sidb.simulation
 import mnt.pyfiction.sidb.simulation.logic
 import mnt.pyfiction.synthesis
+
+class defect_influence_status(enum.Enum):
+    """Effect of placing a defect at a sampled lattice site."""
+
+    INFLUENTIAL = 0
+    """
+    The defect changes the ground state or the gate fails its specification.
+    """
+
+    NON_INFLUENTIAL = 1
+    """The defect has no detected influence, or the site is occupied."""
+
+class defect_influence_domain:
+    """Map sampled lattice sites to their defect influence status."""
+
+    def __init__(self) -> None:
+        """Create an empty domain."""
+
+    def __len__(self) -> int:
+        """Return the number of sampled lattice sites."""
+
+    def __getitem__(self, site: mnt.pyfiction.sidb.lattice_site) -> defect_influence_status:
+        """
+        Return the site's influence status.
+
+        Args:
+            site: Lattice site to look up.
+
+        Raises:
+            KeyError: The domain has no sample at this site.
+        """
+
+    def __setitem__(self, site: mnt.pyfiction.sidb.lattice_site, status: defect_influence_status) -> None:
+        """
+        Record the influence status of a new site. Existing samples keep their value.
+
+        Args:
+            site: Lattice site to add.
+            status: Influence status at this site.
+        """
+
+    def to_numpy(
+        self,
+    ) -> tuple[Annotated[NDArray[np.int32], {"shape": (None, None)}], Annotated[NDArray[np.bool_], {"shape": (None,)}]]:
+        """
+        Return a NumPy snapshot of the sampled sites.
+
+        Returns:
+            An int32 array of shape (points, 3) with signed x and y coordinates and the
+            basis index z, and a Boolean array of shape (points,) marking influential sites.
+            Both arrays use the same unspecified site order and outlive the domain.
+
+        Raises:
+            ImportError: NumPy cannot be imported. Install mnt-pyfiction[plot].
+        """
+
+def defect_influence_grid_search(
+    layout: mnt.pyfiction.sidb.sidb_layout,
+    defect: mnt.pyfiction.sidb.model.sidb_defect,
+    *,
+    spec: Sequence[mnt.pyfiction.synthesis.dynamic_truth_table] | None = None,
+    additional_scanning_area: tuple[int, int] = (50, 6),
+    step_size: int = 1,
+    timeout: int = ...,
+    number_of_threads: int | None = None,
+) -> defect_influence_domain:
+    """
+    Scan a defect across a layout with the default simulation settings.
+
+    Args:
+        layout: SiDB layout to scan.
+        defect: Defect to place at each unoccupied site.
+        spec: One truth table per output. With a specification, mark positions
+            where the gate fails it. With None, mark ground-state changes.
+        additional_scanning_area: Extra columns and rows on each side of the layout.
+        step_size: Sample sites whose x coordinate and row (2 * y + z) are both
+            divisible by this positive integer.
+        timeout: Total time budget in milliseconds. The default is unlimited and zero expires immediately.
+        number_of_threads: Worker count. None uses the available hardware threads and zero selects one worker.
+
+    Returns:
+        A defect influence domain. Occupied sites count as non-influential.
+
+    Raises:
+        ValueError: The margins are negative, the step is zero, the grid exceeds the addressable size,
+            or the specification is empty or incompatible with the gate.
+        TimeoutError: If the time budget expires. The search discards partial results.
+    """
 
 class dimer_displacement_policy(enum.Enum):
     """Allowed movement of an SiDB relative to its original dimer."""
