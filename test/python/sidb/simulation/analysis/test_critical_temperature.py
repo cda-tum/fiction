@@ -92,10 +92,14 @@ def test_gate_requires_input_wires() -> None:
 
 
 def test_kink_rejection_uses_wire_distance(resources_dir: Path) -> None:
-    """A shorter BDL distance splits the inverter wires and changes the critical temperature."""
+    """Splitting the inverter wires changes kink rejection while the input and output remain valid."""
     layout = read_sqd_layout(str(resources_dir / "hex_11_inputsdbp_inv_straight_v0_manual.sqd"))
     options: dict[str, Any] = {"base": 2, "op_condition": operational_condition.REJECT_KINKS}
     spec = [create_not_tt()]
+    for distance, count in ((2.0, 2), (1.5, 4)):
+        assert len(detect_bdl_wires(layout, threshold_bdl_interdistance=distance)) == count
+        for port in (bdl_wire_selection.INPUT, bdl_wire_selection.OUTPUT):
+            assert len(detect_bdl_wires(layout, threshold_bdl_interdistance=distance, wire_selection=port)) == 1
     assert critical_temperature_gate_based(layout, spec, threshold_bdl_interdistance=2.0, **options) > 0
     assert critical_temperature_gate_based(layout, spec, threshold_bdl_interdistance=1.5, **options) == 0
 
