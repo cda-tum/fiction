@@ -2660,6 +2660,21 @@ TEST_CASE("Adaptive sampling of the BDL wire operational domain", "[operational-
         }
         CHECK(operational > 185);
     }
+    SECTION("a near-full budget visits distinct points even with a fixed axis")
+    {
+        params.seed      = 0;
+        const auto fixed = GENERATE(false, true);
+        if (fixed)
+        {
+            params.sweep_dimensions.front().max = params.sweep_dimensions.front().min;
+        }
+        const auto budget = fixed ? 15u : 255u;
+        const auto domain = operational_domain_adaptive_sampling(lat, spec, budget, params, &stats);
+        CHECK(domain.size() == budget);
+        CHECK(stats.num_evaluated_parameter_combinations == budget);
+        domain.for_each([&reference](const auto& point, const auto& value)
+                        { CHECK(reference.contains(point) == value); });
+    }
     SECTION("a budget covering the grid reproduces grid search")
     {
         const auto op_domain =

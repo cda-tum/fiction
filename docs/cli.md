@@ -435,7 +435,9 @@ and `lambda_tf` minima must be positive.
 
 Grid search (`--algorithm grid_search`) evaluates every point by default. The `random_sampling`,
 `adaptive_sampling`, `flood_fill`, and `contour_tracing` algorithms require `--samples N`. Use `--seed S` to repeat
-sample selection with the same build and deterministic simulation settings. Use `--sketch` for filter-only
+sample selection with the same build and deterministic simulation settings. The JSON result records the
+sampling seed even when the command draws it at random. The `grid_search` flag identifies the requested
+method. An adaptive budget covering the grid evaluates every point. Use `--sketch` for filter-only
 analysis on layouts with `LOGIC` dots. Sketch implies kink rejection and reports potentially
 operational points. See {ref}`opdom` for the algorithms and their tradeoffs.
 
@@ -463,7 +465,9 @@ uv run --extra plot fiction opdom test/python/resources/siqad_or_gate.sqd --gate
 
 The 1.5 nm threshold keeps the two BDL inputs separate. The sweep finds 7 of 12 points operational.
 The target `(5, 3)` is operational, and its nearest sampled failure is `(6, 3)`.
-Repeat `--plot` for each output format. In 3D plots, only operational samples are drawn. They use
+Repeat `--plot` for each output format. The command writes CSV first, then writes plots in the requested
+order and stops at the first export error. Each series draws samples in sweep-axis order.
+In 3D plots, only operational samples are drawn. They use
 the Operational Domain Explorer's purple and red shading based on y and z coordinates. Use
 `--operational-color` to specify a solid color. Set `--azimuth DEGREES` to choose the initial view
 around the z axis, measured from positive x toward positive y. Drag the 3D plot in an HTML export

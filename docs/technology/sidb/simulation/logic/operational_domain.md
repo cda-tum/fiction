@@ -18,7 +18,8 @@ Purple marks operational samples, gray marks non-operational samples, and blank 
 Adaptive sampling evaluates 500 distinct points. Random sampling, flood fill and contour tracing
 start from 500 random draws, which can include duplicates.
 These four methods draw a random seed by default. To repeat a run, set `seed` in C++ or Python, or
-`--seed` in the CLI. With the same build and deterministic simulation settings, changing the worker
+`--seed` in the CLI. The CLI log includes the chosen seed. For C++ and Python calls, supply
+a seed to replay the selection. With the same build and deterministic simulation settings, changing the worker
 count preserves the sampled points. Timing and timeout behavior can vary. Record the compiler and
 standard library when comparing runs across builds, as distributions and shuffles can differ.
 
@@ -50,13 +51,15 @@ Random sampling evaluates isolated points across the grid.
 
 Adaptive sampling starts with a Latin hypercube design for about a fifth of the budget. Several draws
 can map to the same grid point. The sampler spends the remaining budget in up to 16 rounds, updating
-the distribution after each round. The number of workers only affects how points in a round are
-evaluated. Small rounds can leave some workers idle.
+the distribution after each round. With deterministic simulations, the worker count only affects
+how points in a round are evaluated. Small rounds can leave some workers idle.
 
 Until the sampler finds an operational point, it draws all candidates uniformly. After that, each
 candidate has a 10% chance of a uniform draw. The other candidates cluster around known operational
 points. Of eight candidates, the sampler chooses the one farthest from its nearest sampled point.
 If all eight are known, it scans from a random grid index to the next unknown point.
+Distance comparisons can grow quadratically with the sample budget. A budget that covers the
+whole grid runs grid search directly and skips candidate selection.
 
 The 10% probability applies to candidates. The fraction of evaluated points drawn uniformly varies
 with the domain. A sharper outline of one region can still miss a small, isolated region. Use grid
@@ -81,7 +84,9 @@ Contour tracing follows the operational boundary and retains its initial random 
 After reconstruction, use `domain.nearest_non_operational(target)` to measure the distance to a
 sampled failure without further simulation. Supply a `parameter_point` in sweep-axis order. The
 result contains the selected point, its signed displacement from the target, and the Euclidean
-distance in the original numeric coordinates. If no sampled failure exists, the result is empty
+distance in the original numeric coordinates. The distance combines different units without
+rescaling, so use the signed displacement to interpret each axis separately.
+If no sampled failure exists, the result is empty
 (`std::nullopt` in C++, `None` in Python). Off-grid targets are supported. Sweep resolution and
 coverage determine how closely this distance approximates a physical boundary.
 
