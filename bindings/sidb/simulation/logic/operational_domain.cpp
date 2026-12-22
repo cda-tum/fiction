@@ -230,7 +230,7 @@ Raises:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -238,7 +238,8 @@ Raises:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -275,7 +276,8 @@ Raises:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr, R"doc(Estimate the operational domain by sampling the grid at random.
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
+        R"doc(Estimate the operational domain by sampling the grid at random.
 
 Provide at least one sweep dimension. The number of distinct points
 returned can be smaller than samples.
@@ -305,6 +307,7 @@ Args:
         A total of zero means the amount of work is unknown.
     on_worker_progress: Optional callback receiving (worker, count, description,
         completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+    seed: Seed for sample selection within one build. None draws a random seed.
     stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
 Returns:
@@ -343,7 +346,7 @@ Raises:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -351,7 +354,8 @@ Raises:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -388,7 +392,7 @@ Raises:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr,
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
         R"doc(Estimate the operational domain by adaptive sampling.
 
 A budget covering the grid runs grid search directly. Otherwise, start with a
@@ -421,6 +425,7 @@ Args:
         A total of zero means the amount of work is unknown.
     on_worker_progress: Optional callback receiving (worker, count, description,
         completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+    seed: Seed for sample selection within one build. None draws a random seed.
     stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
 Returns:
@@ -459,7 +464,7 @@ Raises:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -467,7 +472,8 @@ Raises:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -502,7 +508,8 @@ Raises:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr, R"doc(Explore operational regions by flood fill from random seed points.
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
+        R"doc(Explore operational regions by flood fill from random seed points.
 
 This search needs at least two dimensions. It includes every point in
 each seeded operational region, its one-step non-operational border, and
@@ -533,6 +540,7 @@ Args:
         A total of zero means the amount of work is unknown.
     on_worker_progress: Optional callback receiving (worker, count, description,
         completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+    seed: Seed for sample selection within one build. None draws a random seed.
     stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
 Returns:
@@ -572,7 +580,7 @@ Raises:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -580,7 +588,8 @@ Raises:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -617,7 +626,8 @@ Raises:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr, R"doc(Trace boundaries of operational regions found by random sampling.
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
+        R"doc(Trace boundaries of operational regions found by random sampling.
 
 This search needs at least two dimensions. It follows contours in two
 dimensions and boundary surfaces in higher dimensions. Regions without
@@ -649,6 +659,7 @@ Args:
         A total of zero means the amount of work is unknown.
     on_worker_progress: Optional callback receiving (worker, count, description,
         completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+    seed: Seed for sample selection within one build. None draws a random seed.
     stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
 Returns:
@@ -797,7 +808,7 @@ Raises:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -805,7 +816,8 @@ Raises:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -842,7 +854,7 @@ Raises:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr,
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
         R"doc(Compute critical temperatures at randomly sampled grid points.
 
 Provide at least one sweep dimension. The temperature search uses a confidence level of 0.99 and stops at 400 K.
@@ -872,6 +884,7 @@ Args:
         A total of zero means the amount of work is unknown.
     on_worker_progress: Optional callback receiving (worker, count, description,
         completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+    seed: Seed for sample selection within one build. None draws a random seed.
     stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
 Returns:
@@ -911,7 +924,7 @@ Raises:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -919,7 +932,8 @@ Raises:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -956,7 +970,7 @@ Raises:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr,
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
         R"doc(Compute critical temperatures at adaptively sampled points.
 
 A budget covering the grid runs grid search directly. Otherwise, start with a
@@ -990,6 +1004,7 @@ Args:
         A total of zero means the amount of work is unknown.
     on_worker_progress: Optional callback receiving (worker, count, description,
         completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+    seed: Seed for sample selection within one build. None draws a random seed.
     stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
 Returns:
@@ -1029,7 +1044,7 @@ Raises:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -1037,7 +1052,8 @@ Raises:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -1074,7 +1090,7 @@ Raises:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr,
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
         R"doc(Compute critical temperatures while flooding connected operational regions.
 
 Flood fill needs at least two dimensions and explores all neighbors,
@@ -1107,6 +1123,7 @@ Args:
         A total of zero means the amount of work is unknown.
     on_worker_progress: Optional callback receiving (worker, count, description,
         completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+    seed: Seed for sample selection within one build. None draws a random seed.
     stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
 Returns:
@@ -1147,7 +1164,7 @@ Raises:
            const std::optional<decltype(operational_domain_options{}.number_of_threads)> number_of_threads,
            const decltype(operational_domain_options{}.on_progress)&                     on_progress,
            const decltype(operational_domain_options{}.on_worker_progress)&              on_worker_progress,
-           operational_domain_stats*                                                     stats)
+           const decltype(operational_domain_options{}.seed) seed, operational_domain_stats* stats)
         {
             operational_domain_options params{
                 .operational_params =
@@ -1155,7 +1172,8 @@ Raises:
                                                 threshold_bdl_interdistance, minimum_distance, maximum_distance,
                                                 input_bdl_config, op_condition, strategy_to_analyze_operational_status),
                 .on_progress        = on_progress,
-                .on_worker_progress = on_worker_progress};
+                .on_worker_progress = on_worker_progress,
+                .seed               = seed};
             if (sweep_dimensions)
             {
                 params.sweep_dimensions = *sweep_dimensions;
@@ -1192,7 +1210,8 @@ Raises:
             operational_domain_options{}.operational_params.strategy_to_analyze_operational_status,
         nb::arg("sweep_dimensions") = nb::none(), nb::arg("number_of_threads") = nb::none(),
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
-        nb::arg("stats") = nullptr, R"doc(Compute critical temperatures while tracing operational boundaries.
+        nb::arg("seed") = nb::none(), nb::arg("stats") = nullptr,
+        R"doc(Compute critical temperatures while tracing operational boundaries.
 
 At least two dimensions are required. The search follows contours in two
 dimensions and boundary surfaces in higher dimensions. It can miss unseeded
@@ -1224,6 +1243,7 @@ Args:
         A total of zero means the amount of work is unknown.
     on_worker_progress: Optional callback receiving (worker, count, description,
         completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+    seed: Seed for sample selection within one build. None draws a random seed.
     stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
 Returns:

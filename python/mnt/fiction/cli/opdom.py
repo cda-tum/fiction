@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+import secrets
 from fractions import Fraction
 from functools import partial
 from pathlib import Path
@@ -23,7 +24,7 @@ from mnt.fiction.cli.errors import CommandError
 from mnt.fiction.cli.opdom_plotting import plot_arguments, plot_samples, target_displacement_text, write_plot
 from mnt.fiction.cli.opdom_preview import print_domain_preview
 from mnt.fiction.cli.output import CommandOutput, open_viewer
-from mnt.fiction.cli.parsing import finite_float, integer, positive_float, positive_int
+from mnt.fiction.cli.parsing import finite_float, integer, positive_float, positive_int, seed
 from mnt.fiction.cli.simulation import (
     DEFAULT_SWEEP_STEPS,
     ENGINES,
@@ -63,6 +64,15 @@ if TYPE_CHECKING:
     from mnt.fiction.cli.parsing import Parser
     from mnt.pyfiction.sidb import sidb_layout
     from mnt.pyfiction.synthesis import dynamic_truth_table
+
+SAMPLING_METHODS = {
+    "random_sampling": operational_domain_random_sampling,
+    "adaptive_sampling": operational_domain_adaptive_sampling,
+    "flood_fill": operational_domain_flood_fill,
+    "contour_tracing": operational_domain_contour_tracing,
+}
+"""Methods that accept a sample count and an optional seed."""
+
 
 SWEEPS = {
     "epsilon_r": sweep_parameter.EPSILON_R,
@@ -128,7 +138,7 @@ def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
     algorithm = reconstruction.add_mutually_exclusive_group()
     algorithm.add_argument(
         "--algorithm",
-        choices=["grid_search", "random_sampling", "adaptive_sampling", "flood_fill", "contour_tracing"],
+        choices=["grid_search", *SAMPLING_METHODS],
         help="reconstruction method; grid_search by default; add --sketch for filters only",
     )
     reconstruction.add_argument(
@@ -136,6 +146,9 @@ def domain_arguments(parser: Parser, *, standalone: bool = False) -> None:
         type=positive_int,
         metavar="N",
         help="distinct points for adaptive sampling, random draws for other sampling methods",
+    )
+    reconstruction.add_argument(
+        "--seed", type=seed, help="seed for sample selection (the log records the seed even when drawn at random)"
     )
     algorithm.add_argument("-g", "--grid-search", action="store_true", help=argparse.SUPPRESS)
     algorithm.add_argument("-r", "--random-sampling", type=positive_int, metavar="N", help=argparse.SUPPRESS)
@@ -251,15 +264,17 @@ def normalize_options(args: argparse.Namespace) -> argparse.Namespace:
         CommandError: The algorithm and sample count do not agree.
     """
     normalized = argparse.Namespace(**vars(args))
-    sampling_methods = ("random_sampling", "adaptive_sampling", "flood_fill", "contour_tracing")
-    if args.samples is not None and args.algorithm not in sampling_methods:
+    if args.samples is not None and args.algorithm not in SAMPLING_METHODS:
         msg = "--samples requires --algorithm random_sampling, adaptive_sampling, flood_fill, or contour_tracing"
         raise CommandError(msg)
-    legacy = next((name for name in sampling_methods if getattr(args, name, None) is not None), None)
+    legacy = next((name for name in SAMPLING_METHODS if getattr(args, name, None) is not None), None)
     normalized.algorithm = args.algorithm or legacy or "grid_search"
-    normalized.samples = getattr(args, legacy) if legacy else args.samples
-    if normalized.algorithm in sampling_methods and normalized.samples is None:
+    normalized.samples = getattr(args, legacy) if legacy is not None else args.samples
+    if normalized.algorithm in SAMPLING_METHODS and normalized.samples is None:
         msg = f"--algorithm {normalized.algorithm} requires --samples N"
+        raise CommandError(msg)
+    if args.seed is not None and normalized.algorithm not in SAMPLING_METHODS:
+        msg = "--seed requires a sampling method; grid_search evaluates every point"
         raise CommandError(msg)
     normalized.sketch = args.sketch or args.strategy == "filter_only"
     if args.z_sweep is None and any(value is not None for value in (args.z_min, args.z_max, args.z_step)):
@@ -291,6 +306,9 @@ def run_domain(
         Statistics and output paths for the log.
     """
     args = normalize_options(args)
+    if args.algorithm in SAMPLING_METHODS and args.seed is None:
+        args.seed = secrets.randbits(64)
+        output.info(f"sampling seed {args.seed}")
 
     with output.progress("Computing domain"):
         params, parameters = domain_parameters(output, args)
@@ -310,6 +328,7 @@ def run_domain(
         **({"target": measurement} if measurement is not None else {}),
         "engine": args.engine,
         "grid_search": args.algorithm == "grid_search",
+        **({"seed": args.seed} if args.seed is not None else {}),
         "sketch": args.sketch,
         "sweeps": [
             {"parameter": getattr(args, f"{axis}_sweep")} for axis in ("x", "y", "z") if getattr(args, f"{axis}_sweep")
@@ -457,16 +476,11 @@ def compute_domain(
         The domain and native statistics.
     """
     stats = operational_domain_stats()
-    if args.algorithm == "random_sampling":
-        domain = operational_domain_random_sampling(layout, spec, args.samples, stats=stats, **params)
-    elif args.algorithm == "adaptive_sampling":
-        domain = operational_domain_adaptive_sampling(layout, spec, args.samples, stats=stats, **params)
-    elif args.algorithm == "flood_fill":
-        domain = operational_domain_flood_fill(layout, spec, args.samples, stats=stats, **params)
-    elif args.algorithm == "contour_tracing":
-        domain = operational_domain_contour_tracing(layout, spec, args.samples, stats=stats, **params)
-    else:
+    if args.algorithm == "grid_search":
         domain = operational_domain_grid_search(layout, spec, stats=stats, **params)
+    else:
+        sample = SAMPLING_METHODS[args.algorithm]
+        domain = sample(layout, spec, args.samples, seed=args.seed, stats=stats, **params)
 
     return domain, stats
 

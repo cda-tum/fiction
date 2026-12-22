@@ -1677,6 +1677,7 @@ def operational_domain_random_sampling(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> operational_domain:
     """
@@ -1710,6 +1711,7 @@ def operational_domain_random_sampling(
             A total of zero means the amount of work is unknown.
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+        seed: Seed for sample selection within one build. None draws a random seed.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -1746,6 +1748,7 @@ def operational_domain_adaptive_sampling(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> operational_domain:
     """
@@ -1781,6 +1784,7 @@ def operational_domain_adaptive_sampling(
             A total of zero means the amount of work is unknown.
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+        seed: Seed for sample selection within one build. None draws a random seed.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -1817,6 +1821,7 @@ def operational_domain_flood_fill(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> operational_domain:
     """
@@ -1851,6 +1856,7 @@ def operational_domain_flood_fill(
             A total of zero means the amount of work is unknown.
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+        seed: Seed for sample selection within one build. None draws a random seed.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -1888,6 +1894,7 @@ def operational_domain_contour_tracing(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> operational_domain:
     """
@@ -1923,6 +1930,7 @@ def operational_domain_contour_tracing(
             A total of zero means the amount of work is unknown.
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+        seed: Seed for sample selection within one build. None draws a random seed.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -2025,6 +2033,7 @@ def critical_temperature_domain_random_sampling(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
@@ -2057,6 +2066,7 @@ def critical_temperature_domain_random_sampling(
             A total of zero means the amount of work is unknown.
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+        seed: Seed for sample selection within one build. None draws a random seed.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -2094,6 +2104,7 @@ def critical_temperature_domain_adaptive_sampling(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
@@ -2130,6 +2141,7 @@ def critical_temperature_domain_adaptive_sampling(
             A total of zero means the amount of work is unknown.
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+        seed: Seed for sample selection within one build. None draws a random seed.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -2167,6 +2179,7 @@ def critical_temperature_domain_flood_fill(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
@@ -2202,6 +2215,7 @@ def critical_temperature_domain_flood_fill(
             A total of zero means the amount of work is unknown.
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+        seed: Seed for sample selection within one build. None draws a random seed.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
@@ -2240,6 +2254,7 @@ def critical_temperature_domain_contour_tracing(
     number_of_threads: int | None = None,
     on_progress: Callable[[str, int, int], None] | None = None,
     on_worker_progress: Callable[[int, int, str, int, int, bool], None] | None = None,
+    seed: int | None = None,
     stats: operational_domain_stats | None = None,
 ) -> critical_temperature_domain:
     """
@@ -2275,6 +2290,7 @@ def critical_temperature_domain_contour_tracing(
             A total of zero means the amount of work is unknown.
         on_worker_progress: Optional callback receiving (worker, count, description,
             completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+        seed: Seed for sample selection within one build. None draws a random seed.
         stats: An operational_domain_stats object to fill in place, or None to discard the statistics.
 
     Returns:
