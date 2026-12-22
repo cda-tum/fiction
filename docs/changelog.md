@@ -24,13 +24,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     It supports completion, scripts, JSON statistics, and progress displays.
   - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
     against its source network, including duplicated inputs.
-  - `fiction opdom` and shell `opdom` preview an operational domain and export CSV, static plots,
-    or offline HTML. Use `--algorithm` to select the reconstruction and `--target` to measure the
-    distance to a sampled failure. Plotting uses the optional `plot` extra.
-  - Specify a z range to export a 3D operational domain with coordinate-based shading of
-    operational points. The terminal summarizes the full 3D sweep. Set `--azimuth` to choose
-    the initial view. Offline HTML plots support drag-to-rotate, compression, and typeset axes.
-    Plots draw each series in sweep-axis order. Dense SVG plots use a compact sample layer.
+  - `fiction opdom` and shell `opdom` preview an operational domain and export CSV. Use
+    `--algorithm` to select the reconstruction and `--target` to measure the distance to a sampled failure.
+  - Install the `plot` extra for static plots and interactive offline HTML. Plots draw each
+    series in sweep-axis order and use a compact sample layer for dense SVG files.
+  - Specify a z range for a 3D domain with coordinate-based shading and a full sweep summary.
+    Use `--azimuth` to set the initial view or drag to rotate the HTML plot.
   - `fiction repl` starts the shell explicitly. Leading `--help` lists the available entry points.
 
 - Data structures:
