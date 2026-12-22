@@ -50,13 +50,15 @@ Random sampling evaluates isolated points across the grid.
 
 Adaptive sampling starts with a Latin hypercube design for about a fifth of the budget. Several draws
 can map to the same grid point. The sampler spends the remaining budget in up to 16 rounds, updating
-the distribution after each round. The number of workers only affects how points in a round are
-evaluated. Small rounds can leave some workers idle.
+the distribution after each round. With deterministic simulations, the worker count only affects
+how points in a round are evaluated. Small rounds can leave some workers idle.
 
 Until the sampler finds an operational point, it draws all candidates uniformly. After that, each
 candidate has a 10% chance of a uniform draw. The other candidates cluster around known operational
 points. Of eight candidates, the sampler chooses the one farthest from its nearest sampled point.
 If all eight are known, it scans from a random grid index to the next unknown point.
+Distance comparisons can grow quadratically with the sample budget. A budget that covers the
+whole grid runs grid search directly and skips candidate selection.
 
 The 10% probability applies to candidates. The fraction of evaluated points drawn uniformly varies
 with the domain. A sharper outline of one region can still miss a small, isolated region. Use grid
@@ -81,7 +83,9 @@ Contour tracing follows the operational boundary and retains its initial random 
 After reconstruction, use `domain.nearest_non_operational(target)` to measure the distance to a
 sampled failure without further simulation. Supply a `parameter_point` in sweep-axis order. The
 result contains the selected point, its signed displacement from the target, and the Euclidean
-distance in the original numeric coordinates. If no sampled failure exists, the result is empty
+distance in the original numeric coordinates. The distance combines different units without
+rescaling, so use the signed displacement to interpret each axis separately.
+If no sampled failure exists, the result is empty
 (`std::nullopt` in C++, `None` in Python). Off-grid targets are supported. Sweep resolution and
 coverage determine how closely this distance approximates a physical boundary.
 

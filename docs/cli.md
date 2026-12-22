@@ -463,7 +463,9 @@ uv run --extra plot fiction opdom test/python/resources/siqad_or_gate.sqd --gate
 
 The 1.5 nm threshold keeps the two BDL inputs separate. The sweep finds 7 of 12 points operational.
 The target `(5, 3)` is operational, and its nearest sampled failure is `(6, 3)`.
-Repeat `--plot` for each output format. In 3D plots, only operational samples are drawn. They use
+Repeat `--plot` for each output format. The command writes CSV first, then writes plots in the requested
+order and stops at the first export error. Each series draws samples in sweep-axis order.
+In 3D plots, only operational samples are drawn. They use
 the Operational Domain Explorer's purple and red shading based on y and z coordinates. Use
 `--operational-color` to specify a solid color. Set `--azimuth DEGREES` to choose the initial view
 around the z axis, measured from positive x toward positive y. Drag the 3D plot in an HTML export

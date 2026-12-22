@@ -11,7 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Algorithms:
 
   - `operational_domain_adaptive_sampling` and `critical_temperature_domain_adaptive_sampling` reconstruct a
-    partial domain in C++ and Python with a fixed budget and rounds independent of the worker count.
+    partial domain in C++ and Python with a fixed sample budget. With deterministic simulations,
+    the worker count does not affect the sampling rounds.
     Select adaptive sampling in `fiction opdom` with `--algorithm adaptive_sampling --samples N`.
   - Set `seed` in `operational_domain_params`, the `seed` keyword of the Python sampling functions, or `--seed` in
     `fiction opdom` to reproduce random sampling, adaptive sampling, flood fill, and contour tracing runs. Omitting
@@ -36,7 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Specify a z range to export a 3D operational domain with coordinate-based shading of
     operational points. The terminal summarizes the full 3D sweep. Set `--azimuth` to choose
     the initial view. Offline HTML plots support drag-to-rotate, compression, and typeset axes.
-    Dense SVG plots use a compact sample layer.
+    Plots draw each series in sweep-axis order. Dense SVG plots use a compact sample layer.
   - `fiction repl` starts the shell explicitly. Leading `--help` lists the available entry points.
 
 - Data structures:
