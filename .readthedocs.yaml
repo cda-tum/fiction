@@ -34,3 +34,5 @@ build:
       html:
         - PYTHONMALLOC=malloc UV_LINK_MODE=copy uvx nox --non-interactive -s docs
         - mkdir -p $READTHEDOCS_OUTPUT/html && cp -R docs/_build/html/. $READTHEDOCS_OUTPUT/html
+        # Published releases link to the lowercase URL.
+        - cp docs/_build/html/CHANGELOG.html "$READTHEDOCS_OUTPUT/html/changelog.html"
