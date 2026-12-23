@@ -16,6 +16,7 @@ Fixes #(issue)
 <!---
 Write one standalone bullet per noteworthy change.
 Start each bullet with a dash, a gitmoji, and an imperative verb.
+Use one or two sentences. Aim for 90 characters and keep the text within 350.
 Use "Associate with <PR link>" when another PR's entry should cover the change.
 Remove this section if no entry is needed.
 -->

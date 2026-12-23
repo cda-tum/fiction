@@ -70,7 +70,9 @@ reviews:
       instructions: >-
         Check published entries against the linked PRs and contributing human
         authors. Each standalone bullet starts with a gitmoji and an imperative
-        verb. Ordinary PRs propose entries in the PR body.
+        verb. Ordinary PRs propose entries in the PR body. Use one or two
+        sentences per entry. Aim for 90 characters and allow up to 350,
+        excluding source and author links.
     - path: "UPGRADING.md"
       instructions: >-
         Check migration steps against the previous and target releases. Keep

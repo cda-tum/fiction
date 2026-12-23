@@ -136,9 +136,8 @@ _See the [upgrade guide](UPGRADING.md#080) for migration steps._
 
 #### Code quality
 
-- 💥 Make `cell_type` a scoped `enum class` in `qca_technology`, `inml_technology`, and
-  `sidb_technology`. Qualify enumerators such as `sidb_technology::cell_type::INPUT` and
-  use explicit casts in C++. Python is unaffected. ([#1137]) ([**@hibenj**])
+- 💥 Scope the C++ `cell_type` enums for QCA, iNML, and SiDB. Python is unaffected.
+  ([#1137]) ([**@hibenj**])
 - ♻️ Reduce the dependencies transitively included by `traits.hpp`. ([#1081])
   ([**@marcelwa**])
 - 💥 Move `determine_all_combinations_of_distributing_k_entities_on_n_positions` from

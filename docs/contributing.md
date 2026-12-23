@@ -196,7 +196,8 @@ Start with a bounded concern, trace the callers, and reproduce the behavior befo
 ### Proposing changes
 
 Describe user impact, limitations and migration steps in the PR description. Under **Proposed changelog entries**,
-start each standalone bullet with a gitmoji and an imperative verb.
+start each standalone bullet with a gitmoji and an imperative verb. Use one or two sentences per proposed
+or published entry. Aim for 90 characters and keep the text within 350 characters, excluding source and author links.
 
 - 🐛 Preserve three-phase clocking when reading FGL layouts.
 

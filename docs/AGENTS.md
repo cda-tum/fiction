@@ -44,6 +44,9 @@ body. Under "Proposed changelog entries", start each standalone bullet with a
 gitmoji and an imperative verb. Use `Associate with <PR link>` for a follow-up
 or omit the section if no entry is needed.
 
+Use one or two sentences per proposed or published entry. Aim for 90 characters
+and keep the text within 350 characters, excluding source and author links.
+
 Maintainers edit [CHANGELOG.md](../CHANGELOG.md) and [UPGRADING.md](../UPGRADING.md)
 during release preparation or on explicit request. Keep only published versions
 between releases. The uppercase pages here only include the root files. Use
