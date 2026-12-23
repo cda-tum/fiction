@@ -28,6 +28,9 @@ To migrate from `one_pass_synthesis()` or the `onepass` command, install Z3
 and configure CMake with `-DFICTION_Z3=ON`. If you start with truth tables,
 synthesize a logic network first. Place and route the network with
 `fiction::exact<Lyt>(network)` in C++ or `exact` in the CLI.
+Convert positive C++ `timeout` values from seconds to milliseconds. The CLI
+still takes seconds. If you used zero for unlimited time, choose a positive
+limit for `exact`.
 
 Replace `jump_point_search()` with `a_star()`. This release removes the
 `energy` command, `qca_energy_dissipation()`, and the bundled Mugen solver.
@@ -57,6 +60,10 @@ Use positive dimensions and coverage in `[0.0, 1.0]`.
 CMake fetches dependencies with `FetchContent`. Update build scripts that
 reference `libs/` to use `vendors/` for vendored sources. For local checks,
 replace `pre-commit run -a` with `prek run -a`.
+
+The [macOS wheels](https://pypi.org/project/mnt.pyfiction/0.7.0/#files)
+require Apple silicon and macOS 13 or later. On Intel Macs, build
+`pyfiction` from source.
 
 ## [0.6.12]
 
