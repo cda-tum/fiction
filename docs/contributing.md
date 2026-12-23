@@ -205,14 +205,16 @@ Write `Associate with <PR link>` if another PR's entry covers the change. Omit t
 Apply the project labels that describe the change. Release Drafter lists each PR under its first matching category.
 
 Maintainers edit the root {doc}`changelog <CHANGELOG>` and {doc}`upgrade guide <UPGRADING>` during release preparation
-or on explicit request. Keep only published versions in both files between releases.
+or on explicit request. The changelog collects notable unreleased changes under **Unreleased**. The upgrade guide
+covers only published versions between releases.
 
 ### Preparing release notes
 
 1. Compare the target commit with the last published tag. Check the Git history, merged PR descriptions and
    release draft against the diff. Account for backports, reverts and changes released on other branches.
    Fold fixes to unreleased features into their entries. Omit routine maintenance unless it affects users.
-2. Add a dated heading linked to the release tag in `CHANGELOG.md`. Group entries under Added, Changed,
+2. Reconcile **Unreleased** in `CHANGELOG.md` with the diff. Rename it to a dated heading linked to the release tag
+   and add an empty **Unreleased** section above it. Group entries under Added, Changed,
    Deprecated, Removed, Fixed or Security. Add subheadings such as Algorithms or CLI when they help navigation.
    Keep each bullet short and self-contained. One PR can warrant several entries.
 3. Verify that each linked PR implements the change and that the release includes it. Check the PR author,

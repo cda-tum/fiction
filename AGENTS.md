@@ -77,7 +77,7 @@ than one file.
 - Use short, direct sentences and established terms such as SiDB, defect, gate
   library, and operational domain. Match the project's capitalization. Comments,
   docs, and docstrings describe current behavior and constraints. The changelog
-  summarizes published changes. The upgrade guide explains how to migrate.
+  summarizes notable changes. The upgrade guide explains how to migrate.
 
 ## Verification and handoff
 
