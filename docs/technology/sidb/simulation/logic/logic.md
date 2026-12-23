@@ -12,6 +12,7 @@ operational domains characterize behavior across physical parameters.
 bdl_input_iterator
 is_operational
 operational_domain
+critical_temperature_domain
 operational_domain_ratio
 logic_match
 bdl_pair

@@ -124,6 +124,8 @@ def _run_tests(
         "sync",
         "--inexact",
         "--no-dev",  # do not auto-install dev dependencies
+        "--extra",
+        "plot",
         "--no-build-isolation-package",
         "mnt-pyfiction",  # build the project without isolation
         *install_args,
@@ -206,12 +208,10 @@ def cpp_lint(session: nox.Session) -> None:
 
     _install_build_tools(session)
     session.install(
-        "clang-tools==1.2.0",
-        "cpp-linter==1.13.0",
+        "cpp-linter==2.0.0",
         "nanobind~=3.1.0",
         "z3-solver==5.1.0",
     )
-    session.run("clang-tools", "install", "clang-tidy", "--version", "21")
     installed_z3_output = session.run(
         "python",
         "-c",
@@ -246,8 +246,8 @@ def cpp_lint(session: nox.Session) -> None:
             "--lines-changed-only=false",
             f"--files-changed-only={'false' if args.all_files else 'true'}",
             f"--ignore={'|'.join(CPP_LINT_IGNORED_PATHS)}",
-            "--file-annotations=false",
-            "--jobs=0",
+            "--file-annotations=true",
+            "--strict=true",
         ]
         if args.diff_base:
             linter_args.append(f"--diff-base={args.diff_base}")

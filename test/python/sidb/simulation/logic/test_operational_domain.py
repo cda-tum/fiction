@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from collections import Counter
 from typing import TYPE_CHECKING, Any
 
@@ -15,17 +17,13 @@ import pytest
 
 from mnt.pyfiction.sidb import lattice_site, sidb_dot_tag, sidb_layout
 from mnt.pyfiction.sidb.io import read_sqd_layout
-from mnt.pyfiction.sidb.simulation import sidb_simulation_engine
+from mnt.pyfiction.sidb.simulation import parameter_point, sidb_simulation_engine, sweep_parameter
 from mnt.pyfiction.sidb.simulation.logic import (
-    critical_temperature_domain,
-    critical_temperature_domain_contour_tracing,
-    critical_temperature_domain_flood_fill,
-    critical_temperature_domain_grid_search,
-    critical_temperature_domain_random_sampling,
     input_bdl_configuration,
     operational_analysis_strategy,
     operational_condition,
     operational_domain,
+    operational_domain_adaptive_sampling,
     operational_domain_contour_tracing,
     operational_domain_flood_fill,
     operational_domain_grid_search,
@@ -33,8 +31,6 @@ from mnt.pyfiction.sidb.simulation.logic import (
     operational_domain_stats,
     operational_domain_value_range,
     operational_status,
-    parameter_point,
-    sweep_parameter,
 )
 from mnt.pyfiction.synthesis import create_and_tt, create_id_tt, create_or_tt, create_xor_tt
 
@@ -43,48 +39,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-@pytest.fixture
-def wire_with_canvas() -> sidb_layout:
-    """A BDL wire with two LOGIC dots, so that the sketch has a canvas to enumerate.
-
-    Returns:
-        The wire layout.
-    """
-    lyt = sidb_layout()
-
-    lyt.assign_sidb(lattice_site(0, 0, 0), sidb_dot_tag.INPUT)
-    lyt.assign_sidb(lattice_site(2, 0, 1), sidb_dot_tag.INPUT)
-
-    lyt.assign_sidb(lattice_site(6, 1, 0), sidb_dot_tag.NORMAL)
-    lyt.assign_sidb(lattice_site(8, 1, 1), sidb_dot_tag.NORMAL)
-    lyt.assign_sidb(lattice_site(12, 2, 0), sidb_dot_tag.NORMAL)
-    lyt.assign_sidb(lattice_site(14, 2, 1), sidb_dot_tag.NORMAL)
-
-    lyt.assign_sidb(lattice_site(11, 3, 1), sidb_dot_tag.LOGIC)
-    lyt.assign_sidb(lattice_site(13, 6, 1), sidb_dot_tag.LOGIC)
-
-    lyt.assign_sidb(lattice_site(14, 7, 1), sidb_dot_tag.NORMAL)
-    lyt.assign_sidb(lattice_site(12, 8, 0), sidb_dot_tag.NORMAL)
-
-    lyt.assign_sidb(lattice_site(8, 8, 1), sidb_dot_tag.OUTPUT)
-    lyt.assign_sidb(lattice_site(6, 9, 0), sidb_dot_tag.OUTPUT)
-
-    lyt.assign_sidb(lattice_site(2, 9, 1), sidb_dot_tag.NORMAL)
-
-    return lyt
-
-
-def test_parameter_point_extreme_values() -> None:
-    nan = float("nan")
-    points = {parameter_point([value]) for value in (1e300, 2e300, -1e300, float("inf"), -float("inf"), nan)}
-    assert len(points) == 6
-    assert parameter_point([nan]) in points
-
-
-@pytest.mark.parametrize("domain_type", [operational_domain, critical_temperature_domain])
-def test_domain_dimension_metadata(domain_type: type[operational_domain | critical_temperature_domain]) -> None:
+def test_domain_dimension_metadata() -> None:
     """Default domains have no axes; constructed domains retain their declared axis order."""
-    domain = domain_type()
+    domain = operational_domain()
     assert len(domain) == 0
     assert domain.get_number_of_dimensions() == 0
     for index in (0, 1):
@@ -94,7 +51,7 @@ def test_domain_dimension_metadata(domain_type: type[operational_domain | critic
         [sweep_parameter.LAMBDA_TF, sweep_parameter.MU_MINUS],
         [sweep_parameter.LAMBDA_TF, sweep_parameter.EPSILON_R, sweep_parameter.MU_MINUS],
     ):
-        domain = domain_type(dimensions)
+        domain = operational_domain(dimensions)
         assert domain.get_number_of_dimensions() == len(dimensions)
         assert [domain.get_dimension(index) for index in range(len(dimensions))] == dimensions
         with pytest.raises(IndexError):
@@ -109,6 +66,39 @@ def test_operational_domain_add_dimension() -> None:
     assert domain.get_dimension(0) == sweep_parameter.EPSILON_R
     with pytest.raises(IndexError):
         domain.get_dimension(1)
+
+
+def test_operational_domain_sample_status_grid() -> None:
+    """Sample an ordered slice in bulk, including unsampled points and repeated columns."""
+    domain = operational_domain([sweep_parameter.EPSILON_R, sweep_parameter.LAMBDA_TF, sweep_parameter.MU_MINUS])
+    domain[parameter_point([1.0, 3.0, -0.3])] = operational_status.OPERATIONAL
+    domain[parameter_point([2.0, 4.0, -0.3])] = operational_status.NON_OPERATIONAL
+    domain[parameter_point([1.0, 4.0, -0.2])] = operational_status.OPERATIONAL
+
+    assert domain.sample_status_grid([1.0, 2.0, 1.0], [4.0, 3.0], [-0.3]) == [
+        bytes([0, 1, 0]),
+        bytes([2, 0, 2]),
+    ]
+    with pytest.raises(ValueError, match="one coordinate per remaining sweep dimension"):
+        domain.sample_status_grid([1.0], [3.0], [])
+
+
+def test_nearest_non_operational_sample() -> None:
+    """The native lookup returns a sampled failure and its displacement in domain axis order."""
+    domain = operational_domain([sweep_parameter.MU_MINUS, sweep_parameter.LAMBDA_TF])
+    target = parameter_point([-0.5, 6.0])
+    domain[target] = operational_status.OPERATIONAL
+    assert domain.nearest_non_operational(target) is None
+
+    domain[parameter_point([-0.125, 5.5])] = operational_status.NON_OPERATIONAL
+    sample = domain.nearest_non_operational(target)
+    assert sample is not None
+    assert sample.point.get_parameters() == [-0.125, 5.5]
+    assert sample.displacement == [0.375, -0.5]
+    assert sample.distance == 0.625
+
+    with pytest.raises(ValueError, match="one finite coordinate per sweep dimension"):
+        domain.nearest_non_operational(parameter_point([6.0]))
 
 
 def test_operational_domain_siqad_or_100_lattice(resources_dir: Path) -> None:
@@ -263,59 +253,62 @@ def test_operational_domain_xor_gate_100_lattice(resources_dir: Path) -> None:
     assert stats_contour_tracing.num_operational_parameter_combinations > 0
 
 
-def test_critical_temperature_domain_xor_gate_100_lattice(resources_dir: Path) -> None:
-    """Critical-temperature searches agree on every evaluated XOR parameter point."""
-    lyt = read_sqd_layout(str(resources_dir / "hex_21_inputsdbp_xor_v1.sqd"))
-
+def test_operational_domain_adaptive_sampling(resources_dir: Path) -> None:
+    """Adaptive sampling evaluates exactly the budget of distinct points and agrees with grid search."""
+    lyt = read_sqd_layout(str(resources_dir / "siqad_or_gate.sqd"))
     options: dict[str, Any] = {
         "sim_engine": sidb_simulation_engine.QUICKEXACT,
         "base": 2,
+        "mu_minus": -0.28,
+        "threshold_bdl_interdistance": 1.5,
+        "op_condition": operational_condition.TOLERATE_KINKS,
+        "sweep_dimensions": [
+            operational_domain_value_range(sweep_parameter.EPSILON_R, 5.70, 5.80, 0.01),
+            operational_domain_value_range(sweep_parameter.LAMBDA_TF, 3.00, 3.10, 0.01),
+        ],
     }
+    reference = operational_domain_grid_search(lyt, [create_or_tt()], **options)
 
-    options["sweep_dimensions"] = [
-        operational_domain_value_range(sweep_parameter.EPSILON_R, 5.55, 5.65, 0.01),
-        operational_domain_value_range(sweep_parameter.LAMBDA_TF, 4.95, 5.05, 0.01),
-    ]
+    stats = operational_domain_stats()
+    with pytest.raises(ValueError, match="spec is empty"):
+        operational_domain_adaptive_sampling(lyt, [], 0, **options)
+    domain = operational_domain_adaptive_sampling(lyt, [create_or_tt()], 50, stats=stats, **options)
+    assert len(domain) == stats.num_evaluated_parameter_combinations == 50
+    assert stats.num_total_parameter_points == 121
+    for point, status in domain.items():
+        assert reference[point] == status
 
-    stats_grid = operational_domain_stats()
-    ct_domain_grid = critical_temperature_domain_grid_search(lyt, [create_xor_tt()], stats=stats_grid, **options)
-    assert ct_domain_grid[parameter_point([5.6, 5.0])][0] == operational_status.OPERATIONAL
-    assert ct_domain_grid[parameter_point([5.6, 5.0])][1] > 30
-    assert stats_grid.num_operational_parameter_combinations > 0
-    assert ct_domain_grid.minimum_ct() > 23
-    assert ct_domain_grid.maximum_ct() < 38
+    assert len(operational_domain_adaptive_sampling(lyt, [create_or_tt()], 1000, **options)) == 121
 
-    stats_flood_fill = operational_domain_stats()
-    ct_domain_flood = critical_temperature_domain_flood_fill(
-        lyt, [create_xor_tt()], 100, stats=stats_flood_fill, **options
-    )
-    assert ct_domain_flood[parameter_point([5.6, 5.0])][0] == operational_status.OPERATIONAL
-    assert ct_domain_flood[parameter_point([5.6, 5.0])][1] > 30
-    assert stats_flood_fill.num_operational_parameter_combinations > 0
 
-    stats_contour_tracing = operational_domain_stats()
-    ct_domain_contour = critical_temperature_domain_contour_tracing(
-        lyt, [create_xor_tt()], 1000, stats=stats_contour_tracing, **options
-    )
-    assert len(ct_domain_contour) > 0
-    for point, (status, temperature) in ct_domain_contour.items():
-        expected_status, expected_temperature = ct_domain_grid[point]
-        assert status == expected_status
-        assert temperature == pytest.approx(expected_temperature)
-    assert stats_contour_tracing.num_operational_parameter_combinations > 0
-
-    options["sweep_dimensions"] = [
-        operational_domain_value_range(sweep_parameter.EPSILON_R, 5.60, 5.60, 0.01),
-        operational_domain_value_range(sweep_parameter.LAMBDA_TF, 5.00, 5.00, 0.01),
-    ]
-
-    stats_random_sampling = operational_domain_stats()
-    ct_domain_random = critical_temperature_domain_random_sampling(
-        lyt, [create_xor_tt()], 1000, stats=stats_random_sampling, **options
-    )
-    assert ct_domain_random[parameter_point([5.6, 5.0])][0] == operational_status.OPERATIONAL
-    assert ct_domain_random[parameter_point([5.6, 5.0])][1] > 30
-    assert stats_random_sampling.num_operational_parameter_combinations > 0
+@pytest.mark.parametrize(
+    "search",
+    [
+        operational_domain_random_sampling,
+        operational_domain_adaptive_sampling,
+        operational_domain_flood_fill,
+        operational_domain_contour_tracing,
+    ],
+)
+def test_seed_reproduces_domain(search: Callable[..., operational_domain], resources_dir: Path) -> None:
+    """One and four workers produce the same samples for a fixed seed."""
+    lyt = read_sqd_layout(str(resources_dir / "siqad_or_gate.sqd"))
+    options: dict[str, Any] = {
+        "sim_engine": sidb_simulation_engine.QUICKEXACT,
+        "base": 2,
+        "mu_minus": -0.28,
+        "threshold_bdl_interdistance": 1.5,
+        "sweep_dimensions": [
+            operational_domain_value_range(sweep_parameter.EPSILON_R, 5.70, 5.80, 0.01),
+            operational_domain_value_range(sweep_parameter.LAMBDA_TF, 3.00, 3.10, 0.01),
+        ],
+    }
+    runs = []
+    for threads in (1, 4):
+        stats = operational_domain_stats()
+        domain = search(lyt, [create_or_tt()], 20, seed=7, number_of_threads=threads, stats=stats, **options)
+        runs.append((dict(domain.items()), stats.num_evaluated_parameter_combinations))
+    assert runs[0] == runs[1]
 
 
 def test_operational_domain_and_gate_111_lattice(resources_dir: Path) -> None:
@@ -348,30 +341,11 @@ def test_operational_domain_and_gate_111_lattice(resources_dir: Path) -> None:
     assert stats_contour_tracing.num_operational_parameter_combinations > 0
 
 
-@pytest.mark.parametrize(
-    ("domain_type", "points", "values"),
-    [
-        (
-            critical_temperature_domain,
-            ((1.0, 2.0), (3.3, 4.4), (4.0, 5.0)),
-            ((operational_status.OPERATIONAL, 0.1), (operational_status.NON_OPERATIONAL, 0.0)),
-        ),
-        (
-            operational_domain,
-            ((10.0, 20.0), (1.1, 2.2), (7.0, 8.0)),
-            (operational_status.NON_OPERATIONAL, operational_status.OPERATIONAL),
-        ),
-    ],
-    ids=["critical-temperature", "operational"],
-)
-def test_domain_mapping_protocol(
-    domain_type: type[operational_domain | critical_temperature_domain],
-    points: tuple[tuple[float, float], ...],
-    values: tuple[Any, Any],
-) -> None:
-    """Both domain classes expose complete mapping views and missing-key errors."""
-    domain = domain_type([sweep_parameter.EPSILON_R, sweep_parameter.LAMBDA_TF])
-    key, new_key, missing_key = (parameter_point(list(point)) for point in points)
+def test_domain_mapping_protocol() -> None:
+    """The domain class exposes complete mapping views and missing-key errors."""
+    domain = operational_domain([sweep_parameter.EPSILON_R, sweep_parameter.LAMBDA_TF])
+    key, new_key, missing_key = (parameter_point(list(point)) for point in ((10.0, 20.0), (1.1, 2.2), (7.0, 8.0)))
+    values = (operational_status.NON_OPERATIONAL, operational_status.OPERATIONAL)
     value, new_value = values
     domain[key] = value
     assert domain[key] == value
@@ -426,9 +400,9 @@ def test_operational_domain_two_bdl_pair_wire() -> None:
     assert stats_grid.num_non_operational_parameter_combinations == 8281
 
 
-@pytest.mark.parametrize("strategy", ["grid", "flood"])
+@pytest.mark.parametrize("strategy", ["grid", "flood", "adaptive"])
 def test_domain_reports_progress(resources_dir: Path, strategy: str) -> None:
-    """The parameter points are reported as they are evaluated, ending at the grid size."""
+    """Progress ends at the number of evaluated parameter points."""
     lyt = read_sqd_layout(str(resources_dir / "siqad_or_gate.sqd"))
 
     options: dict[str, Any] = {
@@ -452,14 +426,17 @@ def test_domain_reports_progress(resources_dir: Path, strategy: str) -> None:
     stats = operational_domain_stats()
     if strategy == "grid":
         operational_domain_grid_search(lyt, [create_or_tt()], stats=stats, **options)
+    elif strategy == "adaptive":
+        operational_domain_adaptive_sampling(lyt, [create_or_tt()], 50, stats=stats, **options)
     else:
         operational_domain_flood_fill(lyt, [create_or_tt()], 1, stats=stats, **options)
 
     points = [(done, total) for task, done, total in reports if task == "parameter points"]
     assert points[0] == (0, 0)  # the total is unknown until the grid is set up
     assert points == sorted(points)
-    assert points[-1][0] == stats.num_evaluated_parameter_combinations == 121
-    assert points[-1][1] == (121 if strategy == "grid" else 0)
+    expected = 50 if strategy == "adaptive" else 121
+    assert points[-1][0] == stats.num_evaluated_parameter_combinations == expected
+    assert points[-1][1] == (0 if strategy == "flood" else expected)
 
     finished = [(done, total) for worker, count, description, done, total, active in workers if not active]
     if strategy == "grid":
@@ -468,6 +445,80 @@ def test_domain_reports_progress(resources_dir: Path, strategy: str) -> None:
     assert all(total in (done, 0) for done, total in finished)
     if strategy == "flood":
         assert any("exploring" in description and total == 0 for _, _, description, _, total, _ in workers)
+
+
+def test_operational_domain_to_numpy() -> None:
+    np = pytest.importorskip("numpy")
+    domain = operational_domain([sweep_parameter.LAMBDA_TF, sweep_parameter.EPSILON_R])
+    domain[parameter_point([5.0, 5.6])] = operational_status.OPERATIONAL
+    domain[parameter_point([5.1, 5.7])] = operational_status.NON_OPERATIONAL
+
+    coordinates, operational = domain.to_numpy()
+    del domain
+
+    assert coordinates.shape == (2, 2)
+    assert coordinates.dtype == np.float64
+    assert operational.dtype == np.bool_
+    assert {(tuple(row), bool(flag)) for row, flag in zip(coordinates.tolist(), operational, strict=True)} == {
+        ((5.0, 5.6), True),
+        ((5.1, 5.7), False),
+    }
+
+    del coordinates
+    assert set(operational.tolist()) == {False, True}
+
+    empty_coordinates, empty_operational = operational_domain([sweep_parameter.EPSILON_R]).to_numpy()
+    assert empty_coordinates.shape == (0, 1)
+    assert empty_operational.shape == (0,)
+
+
+@pytest.mark.parametrize("values", [[5.0], [5.0, 5.6, -0.3]])
+def test_operational_domain_to_numpy_rejects_mismatched_point(values: list[float]) -> None:
+    """NumPy export rejects points that do not match the domain's dimension count."""
+    pytest.importorskip("numpy")
+    domain = operational_domain([sweep_parameter.LAMBDA_TF, sweep_parameter.EPSILON_R])
+    domain[parameter_point(values)] = operational_status.OPERATIONAL
+
+    with pytest.raises(ValueError, match="point dimensions must match the operational domain"):
+        domain.to_numpy()
+
+
+@pytest.mark.parametrize("failure", ["numpy", "numpy._core", "broken"])
+def test_operational_domain_to_numpy_import_error(failure: str) -> None:
+    """Missing NumPy reports installation help; broken installations retain their error."""
+    script = """
+import importlib.abc
+import sys
+
+class MissingNumpy(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == "numpy":
+            if sys.argv[1] == "broken":
+                raise ImportError("NumPy ABI failed")
+            raise ModuleNotFoundError("missing dependency", name=sys.argv[1])
+        return None
+
+sys.meta_path.insert(0, MissingNumpy())
+from mnt.pyfiction.sidb.simulation.logic import operational_domain
+from mnt.pyfiction.sidb.simulation import sweep_parameter
+
+domain = operational_domain([sweep_parameter.EPSILON_R])
+try:
+    domain.to_numpy()
+except ImportError as error:
+    if sys.argv[1] == "numpy":
+        assert "uv add 'mnt-pyfiction[plot]'" in str(error), str(error)
+    elif sys.argv[1] == "numpy._core":
+        assert isinstance(error, ModuleNotFoundError) and error.name == "numpy._core", repr(error)
+    else:
+        assert str(error) == "NumPy ABI failed", str(error)
+else:
+    raise AssertionError("NumPy import failure must raise ImportError")
+"""
+    result = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] -- isolated interpreter
+        [sys.executable, "-c", script, failure], capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_single_point_keyword_domain(resources_dir: Path) -> None:
@@ -524,16 +575,12 @@ def test_invalid_sweep_ranges(ranges: list[tuple[float, float, float]]) -> None:
     "search",
     [
         operational_domain_random_sampling,
+        operational_domain_adaptive_sampling,
         operational_domain_flood_fill,
         operational_domain_contour_tracing,
-        critical_temperature_domain_random_sampling,
-        critical_temperature_domain_flood_fill,
-        critical_temperature_domain_contour_tracing,
     ],
 )
-def test_colliding_sweeps_rejected_before_zero_samples(
-    search: Callable[..., operational_domain | critical_temperature_domain],
-) -> None:
+def test_colliding_sweeps_rejected_before_zero_samples(search: Callable[..., operational_domain]) -> None:
     """Zero sampling still validates the grid for every sampling strategy."""
     with pytest.raises(ValueError):  # ruff: ignore[pytest-raises-too-broad] -- error type is the public contract
         search(
@@ -596,14 +643,11 @@ def test_grid_product_overflow_preserves_statistics() -> None:
     assert stats.num_total_parameter_points == 0
 
 
-@pytest.mark.parametrize("search", [operational_domain_random_sampling, critical_temperature_domain_random_sampling])
-def test_zero_samples_produce_empty_domain(
-    search: Callable[..., operational_domain | critical_temperature_domain], resources_dir: Path
-) -> None:
+def test_zero_samples_produce_empty_domain(resources_dir: Path) -> None:
     """Zero samples produce no classifications or simulator invocations."""
     layout = read_sqd_layout(str(resources_dir / "siqad_or_gate.sqd"))
     stats = operational_domain_stats()
-    domain = search(
+    domain = operational_domain_random_sampling(
         layout,
         [create_or_tt()],
         0,

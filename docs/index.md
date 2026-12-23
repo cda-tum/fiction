@@ -37,7 +37,8 @@ about
 getting_started
 cli
 publications
-changelog
+CHANGELOG
+UPGRADING
 acknowledgments
 ```
 

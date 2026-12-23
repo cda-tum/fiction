@@ -22,7 +22,7 @@ from mnt.pyfiction.layouts import (
 )
 from mnt.pyfiction.physical_design import place, post_layout_optimization
 from mnt.pyfiction.sidb import sidb_layout
-from mnt.pyfiction.sidb.simulation import sidb_simulation_result
+from mnt.pyfiction.sidb.simulation import parameter_point, sidb_simulation_result
 from mnt.pyfiction.sidb.simulation.logic import (
     bdl_input_iterator,
     bdl_pair,
@@ -30,7 +30,6 @@ from mnt.pyfiction.sidb.simulation.logic import (
     critical_temperature_domain,
     operational_domain,
     operational_status,
-    parameter_point,
 )
 
 if TYPE_CHECKING:

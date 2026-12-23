@@ -140,6 +140,10 @@ class critical_temperature_stats:
         The value is math.inf if no such gap was found.
         """
 
+    @property
+    def num_simulator_invocations(self) -> int:
+        """Number of simulator calls during the critical temperature calculation."""
+
 @overload
 def critical_temperature_gate_based(
     lyt: mnt.pyfiction.sidb.sidb_layout,
@@ -202,10 +206,11 @@ def critical_temperature_gate_based(
         correct ground state.
 
     Raises:
-        ValueError: If the physical parameters or confidence level are invalid, max_temperature
+        ValueError: If the engine, specification, physical parameters or confidence level are invalid, max_temperature
             is negative, nonfinite, or too large to count in centikelvins, the BDL bounds
-            are reversed or NaN, spec is empty or inconsistent, or ClusterComplete has
-            a finite time budget.
+            are reversed or NaN, or ClusterComplete has a finite time budget.
+            A nonempty layout requires one input BDL wire per truth table variable and
+            one output BDL pair per truth table. REJECT_KINKS also requires one wire per output.
         IndexError: If a site has an invalid lattice basis index.
         TimeoutError: If the total time budget expires.
     """
@@ -277,10 +282,10 @@ def critical_temperature_gate_based(
         correct ground state.
 
     Raises:
-        ValueError: If the physical parameters or confidence level are invalid, max_temperature
+        ValueError: If the engine, specification, physical parameters or confidence level are invalid, max_temperature
             is negative, nonfinite, or too large to count in centikelvins, the BDL bounds
-            are reversed or NaN, spec is empty or inconsistent, or ClusterComplete has
-            a finite time budget.
+            are reversed or NaN, REJECT_KINKS lacks one wire per input and output, or
+            ClusterComplete has a finite time budget.
             The input layout count must match the number of input patterns and the
             output pair count must match the number of truth tables.
         IndexError: If a site has an invalid lattice basis index.
@@ -328,7 +333,7 @@ def critical_temperature_non_gate_based(
         threshold or the engine finds no valid configuration.
 
     Raises:
-        ValueError: If the physical parameters or confidence level are invalid, max_temperature
+        ValueError: If the engine, physical parameters or confidence level are invalid, max_temperature
             is negative, nonfinite, or too large to count in centikelvins, or ClusterComplete
             has a finite time budget.
         IndexError: If a site has an invalid lattice basis index.
@@ -590,7 +595,7 @@ class physically_valid_parameters_domain:
     def __init__(self) -> None:
         """Create an empty domain."""
 
-    def get_excited_state_number_for_parameter(self, pp: mnt.pyfiction.sidb.simulation.logic.parameter_point) -> int:
+    def get_excited_state_number_for_parameter(self, pp: mnt.pyfiction.sidb.simulation.parameter_point) -> int:
         """
         Look up the excitation number at a sampled point.
 

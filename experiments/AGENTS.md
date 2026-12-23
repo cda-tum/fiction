@@ -2,7 +2,7 @@
 
 Experiments reproduce published results. Preserve each existing reproduction's
 inputs, parameters, output columns, and reported results when changing its code.
-Record experiment changes under `Experiments` in `docs/changelog.md`.
+Describe changes to reproductions and any migration steps in the PR body.
 
 - Give each `.cpp` file a unique basename across `experiments/`. CMake discovers
   files recursively and uses their basenames as executable names.

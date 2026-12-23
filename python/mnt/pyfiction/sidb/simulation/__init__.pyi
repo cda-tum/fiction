@@ -10,6 +10,7 @@
 
 import datetime as dt
 import enum
+import sys
 from collections.abc import Mapping, Sequence
 from typing import overload
 
@@ -20,6 +21,11 @@ from mnt.pyfiction.sidb.simulation import defects as defects
 from mnt.pyfiction.sidb.simulation import engines as engines
 from mnt.pyfiction.sidb.simulation import io as io
 from mnt.pyfiction.sidb.simulation import logic as logic
+
+if sys.version_info >= (3, 12):
+    from typing import override
+else:
+    from typing_extensions import override
 
 class sidb_simulation_engine(enum.Enum):
     """Available SiDB simulation algorithms."""
@@ -443,3 +449,86 @@ def check_simulation_results_for_equivalence(result1: sidb_simulation_result, re
         True if the sites and charge states agree and energies differ by at most
         1e-6 eV. A repeated charge configuration in either result gives False.
     """
+
+class parameter_point:
+    """
+    Hashable parameter values in sweep order.
+
+    Use dimensionless values for EPSILON_R, nm for LAMBDA_TF, and eV for MU_MINUS.
+
+    Equality and hashing group coordinates into cells of width 1e-6.
+    Coordinates outside the quantization grid compare exactly. All NaNs
+    are treated as equal.
+    """
+
+    @overload
+    def __init__(self) -> None:
+        """Create a point with no coordinates."""
+
+    @overload
+    def __init__(self, values: Sequence[float]) -> None:
+        """
+        Create a point from ordered parameter values.
+
+        Args:
+            values: One numeric value for each sweep dimension.
+        """
+
+    def get_parameters(self) -> list[float]:
+        """Return a copy of the coordinates as a list in sweep order."""
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        """
+        Compare two parameter points using the same rounding as hashing.
+
+        Args:
+            other: Point to compare with this one.
+
+        Returns:
+            True if the points have the same dimensions and all coordinates match.
+        """
+
+    @override
+    def __ne__(self, other: object) -> bool:
+        """
+        Check whether two parameter points differ.
+
+        Args:
+            other: Point to compare with this one.
+
+        Returns:
+            True if the dimensions or any coordinate differ after rounding.
+        """
+
+    @override
+    def __hash__(self) -> int:
+        """
+        Return a hash of the coordinate identities used in equality comparisons.
+        """
+
+    def __getitem__(self, arg: int, /) -> float:
+        """
+        Read one coordinate.
+
+        Args:
+            arg: Zero-based coordinate index.
+
+        Returns:
+            The parameter value at that position.
+
+        Raises:
+            IndexError: If arg is at least the number of coordinates.
+        """
+
+class sweep_parameter(enum.Enum):
+    """Physical parameters available as sweep dimensions."""
+
+    EPSILON_R = 0
+    """Relative permittivity of the dielectric material (dimensionless)."""
+
+    LAMBDA_TF = 1
+    """Thomas-Fermi screening length in nm."""
+
+    MU_MINUS = 2
+    """Neutral-to-negative transition energy in eV."""
