@@ -214,8 +214,10 @@ covers only published versions between releases.
    release draft against the diff. Account for backports, reverts and changes released on other branches.
    Fold fixes to unreleased features into their entries. Omit routine maintenance unless it affects users.
 2. Reconcile **Unreleased** in `CHANGELOG.md` with the diff. Rename it to a dated heading linked to the release tag
-   and add an empty **Unreleased** section above it. Group entries under Added, Changed,
-   Deprecated, Removed, Fixed or Security. Add subheadings such as Algorithms or CLI when they help navigation.
+   and add an empty **Unreleased** section above it. At the end of the file, add the link for the new version and
+   change the base of the `[Unreleased]` comparison to the new tag. Group entries under Added, Changed,
+   Deprecated, Removed, Fixed or Security. Within each group, sort entries under component subheadings such as
+   Algorithms or CLI.
    Keep each bullet short and self-contained. One PR can warrant several entries.
 3. Verify that each linked PR implements the change and that the release includes it. Check the PR author,
    commit authors and `Co-authored-by` trailers against GitHub profiles. End each bullet with linked PR numbers
