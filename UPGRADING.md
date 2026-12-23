@@ -9,9 +9,10 @@ full release history, see the [changelog](CHANGELOG.md).
 ### Building and installing
 
 Compile C++ clients in C++20 mode. For Python source builds, use
-`scikit-build-core` 1.0 and `z3-solver` 4.10.2 or newer. Linux aarch64
-wheels require glibc 2.34 or later. Use a standard CPython interpreter
-for this release. The free-threaded CPython 3.14 wheel was removed.
+`scikit-build-core~=1.0.3`. Python installations require `z3-solver>=4.10.2`
+and `nanobind-backend>=1.0`. Linux aarch64 wheels require glibc 2.34 or
+later. Use a standard CPython interpreter for this release. The free-threaded
+CPython 3.14 wheel was removed.
 
 ### Mapping and physical design
 
@@ -23,9 +24,13 @@ mapping. A missing gate raises `missing_required_gates_exception`. Remove
 `--logic_sharing` from `map` commands and check for a successful mapping before
 using the result.
 
-Replace `one_pass_synthesis()` with `exact_physical_design()` and
-`jump_point_search()` with `a_star()`. The `onepass` and `energy` commands,
-`qca_energy_dissipation()`, and the bundled Mugen solver were removed.
+To migrate from `one_pass_synthesis()` or the `onepass` command, install Z3
+and configure CMake with `-DFICTION_Z3=ON`. If you start with truth tables,
+synthesize a logic network first. Place and route the network with
+`fiction::exact<Lyt>(network)` in C++ or `exact` in the CLI.
+
+Replace `jump_point_search()` with `a_star()`. This release removes the
+`energy` command, `qca_energy_dissipation()`, and the bundled Mugen solver.
 
 ### Updating C++ code
 
@@ -123,8 +128,8 @@ separate argument to `--fixed_size`. Rename `--path_discrepancy/-p` to
 ## [0.2.1]
 
 Pass the clocking scheme name to `exact -s`, for example `exact -s use`.
-Use the 2DDWAVE name for diagonal clocking. Replace
-`incoming_information_flow_tiles` and `outgoing_information_flow_tiles`
+For diagonal clocking, use `2DDWAVE3` for three phases or `2DDWAVE4` for four.
+Replace `incoming_information_flow_tiles` and `outgoing_information_flow_tiles`
 with `incoming_data_flow` and `outgoing_data_flow`.
 
 ## [0.2.0]

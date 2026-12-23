@@ -130,7 +130,7 @@ _See the [upgrade guide](UPGRADING.md#080) for migration steps._
 - 🔧 Move experiment builds from CI presets to a dedicated Experiments job. ([#1081])
   ([**@marcelwa**])
 - 🔧 Replace `setuptools-scm` with `vcs-versioning` for Git version detection and drop
-  `setuptools`. Require `scikit-build-core` 1.0 for source builds. ([#1132])
+  `setuptools`. Require `scikit-build-core~=1.0.3` for source builds. ([#1132])
   ([**@marcelwa**])
 - 🔧 Extend the CMake policy range to 4.4. ([#1132]) ([**@marcelwa**])
 
@@ -219,8 +219,8 @@ _See the [upgrade guide](UPGRADING.md#080) for migration steps._
 #### Algorithms
 
 - 🔥 Remove Mugen, its vendored Glucose solver, the `onepass` command, and
-  `one_pass_synthesis()`. Use `exact_physical_design()` instead. ([#1043])
-  ([**@marcelwa**])
+  `one_pass_synthesis()`. Use `exact` with Z3 to place and route a logic network.
+  ([#1043]) ([**@marcelwa**])
 - 🔥 Remove `jump_point_search()`. Use `a_star()` instead. ([#1043]) ([**@marcelwa**])
 - 🔥 Remove `qca_energy_dissipation()` and the `energy` CLI command. ([#1043])
   ([**@marcelwa**])
@@ -459,6 +459,13 @@ _See the [upgrade guide](UPGRADING.md#070) for migration steps._
   `bdl_input_iterator_params`, `__repr__`, `__hash__`, `__getitem__`) across the layout,
   network, and SiDB simulation bindings. ([#1017]) ([**@marcelwa**])
 
+### Removed
+
+#### Continuous integration
+
+- 🔥 Drop the macOS 13 Intel runner from CI and Python wheel builds. ([#860])
+  ([**@Drewniok**])
+
 ## [0.6.12] - 2025-10-29
 
 _See the [upgrade guide](UPGRADING.md#0612) for migration steps._
@@ -561,8 +568,6 @@ _See the [upgrade guide](UPGRADING.md#0612) for migration steps._
 
 #### Continuous integration
 
-- 🔥 Record the end of macOS 13 and Intel x86_64 CI support. The workflow removal landed
-  after the v0.6.12 tag. ([#860]) ([**@Drewniok**])
 - 🔥 Drop Windows 2019 and v142 support. ([#757]) ([**@marcelwa**])
 - 🔥 Drop Python 3.9 support due to its end-of-life status. ([#864]) ([**@marcelwa**])
 
@@ -619,14 +624,6 @@ _See the [upgrade guide](UPGRADING.md#0612) for migration steps._
   simulation of SiDB layouts. ([#685]) ([**@Drewniok**], [**@marcelwa**])
 
 ## [0.6.10] - 2025-02-21
-
-### Added
-
-#### Algorithms
-
-- ✨ Document the planned `hexagonalization` options for extending PIs to the first row or
-  POs to the last row. The implementation shipped in v0.6.11. ([#692])
-  ([**@simon1hofmann**], [**@marcelwa**])
 
 ### Fixed
 
@@ -1010,10 +1007,6 @@ _When it comes to the past, everyone writes fiction._ --- Stephen King
 - ✨ Add temperature-aware SiDB simulation (based on
   [this paper](https://doi.org/10.1109/NANO58406.2023.10231259)). ([#120])
   ([**@Drewniok**], [**@marcelwa**])
-- ✨ Add atomic defect-aware physical design for SiDB layouts. Many thanks to Jeremiah
-  Croshaw and Samuel Sze Hang Ng for the collaboration on
-  [the paper](https://doi.org/10.48550/arXiv.2311.12042)! ([#103], [#330])
-  ([**@marcelwa**], [**@Drewniok**])
 
 #### Data types
 
@@ -1101,6 +1094,12 @@ _When it comes to the past, everyone writes fiction._ --- Stephen King
   ([#221]) ([**@simon1hofmann**])
 - ♻️ Change the unit of the `lambda_tf` physical parameter from meter to nanometer.
   ([#188]) ([**@Drewniok**])
+
+#### Experiments
+
+- 🧪 Update the atomic defect-aware SiDB physical design experiment to reproduce
+  [the paper](https://doi.org/10.48550/arXiv.2311.12042). Many thanks to Jeremiah
+  Croshaw and Samuel Sze Hang Ng for the collaboration! ([#330]) ([**@marcelwa**])
 
 #### Continuous integration
 
@@ -1190,8 +1189,8 @@ _Fiction is a way to challenge the status quo and to push the boundaries of conv
   ([**@marcelwa**])
 - ✨ Add efficient multi-path signal routing on gate-level layouts (based on
   [this paper](https://doi.org/10.1145/3565478.3572539)). ([#83]) ([**@marcelwa**])
-- ✨ Allow users to blacklist tiles and gates in `exact`. ([#103]) ([**@marcelwa**],
-  [**@Drewniok**])
+- ✨ Allow users to blacklist tiles and gates in `exact` for atomic defect-aware
+  physical design of SiDB layouts. ([#103]) ([**@marcelwa**], [**@Drewniok**])
 - ✨ Add a generic function optimizer based on simulated annealing. ([#148])
   ([**@marcelwa**])
 
@@ -1728,8 +1727,8 @@ _Fiction is art and art is the triumph over chaos._ --- John Cheever
 - ♻️ Rename `incoming_information_flow_tiles` and `outgoing_information_flow_tiles` to
   `incoming_data_flow` and `outgoing_data_flow` and support multiple wires.
   ([`23c78c2f9`]) ([**@marcelwa**])
-- ♻️ Rename diagonal clocking schemes to 2DDWAVE and credit their authors. ([`23c78c2f9`])
-  ([**@marcelwa**])
+- ♻️ Rename diagonal clocking schemes to `2DDWAVE3` and `2DDWAVE4` and credit their
+  authors. ([`23c78c2f9`]) ([**@marcelwa**])
 - ♻️ Provide more detailed error messages. ([`23c78c2f9`]) ([**@marcelwa**])
 
 ### Fixed
@@ -1833,10 +1832,6 @@ _Literature is a luxury; fiction is a necessity._ --- G. K. Chesterton
   `fcn_gate_layout`. ([`14016a9c3`]) ([**@marcelwa**])
 - 🐛 Fix several minor and rare bugs, code inconsistencies, and performance issues.
   ([`14016a9c3`]) ([**@marcelwa**])
-
-### Removed
-
-- 📦 Retain all existing functionality. ([`14016a9c3`]) ([**@marcelwa**])
 
 ## [0.1.0] - 2018-10-29
 
