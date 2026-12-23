@@ -5,6 +5,440 @@ All notable changes to _fiction_ are documented here. The format combines
 for migration steps. Early changes made without a pull request link to their
 original commits.
 
+## [Unreleased]
+
+### Added
+
+#### Algorithms
+
+- ✨ Add PLANE, which places and routes planarized networks without wire crossings.
+  Planarize a network with `planarization` and use the input mapping to check equivalence
+  when planarization duplicates inputs. ([#1295], [#1341]) ([**@hibenj**],
+  [**@marcelwa**])
+- ✨ Report the progress of long-running algorithms through callbacks. ([#1199])
+  ([**@marcelwa**])
+- ✨ Add a shared timeout in milliseconds for SiDB design and simulation, unlimited by
+  default. ClusterComplete rejects finite deadlines. ([#1209]) ([**@simon1hofmann**],
+  [**@marcelwa**])
+- ✨ Add adaptive sampling, which reconstructs operational and critical temperature domains
+  within a fixed sample budget. ([#1547]) ([**@marcelwa**])
+- ✨ Add `operational_domain_params::seed` in C++ and `seed` in Python to repeat domain
+  sampling with the same build and deterministic simulation settings. ([#1557])
+  ([**@marcelwa**])
+- ✨ Add `nearest_non_operational`, which returns the closest sampled failure, its offset
+  from a target, and its distance. ([#1294]) ([**@marcelwa**])
+- ✨ Add `confidence_level` and `max_temperature` to the critical temperature domain
+  functions in C++ and Python. The defaults are 0.99 and 400 K. ([#1558])
+  ([**@marcelwa**])
+
+#### CLI
+
+- ✨ Add a Python shell with completion, scripts, JSON logs, and progress displays. Start
+  it with `fiction repl`. ([#1197], [#1199], [#1294], [#1567]) ([**@marcelwa**])
+- ✨ Add `plane` for crossing-free physical design. Run `equiv -n -g` to check the layout
+  against its source network. ([#1341]) ([**@hibenj**], [**@marcelwa**])
+- ✨ Add `fiction opdom` to preview operational domains and export CSV. Install the `plot`
+  extra for static plots and interactive HTML in 2D and 3D. ([#1294]) ([**@marcelwa**])
+- ✨ Add `opdom --target` to locate the nearest sampled failure and
+  `--algorithm adaptive_sampling --samples N` to limit sampling. Replay the seed from the
+  JSON result with `--seed`. ([#1294], [#1547], [#1557]) ([**@marcelwa**])
+
+#### Continuous integration
+
+- 👷 Measure Python source coverage alongside C++ coverage. ([#1190], [#1521])
+  ([**@marcelwa**])
+
+#### Data structures
+
+- ✨ Add `std::hash` specializations for `cell_grid` and the QCA, iNML, and molQCA layouts.
+  ([#1555]) ([**@marcelwa**])
+
+#### Documentation
+
+- 📝 Add synchronized C++ and Python tabs, `llms.txt`, and Markdown exports of the
+  documentation pages. ([#1179]) ([**@marcelwa**])
+- 📝 Add a bibliography of FCN publications with a BibTeX download. ([#1184])
+  ([**@marcelwa**])
+- 📝 Add the missing public API entries and short C++ and Python examples for design and
+  simulation. ([#1316]) ([**@marcelwa**])
+- 📝 Compare five reconstruction methods in the operational domain guide and work through a
+  nearest-failure example. ([#1294], [#1547]) ([**@marcelwa**])
+- 📝 Add worked examples for routing around an obstacle, handling a timeout, and
+  round-tripping an SQD file. The support guide explains how to identify the version in
+  bug reports. ([#1504], [#1532], [#1533]) ([**@marcelwa**])
+
+#### Experiments
+
+- ✨ Add the `planarization` and `plane` experiments, which run both flows on common
+  benchmark suites and verify the results. Select benchmarks by name. ([#1295], [#1341],
+  [#1583], [#1585]) ([**@hibenj**], [**@marcelwa**])
+
+#### Python bindings
+
+- ✨ Add AIG, XAG, and MIG support for network I/O, conversion, mapping, and simulation.
+  ([#1197], [#1307]) ([**@marcelwa**])
+- ✨ Add on-the-fly SiDB circuit design from routed hexagonal gate layouts. ([#1203])
+  ([**@simon1hofmann**])
+- ✨ Ship type stubs and a `py.typed` marker with `mnt.pyfiction`. Python help and stubs
+  describe each overload's arguments, results, and exceptions. ([#1249], [#1596], [#1597],
+  [#1598], [#1599], [#1600]) ([**@marcelwa**])
+- ✨ Support CPython 3.15, including separate wheels for free-threaded CPython 3.15.
+  Concurrent BDL iterator calls yield distinct patterns there. ([#1494]) ([**@marcelwa**])
+- ✨ Publish native Windows ARM64 wheels for CPython 3.11–3.15 and free-threaded 3.15.
+  ([#1493]) ([**@marcelwa**])
+- ✨ Add `to_numpy()` to operational, critical temperature, and defect influence domains,
+  and `sample_status_grid()` to look up a rectangular slice of an operational domain.
+  ([#1294], [#1588]) ([**@marcelwa**])
+- ✨ Add `timeout` and `number_of_threads` to `defect_influence_grid_search()` and default
+  to the standard physical parameters. ([#1588]) ([**@marcelwa**])
+
+#### Tooling
+
+- 🔧 Add the nox sessions `docs` for documentation builds, `cpp_lint` for local Clang-Tidy
+  checks, and `stubs` to regenerate the Python type stubs. ([#1178], [#1219], [#1249])
+  ([**@marcelwa**])
+- 🔧 Add EditorConfig settings that match the formatters. ([#1185]) ([**@marcelwa**])
+- 🔧 Select the ClusterComplete benchmarks with `[benchmark][clustercomplete]`. ([#1525])
+  ([**@marcelwa**])
+
+### Changed
+
+#### Algorithms
+
+- 💥 Require `networks::named_technology_network` inputs for physical design and take the
+  geometry as the template argument, as in `exact<cartesian_layout>`. Set
+  `layout_arrangement` for shifted Cartesian and hexagonal layouts. ([#1276], [#1317],
+  [#1318]) ([**@marcelwa**])
+- 💥 Avoid occupied gates and wires by default in A\*, path enumeration, and Yen routing.
+  Pass extra constraints through `obstructions`. ([#1239]) ([**@marcelwa**])
+- 💥 Use `layout_coordinate_path` in routing algorithms and path containers. Remove path
+  template arguments from C++ calls. ([#1314]) ([**@marcelwa**])
+- 💥 Use `sidb::layout` and `lattice_site` for SiDB simulation, analysis, and design, and
+  set C++ engine parameters in `sim_params`. Engines return one layout with separate
+  charge distributions. ([#1175], [#1176], [#1177], [#1180], [#1181]) ([**@marcelwa**])
+- 💥 Reject `FILTER_ONLY` for critical temperature domains. Use `FILTER_THEN_SIMULATION`
+  instead. ([#1558]) ([**@marcelwa**])
+- ♻️ Return no QuickSim result for layouts with charged surface defects. ([#1176])
+  ([**@marcelwa**])
+- ♻️ Reject incompatible specifications and QuickSim in base 3 for gate-based critical
+  temperatures. Kink checks use the specified BDL distances and require one wire per input
+  and output. ([#1558]) ([**@marcelwa**])
+- ♻️ Reject unsupported engines such as ExGS in non-gate-based critical temperature
+  simulation. ([#1558]) ([**@marcelwa**])
+- ♻️ Count every physical simulation in `num_simulator_invocations` for critical
+  temperatures, including domain sweeps, and for defect influence scans. Expect higher
+  counts than before. ([#1558], [#1588]) ([**@marcelwa**])
+- ⚡ Speed up ClusterComplete, QuickSim, and ExGS. ClusterComplete simulates a 56-SiDB NAND
+  gate in 3.3 s, down from 19.7 s. ([#1176]) ([**@marcelwa**])
+- ⚡ Locate the changed SiDB directly in QuickExact's two-state Gray-code enumeration.
+  ([#1519]) ([**@marcelwa**])
+- ⚡ Explore boundary surfaces in parallel in multidimensional contour tracing. ([#1205])
+  ([**@marcelwa**])
+- ⚡ Skip redundant temperature scans and reuse Boltzmann factors in gate-based critical
+  temperature searches. ([#1558], [#1563]) ([**@marcelwa**])
+- ⚡ Generate only the sampled sites in defect grid searches and reuse the reference ground
+  states when no specification is given. ([#1588]) ([**@marcelwa**])
+- ⚡ Reduce the memory use of QuickCell and pruning-only gate design on large canvases.
+  Both `pruning_total` and `time_total` include enumeration and candidate construction.
+  ([#1516]) ([**@marcelwa**])
+- ⚡ Build only complete rows in `cartesian_combinations` and throw `std::length_error` for
+  oversized products. ([#1561]) ([**@marcelwa**])
+- ⚡ Skip Cartesian 2DDWave rectangles in `exact` that are too shallow for the network, and
+  prevent routing cycles under non-linear clocking with one constraint per possible
+  connection. ([#1497], [#1499]) ([**@marcelwa**])
+- ⚡ Reduce allocations in A\* and prefer smaller remaining estimates when total costs tie.
+  It may return a different route of the same cost. ([#1348], [#1486], [#1518])
+  ([**@marcelwa**])
+- ⚡ Reduce placement overhead in GOLD and wait for workers without polling, which speeds
+  up multithreaded searches, especially on Windows. ([#1340], [#1551]) ([**@marcelwa**])
+- ⚡ Look up clock numbers only at path sources in critical path and throughput analysis.
+  ([#1485]) ([**@marcelwa**])
+- ⚡ Count neighbors on built-in layouts without allocating a vector in
+  `num_adjacent_coordinates`. ([#1572]) ([**@marcelwa**])
+
+#### Build system
+
+- 💥 Require CMake 3.26 or later for source builds and nanobind 3.1 or later for direct
+  builds of the Python bindings. ([#1272], [#1492]) ([**@marcelwa**])
+- 💥 Replace the CMake presets `dev` and `tests-slim` with `debug`, `ci-tidy` with `lint`,
+  and `dev-asan` with `sanitizers` on Linux or macOS. For `dev-full` and `tests-full`,
+  enable `FICTION_Z3` and `FICTION_ALGLIB` in `debug` or use `experiments`. ([#1492])
+  ([**@marcelwa**])
+- 💥 Replace the `fiction::mockturtle` target with `fiction::libfiction`. ([#1206])
+  ([**@marcelwa**])
+- 🔧 Default the `pyfiction` preset to Release to match the ABI of the packaged bindings on
+  MSVC. ([#1492]) ([**@marcelwa**])
+- ⚡ Compile Catch2 in batches in standalone test builds. Set `CMAKE_UNITY_BUILD=OFF` to
+  disable batching. ([#1514]) ([**@marcelwa**])
+- ⚡ Reuse ccache entries for Clang and AppleClang test builds with precompiled headers
+  when only file timestamps differ. ([#1515]) ([**@marcelwa**])
+
+#### CLI
+
+- 💥 Count store positions from one, run scripts with `-f`, exit with `quit`, and hyphenate
+  long options. Pass one file per `read`. ([#1197], [#1198]) ([**@marcelwa**])
+- 💥 Read the lattice from SQD files. Drop `--lattice_orientation` from scripts. ([#1181])
+  ([**@marcelwa**])
+
+#### Continuous integration
+
+- 👷 Replace Ubuntu 22.04 jobs with Ubuntu 26.04, GCC 15, and Clang 22. Ubuntu 24.04 covers
+  the older compilers. ([#1228], [#1235]) ([**@marcelwa**])
+- 👷 Publish to PyPI with trusted publishing instead of an API token. ([#1192])
+  ([**@marcelwa**])
+- 👷 Select jobs from every changed path, including both names of a renamed file. ([#1570])
+  ([**@marcelwa**])
+- 👷 Drop five jobs that only generated README badges. ([#1504]) ([**@marcelwa**])
+- ⚡ Reuse source-built dependencies in Linux ARM64 wheel tests, build wheels with uv, and
+  collect Python coverage with `sys.monitoring`. ([#1520], [#1521]) ([**@marcelwa**])
+- ⚡ Skip precompiled headers in MSVC Debug test builds so that ccache can reuse their
+  objects, and prune superseded compiler caches on `main`. ([#1549], [#1550])
+  ([**@marcelwa**])
+
+#### Data structures
+
+- 💥 Restructure the C++ headers and namespaces by module, as in
+  `fiction::sidb::simulation::engines::quickexact` and
+  `fiction::layouts::clocking::scheme`. Update includes and qualified names, since no
+  aliases remain. ([#1164]) ([**@marcelwa**])
+- 💥 Replace `gate_level_layout` with `gate_layout` and tile-valued signals with object IDs
+  and typed ports. Gate layouts own clocking, synchronization, and obstructions. ([#1239],
+  [#1291], [#1313]) ([**@marcelwa**])
+- 💥 Use signed coordinates and read width, height, and layer counts from `get_extent()`.
+  Pass the arrangement at construction for shifted Cartesian and hexagonal layouts.
+  ([#1276], [#1279], [#1292]) ([**@marcelwa**])
+- 💥 Return a technology-specific QCA, molQCA, iNML, or SiDB layout from gate-library
+  application. QCA, molQCA, and iNML support QLL export, and QCA and iNML assign clock
+  zones by tile. ([#1180], [#1246]) ([**@marcelwa**])
+- 💥 Assign one clock number to all layers of a gate-layout tile in `assign_clock_number`.
+  Check designs that assigned different phases on crossing layers. ([#1247])
+  ([**@marcelwa**])
+- 💥 Return a `std::string_view` from `clocking::scheme::name()`. Copy the name if it must
+  outlive the scheme. ([#1247]) ([**@marcelwa**])
+- 💥 Rename the network presets to `named_aig_network`, `named_xag_network`,
+  `named_mig_network`, and `named_technology_network`, and use
+  `kitty::dynamic_truth_table` instead of `fiction::tt`. ([#1336]) ([**@marcelwa**])
+- 💥 Return values from Gray-code iterators, which support C++20 random access. Replace
+  `auto&` bindings with `auto`. ([#1343]) ([**@marcelwa**])
+- 💥 Require `fiction::utils::stl::hash<Key>` for pair, array, set, and multiset keys in
+  unordered containers. ([#1566]) ([**@marcelwa**])
+- 💥 Move critical temperature domains to
+  `fiction/technology/sidb/simulation/logic/critical_temperature_domain.hpp` and
+  `parameter_point`, `sweep_parameter`, and `parameter_domain` to `sidb::simulation` in
+  `domain.hpp`. ([#1558]) ([**@marcelwa**])
+
+#### Dependencies
+
+- ⬆️ Update `fmt` to 12.2, `parallel-hashmap` to 2.1, and `scikit-build-core` to 1.2.
+  ([#1234], [#1467], [#1594]) ([**@marcelwa**])
+- ⬆️ Update Z3 to 5.1.0 in native CI and the Docker image. Linux wheels keep Z3 4.14.1 for
+  glibc 2.34 compatibility. ([#1228]) ([**@marcelwa**])
+- ♻️ Depend on `aigverse`, `prompt_toolkit`, and `rich` for the Python shell. ([#1197])
+  ([**@marcelwa**])
+
+#### Documentation
+
+- 📝 Migrate the documentation to MyST Markdown and the Furo theme with light and dark
+  modes. ([#1179]) ([**@marcelwa**])
+- 📝 Rework the README, project overview, and getting started guide around a circuit design
+  workflow. Setup instructions use uv throughout. ([#1504], [#1527], [#1529], [#1531])
+  ([**@marcelwa**])
+- 📝 Execute the Python guides as notebooks during documentation builds. ([#1533])
+  ([**@marcelwa**])
+
+#### Experiments
+
+- ♻️ Include the shared parameter space and critical temperature domain headers in
+  `critical_temperature_domain_bestagon`. ([#1558]) ([**@marcelwa**])
+
+#### I/O
+
+- 💥 Write FGL version 2 with size counts, interface order, and numbered connections.
+  Readers still accept legacy files. ([#1291]) ([**@marcelwa**])
+- 💥 Replace the C++ `network_reader` with `read_network<Ntk>` and `read_networks<Ntk>`.
+  ([#1460]) ([**@marcelwa**])
+- 💥 Use `sidb::layout` for SQD I/O and read the lattice from the file. ([#1175], [#1181])
+  ([**@marcelwa**])
+
+#### Python bindings
+
+- 💥 Import names from `mnt.pyfiction` submodules and pass algorithm options as keyword
+  arguments instead of parameter objects. Select reader and design variants with
+  `network_type` or `layout_type`. ([#1248], [#1307], [#1308]) ([**@marcelwa**])
+- 💥 Move `parameter_point` and `sweep_parameter` to `mnt.pyfiction.sidb.simulation`.
+  ([#1558]) ([**@marcelwa**])
+- 💥 Replace `offset_coordinate` with `coordinate`. `coordinate()` denotes the origin, and
+  missing neighbors and empty bounds return `None`. ([#1279], [#1292]) ([**@marcelwa**])
+- 💥 Make `lattice`, `bdl_wire`, and `bdl_input_iterator` unhashable. Key collections by
+  their field values. ([#1555]) ([**@marcelwa**])
+- ♻️ Release the GIL in more native calls. Synchronize concurrent access to shared native
+  objects. ([#1311]) ([**@marcelwa**])
+
+#### Tooling
+
+- 🔧 Check Python types with ty instead of mypy. ([#1260], [#1536]) ([**@marcelwa**])
+- 🔧 Format CMake files with `cmakefmt` and `pyproject.toml` with `pyproject-fmt`.
+  ([#1217], [#1490]) ([**@marcelwa**])
+- 🔧 Stage whitespace fixes automatically in the commit hook. Upgrade to prek 0.6.0 or
+  later. ([#1543]) ([**@marcelwa**])
+- 🔧 Require Nox 2026.08.10 or later to discover free-threaded interpreters. ([#1494])
+  ([**@marcelwa**])
+
+### Removed
+
+#### Build system
+
+- 🔥 Remove `FICTION_CLI`, `FICTION_ABC`, `FICTION_PROGRESS_BARS`, and the `alice`
+  dependency. Use the Python shell and `on_progress` callbacks. ([#1198], [#1199])
+  ([**@marcelwa**])
+- 🔥 Remove the optional TBB dependency, `execution_utils.hpp`, and the
+  `FICTION_EXECUTION_POLICY_*` macros. ([#1293]) ([**@marcelwa**])
+
+#### CLI
+
+- 🔥 Remove the C++ CLI in favor of the Python shell. See the
+  [CLI guide](https://github.com/cda-tum/fiction/blob/main/docs/cli.md#migration-from-the-c-shell)
+  for the command and option migration table. ([#1197], [#1198]) ([**@marcelwa**])
+
+#### Data structures
+
+- 🔥 Remove generic cell layouts and lattice-specific SiDB templates. Use the
+  technology-specific layouts. ([#1181], [#1246]) ([**@marcelwa**])
+- 🔥 Remove stacked layouts and the volume API. Layouts support a ground layer and an
+  optional crossing layer. ([#1292]) ([**@marcelwa**])
+
+#### Documentation
+
+- 🔥 Remove the bundled overview paper and poster PDFs. ([#1309]) ([**@marcelwa**])
+
+#### I/O
+
+- 🔥 Remove FQCA and QCA-STACK import and export. ([#1238]) ([**@marcelwa**])
+
+#### Python bindings
+
+- 🔥 Drop support for Python 3.10. Upgrade to CPython 3.11 or later. ([#1494])
+  ([**@marcelwa**])
+
+#### Tooling
+
+- 🔥 Remove the Python docstring generation workflow. Bindings carry their docstrings
+  directly. ([#1595], [#1601]) ([**@marcelwa**])
+
+### Fixed
+
+#### Algorithms
+
+- 🐛 Include charge distributions that QuickExact omitted at charge transitions. Rerun
+  affected simulations and analyses of ground or excited states. ([#1495])
+  ([**@marcelwa**])
+- 🐛 Preserve constant-one signals and respect the selected comparison gates in technology
+  mapping. Rerun mapping with LT, GT, LE, or GE selectors. ([#1400], [#1454])
+  ([**@marcelwa**])
+- 🐛 Correct the LE and GE truth tables and restore Bestagon skeleton lookup. Recheck
+  designs that used the old tables, which published reproductions retain. ([#1400])
+  ([**@marcelwa**])
+- 🐛 Preserve inverters when converting technology networks to AIG, XAG, or MIG. ([#1197])
+  ([**@marcelwa**])
+- 🐛 Preserve complemented gate inputs in network balancing and fanout substitution.
+  Complemented outputs respect fanout limits on networks with buffers. ([#1574])
+  ([**@marcelwa**])
+- 🐛 Find shortest paths on shifted Cartesian and hexagonal layouts with the default A\*
+  and Yen routing. ([#1340], [#1450]) ([**@marcelwa**])
+- 🐛 Detect shared interior tiles in routing conflict graphs in either objective order.
+  ([#1565]) ([**@marcelwa**])
+- 🐛 Check the first aspect ratio in parallel `exact` and respect area and axis bounds,
+  including in large and fixed-size searches. ([#1496], [#1503]) ([**@marcelwa**])
+- 🐛 Consider both orientations for OPEN clocking in `exact` when constraints or geometry
+  distinguish them. ([#1498]) ([**@marcelwa**])
+- 🐛 Share the `exact` timeout across feasibility checks and optimizations. Zero expires
+  immediately, inconclusive checks may leave no layout, and constraint generation and
+  model extraction can overrun the deadline. ([#1500]) ([**@marcelwa**])
+- 🐛 Allow gates and wires in `exact_with_blacklist` that match only part of a forbidden
+  port pattern. ([#1501]) ([**@marcelwa**])
+- 🐛 Terminate SiDB contour tracing on isolated operational points and reject invalid sweep
+  ranges and steps. ([#1321]) ([**@marcelwa**])
+- 🐛 Preserve high output bits in SiDB filtering on Windows and reject more than 63 output
+  wires or 64 canvas SiDBs. ([#1294]) ([**@marcelwa**])
+- 🐛 Validate specifications in domain sweeps even with zero samples. ([#1547])
+  ([**@marcelwa**])
+- 🐛 Validate gate specifications in defect influence scans and compare ground states even
+  when three-state candidates permit positive charges. ([#1588]) ([**@marcelwa**])
+- 🐛 Exclude patterns without physically valid charge distributions from
+  `operational_input_patterns`. Recheck earlier results if simulations returned no states.
+  ([#1324]) ([**@marcelwa**])
+- 🐛 Track transitions to negative and positive charge independently in
+  `physical_population_stability` and report infinite distance for a zero potential
+  difference. Recheck the stability margins of neutral SiDBs. ([#1310]) ([**@marcelwa**])
+- 🐛 Distinguish SiDB ground states beyond the 64-bit charge-index range. ([#1176],
+  [#1177]) ([**@marcelwa**])
+- 🐛 Count failed QuickSim attempts in time-to-solution estimates and require a reference
+  ground state for a success. ([#1176], [#1573]) ([**@marcelwa**])
+- 🐛 Reject non-finite energies in SiDB result comparisons and energy distributions.
+  ([#1488], [#1569]) ([**@marcelwa**])
+- 🐛 Count each SiDB configuration once in energy distributions and gate-based critical
+  temperatures, and use one energy tolerance to identify excited states. Recheck
+  `energy_distribution::degeneracy` results and derived analyses. ([#1311], [#1339],
+  [#1488]) ([**@marcelwa**])
+- 🐛 Yield one empty combination when choosing zero entities. Asking for more entities than
+  positions still yields none. ([#1537]) ([**@marcelwa**])
+- 🐛 Preserve 64-bit integers in `round_to_n_decimal_places`. ([#1560]) ([**@marcelwa**])
+- 🐛 Support C++20 forward iteration and `std::distance` in `aspect_ratio_iterator`.
+  ([#1562]) ([**@marcelwa**])
+
+#### Build system
+
+- 🐛 Link ALGLIB from installed CMake packages for ClusterComplete consumers. ([#1525])
+  ([**@marcelwa**])
+- 🐛 Preserve the parent project's library type when ALGLIB is enabled. If CMake cached an
+  unintended choice, reconfigure with `-U BUILD_SHARED_LIBS`. ([#1584]) ([**@marcelwa**])
+
+#### Data structures
+
+- 🐛 Apply QCA synchronization assignments to the same clock zone on every layer. ([#1487])
+  ([**@marcelwa**])
+- 🐛 Visit gates with repeated fanins in breadth-first topological views and refresh
+  critical paths in depth views after explicit updates. ([#1346]) ([**@marcelwa**])
+
+#### Dependencies
+
+- 🔧 Require `uv` 0.13.4 or later for downloads and lock files to reject compromised
+  eMudhra certificate chains. Rebuild older Docker images to pick up the fix. ([#1338])
+  ([**@marcelwa**])
+
+#### Gate libraries
+
+- 🐛 Swap the dimensions of rectangular gates in quarter-turn rotations. ([#1502])
+  ([**@marcelwa**])
+
+#### I/O
+
+- 🐛 Preserve three-phase clocking and irregular clocks on crossing layers in FGL round
+  trips. ([#1197], [#1247]) ([**@marcelwa**])
+- 🐛 Preserve XML punctuation and whitespace in QLL and QCC component and pin names.
+  ([#1564]) ([**@marcelwa**])
+- 🐛 Preserve custom lattice geometry in SQD import and reject fractional coordinates,
+  invalid defect parameters, embedded NUL bytes, extra roots, and text outside the root
+  element. ([#1175], [#1349], [#1386]) ([**@marcelwa**])
+- 🐛 Report malformed truth-table records and unreadable files in `tt_reader`. ([#1347])
+  ([**@marcelwa**])
+- 🐛 Enclose rotated and oblique lattice reconstructions in SiDB SVG viewports. ([#1575])
+  ([**@marcelwa**])
+- 🐛 Replace existing files only after successful serialization and report replacement
+  errors as stream failures. ([#1197], [#1291]) ([**@marcelwa**])
+
+#### Python bindings
+
+- 🐛 Include the final all-ones pattern in the BDL input iterator and reject more than 63
+  input pairs. Recheck analyses that iterated until exhaustion. ([#1177], [#1274])
+  ([**@marcelwa**])
+- 🐛 Support equality comparisons between BDL pairs, wires, and input iterators and
+  unrelated Python objects. ([#1544]) ([**@marcelwa**])
+- 🐛 Hash equal `sidb_defect` objects and equal QCA, iNML, and molQCA layouts alike.
+  ([#1555]) ([**@marcelwa**])
+- 🐛 Share the `mnt` namespace with packages on other Python paths. ([#1576])
+  ([**@marcelwa**])
+
 ## [0.8.0] - 2026-09-02
 
 _See the [upgrade guide](UPGRADING.md#080) for migration steps._
@@ -1841,6 +2275,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 
 <!-- Version links -->
 
+[Unreleased]: https://github.com/cda-tum/fiction/compare/v0.8.0...main
 [0.8.0]: https://github.com/cda-tum/fiction/releases/tag/v0.8.0
 [0.7.0]: https://github.com/cda-tum/fiction/releases/tag/v0.7.0
 [0.6.12]: https://github.com/cda-tum/fiction/releases/tag/v0.6.12
@@ -2186,7 +2621,144 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1160]: https://github.com/cda-tum/fiction/pull/1160
 [#1162]: https://github.com/cda-tum/fiction/pull/1162
 [#1163]: https://github.com/cda-tum/fiction/pull/1163
+[#1164]: https://github.com/cda-tum/fiction/pull/1164
 [#1174]: https://github.com/cda-tum/fiction/pull/1174
+[#1175]: https://github.com/cda-tum/fiction/pull/1175
+[#1176]: https://github.com/cda-tum/fiction/pull/1176
+[#1177]: https://github.com/cda-tum/fiction/pull/1177
+[#1178]: https://github.com/cda-tum/fiction/pull/1178
+[#1179]: https://github.com/cda-tum/fiction/pull/1179
+[#1180]: https://github.com/cda-tum/fiction/pull/1180
+[#1181]: https://github.com/cda-tum/fiction/pull/1181
+[#1184]: https://github.com/cda-tum/fiction/pull/1184
+[#1185]: https://github.com/cda-tum/fiction/pull/1185
+[#1190]: https://github.com/cda-tum/fiction/pull/1190
+[#1192]: https://github.com/cda-tum/fiction/pull/1192
+[#1197]: https://github.com/cda-tum/fiction/pull/1197
+[#1198]: https://github.com/cda-tum/fiction/pull/1198
+[#1199]: https://github.com/cda-tum/fiction/pull/1199
+[#1203]: https://github.com/cda-tum/fiction/pull/1203
+[#1205]: https://github.com/cda-tum/fiction/pull/1205
+[#1206]: https://github.com/cda-tum/fiction/pull/1206
+[#1209]: https://github.com/cda-tum/fiction/pull/1209
+[#1217]: https://github.com/cda-tum/fiction/pull/1217
+[#1219]: https://github.com/cda-tum/fiction/pull/1219
+[#1228]: https://github.com/cda-tum/fiction/pull/1228
+[#1234]: https://github.com/cda-tum/fiction/pull/1234
+[#1235]: https://github.com/cda-tum/fiction/pull/1235
+[#1238]: https://github.com/cda-tum/fiction/pull/1238
+[#1239]: https://github.com/cda-tum/fiction/pull/1239
+[#1246]: https://github.com/cda-tum/fiction/pull/1246
+[#1247]: https://github.com/cda-tum/fiction/pull/1247
+[#1248]: https://github.com/cda-tum/fiction/pull/1248
+[#1249]: https://github.com/cda-tum/fiction/pull/1249
+[#1260]: https://github.com/cda-tum/fiction/pull/1260
+[#1272]: https://github.com/cda-tum/fiction/pull/1272
+[#1274]: https://github.com/cda-tum/fiction/pull/1274
+[#1276]: https://github.com/cda-tum/fiction/pull/1276
+[#1279]: https://github.com/cda-tum/fiction/pull/1279
+[#1291]: https://github.com/cda-tum/fiction/pull/1291
+[#1292]: https://github.com/cda-tum/fiction/pull/1292
+[#1293]: https://github.com/cda-tum/fiction/pull/1293
+[#1294]: https://github.com/cda-tum/fiction/pull/1294
+[#1295]: https://github.com/cda-tum/fiction/pull/1295
+[#1307]: https://github.com/cda-tum/fiction/pull/1307
+[#1308]: https://github.com/cda-tum/fiction/pull/1308
+[#1309]: https://github.com/cda-tum/fiction/pull/1309
+[#1310]: https://github.com/cda-tum/fiction/pull/1310
+[#1311]: https://github.com/cda-tum/fiction/pull/1311
+[#1313]: https://github.com/cda-tum/fiction/pull/1313
+[#1314]: https://github.com/cda-tum/fiction/pull/1314
+[#1316]: https://github.com/cda-tum/fiction/pull/1316
+[#1317]: https://github.com/cda-tum/fiction/pull/1317
+[#1318]: https://github.com/cda-tum/fiction/pull/1318
+[#1321]: https://github.com/cda-tum/fiction/pull/1321
+[#1324]: https://github.com/cda-tum/fiction/pull/1324
+[#1336]: https://github.com/cda-tum/fiction/pull/1336
+[#1338]: https://github.com/cda-tum/fiction/pull/1338
+[#1339]: https://github.com/cda-tum/fiction/pull/1339
+[#1340]: https://github.com/cda-tum/fiction/pull/1340
+[#1341]: https://github.com/cda-tum/fiction/pull/1341
+[#1343]: https://github.com/cda-tum/fiction/pull/1343
+[#1346]: https://github.com/cda-tum/fiction/pull/1346
+[#1347]: https://github.com/cda-tum/fiction/pull/1347
+[#1348]: https://github.com/cda-tum/fiction/pull/1348
+[#1349]: https://github.com/cda-tum/fiction/pull/1349
+[#1386]: https://github.com/cda-tum/fiction/pull/1386
+[#1400]: https://github.com/cda-tum/fiction/pull/1400
+[#1450]: https://github.com/cda-tum/fiction/pull/1450
+[#1454]: https://github.com/cda-tum/fiction/pull/1454
+[#1460]: https://github.com/cda-tum/fiction/pull/1460
+[#1467]: https://github.com/cda-tum/fiction/pull/1467
+[#1485]: https://github.com/cda-tum/fiction/pull/1485
+[#1486]: https://github.com/cda-tum/fiction/pull/1486
+[#1487]: https://github.com/cda-tum/fiction/pull/1487
+[#1488]: https://github.com/cda-tum/fiction/pull/1488
+[#1490]: https://github.com/cda-tum/fiction/pull/1490
+[#1492]: https://github.com/cda-tum/fiction/pull/1492
+[#1493]: https://github.com/cda-tum/fiction/pull/1493
+[#1494]: https://github.com/cda-tum/fiction/pull/1494
+[#1495]: https://github.com/cda-tum/fiction/pull/1495
+[#1496]: https://github.com/cda-tum/fiction/pull/1496
+[#1497]: https://github.com/cda-tum/fiction/pull/1497
+[#1498]: https://github.com/cda-tum/fiction/pull/1498
+[#1499]: https://github.com/cda-tum/fiction/pull/1499
+[#1500]: https://github.com/cda-tum/fiction/pull/1500
+[#1501]: https://github.com/cda-tum/fiction/pull/1501
+[#1502]: https://github.com/cda-tum/fiction/pull/1502
+[#1503]: https://github.com/cda-tum/fiction/pull/1503
+[#1504]: https://github.com/cda-tum/fiction/pull/1504
+[#1514]: https://github.com/cda-tum/fiction/pull/1514
+[#1515]: https://github.com/cda-tum/fiction/pull/1515
+[#1516]: https://github.com/cda-tum/fiction/pull/1516
+[#1518]: https://github.com/cda-tum/fiction/pull/1518
+[#1519]: https://github.com/cda-tum/fiction/pull/1519
+[#1520]: https://github.com/cda-tum/fiction/pull/1520
+[#1521]: https://github.com/cda-tum/fiction/pull/1521
+[#1525]: https://github.com/cda-tum/fiction/pull/1525
+[#1527]: https://github.com/cda-tum/fiction/pull/1527
+[#1529]: https://github.com/cda-tum/fiction/pull/1529
+[#1531]: https://github.com/cda-tum/fiction/pull/1531
+[#1532]: https://github.com/cda-tum/fiction/pull/1532
+[#1533]: https://github.com/cda-tum/fiction/pull/1533
+[#1536]: https://github.com/cda-tum/fiction/pull/1536
+[#1537]: https://github.com/cda-tum/fiction/pull/1537
+[#1543]: https://github.com/cda-tum/fiction/pull/1543
+[#1544]: https://github.com/cda-tum/fiction/pull/1544
+[#1547]: https://github.com/cda-tum/fiction/pull/1547
+[#1549]: https://github.com/cda-tum/fiction/pull/1549
+[#1550]: https://github.com/cda-tum/fiction/pull/1550
+[#1551]: https://github.com/cda-tum/fiction/pull/1551
+[#1555]: https://github.com/cda-tum/fiction/pull/1555
+[#1557]: https://github.com/cda-tum/fiction/pull/1557
+[#1558]: https://github.com/cda-tum/fiction/pull/1558
+[#1560]: https://github.com/cda-tum/fiction/pull/1560
+[#1561]: https://github.com/cda-tum/fiction/pull/1561
+[#1562]: https://github.com/cda-tum/fiction/pull/1562
+[#1563]: https://github.com/cda-tum/fiction/pull/1563
+[#1564]: https://github.com/cda-tum/fiction/pull/1564
+[#1565]: https://github.com/cda-tum/fiction/pull/1565
+[#1566]: https://github.com/cda-tum/fiction/pull/1566
+[#1567]: https://github.com/cda-tum/fiction/pull/1567
+[#1569]: https://github.com/cda-tum/fiction/pull/1569
+[#1570]: https://github.com/cda-tum/fiction/pull/1570
+[#1572]: https://github.com/cda-tum/fiction/pull/1572
+[#1573]: https://github.com/cda-tum/fiction/pull/1573
+[#1574]: https://github.com/cda-tum/fiction/pull/1574
+[#1575]: https://github.com/cda-tum/fiction/pull/1575
+[#1576]: https://github.com/cda-tum/fiction/pull/1576
+[#1583]: https://github.com/cda-tum/fiction/pull/1583
+[#1584]: https://github.com/cda-tum/fiction/pull/1584
+[#1585]: https://github.com/cda-tum/fiction/pull/1585
+[#1588]: https://github.com/cda-tum/fiction/pull/1588
+[#1594]: https://github.com/cda-tum/fiction/pull/1594
+[#1595]: https://github.com/cda-tum/fiction/pull/1595
+[#1596]: https://github.com/cda-tum/fiction/pull/1596
+[#1597]: https://github.com/cda-tum/fiction/pull/1597
+[#1598]: https://github.com/cda-tum/fiction/pull/1598
+[#1599]: https://github.com/cda-tum/fiction/pull/1599
+[#1600]: https://github.com/cda-tum/fiction/pull/1600
+[#1601]: https://github.com/cda-tum/fiction/pull/1601
 
 <!-- Commit links -->
 
