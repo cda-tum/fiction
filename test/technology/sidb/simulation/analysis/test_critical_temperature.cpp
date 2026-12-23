@@ -214,6 +214,7 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
         const auto ct_qe = critical_temperature_non_gate_based(lyt, params, &critical_stats);
 
         CHECK(critical_stats.num_valid_lyt == 2);
+        CHECK(critical_stats.num_simulator_invocations == 1);
         CHECK(std::isinf(critical_stats.energy_between_ground_state_and_first_erroneous));
         CHECK(ct_qe == 350);
 
@@ -770,6 +771,14 @@ TEST_CASE("Pre-generated input pattern layouts match the layout-based overload",
             CHECK(stats.num_valid_lyt == expected_stats.num_valid_lyt);
             CHECK(stats.energy_between_ground_state_and_first_erroneous ==
                   expected_stats.energy_between_ground_state_and_first_erroneous);
+            CHECK(stats.num_simulator_invocations == expected_stats.num_simulator_invocations);
+            // one simulation per input pattern unless an earlier pattern already fixed the temperature at 0 K
+            CHECK(stats.num_simulator_invocations >= 1);
+            CHECK(stats.num_simulator_invocations <= 4);
+            if (ct > 0.0)
+            {
+                CHECK(stats.num_simulator_invocations == 4);
+            }
         }
     }
 }
@@ -796,6 +805,18 @@ TEST_CASE("Pre-generated input pattern layouts reject mismatched BDL data", "[cr
                                                         std::vector<kitty::dynamic_truth_table>{}, params, output_pairs,
                                                         input_wires, output_wires),
                         std::invalid_argument);
+    }
+    SECTION("kink rejection requires all input and output wires")
+    {
+        auto check                            = params;
+        check.operational_params.op_condition = is_operational_params::operational_condition::REJECT_KINKS;
+        const std::vector spec{create_and_tt()};
+        CHECK_THROWS_AS(
+            critical_temperature_gate_based(input_pattern_layouts, spec, check, output_pairs, {}, output_wires),
+            std::invalid_argument);
+        CHECK_THROWS_AS(
+            critical_temperature_gate_based(input_pattern_layouts, spec, check, output_pairs, input_wires, {}),
+            std::invalid_argument);
     }
     SECTION("too few input pattern layouts")
     {
@@ -1066,6 +1087,12 @@ TEST_CASE("Gate-based critical temperature rejects invalid specifications", "[cr
     const auto output_wires = detect_bdl_wires(lyt, {}, bdl_wire_selection::OUTPUT);
     /** @brief Input-pattern layouts supplied to the temperature check. */
     const auto layouts = generate_bdl_input_pattern_layouts(lyt, {}, input_wires);
+    CHECK_THROWS_AS(critical_temperature_gate_based(lyt, {create_and_tt(), create_and_tt()}), std::invalid_argument);
+    CHECK_THROWS_AS(critical_temperature_gate_based(lyt, {create_id_tt()}), std::invalid_argument);
+    /** @brief QuickSim only supports two charge states for gate simulation. */
+    const critical_temperature_params params{
+        .operational_params = {.sim_params = simulation_parameters{3}, .sim_engine = engine::QUICKSIM}};
+    CHECK_THROWS_AS(critical_temperature_gate_based(lyt, {create_and_tt()}, params), std::invalid_argument);
     /** @brief Empty or mixed-variable specification. */
     for (const auto& spec : {std::vector<kitty::dynamic_truth_table>{},
                              std::vector<kitty::dynamic_truth_table>{create_and_tt(), create_id_tt()}})

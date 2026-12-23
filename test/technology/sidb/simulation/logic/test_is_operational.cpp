@@ -22,6 +22,7 @@
 // Test dependencies follow the defining header to expose missing direct includes.
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "utils/blueprints/layout_blueprints.hpp"
 
@@ -40,7 +41,9 @@
 #include <kitty/dynamic_truth_table.hpp>
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -192,6 +195,35 @@ TEST_CASE("Incomplete BDL wire set is non-operational", "[is-operational]")
 
     CHECK(status == operational_status::NON_OPERATIONAL);
     CHECK(simulator_invocations == 0u);
+}
+
+TEST_CASE("Output patterns retain every bit of a 64-bit truth table vector", "[is-operational]")
+{
+    const std::vector<kitty::dynamic_truth_table> spec(64, create_id_tt());
+    CHECK(evaluate_output(spec, 1) == std::numeric_limits<uint64_t>::max());
+}
+
+TEST_CASE("Canvas filtering rejects pattern counts that exceed 64 bits", "[is-operational]")
+{
+    layout lyt{};
+    lyt.assign_sidb({0, 0, 0}, dot_tag::INPUT);
+    lyt.assign_sidb({2, 0, 0}, dot_tag::INPUT);
+    const is_operational_params params{.op_condition = is_operational_params::operational_condition::REJECT_KINKS,
+                                       .strategy_to_analyze_operational_status =
+                                           is_operational_params::operational_analysis_strategy::FILTER_ONLY};
+    const auto                  outputs = GENERATE(1, 64);
+    for (int i = 1; i <= outputs; ++i)
+    {
+        lyt.assign_sidb({20 * i, 0, 0}, dot_tag::OUTPUT);
+        lyt.assign_sidb({(20 * i) + 2, 0, 0}, dot_tag::OUTPUT);
+    }
+    const auto canvas = outputs == 1 ? 65 : 1;
+    for (int i = 1; i <= canvas; ++i)
+    {
+        lyt.assign_sidb({0, 20 * i, 0}, dot_tag::LOGIC);
+    }
+    const std::vector<kitty::dynamic_truth_table> spec(static_cast<std::size_t>(outputs), create_id_tt());
+    CHECK_THROWS_AS(is_operational(lyt, spec, params), std::invalid_argument);
 }
 
 TEST_CASE("Canvas filtering rejects SiDBs outside the simulation state", "[is-operational]")

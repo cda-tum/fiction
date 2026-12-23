@@ -17,13 +17,8 @@ import pytest
 
 from mnt.pyfiction.sidb import sidb_layout
 from mnt.pyfiction.sidb.io import read_sqd_layout
-from mnt.pyfiction.sidb.simulation import sidb_simulation_engine
-from mnt.pyfiction.sidb.simulation.logic import (
-    operational_domain_ratio,
-    operational_domain_value_range,
-    parameter_point,
-    sweep_parameter,
-)
+from mnt.pyfiction.sidb.simulation import parameter_point, sidb_simulation_engine, sweep_parameter
+from mnt.pyfiction.sidb.simulation.logic import operational_domain_ratio, operational_domain_value_range
 from mnt.pyfiction.synthesis import create_and_tt
 
 if TYPE_CHECKING:
@@ -65,12 +60,8 @@ def test_progress_callback_completes(resources_dir: Path) -> None:
                 import time
                 from mnt.pyfiction.sidb.io import read_sqd_layout
                 from mnt.pyfiction.sidb.simulation import sidb_simulation_engine
-                from mnt.pyfiction.sidb.simulation.logic import (
-                    operational_domain_ratio,
-                    operational_domain_value_range,
-                    parameter_point,
-                    sweep_parameter,
-                )
+                from mnt.pyfiction.sidb.simulation.logic import operational_domain_ratio, operational_domain_value_range
+                from mnt.pyfiction.sidb.simulation import parameter_point, sweep_parameter
                 from mnt.pyfiction.synthesis import create_and_tt
 
                 layout = read_sqd_layout(sys.argv[1])

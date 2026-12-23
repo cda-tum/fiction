@@ -10,6 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Algorithms:
 
+  - `operational_domain_adaptive_sampling` and `critical_temperature_domain_adaptive_sampling`
+    reconstruct a domain within a fixed sample budget in C++ and Python. In `fiction opdom`,
+    use `--algorithm adaptive_sampling --samples N`.
+  - Set `operational_domain_params::seed` in C++, `seed` in Python or `--seed` in `fiction opdom`
+    to repeat random sampling, adaptive sampling, flood fill or contour tracing. The CLI
+    records the seed in the JSON result even when it draws one at random.
+  - Set `confidence_level` and `max_temperature` in `operational_domain_params`, or as keywords of the Python
+    `critical_temperature_domain_*` functions, to control the critical temperature computed at each operational point.
+    The defaults are 0.99 and 400 K.
+  - `critical_temperature_stats` reports `num_simulator_invocations` in C++ and Python.
+  - Query a computed operational domain with `nearest_non_operational` in C++ or Python to
+    get the closest sampled failure, its signed offset from a target, and its Euclidean distance.
   - PLANE places and routes planarized networks without wire crossings. The synthesis and
     equivalence-checking APIs support planarization with duplicated inputs. See the
     {ref}`PLANE guide <plane>` for C++ and Python examples using the input mapping.
@@ -22,13 +34,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     It supports completion, scripts, JSON statistics, and progress displays.
   - `plane` runs crossing-free physical design. Use `equiv -n -g` to verify the resulting layout
     against its source network, including duplicated inputs.
+  - `fiction opdom` and shell `opdom` preview an operational domain and export CSV. Use
+    `--algorithm` to select the reconstruction and `--target` to measure the distance to a sampled failure.
+  - Install the `plot` extra for static plots and interactive offline HTML. Plots draw each
+    series in sweep-axis order and use a compact sample layer for dense SVG files.
+  - Specify a z range for a 3D domain with coordinate-based shading and a full sweep summary.
+    Use `--azimuth` to set the initial view or drag to rotate the HTML plot.
+  - `fiction repl` starts the shell explicitly. Leading `--help` lists the available entry points.
 
 - Data structures:
 
   - `std::hash` supports `cell_grid` and the QCA, iNML, and molQCA layouts, so they can key unordered containers.
 
+- Documentation:
+
+  - The {ref}`operational domain guide <opdom>` compares five reconstruction methods on the SiQAD OR gate
+    and runs a worked nearest-failure example during the documentation build.
+
 - Python bindings:
 
+  - Python's `defect_influence_grid_search()` uses the default physical parameters and accepts a timeout and
+    worker count. The domain's `to_numpy()` method exports lattice sites and influence flags.
+  - `critical_temperature_domain.to_numpy()` returns aligned coordinates, operational flags and
+    temperatures in kelvin for the sampled points.
+  - `operational_domain.sample_status_grid()` looks up a rectangular slice of sampled statuses in
+    one native call. The CLI uses it for the terminal preview.
+  - `operational_domain.to_numpy()` returns sampled coordinates and operational flags as NumPy
+    arrays. It rejects mismatched dimensions and reports an installation hint when NumPy is missing.
   - Added AIG, XAG, and MIG support for network I/O, conversion, mapping, and simulation.
   - Added on-the-fly SiDB circuit design from routed hexagonal gate layouts.
   - `mnt.pyfiction` ships type stubs and a `py.typed` marker.
@@ -45,6 +77,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - `cartesian_combinations` now builds only complete rows for SiDB parameter sweeps and
     displacement searches. Products larger than the result vector can hold raise `std::length_error`.
+  - Gate-based critical temperature searches skip temperatures at or above the lowest threshold found so far
+    and skip the temperature scan for input patterns with no erroneous states.
+  - Defect grid searches generate only the sampled lattice sites. Ground-state scans without a specification
+    reuse the ground states of the unchanged layout.
+  - Defect influence scans validate gate specifications and count physical simulations. Three-state scans compare
+    ground states even when the candidate layout permits positive charges.
+  - Gate-based critical temperature simulation rejects mismatched inputs and outputs and QuickSim with base 3.
+    Kink checks use the specified BDL distances and require one wire per input and output.
+  - Non-gate-based critical temperature simulation rejects unsupported engines such as EXGS.
+  - The critical temperature domain functions reject the operational domain sketch (`FILTER_ONLY`) with
+    `std::invalid_argument` in C++ and `ValueError` in Python. Use `FILTER_THEN_SIMULATION` instead.
+  - `num_simulator_invocations` of the critical temperature domain functions now includes the simulations of the
+    critical temperature computation, so it is higher than before for domains with operational points.
   - With non-linear clocking, exact physical design now rules out routing cycles with one constraint
     per possible connection.
   - Gate-based SiDB occupation probabilities now evaluate each state's Boltzmann factor once per temperature.
@@ -102,6 +147,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
   - **Breaking:** Use `fiction::utils::stl::hash<Key>` for pair, array, set, and multiset keys in unordered containers.
     See the {doc}`hashing guide <utils/stl/hashing>` for a C++ example.
+  - **Breaking:** Include `fiction/technology/sidb/simulation/logic/critical_temperature_domain.hpp`
+    for the critical temperature domain. Use `sidb::simulation` for `parameter_point`, `sweep_parameter`
+    and the new `parameter_domain` in `domain.hpp`.
+  - **Breaking:** Import `parameter_point` and `sweep_parameter` from `mnt.pyfiction.sidb.simulation` in Python.
   - **Breaking:** Update C++ includes and qualified names for the new modules. For example,
     use `fiction::sidb::simulation::engines::quickexact` and `fiction::layouts::clocking::scheme`.
     The old include paths and names have no compatibility aliases.
@@ -135,6 +184,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Experiments:
 
+  - `critical_temperature_domain_bestagon` includes the shared parameter space and critical temperature domain headers.
   - The build guide and command help explain benchmark selection for `plane` and `planarization`.
 
 - I/O:
@@ -219,6 +269,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     that used the old tables. Published experiment reproductions retain their original tables.
   - Network conversion preserves inverters when converting technology networks to AIG, XAG, or MIG.
   - Default A* and Yen routing find shortest paths on shifted Cartesian and hexagonal layouts.
+  - Nearest-failure queries break distance ties consistently across permutations of the sweep axes.
+  - SiDB filtering preserves high output bits on Windows and rejects more than 63 output wires
+    or 64 canvas SiDBs.
+  - Domain sweeps validate the specification even with zero samples and check the deadline after sampling.
   - SiDB contour tracing terminates on isolated operational points. Parameter sweeps reject
     invalid ranges and steps.
   - `operational_input_patterns` excludes patterns with no physically valid charge distribution.
@@ -246,6 +300,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - CLI:
 
+  - `opdom` rejects output pairs that share a wire and preserves files on log path conflicts.
+  - `opdom --target` reports distances when Windows redirects output to a legacy code page.
+  - `opdom --target` uses generated sweep coordinates for targets on the decimal grid.
+  - Failed JSON log writes preserve existing regular files.
   - Script decoding errors now report the line used by the command interpreter for all supported line breaks.
 
 - Continuous integration:

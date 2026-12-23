@@ -137,7 +137,8 @@ Raises:
     ValueError: If spec is empty or has inconsistent input counts, physical parameters
         are invalid, distance bounds are NaN or reversed, or ClusterComplete has
         a finite budget. QuickSim rejects charged defects and requires base 2
-        for operational simulation.
+        for operational simulation. Filtering supports at most 63 output wires
+        and 64 canvas SiDBs.
     IndexError: If a site has an invalid lattice basis index.
     TimeoutError: If the total time budget expires.)doc");
     m.def(
@@ -219,7 +220,8 @@ Raises:
     ValueError: If spec is empty or has inconsistent input counts, physical parameters
         are invalid, distance bounds are NaN or reversed, or ClusterComplete has
         a finite budget. QuickSim rejects charged defects and requires base 2
-        for operational simulation.
+        for operational simulation. Filtering supports at most 63 output wires
+        and 64 canvas SiDBs.
         Filtering with kink rejection also fails if a canvas site is absent from the layout.
     IndexError: If a site has an invalid lattice basis index.
     TimeoutError: If the total time budget expires.)doc");
@@ -303,7 +305,8 @@ Raises:
     ValueError: If spec is empty or has inconsistent input counts, physical parameters
         are invalid, distance bounds are NaN or reversed, or ClusterComplete has
         a finite budget. QuickSim rejects charged defects and requires base 2
-        for operational simulation.
+        for operational simulation. Filtering supports at most 63 output wires
+        and 64 canvas SiDBs.
         Filtering with kink rejection also fails if a canvas site is absent from the layout.
         The layout count must equal the number of input patterns.
     IndexError: If a site has an invalid lattice basis index.
