@@ -63,8 +63,7 @@ jobs:
         run: cmake -S . --preset lint
 
       - name: Run clang-tidy
-        id: linter
-        uses: cpp-linter/cpp-linter-action@c32c6e4d985df825782c47932a09537e8b3dce34 # v2.24.3
+        uses: cpp-linter/cpp-linter-action@97a1ed58571970511a97a4de9201a5c62cdc63ce # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -75,6 +74,4 @@ jobs:
           thread-comments: ${{ ((github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && 'update') || 'false' }}
           ignore: "build-*|libs/*|vendors/*|docs/*|benchmarks/*"
           version: "21"
-
-      - if: steps.linter.outputs.checks-failed > 0
-        run: exit 1
+          strict: true
