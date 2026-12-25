@@ -3,12 +3,12 @@ revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
-    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
-    "python_full_version == '3.12.*' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
-    "python_full_version < '3.12' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
+    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.13' and python_full_version < '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
+    "python_full_version == '3.12.*' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version == '3.12.*' and platform_machine == 'ARM64' and sys_platform == 'win32'",
+    "python_full_version < '3.12' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version < '3.12' and platform_machine == 'ARM64' and sys_platform == 'win32'",
 ]
 
@@ -526,10 +526,10 @@ version = "1.4.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
-    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
-    "python_full_version == '3.12.*' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
+    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.13' and python_full_version < '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
+    "python_full_version == '3.12.*' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version == '3.12.*' and platform_machine == 'ARM64' and sys_platform == 'win32'",
 ]
 dependencies = [
@@ -812,8 +812,8 @@ version = "0.23.2"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
-    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
+    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.13' and python_full_version < '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/7b/23/ea3a45c92502f5ce03735e02bbd9ce2f140817a0768f728cfa7307f7acc5/docutils-0.23.2.tar.gz", hash = "sha256:fec9e0c783ddf63dd47727924e28382f5ba2ceae089eb68f150781cd8c4a8bee", size = 2305517, upload-time = "2026-12-17T21:28:22.487Z" }
@@ -1923,10 +1923,10 @@ version = "2.5.5"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
-    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
-    "python_full_version == '3.12.*' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
+    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.13' and python_full_version < '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
+    "python_full_version == '3.12.*' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version == '3.12.*' and platform_machine == 'ARM64' and sys_platform == 'win32'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/4e/3a/8770c288c47f0b5c2a786d3c20e79f66fd245f2d42cd232d7cd5e00e83e5/numpy-2.5.5.tar.gz", hash = "sha256:5cddc243c75114ba845f01b1f87aca1572dbf7b6c2d88636ed3e1d2bccd7f1bf", size = 20873892, upload-time = "2026-11-15T21:32:28.607Z" }
@@ -2725,8 +2725,8 @@ version = "9.2.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
-    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
+    "python_full_version >= '3.13' and python_full_version < '3.15' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version >= '3.13' and python_full_version < '3.15' and platform_machine == 'ARM64' and sys_platform == 'win32'",
 ]
 dependencies = [
