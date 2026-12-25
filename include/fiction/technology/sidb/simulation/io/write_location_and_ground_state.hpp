@@ -27,6 +27,7 @@
 #include "fmt/format.h"
 
 #include <cmath>
+#include <compare>
 #include <cstddef>
 #include <ostream>
 #include <ranges>
@@ -87,8 +88,10 @@ class location_and_ground_state_writer
 
         for (const auto& cd : sim_result.charge_distributions)
         {
-            if (cd.energy() == min_energy || std::fabs(fiction::utils::math::round_to_n_decimal_places(cd.energy(), 6) -
-                                                       rounded_min_energy) < utils::math::ERROR_MARGIN)
+            // Rounding can overflow for finite energies. Keep every exact minimum even in that case.
+            if (std::is_eq(cd.energy() <=> min_energy) ||
+                std::fabs(fiction::utils::math::round_to_n_decimal_places(cd.energy(), 6) - rounded_min_energy) <
+                    utils::math::ERROR_MARGIN)
             {
                 ground_states.push_back(&cd);
             }

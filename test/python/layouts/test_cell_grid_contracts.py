@@ -53,8 +53,9 @@ def test_cell_grid_visits_outside_cells_and_clears_names() -> None:
 def test_cell_grid_copy_isolates_extent_names_and_cells() -> None:
     layout = qca_layout((5, 5), "OPEN", "original")
     layout.assign_cell_type((0, 2), qca_cell_type.NORMAL)
-    for clone in (copy.copy(layout), copy.deepcopy(layout)):
-        assert clone == layout
+    for copy_layout in (copy.copy, copy.deepcopy):
+        assert copy_layout(layout) == layout
+        clone = copy_layout(layout)
         clone.resize((10, 10))
         clone.set_layout_name("copy")
         clone.assign_cell_type((0, 2), qca_cell_type.INPUT)
