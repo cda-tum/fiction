@@ -198,25 +198,25 @@ class technology_network : public mockturtle::klut_network
     /** @brief Creates an LT gate with the function `a & !b`. */
     signal create_lt(signal a, signal b)
     {
-        return _create_node({a, b}, 8);
+        return _create_node({a, b}, 10);
     }
 
     /** @brief Creates a GE gate with the function `!a | b`. */
     signal create_ge(signal a, signal b)
     {
-        return _create_node({a, b}, 9);
+        return _create_node({a, b}, 11);
     }
 
     /** @brief Creates a GT gate with the function `!a & b`. */
     signal create_gt(signal a, signal b)
     {
-        return _create_node({a, b}, 10);
+        return _create_node({a, b}, 8);
     }
 
     /** @brief Creates an LE gate with the function `a | !b`. */
     signal create_le(signal a, signal b)
     {
-        return _create_node({a, b}, 11);
+        return _create_node({a, b}, 9);
     }
 
     /** @brief Creates an XOR gate with the supplied signals. */
@@ -403,25 +403,25 @@ class technology_network : public mockturtle::klut_network
     /** @brief Returns whether the node implements the LT function. */
     [[nodiscard]] bool is_lt(const node& n) const noexcept
     {
-        return _storage->nodes[n].data[1].h1 == 8;
+        return _storage->nodes[n].data[1].h1 == 10;
     }
 
     /** @brief Returns whether the node implements the GE function. */
     [[nodiscard]] bool is_ge(const node& n) const noexcept
     {
-        return _storage->nodes[n].data[1].h1 == 9;
+        return _storage->nodes[n].data[1].h1 == 11;
     }
 
     /** @brief Returns whether the node implements the GT function. */
     [[nodiscard]] bool is_gt(const node& n) const noexcept
     {
-        return _storage->nodes[n].data[1].h1 == 10;
+        return _storage->nodes[n].data[1].h1 == 8;
     }
 
     /** @brief Returns whether the node implements the LE function. */
     [[nodiscard]] bool is_le(const node& n) const noexcept
     {
-        return _storage->nodes[n].data[1].h1 == 11;
+        return _storage->nodes[n].data[1].h1 == 9;
     }
 
     /** @brief Returns whether the node implements the XOR function. */
