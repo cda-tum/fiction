@@ -19,6 +19,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <fiction/technology/sidb/charge_distribution.hpp>
@@ -537,7 +538,7 @@ TEST_CASE("SQD simulation orders mixed finite and non-finite energies", "[sqd-si
         }
         else
         {
-            CHECK(actual == energy);
+            CHECK_THAT(actual, Catch::Matchers::WithinULP(energy, 0));
         }
         CHECK(distribution->IntAttribute("count") == 1);
         CHECK(distribution->IntAttribute("physically_valid") == 1);

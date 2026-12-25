@@ -102,9 +102,8 @@ def test_equality_and_mutability() -> None:
 
     layout = three_sidbs()
     a = charge_distribution(layout)
+    assert a == charge_distribution(layout)
     b = charge_distribution(layout)
-
-    assert a == b
     assert a.same_charge_states(b)
 
     with pytest.raises(TypeError):

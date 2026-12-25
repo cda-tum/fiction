@@ -138,8 +138,8 @@ def test_clock_zones_and_synchronization_elements(copy_layout: Callable[[qca_lay
     assert layout.get_synchronization_element((4, 4)) == 0
     assert layout.num_se() == 1
 
+    assert copy_layout(layout) == layout
     duplicate = copy_layout(layout)
-    assert duplicate == layout
     duplicate.assign_clock_number((1, 1), 0)
     duplicate.assign_synchronization_element((1, 1), 0)
     duplicate.assign_cell_type((0, 0), qca_cell_type.NORMAL)

@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <any>
+#include <array>
 #include <compare>
 #include <cstdint>
 #include <ctime>
@@ -41,6 +42,7 @@
 #include <string_view>
 #include <typeindex>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace fiction::sidb::simulation::io
@@ -139,14 +141,27 @@ inline constexpr const char* DIST_ENERGY =
  */
 [[nodiscard]] inline bool xml_name_start(const uint32_t character) noexcept
 {
-    return character == ':' || character == '_' || (character >= 'A' && character <= 'Z') ||
-           (character >= 'a' && character <= 'z') || (character >= 0xc0 && character <= 0xd6) ||
-           (character >= 0xd8 && character <= 0xf6) || (character >= 0xf8 && character <= 0x2ff) ||
-           (character >= 0x370 && character <= 0x37d) || (character >= 0x37f && character <= 0x1fff) ||
-           (character >= 0x200c && character <= 0x200d) || (character >= 0x2070 && character <= 0x218f) ||
-           (character >= 0x2c00 && character <= 0x2fef) || (character >= 0x3001 && character <= 0xd7ff) ||
-           (character >= 0xf900 && character <= 0xfdcf) || (character >= 0xfdf0 && character <= 0xfffd) ||
-           (character >= 0x10000 && character <= 0xeffff);
+    if (character < 0x80)
+    {
+        return character == ':' || character == '_' || (character >= 'A' && character <= 'Z') ||
+               (character >= 'a' && character <= 'z');
+    }
+
+    /** @brief Inclusive non-ASCII ranges in XML 1.0 NameStartChar. */
+    static constexpr std::array<std::pair<uint32_t, uint32_t>, 12> ranges{{{0xc0, 0xd6},
+                                                                           {0xd8, 0xf6},
+                                                                           {0xf8, 0x2ff},
+                                                                           {0x370, 0x37d},
+                                                                           {0x37f, 0x1fff},
+                                                                           {0x200c, 0x200d},
+                                                                           {0x2070, 0x218f},
+                                                                           {0x2c00, 0x2fef},
+                                                                           {0x3001, 0xd7ff},
+                                                                           {0xf900, 0xfdcf},
+                                                                           {0xfdf0, 0xfffd},
+                                                                           {0x10000, 0xeffff}}};
+    return std::ranges::any_of(ranges, [character](const auto& range)
+                               { return character >= range.first && character <= range.second; });
 }
 
 /**

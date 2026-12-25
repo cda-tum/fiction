@@ -47,8 +47,8 @@ def test_planar_clocked_layout(copy_layout: Callable[[inml_layout], inml_layout]
     assert layout.get_clock_number((1, 1)) == 0
     assert layout.get_clock_number((5, 1)) == 1
 
+    assert copy_layout(layout) == layout
     duplicate = copy_layout(layout)
-    assert duplicate == layout
     duplicate.assign_cell_type((1, 1), inml_magnet_type.NORMAL)
     assert duplicate.get_cell_type((1, 1)) == inml_magnet_type.NORMAL
     assert layout.get_cell_type((1, 1)) == inml_magnet_type.INVERTER_MAGNET
