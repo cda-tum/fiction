@@ -198,25 +198,25 @@ class technology_network : public mockturtle::klut_network
     /** @brief Creates an LT gate with the function `a & !b`. */
     signal create_lt(signal a, signal b)
     {
-        return _create_node({a, b}, 8);
+        return _create_node({a, b}, LT_LITERAL);
     }
 
     /** @brief Creates a GE gate with the function `!a | b`. */
     signal create_ge(signal a, signal b)
     {
-        return _create_node({a, b}, 9);
+        return _create_node({a, b}, GE_LITERAL);
     }
 
     /** @brief Creates a GT gate with the function `!a & b`. */
     signal create_gt(signal a, signal b)
     {
-        return _create_node({a, b}, 10);
+        return _create_node({a, b}, GT_LITERAL);
     }
 
     /** @brief Creates an LE gate with the function `a | !b`. */
     signal create_le(signal a, signal b)
     {
-        return _create_node({a, b}, 11);
+        return _create_node({a, b}, LE_LITERAL);
     }
 
     /** @brief Creates an XOR gate with the supplied signals. */
@@ -403,25 +403,25 @@ class technology_network : public mockturtle::klut_network
     /** @brief Returns whether the node implements the LT function. */
     [[nodiscard]] bool is_lt(const node& n) const noexcept
     {
-        return _storage->nodes[n].data[1].h1 == 8;
+        return _storage->nodes[n].data[1].h1 == LT_LITERAL;
     }
 
     /** @brief Returns whether the node implements the GE function. */
     [[nodiscard]] bool is_ge(const node& n) const noexcept
     {
-        return _storage->nodes[n].data[1].h1 == 9;
+        return _storage->nodes[n].data[1].h1 == GE_LITERAL;
     }
 
     /** @brief Returns whether the node implements the GT function. */
     [[nodiscard]] bool is_gt(const node& n) const noexcept
     {
-        return _storage->nodes[n].data[1].h1 == 10;
+        return _storage->nodes[n].data[1].h1 == GT_LITERAL;
     }
 
     /** @brief Returns whether the node implements the LE function. */
     [[nodiscard]] bool is_le(const node& n) const noexcept
     {
-        return _storage->nodes[n].data[1].h1 == 11;
+        return _storage->nodes[n].data[1].h1 == LE_LITERAL;
     }
 
     /** @brief Returns whether the node implements the XOR function. */
@@ -583,6 +583,16 @@ class technology_network : public mockturtle::klut_network
 
         // NOLINTEND(*-pointer-arithmetic): mockturtle requirement
     }
+
+  private:
+    /** @brief k-LUT cache literal for fiction's GT function `!a & b`. */
+    static constexpr uint32_t GT_LITERAL{8};
+    /** @brief k-LUT cache literal for fiction's LE function `a | !b`. */
+    static constexpr uint32_t LE_LITERAL{9};
+    /** @brief k-LUT cache literal for fiction's LT function `a & !b`. */
+    static constexpr uint32_t LT_LITERAL{10};
+    /** @brief k-LUT cache literal for fiction's GE function `!a | b`. */
+    static constexpr uint32_t GE_LITERAL{11};
 };
 
 }  // namespace fiction::networks

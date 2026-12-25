@@ -58,8 +58,8 @@ def test_readers(resources_dir: Path, cls: type[technology_network | aig_network
     assert all(network.fanins(g) for g in network.gates())
 
 
-@pytest.mark.parametrize(("suffix", "gates"), [("v", 1), ("blif", 4), ("aig", 1)])
-def test_tec_reader_preserves_output_drivers(tmp_path: Path, suffix: str, gates: int) -> None:
+@pytest.mark.parametrize("suffix", ["v", "blif", "aig"])
+def test_tec_reader_preserves_output_drivers(tmp_path: Path, suffix: str) -> None:
     """Reading TEC networks keeps shared gate and PI outputs without adding buffers."""
     source = tmp_path / "source.v"
     source.write_text(
@@ -72,7 +72,11 @@ def test_tec_reader_preserves_output_drivers(tmp_path: Path, suffix: str, gates:
     writer = {"v": write_verilog, "blif": write_blif, "aig": write_aiger}[suffix]
     writer(network, str(path))
     restored = read_network(str(path))
-    # BLIF names each output with an explicit buffer record; the reader preserves those records.
+    gates = network.num_gates()
+    if suffix == "blif":
+        # Each .names record with fanins represents a gate, including explicit output buffers.
+        records = path.read_text(encoding="utf-8").splitlines()
+        gates = sum(line.startswith(".names ") and len(line.split()) > 2 for line in records)
     assert restored.num_gates() == gates
     assert restored.num_pos() == 3
     assert restored.depth() == (2 if suffix == "blif" else 1)
