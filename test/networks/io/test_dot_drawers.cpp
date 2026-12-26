@@ -1001,6 +1001,27 @@ TEST_CASE("Draw object identities and constants", "[dot-drawers]")
     CHECK_THAT((drawer.tile_fillcolor(layout, {0, 0})), Catch::Matchers::Equals("white"));
 }
 
+TEST_CASE("Layout DOT closes the graph without topology constraints", "[dot-drawers]")
+{
+    /** @brief Let Graphviz position the tiles without invisible edges. */
+    struct unconstrained_drawer : gate_layout_cartesian_drawer<cartesian_gate_layout>
+    {
+        /** @brief Return no additional DOT statements. */
+        [[nodiscard]] std::string enforce_topology(const cartesian_gate_layout&) const
+        {
+            return {};
+        }
+    };
+
+    cartesian_gate_layout layout{{1, 1}};
+    layout.create_pi("input", {0, 0});
+    std::ostringstream stream{};
+    write_dot_layout(layout, stream, unconstrained_drawer{});
+    CHECK(stream.good());
+    CHECK_THAT(stream.str(), Catch::Matchers::ContainsSubstring("input"));
+    CHECK_THAT(stream.str(), Catch::Matchers::EndsWith("}\n"));
+}
+
 TEST_CASE("Layout DOT labels preserve terminal names", "[dot-drawers]")
 {
     cartesian_gate_layout layout{{1, 1}};
