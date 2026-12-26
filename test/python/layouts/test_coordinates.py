@@ -102,6 +102,40 @@ def test_equality_disregards_an_omitted_z():
     assert hash(with_z) == hash(without_z)
 
 
+@pytest.mark.parametrize("key", [(1, 2), (-3, 5, 1), (2**31 - 1, -(2**31), -7)])
+def test_coordinate_and_tuple_keys_are_interchangeable(key: tuple[int, int] | tuple[int, int, int]) -> None:
+    point = coordinate(key)
+    assert point == key
+    assert key == point
+    assert not operator.ne(point, key)
+    assert not operator.ne(key, point)
+    assert hash(point) == hash(key)
+    coordinate_keys, tuple_keys = {point}, {key}
+    assert point in tuple_keys
+    assert key in coordinate_keys
+    assert len({key, point}) == 1
+    by_point: dict[object, str] = {point: "found"}
+    by_tuple: dict[object, str] = {key: "found"}
+    assert by_point[key] == by_tuple[point] == "found"
+
+
+@pytest.mark.parametrize("other", [(1, 2, 0), (1, 2, 1), (1, 2, 0, 0), (1,), ("1", 2), (1.5, 2)])
+def test_coordinate_equality_does_not_convert_tuple_axes(other: tuple[object, ...]) -> None:
+    point = coordinate(1, 2)
+    assert point != other
+    assert other != point
+    assert not operator.eq(point, other)
+    assert not operator.eq(other, point)
+    assert len({point, other}) == 2
+
+
+def test_coordinate_keys_follow_python_numeric_equality() -> None:
+    point = coordinate(1, 2)
+    assert point == (1, 2.0)
+    assert hash(point) == hash((1, 2.0))
+    assert point != object()
+
+
 @pytest.mark.parametrize(
     ("compare", "ascending"),
     [

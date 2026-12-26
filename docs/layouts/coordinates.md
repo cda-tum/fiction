@@ -49,6 +49,21 @@ may lie outside the frame; physical design-rule checks validate frame membership
 :::{tab-item} Python
 :sync: python
 
+For equality and dictionary or set lookup, use `(x, y)` on layer zero and `(x, y, z)` on other layers.
+An explicit `(x, y, 0)` is a distinct tuple key. Layout methods and ordering comparisons still
+interpret both tuple forms as positions. Convert triples to `coordinate` to compare positions
+consistently. Keep the axes fixed while a coordinate is a dictionary key or set member.
+
+```{code-cell} ipython3
+from mnt.pyfiction.layouts import coordinate
+
+ground = coordinate(1, 2)
+names = {ground: "input", coordinate(1, 2, 1): "crossing"}
+assert names[1, 2] == names[coordinate((1, 2, 0))] == "input"
+assert names[1, 2, 1] == "crossing"
+assert (1, 2, 0) not in names
+```
+
 ```{eval-rst}
 .. autoclass:: mnt.pyfiction.layouts.coordinate
    :members:
