@@ -102,14 +102,25 @@ def test_temp_rejects_missing_gate_ports_and_invalid_temperature(shell: Shell) -
     assert "input and output dots" in shell.fails("temp -g")
 
 
-def test_temp(shell: Shell, resource: Callable[[str], str]) -> None:
-    shell.ok(f'read "{resource("hex_21_inputsdbp_xor_v1.sqd")}"; tt -t 0110; temp -g --engine quickexact')
-    result = shell.session.log[-1]["result"]
+@pytest.mark.parametrize("quiet", [False, True])
+def test_temp(xor_gate: Shell, *, quiet: bool) -> None:
+    """The temperature is a requested result even when the shell suppresses notices."""
+    xor_gate.session.quiet = quiet
+    xor_gate.ok("temp -g --engine quickexact")
+    result = xor_gate.session.log[-1]["result"]
     assert 0 < result["critical_temperature_k"] <= 400
     assert result["gate_based"] is True
-    assert "critical temperature" in shell.output
-    shell.ok("current -c 1; temp -t 50")
-    assert "in (0, 1]" in shell.fails("temp -c 2")
+    assert "critical temperature" in xor_gate.stdout
+    assert "meV" in xor_gate.stdout
+    assert "critical temperature" in xor_gate.ok("current -c 1; temp -t 50")
+    assert "in (0, 1]" in xor_gate.fails("temp -c 2")
+
+
+def test_temp_quiet_reports_missing_ground_state(shell: Shell) -> None:
+    """A missing ground state is also a result of the temperature search."""
+    shell.session.cell_layouts.add(CellEntry(sidb_layout()))
+    shell.session.quiet = True
+    assert "could not be determined" in shell.ok("temp")
 
 
 @pytest.mark.parametrize("algorithm", ["", "--grid-search", "--sketch"])
