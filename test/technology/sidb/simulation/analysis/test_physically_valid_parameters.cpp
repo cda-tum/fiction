@@ -25,6 +25,7 @@
 #include <fiction/technology/sidb/lattice.hpp>
 #include <fiction/technology/sidb/layout.hpp>
 #include <fiction/technology/sidb/model/charge_state.hpp>
+#include <fiction/technology/sidb/model/defect.hpp>
 #include <fiction/technology/sidb/model/simulation_parameters.hpp>
 #include <fiction/technology/sidb/simulation/analysis/physically_valid_parameters.hpp>
 #include <fiction/technology/sidb/simulation/engine.hpp>
@@ -64,6 +65,32 @@ TEST_CASE("Reject charge distributions from another layout", "[determine-physica
     other.assign_sidb({1, 0, 0}, dot_tag::NORMAL);
 
     CHECK(physically_valid_parameters(lyt, charge_distribution{other}).empty());
+}
+
+TEST_CASE("Physical-validity sweeps distinguish unsupported defects from empty domains",
+          "[determine-physically-valid-parameters]")
+{
+    layout lyt{};
+    lyt.assign_sidb({1, 3, 0}, dot_tag::NORMAL);
+    const simulation_parameters ps{2, -0.25};
+    lyt.assign_defect({1, 2, 0}, defect{defect_type::UNKNOWN, -1, ps.epsilon_r, ps.lambda_tf});
+    charge_distribution cd{lyt};
+    cd.assign_charge_state({1, 3, 0}, charge_state::NEUTRAL);
+    operational_domain_params params{
+        .operational_params = {.sim_params = ps, .sim_engine = engine::QUICKEXACT},
+        .sweep_dimensions   = {
+            {.dimension = sweep_parameter::EPSILON_R, .min = ps.epsilon_r, .max = ps.epsilon_r, .step = 0.1}}};
+    const parameter_point point{{ps.epsilon_r}};
+    REQUIRE(physically_valid_parameters(lyt, cd, params).contains(point) == std::tuple{0});
+
+    params.operational_params.sim_engine = engine::QUICKSIM;
+    CHECK_THROWS_AS(physically_valid_parameters(lyt, cd, params), std::invalid_argument);
+    CHECK(physically_valid_parameters(lyt, charge_distribution{}, params).empty());
+
+    lyt.assign_defect({1, 2, 0}, defect{defect_type::SILOXANE});
+    CHECK(physically_valid_parameters(lyt, cd, params).empty());
+    cd.assign_charge_state({1, 3, 0}, charge_state::NEGATIVE);
+    CHECK(physically_valid_parameters(lyt, cd, params).contains(point) == std::tuple{0});
 }
 
 TEST_CASE("Physical-validity sweeps reject colliding coordinates", "[determine-physically-valid-parameters]")

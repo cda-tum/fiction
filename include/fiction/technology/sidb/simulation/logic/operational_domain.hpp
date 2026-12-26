@@ -360,6 +360,21 @@ namespace detail
 }
 
 /**
+ * @brief Checks whether the sweep engine supports the layout's defects.
+ *
+ * @param lyt Layout to simulate.
+ * @param sim_engine Engine selected for the sweep.
+ * @throws std::invalid_argument if QuickSim is selected for a layout with charged defects.
+ */
+inline void validate_sweep_defects(const layout& lyt, const engine sim_engine)
+{
+    if (sim_engine == engine::QUICKSIM && lyt.num_charged_defects() > 0)
+    {
+        throw std::invalid_argument("QuickSim does not support charged defects");
+    }
+}
+
+/**
  * Validates the sweep count, finite ordered bounds, positive finite steps, point counts, and the preconditions
  * of the operational domain sketch.
  *
@@ -380,10 +395,7 @@ inline void validate_operational_domain_params(const layout& lyt, const operatio
                                                const std::size_t      min_sweep_dimensions = 1,
                                                const std::string_view algorithm_name       = "The operational domain")
 {
-    if (params.operational_params.sim_engine == engine::QUICKSIM && lyt.num_charged_defects() > 0)
-    {
-        throw std::invalid_argument("QuickSim does not support charged defects");
-    }
+    validate_sweep_defects(lyt, params.operational_params.sim_engine);
     if (params.sweep_dimensions.size() < min_sweep_dimensions)
     {
         throw std::invalid_argument(
