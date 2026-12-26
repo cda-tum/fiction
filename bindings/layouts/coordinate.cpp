@@ -23,6 +23,7 @@
 #include <memory>
 #include <stdexcept>
 
+#include <abstract.h>
 #include <nanobind/nanobind.h>
 #include <nanobind/operators.h>
 #include <nanobind/stl/string.h>  // NOLINT(misc-include-cleaner)
@@ -37,6 +38,25 @@ namespace pyfiction
 
 namespace
 {
+
+/**
+ * @brief Reads an integer index from a coordinate tuple.
+ *
+ * @param axis Python object representing one axis.
+ * @return The checked coordinate axis.
+ * @throws nb::type_error If the object does not support integer indexing.
+ * @throws nb::cast_error If the index cannot be converted to a signed 64-bit integer.
+ * @throws std::overflow_error If the index does not fit a coordinate axis.
+ */
+int32_t tuple_axis(const nb::handle axis)
+{
+    if (!PyIndex_Check(axis.ptr()))
+    {
+        throw nb::type_error("A coordinate axis must be an integer");
+    }
+
+    return coordinate_axis(nb::cast<int64_t>(axis));
+}
 
 /**
  * @brief Sets one axis of a coordinate.
@@ -94,30 +114,22 @@ Args:
             {
                 const auto size = t.size();
 
-                if (size == 2)
+                if (size != 2 && size != 3)
                 {
-                    std::construct_at(self.p, coordinate_axis(nb::cast<int64_t>(nb::int_(nb::handle(t[0])))),
-                                      coordinate_axis(nb::cast<int64_t>(nb::int_(nb::handle(t[1])))));
-                    return;
-                }
-                if (size == 3)
-                {
-                    std::construct_at(self.p, coordinate_axis(nb::cast<int64_t>(nb::int_(nb::handle(t[0])))),
-                                      coordinate_axis(nb::cast<int64_t>(nb::int_(nb::handle(t[1])))),
-                                      coordinate_axis(nb::cast<int64_t>(nb::int_(nb::handle(t[2])))));
-                    return;
+                    throw std::runtime_error("Wrong number of axes provided for coordinate");
                 }
 
-                throw std::runtime_error("Wrong number of axes provided for coordinate");
+                std::construct_at(self.p, tuple_axis(t[0]), tuple_axis(t[1]), size == 3 ? tuple_axis(t[2]) : 0);
             },
             nb::arg("tuple_repr"),
             nb::sig("def __init__(self, tuple_repr: tuple[int, int] | tuple[int, int, int]) -> None"),
             R"doc(Create a coordinate from a tuple.
 
 Args:
-    tuple_repr: An (x, y) or (x, y, z) tuple. Omitting z selects layer zero.
+    tuple_repr: An (x, y) or (x, y, z) tuple of integer indices. Omitting z selects layer zero.
 
 Raises:
+    TypeError: An axis does not support integer indexing.
     RuntimeError: The tuple has the wrong length or an axis does not fit
         in 64 signed bits.
     OverflowError: A signed 64-bit axis does not fit in 32 signed bits.)doc")

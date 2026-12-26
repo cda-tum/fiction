@@ -67,9 +67,10 @@ class coordinate:
         Create a coordinate from a tuple.
 
         Args:
-            tuple_repr: An (x, y) or (x, y, z) tuple. Omitting z selects layer zero.
+            tuple_repr: An (x, y) or (x, y, z) tuple of integer indices. Omitting z selects layer zero.
 
         Raises:
+            TypeError: An axis does not support integer indexing.
             RuntimeError: The tuple has the wrong length or an axis does not fit
                 in 64 signed bits.
             OverflowError: A signed 64-bit axis does not fit in 32 signed bits.
