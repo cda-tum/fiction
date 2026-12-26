@@ -131,6 +131,22 @@ TEST_CASE("Potential landscape with a charged defect", "[potential-landscape]")
     CHECK(land.energy(charge_distribution{lyt, charge_state::NEGATIVE}) > land.energy(neutral));
 }
 
+TEST_CASE("Zero-charge defects preserve electrostatic potentials and energy", "[potential-landscape]")
+{
+    layout lyt{};
+    lyt.assign_sidb({0, 0, 0}, dot_tag::NORMAL);
+    lyt.assign_defect({3, 0, 0}, defect{defect_type::SI_VACANCY, -1, 5.6, 5.0});
+    const potential_landscape reference{lyt};
+    const charge_distribution negative{lyt, charge_state::NEGATIVE};
+
+    // DBs require charged-defect spacing even when their charge and material parameters are zero.
+    lyt.assign_defect({1, 1, 0}, defect{defect_type::DB});
+    const potential_landscape land{lyt};
+    REQUIRE(land.defects().size() == 2);
+    CHECK(land.local_potential_caused_by_defects(0) == reference.local_potential_caused_by_defects(0));
+    CHECK(land.energy(negative) == reference.energy(negative));
+}
+
 TEST_CASE("Potential-landscape input boundaries", "[potential-landscape]")
 {
     layout lyt{};
