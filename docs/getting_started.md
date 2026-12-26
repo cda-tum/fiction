@@ -31,7 +31,7 @@ or {ref}`header-only` to use the C++ library.
 Choose a [Docker Hub release tag](https://hub.docker.com/r/mawalter/fiction/tags) and start the shell.
 
 ```console
-$ docker run --rm -it mawalter/fiction:v0.8.0
+$ docker run --rm -it mawalter/fiction:v0.9.0
 ```
 
 Type `help` to list the commands in that release.

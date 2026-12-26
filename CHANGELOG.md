@@ -7,6 +7,10 @@ original commits.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-26
+
+_See the [upgrade guide](UPGRADING.md#090) for migration steps._
+
 ### Added
 
 #### Algorithms
@@ -66,6 +70,8 @@ original commits.
 - 📝 Add worked examples for routing around an obstacle, handling a timeout, and
   round-tripping an SQD file. The support guide explains how to identify the version in
   bug reports. ([#1504], [#1532], [#1533]) ([**@marcelwa**])
+- 📝 Publish release notes and version-specific migration steps in `CHANGELOG.md` and
+  `UPGRADING.md` at the repository root. ([#1556]) ([**@marcelwa**])
 
 #### Experiments
 
@@ -83,7 +89,8 @@ original commits.
   describe each overload's arguments, results, and exceptions. ([#1249], [#1596], [#1597],
   [#1598], [#1599], [#1600]) ([**@marcelwa**])
 - ✨ Support CPython 3.15, including separate wheels for free-threaded CPython 3.15.
-  Concurrent BDL iterator calls yield distinct patterns there. ([#1494]) ([**@marcelwa**])
+  Concurrent BDL iterator calls yield distinct patterns there. Editable wheels built on
+  3.15 require 3.15 or later. ([#1494], [#1609]) ([**@marcelwa**])
 - ✨ Publish native Windows ARM64 wheels for CPython 3.11–3.15 and free-threaded 3.15.
   ([#1493]) ([**@marcelwa**])
 - ✨ Add `to_numpy()` to operational, critical temperature, and defect influence domains,
@@ -413,6 +420,9 @@ original commits.
 
 #### I/O
 
+- 🐛 Keep signals distinct when writing BLIF files. Rewrite files whose generated signal
+  names clashed with your own, since they can describe a different circuit. ([#1616])
+  ([**@marcelwa**])
 - 🐛 Preserve three-phase clocking and irregular clocks on crossing layers in FGL round
   trips. ([#1197], [#1247]) ([**@marcelwa**])
 - 🐛 Preserve XML punctuation and whitespace in QLL and QCC component and pin names.
@@ -2275,7 +2285,8 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 
 <!-- Version links -->
 
-[Unreleased]: https://github.com/cda-tum/fiction/compare/v0.8.0...main
+[Unreleased]: https://github.com/cda-tum/fiction/compare/v0.9.0...main
+[0.9.0]: https://github.com/cda-tum/fiction/releases/tag/v0.9.0
 [0.8.0]: https://github.com/cda-tum/fiction/releases/tag/v0.8.0
 [0.7.0]: https://github.com/cda-tum/fiction/releases/tag/v0.7.0
 [0.6.12]: https://github.com/cda-tum/fiction/releases/tag/v0.6.12
@@ -2730,6 +2741,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1550]: https://github.com/cda-tum/fiction/pull/1550
 [#1551]: https://github.com/cda-tum/fiction/pull/1551
 [#1555]: https://github.com/cda-tum/fiction/pull/1555
+[#1556]: https://github.com/cda-tum/fiction/pull/1556
 [#1557]: https://github.com/cda-tum/fiction/pull/1557
 [#1558]: https://github.com/cda-tum/fiction/pull/1558
 [#1560]: https://github.com/cda-tum/fiction/pull/1560
@@ -2759,6 +2771,8 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1599]: https://github.com/cda-tum/fiction/pull/1599
 [#1600]: https://github.com/cda-tum/fiction/pull/1600
 [#1601]: https://github.com/cda-tum/fiction/pull/1601
+[#1609]: https://github.com/cda-tum/fiction/pull/1609
+[#1616]: https://github.com/cda-tum/fiction/pull/1616
 
 <!-- Commit links -->
 
