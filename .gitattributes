@@ -19,6 +19,9 @@ vendors/undirected_graph/* linguist-detectable=false
 [attr]ci-native ci-cpp ci-python run-docker
 
 include/fiction/** ci-native
+vendors/**/*.h ci-native
+vendors/**/*.[ch]pp ci-native
+benchmarks/TOY/mux21.v run-cpp-tests
 cmake/** ci-native
 experiments/** ci-cpp
 test/** ci-cpp
