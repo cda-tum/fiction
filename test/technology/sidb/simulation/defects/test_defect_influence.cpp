@@ -37,6 +37,7 @@
 
 #include <kitty/dynamic_truth_table.hpp>
 
+#include <algorithm>
 #include <array>
 #include <barrier>
 #include <chrono>
@@ -556,6 +557,48 @@ TEST_CASE("Defect influence when considering the change of the ground state", "[
         CHECK(clearance_result.defect_position == site_at_row(12, 9));
 
         CHECK_THAT(clearance_result.defect_clearance_distance, Catch::Matchers::WithinAbs(2.8999201713, ERROR_MARGIN));
+    }
+}
+
+TEST_CASE("Defect sampling draws distinct positions without materializing the full lattice", "[defect-influence]")
+{
+    layout         lyt{};
+    constexpr auto low  = std::numeric_limits<int32_t>::min();
+    constexpr auto high = std::numeric_limits<int32_t>::max();
+    lyt.assign_sidb({low, low, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({high, high, 1}, dot_tag::NORMAL);
+
+    const defect_influence_params params{.additional_scanning_area = {0, 0}, .number_of_threads = 1};
+    CHECK(defect_influence_random_sampling(lyt, 0, params).empty());
+    CHECK_THROWS_AS(defect_influence_random_sampling(lyt, std::numeric_limits<std::size_t>::max(), params),
+                    std::length_error);
+
+    defect_influence_stats stats{};
+    const auto             sampled = defect_influence_random_sampling(lyt, 8, params, &stats);
+    CHECK(sampled.size() == 8);
+    CHECK(stats.num_evaluated_defect_positions == sampled.size());
+}
+
+TEST_CASE("Defect sampling stays within the scanning area and caps the sample count", "[defect-influence]")
+{
+    layout lyt{};
+    lyt.assign_sidb({-3, 5, 1}, dot_tag::NORMAL);
+    const defect_influence_params params{.defect                   = defect{defect_type::DB, -1, 5.6, 5.0},
+                                         .additional_scanning_area = {1, 1},
+                                         .influence_def =
+                                             defect_influence_params::influence_definition::GROUND_STATE_CHANGE,
+                                         .number_of_threads = 1};
+    const auto                    reference = defect_influence_grid_search(lyt, params);
+    REQUIRE(reference.size() == 9);
+
+    for (const auto count : {3u, 6u, 12u})
+    {
+        CAPTURE(count);
+        defect_influence_stats stats{};
+        const auto             sampled = defect_influence_random_sampling(lyt, count, params, &stats);
+        CHECK(sampled.size() == std::min<std::size_t>(count, reference.size()));
+        CHECK(stats.num_evaluated_defect_positions == sampled.size());
+        sampled.for_each([&](const auto& site, const auto& status) { CHECK(reference.contains(site) == status); });
     }
 }
 
