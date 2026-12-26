@@ -29,7 +29,8 @@ Drop `FICTION_CLI`, `FICTION_ABC`, `FICTION_PROGRESS_BARS`, and the
 ### Moving to the Python shell
 
 The `fiction` shell ships with the Python package and replaces the C++ CLI.
-Start it with `uvx --from mnt.pyfiction fiction`. Update scripts as follows:
+Start it with `uvx --from mnt.pyfiction fiction`, or install it with
+`uv tool install mnt.pyfiction`. Update scripts as follows:
 
 - Count store positions from one.
 - Hyphenate long options, as in `--no-via-layers`.

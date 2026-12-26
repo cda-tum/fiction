@@ -6,7 +6,8 @@
 into stores, runs the design, verification, and simulation algorithms on them, and writes the results to files.
 Every command also accepts `-h` for its full list of options.
 
-See {ref}`Getting Started <development-cli>` for launch options.
+Start it from PyPI with `uvx --from mnt.pyfiction fiction` or install it with `uv tool install mnt.pyfiction`.
+See {ref}`Getting Started <cli-uv>` for Docker and development builds.
 Use `fiction --help` to list the entry points, `fiction repl` to start the shell explicitly,
 or {ref}`fiction opdom <opdom-plots>` to work directly with an SQD file.
 
@@ -452,14 +453,15 @@ the same specification options can override. Each output needs one BDL pair on i
 Use distinct paths for the log, plots and CSV. If an export shares the log path, the shell skips
 the log to preserve that file. Use `--csv FILE` with the dedicated command.
 
-The terminal preview and CSV export use the base package. For plots, run `uv run --extra plot fiction`
-from a checkout. When launching a {ref}`preview wheel <preview-wheels>` with `uvx`, append `[plot]`
-to the wheel path and quote it, for example `--from 'path/to/wheel.whl[plot]'`.
+The terminal preview and CSV export use the base package. For plots, add the `plot` extra and quote the
+package name, as in `uvx --from "mnt.pyfiction[plot]" fiction` or `uv tool install "mnt.pyfiction[plot]"`.
+From a checkout, use `uv run --extra plot fiction`.
 
-This command runs from the checkout root. It sweeps the SiQAD OR gate and exports CSV, SVG, and offline HTML.
+Download [siqad_or_gate.sqd](https://raw.githubusercontent.com/cda-tum/fiction/main/test/python/resources/siqad_or_gate.sqd)
+and run this command in the same directory. It sweeps the SiQAD OR gate and exports CSV, SVG, and offline HTML.
 
 ```bash
-uv run --extra plot fiction opdom test/python/resources/siqad_or_gate.sqd --gate or \
+uvx --from "mnt.pyfiction[plot]" fiction opdom siqad_or_gate.sqd --gate or \
     --bdl-wire-distance 1.5 --x-min 5 --x-max 7 --x-step 1 --y-min 3 --y-max 6 --y-step 1 \
     --target 5 3 --operational-fraction percent --csv or.csv --plot or.svg --plot or.html
 ```
@@ -477,7 +479,7 @@ to rotate it without a network connection. PNG, SVG, and PDF show a fixed 3D vie
 Dense SVG plots embed the sample layer at 144 DPI by default (`--dpi` overrides this) and keep
 the axes and annotations as vector artwork. Use `--show` to open the plots after export.
 Each completed export stays on disk if another export or the viewer fails.
-Run `uv run fiction opdom --help` for sweep, simulator, and plot options.
+Run `fiction opdom --help` for sweep, simulator, and plot options.
 
 (sampled-fraction-and-target-distance)=
 

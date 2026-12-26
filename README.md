@@ -77,16 +77,40 @@ that allows quick access to its core functionality.
 
 ## Start with your task
 
-| Task                                    | Start here                                                            |
-| --------------------------------------- | --------------------------------------------------------------------- |
-| 🐳 **Run the released CLI**             | Start the [Docker CLI](#-cli-docker).                                 |
-| 🐍 **Use Python scripts and notebooks** | Install the [Python bindings](#-python-bindings).                     |
-| 📐 **Run the development CLI**          | [Launch the CLI](#-development-cli) from a checkout or preview wheel. |
-| 💻 **Develop the C++ library**          | [Build and run the tests](#-building-from-source).                    |
-| 📚 **Integrate into a C++ project**     | Link the [header-only library](#-c-library).                          |
+| Task                                    | Start here                                                              |
+| --------------------------------------- | ----------------------------------------------------------------------- |
+| 📐 **Run the CLI**                      | Install it from PyPI [with uv](#-cli-uv) or use [Docker](#-cli-docker). |
+| 🐍 **Use Python scripts and notebooks** | Install the [Python bindings](#-python-bindings).                       |
+| 💻 **Develop the C++ library**          | [Build and run the tests](#-building-from-source).                      |
+| 📚 **Integrate into a C++ project**     | Link the [header-only library](#-c-library).                            |
 
 See the [command-line guide](https://fiction.readthedocs.io/en/latest/cli.html)
 for installation paths and command options.
+
+<a id="-cli-pip"></a>
+<a id="-development-cli"></a>
+
+### 🐍 CLI (uv)
+
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, start the CLI from
+[PyPI](https://pypi.org/project/mnt.pyfiction/):
+
+```bash
+uvx --from mnt.pyfiction fiction
+```
+
+To keep `fiction` available as a command, install it:
+
+```bash
+uv tool install mnt.pyfiction
+fiction
+```
+
+Type `help` inside the shell to list the commands. To try unreleased changes, see the
+[development CLI](https://fiction.readthedocs.io/en/latest/getting_started.html#development-cli).
+
+Use the [operational domain CLI guide](https://fiction.readthedocs.io/en/latest/cli.html#opdom-plots)
+to preview an SiDB gate's operational domain and export plots.
 
 ### 🐳 CLI (Docker)
 
@@ -95,25 +119,6 @@ Run the Docker image tagged `latest`. To run a specific release, choose a [versi
 ```bash
 docker run --rm -it mawalter/fiction:latest
 ```
-
-Type `help` inside the shell to list the commands in that release.
-
-<a id="-cli-pip"></a>
-<a id="-cli-uv"></a>
-
-### 🐍 Development CLI
-
-From a checkout with the [CLI prerequisites](https://fiction.readthedocs.io/en/latest/getting_started.html#development-cli),
-set up and launch the development CLI:
-
-```bash
-uv run fiction
-```
-
-See the [preview wheel instructions](https://fiction.readthedocs.io/en/latest/getting_started.html#preview-wheels) for a prebuilt CLI.
-
-Use the [operational domain CLI guide](https://fiction.readthedocs.io/en/latest/cli.html#opdom-plots)
-to preview an SiDB gate's operational domain and export plots.
 
 ### 💻 Building from source
 

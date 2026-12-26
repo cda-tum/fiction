@@ -23,12 +23,13 @@ a seed to replay the selection. With the same build and deterministic simulation
 count preserves the sampled points. Timing and timeout behavior can vary. Record the compiler and
 standard library when comparing runs across builds, as distributions and shuffles can differ.
 
-Run this command from the checkout root to reproduce the grid-search plot. Use
+Download [siqad_or_gate.sqd](https://raw.githubusercontent.com/cda-tum/fiction/main/test/python/resources/siqad_or_gate.sqd)
+and run this command in the same directory to reproduce the grid-search plot. Use
 `--algorithm random_sampling`, `adaptive_sampling`, `flood_fill`, or `contour_tracing` with `--samples 500` and a
-distinct output filename for the other methods. See {ref}`opdom-plots` for preview-wheel usage.
+distinct output filename for the other methods. See {ref}`opdom-plots` for other installation options.
 
 ```bash
-uv run --extra plot fiction opdom test/python/resources/siqad_or_gate.sqd --gate or \
+uvx --from "mnt.pyfiction[plot]" fiction opdom siqad_or_gate.sqd --gate or \
     --bdl-wire-distance 1.5 --threads 4 --width 7 --height 5 --dpi 180 \
     --title "SiQAD OR gate: grid search" --plot opdom_siqad_or_grid_search.png
 ```

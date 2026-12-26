@@ -19,10 +19,41 @@ the package version.
 $ uv run --no-project --with mnt.pyfiction python -c "from mnt import pyfiction; print(pyfiction.__version__)"
 ```
 
-See {ref}`python-bindings` to add the package to a project, {ref}`cli-docker` to run the released CLI,
+See {ref}`python-bindings` to add the package to a project, {ref}`cli-uv` to run the CLI,
 or {ref}`header-only` to use the C++ library.
 
 <span id="cli"></span>
+
+(cli-pip)=
+(cli-uv)=
+
+## CLI (uv)
+
+The CLI ships with the Python package from version 0.9.0. Start it from
+[PyPI](https://pypi.org/project/mnt.pyfiction/) without a permanent installation.
+
+```console
+$ uvx --from mnt.pyfiction fiction
+```
+
+Install it to make `fiction` available as a standalone command. Run `uv tool upgrade mnt-pyfiction` to update it.
+
+```console
+$ uv tool install mnt.pyfiction
+$ fiction
+```
+
+Type `help` to list the commands. For operational domain plots, install `"mnt.pyfiction[plot]"` instead.
+
+### Export a first layout
+
+Enter this command at the shell prompt in a writable directory to export a 2-to-1 multiplexer for QCADesigner.
+
+```text
+generate mux -b 1; ortho; cell; write_qca mux.qca
+```
+
+See {ref}`cli` for descriptions and scripting examples.
 
 (cli-docker)=
 
@@ -36,13 +67,12 @@ $ docker run --rm -it mawalter/fiction:v0.9.0
 
 Type `help` to list the commands in that release.
 
-(cli-pip)=
 (development-cli)=
 
 ## Development CLI
 
-From a clone with the {ref}`C++ build tools <cli-source>` and {ref}`Z3 <z3-build-dependency>`,
-start the shell.
+Use a source build or a {ref}`preview wheel <preview-wheels>` to try unreleased changes. From a clone with the
+{ref}`C++ build tools <cli-source>` and {ref}`Z3 <z3-build-dependency>`, start the shell.
 
 ```console
 $ uv run fiction
@@ -61,16 +91,7 @@ $ uvx --from path/to/mnt_pyfiction-<version>-<tags>.whl fiction
 ```
 
 Install the wheel with `uv tool install path/to/wheel.whl` to make `fiction` available as a standalone command.
-
-### Export a first layout
-
-Enter this command at the shell prompt in a writable directory to export a 2-to-1 multiplexer for QCADesigner.
-
-```text
-generate mux -b 1; ortho; cell; write_qca mux.qca
-```
-
-See {ref}`cli` for descriptions and scripting examples.
+For plots, append `[plot]` to the wheel path and quote it.
 
 (development-docker)=
 

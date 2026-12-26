@@ -12,7 +12,7 @@ placement, routing, clocking, and verification.
 Try the {ref}`Python package <python-quick-start>` or follow the
 {ref}`source-build instructions <cli-source>`. Then choose a starting point:
 
-- {ref}`Run the released CLI <cli-docker>` with Docker, or {ref}`try the development shell <development-cli>` to export a first QCA layout.
+- {ref}`Run the CLI <cli-uv>` from PyPI with uv to export a first QCA layout, or {ref}`start it with Docker <cli-docker>`.
 - {ref}`Use the Python bindings <python-bindings>` to work with layouts in scripts and notebooks.
 - {ref}`Link the C++ library <header-only>` to use _fiction_ in a CMake project.
 
