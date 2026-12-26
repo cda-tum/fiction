@@ -37,6 +37,8 @@ namespace fiction::utils::stl
  * iterator to index 2, i.e., the second `1` in the first list, because the 2-element sub-sequence `[1,2]` is shared
  * between the two ranges.
  *
+ * Exceptions from iterator operations and element comparisons propagate to the caller.
+ *
  * @tparam InputIt must meet the requirements of `LegacyRandomAccessIterator` (the implementation subtracts from and
  * adds to `last`/`s_last`, which forward iterators do not support).
  * @tparam ForwardIt must meet the requirements of `LegacyRandomAccessIterator` (see above).
@@ -48,7 +50,7 @@ namespace fiction::utils::stl
  * between the two ranges, or `last` if either range has fewer than two elements or no shared sub-sequence exists.
  */
 template <std::random_access_iterator InputIt, std::random_access_iterator ForwardIt>
-InputIt find_first_two_of(InputIt first, InputIt last, ForwardIt s_first, ForwardIt s_last) noexcept
+InputIt find_first_two_of(InputIt first, InputIt last, ForwardIt s_first, ForwardIt s_last)
 {
     if (last - first < 2 || s_last - s_first < 2)
     {
@@ -71,6 +73,8 @@ InputIt find_first_two_of(InputIt first, InputIt last, ForwardIt s_first, Forwar
 /**
  * An extension of `std::priority_queue` that allows searching the underlying container. The implementation is based on
  * https://stackoverflow.com/questions/16749723/how-i-can-find-value-in-priority-queue.
+ *
+ * Both `find` overloads and `contains` propagate exceptions from iterator operations and element comparisons.
  *
  * @tparam T The type of the stored elements.
  * @tparam Container The type of the underlying container.
@@ -122,7 +126,7 @@ class searchable_priority_queue : public std::priority_queue<T, Container, Compa
      * @param val Value to search for.
      * @return Iterator to the stored value or to the end of the container if `val` is not contained.
      */
-    iterator find(const T& val) noexcept
+    iterator find(const T& val)
     {
         return std::ranges::find(*this, val);
     }
@@ -133,7 +137,7 @@ class searchable_priority_queue : public std::priority_queue<T, Container, Compa
      * @param val Value to search for.
      * @return Iterator to the stored value or to the end of the container if `val` is not contained.
      */
-    const_iterator find(const T& val) const noexcept
+    const_iterator find(const T& val) const
     {
         return std::ranges::find(*this, val);
     }
@@ -143,7 +147,7 @@ class searchable_priority_queue : public std::priority_queue<T, Container, Compa
      * @param val Value to search for.
      * @return `true` iff `val` is contained in the priority queue.
      */
-    bool contains(const T& val) const noexcept
+    bool contains(const T& val) const
     {
         return find(val) != this->c.cend();
     }
