@@ -96,6 +96,18 @@ def test_external_potentials() -> None:
     assert shifted.energy(all_negative) < plain.energy(all_negative)
 
 
+def test_charged_defect_requires_permittivity() -> None:
+    """Validate the defect when constructing the landscape, even with a valid surface permittivity."""
+    layout = three_sidbs()
+    site = lattice_site(1, 1, 0)
+    layout.assign_defect(site, sidb_defect(sidb_defect_type.DB, -1))
+    with pytest.raises(ValueError, match="permittivity"):
+        potential_landscape(layout, epsilon_r=5.6)
+
+    layout.assign_defect(site, sidb_defect(sidb_defect_type.DB))
+    assert potential_landscape(layout).local_potential_caused_by_defects(0) == 0.0
+
+
 def test_charged_defect() -> None:
     layout = sidb_layout()
     layout.assign_sidb(lattice_site(0, 0, 0), sidb_dot_tag.NORMAL)
