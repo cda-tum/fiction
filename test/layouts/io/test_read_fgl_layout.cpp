@@ -21,6 +21,8 @@
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "utils/scoped_temp_directory.hpp"
+
 #include <fiction/layouts/arrangement.hpp>
 #include <fiction/layouts/cartesian_layout.hpp>
 #include <fiction/layouts/clocking_scheme.hpp>
@@ -36,6 +38,9 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <ios>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -72,6 +77,50 @@ std::string fgl_with_topology(const std::string_view topology)
 }
 
 }  // namespace
+
+TEST_CASE("FGL requires a single complete document", "[read-fgl-layout]")
+{
+    /** @brief Valid layout without a declaration so that a preceding sibling can be tested. */
+    auto xml = fgl_with_topology("cartesian");
+    xml.erase(0, xml.find("<fgl"));
+    /** @brief Comments and whitespace outside the root remain valid. */
+    std::istringstream valid{"<!-- before -->\r\n" + xml + "<!-- after -->"};
+    CHECK_THAT(read_fgl_layout<cartesian_layout>(valid).get_layout_name(), Catch::Matchers::Equals("Test"));
+
+    for (const auto& malformed : {xml + '\0' + "<invalid>", "<other/>" + xml, xml + "<other/>", xml + xml, "text" + xml,
+                                  xml + "<![CDATA[text]]>"})
+    {
+        CAPTURE(malformed);
+        /** @brief Existing layout whose name and input must survive a failed read. */
+        cartesian_gate_layout target{{2, 1, 1}, clocking::twoddwave(), "kept"};
+        target.create_pi("input", {0, 0});
+        /** @brief Input with a valid layout embedded in a malformed document. */
+        std::istringstream stream{malformed};
+        CHECK_THROWS_AS(read_fgl_layout(target, stream), fgl_parsing_error);
+        CHECK_THAT(target.get_layout_name(), Catch::Matchers::Equals("kept"));
+        CHECK(target.num_pis() == 1);
+    }
+}
+
+TEST_CASE("FGL file readers do not stop at control bytes", "[read-fgl-layout]")
+{
+    /** @brief Directory for a file with a valid prefix and a malformed suffix. */
+    const fiction::test::scoped_temp_directory directory{std::filesystem::temp_directory_path(), "fiction-fgl-input"};
+    /** @brief File consumed by both filename overloads. */
+    const auto filename = directory.path() / "input.fgl";
+    {
+        /** @brief Binary output preserves the Windows text-mode EOF marker. */
+        std::ofstream output{filename, std::ios::binary};
+        output << fgl_with_topology("cartesian") << GENERATE(char{0}, char{26}) << "<invalid>";
+        output.close();
+        REQUIRE(output.good());
+    }
+    CHECK_THROWS_AS(read_fgl_layout<cartesian_layout>(filename.string()), fgl_parsing_error);
+    /** @brief Existing target preserved when the file is malformed. */
+    cartesian_gate_layout target{{2, 1, 1}, clocking::twoddwave(), "kept"};
+    CHECK_THROWS_AS(read_fgl_layout(target, filename.string()), fgl_parsing_error);
+    CHECK_THAT(target.get_layout_name(), Catch::Matchers::Equals("kept"));
+}
 
 TEST_CASE("Read empty FGL layout", "[read-fgl-layout]")
 {

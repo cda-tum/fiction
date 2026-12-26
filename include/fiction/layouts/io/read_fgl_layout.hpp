@@ -97,7 +97,12 @@ class read_fgl_layout_impl
         }
     }
 
-    /** @brief Parse legacy maximum-index extents or version-2 extent counts. @return Parsed layout. */
+    /**
+     * @brief Parse one FGL document with legacy maximum-index extents or version-2 extent counts.
+     * @return Parsed layout.
+     * @throws fgl_parsing_error If the document contains a NUL byte, multiple roots, text outside the root,
+     * or an invalid layout.
+     */
     Lyt run()
     {
         // tinyXML2 does not support std::istream, so we have to read the whole file into a string first
@@ -105,9 +110,14 @@ class read_fgl_layout_impl
         buffer << is.rdbuf();
         const std::string fgl_content{buffer.str()};
 
-        // parse xml file
+        // TinyXML-2 stops at the first NUL even when given the input length.
+        if (fgl_content.find('\0') != std::string::npos)
+        {
+            throw fgl_parsing_error("Error parsing FGL file: embedded NUL byte");
+        }
+
         tinyxml2::XMLDocument xml_document{};
-        xml_document.Parse(fgl_content.c_str());
+        xml_document.Parse(fgl_content.c_str(), fgl_content.size());
 
         if (xml_document.ErrorID() != 0)
         {
@@ -118,6 +128,13 @@ class read_fgl_layout_impl
         if (fgl_root == nullptr)
         {
             throw fgl_parsing_error("Error parsing FGL file: no root element 'fgl'");
+        }
+        for (const auto* node = xml_document.FirstChild(); node != nullptr; node = node->NextSibling())
+        {
+            if (node != fgl_root && (node->ToElement() != nullptr || node->ToText() != nullptr))
+            {
+                throw fgl_parsing_error("Error parsing FGL file: unexpected content outside the 'fgl' root");
+            }
         }
 
         const auto* version     = fgl_root->Attribute("version");
@@ -780,7 +797,7 @@ template <typename Geometry>
 [[nodiscard]] layouts::gate_layout<Geometry> read_fgl_layout(const std::string_view& filename,
                                                              const std::string_view& name = "")
 {
-    std::ifstream is{std::string{filename}, std::ifstream::in};
+    std::ifstream is{std::string{filename}, std::ifstream::in | std::ifstream::binary};
 
     if (!is.is_open())
     {
@@ -804,7 +821,7 @@ template <typename Geometry>
 template <typename Geometry>
 void read_fgl_layout(layouts::gate_layout<Geometry>& lyt, const std::string_view& filename)
 {
-    std::ifstream is{std::string{filename}, std::ifstream::in};
+    std::ifstream is{std::string{filename}, std::ifstream::in | std::ifstream::binary};
 
     if (!is.is_open())
     {
