@@ -120,6 +120,11 @@ install(
   ${CMAKE_CURRENT_BINARY_DIR}/fictionConfigVersion.cmake
   DESTINATION lib/cmake/fiction)
 
+if(FICTION_Z3)
+  install(
+    FILES cmake/FindZ3.cmake cmake/try_z3.cpp DESTINATION lib/cmake/fiction)
+endif()
+
 if(CMAKE_SKIP_INSTALL_RULES)
   return()
 endif()

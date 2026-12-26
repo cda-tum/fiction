@@ -185,7 +185,6 @@ if(Z3_FOUND)
     target_include_directories(z3::z3lib INTERFACE ${Z3_CXX_INCLUDE_DIRS})
     target_link_libraries(z3::z3lib INTERFACE ${Z3_LIBRARIES})
   endif()
-  add_compile_definitions(Z3_FOUND)
 endif()
 
 mark_as_advanced(Z3_CXX_INCLUDE_DIRS Z3_LIBRARIES Z3_VERSION_STRING)

@@ -27,6 +27,12 @@ function(_fiction_load_package)
     CONFIG
     COMPONENTS static
     PATHS "${_fiction_package_prefix}" NO_DEFAULT_PATH)
+  if(@FICTION_Z3@ AND NOT TARGET z3::z3lib)
+    set(fiction_NOT_FOUND_MESSAGE "The required Z3 dependency is unavailable."
+        PARENT_SCOPE)
+    list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}")
+    find_dependency(Z3 4.8.5 MODULE)
+  endif()
   include("${CMAKE_CURRENT_LIST_DIR}/fictionTargets.cmake")
 
   # Helper macro to define imported interface library
