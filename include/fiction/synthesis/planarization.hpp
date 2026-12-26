@@ -222,7 +222,7 @@ flatten_planarization(const networks::virtual_pi_network<Ntk>& planar)
     std::vector<uint32_t>                        original_input{};
 
     /** @brief Copy a source signal name to the corresponding destination signal. */
-    const auto copy_name = [&planar, &dest](const auto& source, const signal target)
+    const auto copy_name = [&](const auto& source, const signal target)
     {
         if constexpr (mockturtle::has_has_name_v<planar_network> && mockturtle::has_get_name_v<planar_network>)
         {
