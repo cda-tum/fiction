@@ -58,6 +58,14 @@ add_subdirectory(include)
 # Add vendors
 add_subdirectory(vendors)
 
+# The installed graph-coloring headers depend on the compiled engines.
+# Build the archive even when no local target consumes it.
+set_property(TARGET graph-coloring PROPERTY EXCLUDE_FROM_ALL FALSE)
+install(
+  TARGETS graph-coloring
+  EXPORT fictionTargets
+  INCLUDES DESTINATION include/graph-coloring)
+
 # Experiments
 option(FICTION_EXPERIMENTS "Build fiction experiments" OFF)
 if(FICTION_EXPERIMENTS)
