@@ -322,9 +322,9 @@ class layout
         return std::nullopt;
     }
     /**
-     * Applies a function to every SiDB site in raster order. `fn` takes the site and optionally its index, and may
-     * return `false` to stop the traversal. The layout must not be modified during the traversal; collect the sites
-     * with `dots_with_tag` first to add or remove SiDBs.
+     * Visits SiDB sites in raster order. Each call uses `fn` as an lvalue and passes the site and, if accepted,
+     * its read-only zero-based index. Returning `false` stops the traversal. The layout must not be modified during the
+     * traversal. Collect the sites with `dots_with_tag` first to add or remove SiDBs.
      *
      * @tparam Fn Callable on `(const lattice_site&)` or `(const lattice_site&, std::size_t)`.
      * @param fn Function to apply.
@@ -517,8 +517,8 @@ class layout
         return surface_defects;
     }
     /**
-     * Applies a function to every defect in raster order. `fn` takes the `(site, defect)` pair and optionally its
-     * index, and may return `false` to stop the traversal.
+     * Visits defects in raster order. Each call uses `fn` as an lvalue and passes the `(site, defect)` pair and,
+     * if accepted, its read-only zero-based index. Returning `false` stops the traversal.
      *
      * @tparam Fn Callable on `(const std::pair<lattice_site, model::defect>&)` or the same plus `std::size_t`.
      * @param fn Function to apply.
@@ -661,15 +661,16 @@ class layout
     // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): each call reuses the callback as an lvalue.
     static void for_each_site(const Range& range, Fn&& fn)
     {
-        std::size_t i = 0;
+        /** @brief Index of the next element in raster order. */
+        std::size_t next_index{};
 
         for (const auto& e : range)
         {
-            using element = std::remove_cvref_t<decltype(e)>;
-
-            if constexpr (std::is_invocable_v<Fn, const element&, std::size_t>)
+            /** @brief Index of this element, read-only for the callback. */
+            const auto i = next_index++;
+            if constexpr (requires { fn(e, i); })
             {
-                if constexpr (std::is_same_v<std::invoke_result_t<Fn, const element&, std::size_t>, bool>)
+                if constexpr (std::is_same_v<decltype(fn(e, i)), bool>)
                 {
                     if (!fn(e, i))
                     {
@@ -683,7 +684,7 @@ class layout
             }
             else
             {
-                if constexpr (std::is_same_v<std::invoke_result_t<Fn, const element&>, bool>)
+                if constexpr (std::is_same_v<decltype(fn(e)), bool>)
                 {
                     if (!fn(e))
                     {
@@ -695,8 +696,6 @@ class layout
                     fn(e);
                 }
             }
-
-            ++i;
         }
     }
     /**
