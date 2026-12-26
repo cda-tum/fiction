@@ -80,8 +80,8 @@ Ntk handle_virtual_pis(const Ntk& network)
  * With EXODCs, the output is 1 when the output pair is not observably equivalent under the source's relation.
  * If both networks carry EXODC relations, the first network's relation takes precedence.
  *
- * The input networks may have different types. If the two input networks have mismatched numbers of primary inputs or
- * outputs, the method returns `std::nullopt`.
+ * The input networks may have different types. The method returns `std::nullopt` if either network reports
+ * sequential state or the networks have mismatched numbers of primary inputs or outputs.
  * Primary inputs are paired by creation order, also for ranked networks that list them in rank order.
  *
  * @tparam NtkDest The type of the resulting network.
@@ -102,6 +102,11 @@ template <typename NtkDest, typename NtkSrc1, typename NtkSrc2>
              mockturtle::has_create_nary_or_v<NtkDest>
 [[nodiscard]] std::optional<NtkDest> virtual_miter(const NtkSrc1& ntk1_in, const NtkSrc2& ntk2_in)
 {
+    if (networks::detail::is_sequential(ntk1_in) || networks::detail::is_sequential(ntk2_in))
+    {
+        return std::nullopt;
+    }
+
     // handle (delete and remap) virtual primary inputs
     const NtkSrc1 ntk1 = detail::handle_virtual_pis(ntk1_in);
     const NtkSrc2 ntk2 = detail::handle_virtual_pis(ntk2_in);
