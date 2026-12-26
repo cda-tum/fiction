@@ -122,6 +122,16 @@ def test_color_routing_preserves_noncommutative_input_indices(engine: graph_colo
     assert layout.is_lt(gate)
 
 
+def test_color_routing_conflicting_inputs() -> None:
+    """Keep the original input disconnected if both objectives require it."""
+    layout = cartesian_gate_layout((2, 2), "2DDWave")
+    layout.create_pi("a", (0, 1))
+    layout.create_pi("b", (1, 0))
+    output = layout.create_po("f", (1, 1))
+    assert not color_routing(layout, [((0, 1), (1, 1), 0), ((1, 0), (1, 1), 0)])
+    assert layout.source(layout_input_port(output, 0)) is None
+
+
 @pytest.mark.parametrize("partial", [False, True])
 def test_partial_routing_preserves_satisfiable_objectives(*, partial: bool) -> None:
     """Partial mode connects the feasible objective and tolerates reverse clock flow."""

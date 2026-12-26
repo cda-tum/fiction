@@ -111,7 +111,7 @@ class color_routing_impl
                                                                  .path_limit = ps.path_limit};
 
         const auto edge_intersection_graph =
-            generate_edge_intersection_graph(layout, objectives, epg_params, &pst.epg_stats);
+            generate_edge_intersection_graph_impl<Lyt, true>{layout, objectives, epg_params, pst.epg_stats}.run();
 
         // if no partial routing is allowed, abort if some objectives cannot be satisfied by path enumeration
         if (!ps.conduct_partial_routing && pst.epg_stats.number_of_unroutable_objectives > 0)
@@ -208,7 +208,8 @@ class color_routing_impl
  * each edge conflicts between them. When two vertices are connected by an edge, they cannot be routed together
  * conflict-free in the layout. To determine a (maximum) set of routable paths, a vertex coloring is computed on the
  * EPG. Finally, all vertices that are colored identically can be routed together. The biggest such set is applied to
- * the layout.
+ * the layout. Each objective requires a distinct destination input. Objectives naming the same input compete
+ * even if their sources are identical. Partial routing can satisfy at most one of them.
  *
  * Multiple parameters can be set to specify the behavior of the algorithm. For instance, whether crossings should be
  * enabled and whether a partial routing should be conducted if not all objectives could be fulfilled. Furthermore, the

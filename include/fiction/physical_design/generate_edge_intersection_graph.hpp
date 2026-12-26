@@ -96,8 +96,9 @@ namespace detail
 /**
  * @brief Construct candidate paths and their intersection graph.
  * @tparam Lyt Gate layout type.
+ * @tparam ForRouting Enforce physical routing constraints in addition to geometric intersections.
  */
-template <typename Lyt>
+template <typename Lyt, bool ForRouting = false>
 class generate_edge_intersection_graph_impl
 {
   public:
@@ -258,6 +259,24 @@ class generate_edge_intersection_graph_impl
      */
     using clk_path = labeled_layout_coordinate_path;
     /**
+     * @brief Checks whether two candidates for different objectives conflict.
+     * @param a First candidate.
+     * @param b Second candidate.
+     * @return Whether the candidates must have different colors.
+     */
+    [[nodiscard]] bool conflict(const clk_path& a, const clk_path& b) const
+    {
+        if constexpr (ForRouting)
+        {
+            if (a.target() == b.target() && objectives[pst.objective_indices[a.label]].input_index ==
+                                                objectives[pst.objective_indices[b.label]].input_index)
+            {
+                return true;
+            }
+        }
+        return ps.crossings ? a.has_overlap_with(b) : a.has_intersection_with(b);
+    }
+    /**
      * Stores labeled paths to find intersections with each new objective. The graph stores plain paths.
      */
     std::vector<clk_path> all_paths{};
@@ -327,8 +346,7 @@ class generate_edge_intersection_graph_impl
                                   std::ranges::for_each(all_paths,
                                                         [this, &graph, &obj_p](const auto& stored_p)
                                                         {
-                                                            if (ps.crossings ? obj_p.has_overlap_with(stored_p) :
-                                                                               obj_p.has_intersection_with(stored_p))
+                                                            if (conflict(obj_p, stored_p))
                                                             {
                                                                 graph.insert_edge(obj_p.label, stored_p.label,
                                                                                   edge_id++);

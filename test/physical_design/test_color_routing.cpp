@@ -136,6 +136,41 @@ TEST_CASE("Color routing preserves destination input indices", "[color-routing]"
     CHECK(layout.source({gate, 1}) == b);
 }
 
+TEST_CASE("Only one routing objective can claim a destination input", "[color-routing]")
+{
+    /** @brief Both exact and heuristic coloring must respect port capacity. */
+    const auto engine = GENERATE(graph_coloring_engine::MCS, graph_coloring_engine::SAT);
+    /** @brief Partial mode may keep one driver. */
+    const auto partial = GENERATE(false, true);
+    /** @brief Two adjacent sources can each reach the gate directly. */
+    cartesian_gate_layout layout{{2, 2}, clocking::twoddwave()};
+    const auto            a    = layout.create_pi("a", {0, 1});
+    const auto            b    = layout.create_pi("b", {1, 0});
+    const auto            gate = layout.create_lt(a, b, {1, 1});
+    layout.disconnect({gate, 0});
+    layout.disconnect({gate, 1});
+    /** @brief Competing drivers in either order, including identical requests. */
+    const auto first  = GENERATE_COPY(a, b);
+    const auto second = GENERATE_COPY(a, b);
+    CAPTURE(engine, partial, first, second);
+    const std::vector<routing_objective> objectives{{.source = layout.get_tile(first), .target = {1, 1}},
+                                                    {.source = layout.get_tile(second), .target = {1, 1}}};
+    color_routing_stats                  stats{};
+
+    CHECK(color_routing(layout, objectives, {.conduct_partial_routing = partial, .engine = engine}, &stats) == partial);
+    CHECK(stats.number_of_unsatisfied_objectives == (partial ? 1u : 2u));
+    CHECK_FALSE(layout.source({gate, 1}).has_value());
+    const auto driver = layout.source({gate, 0});
+    if (partial)
+    {
+        CHECK((driver == first || driver == second));
+    }
+    else
+    {
+        CHECK_FALSE(driver.has_value());
+    }
+}
+
 TEST_CASE("Color routing connects repeated sources to distinct inputs", "[color-routing]")
 {
     cartesian_gate_layout layout{{2, 2}, clocking::twoddwave()};

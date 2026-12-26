@@ -88,7 +88,9 @@ void register_color_routing_impl(nb::module_& m)
 Args:
     layout: Gate layout to update.
     objectives: Sequence of ``(source, target, input_index)`` tuples, as
-        returned by ``extract_routing_objectives``.
+        returned by ``extract_routing_objectives``. Each tuple requires a
+        distinct destination input. Partial routing can satisfy at most
+        one request per input, even for identical tuples.
     conduct_partial_routing: Keep partial routes when a full routing
         cannot be found. Defaults to False.
     crossings: Permit crossings on separate layers. Defaults to False.
