@@ -216,6 +216,34 @@ TEST_CASE("Dots", "[layout]")
     }
 }
 
+TEST_CASE("Temporary SiDB visitors use the indexed lvalue overload when available", "[layout]")
+{
+    /** @brief Accepts an index only when called as an lvalue. */
+    struct visitor
+    {
+        /** @brief Sites and indices received before termination. */
+        std::vector<std::pair<lattice_site, std::size_t>>& visits;
+        /** @brief Records the first site and its index. @return False to stop traversal. */
+        bool operator()(const lattice_site& site, const std::size_t index) &
+        {
+            visits.emplace_back(site, index);
+            return false;
+        }
+        /** @brief The indexed overload takes precedence when available. */
+        void operator()(const lattice_site&) const
+        {
+            FAIL("Visitor called without the site index");
+        }
+    };
+
+    layout lyt{};
+    lyt.assign_sidb({0, 0, 0});
+    lyt.assign_sidb({1, 0, 0});
+    std::vector<std::pair<lattice_site, std::size_t>> visits{};
+    lyt.foreach_dot(visitor{visits});
+    CHECK(visits == std::vector<std::pair<lattice_site, std::size_t>>{{{0, 0, 0}, 0}});
+}
+
 TEST_CASE("Defects", "[layout]")
 {
     layout lyt{};
@@ -260,6 +288,29 @@ TEST_CASE("Defects", "[layout]")
             });
         CHECK(visited == expected);
         CHECK(indices == std::vector<std::size_t>{0, 1, 2});
+    }
+    SECTION("temporary visitors can stop at the first defect")
+    {
+        /** @brief Requests termination only when called as an lvalue. */
+        struct visitor
+        {
+            /** @brief Sites observed by this visitor. */
+            std::vector<lattice_site>& sites;
+            /** @brief Records a defect site. @return False to stop traversal. */
+            bool operator()(const std::pair<lattice_site, defect>& entry) &
+            {
+                sites.push_back(entry.first);
+                return false;
+            }
+            /** @brief Traversal must reuse the visitor as an lvalue. */
+            void operator()(const std::pair<lattice_site, defect>&) &&
+            {
+                FAIL("Visitor invoked as an rvalue");
+            }
+        };
+        std::vector<lattice_site> sites{};
+        lyt.foreach_defect(visitor{sites});
+        CHECK(sites == std::vector<lattice_site>{{0, 0, 0}});
     }
     SECTION("erase and move")
     {
