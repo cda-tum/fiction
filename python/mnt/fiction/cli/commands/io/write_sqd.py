@@ -39,6 +39,6 @@ def write_sqd_command(session: Session, args: argparse.Namespace) -> Result:
     """
     entry = session.cell_layouts.current()
     element = require_cell_type(entry.layout, (sidb_layout,), ".sqd")
-    path = output_path(element, args.file, ".sqd")
+    path = output_path(session, element, args.file, ".sqd")
     write_sqd_layout(element, str(path), on_progress=session.report_progress)
     return written(session, path)

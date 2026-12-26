@@ -24,7 +24,7 @@ from rich.cells import cell_len
 from rich.text import Text
 
 from mnt.fiction.cli.errors import CommandError, HelpRequested
-from mnt.fiction.cli.output import CommandOutput
+from mnt.fiction.cli.output import CommandOutput, same_destination
 from mnt.fiction.cli.parsing import tokenize
 from mnt.fiction.cli.registry import REGISTRY
 from mnt.fiction.cli.statistics import json_value
@@ -201,6 +201,20 @@ class Session(CommandOutput):
                 return cmd.run(self, args)
         return cmd.run(self, args)
 
+    def check_log_path(self, path: Path) -> None:
+        """Disable logging and reject a file that would be replaced on close.
+
+        Args:
+            path: File used by the command.
+
+        Raises:
+            CommandError: The file and the statistics log have the same destination.
+        """
+        if self.log_path is not None and same_destination(self.log_path, path):
+            self.log_path = None
+            msg = f"File conflicts with the statistics log. Logging disabled for this session: '{path}'"
+            raise CommandError(msg)
+
     def run_script(self, path: Path) -> bool:
         """Run the commands in a file, one line at a time, stopping at the first failure or at ``quit``.
 
@@ -211,9 +225,10 @@ class Session(CommandOutput):
             ``True`` when every command succeeded.
 
         Raises:
-            CommandError: When the file cannot be read.
+            CommandError: When the file cannot be read or conflicts with the log.
         """
         try:
+            self.check_log_path(path)
             lines = path.read_text(encoding="utf-8").splitlines()
         except (OSError, UnicodeError) as error:
             if isinstance(error, UnicodeDecodeError):

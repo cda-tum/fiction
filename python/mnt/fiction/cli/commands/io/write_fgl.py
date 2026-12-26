@@ -37,6 +37,6 @@ def write_fgl_command(session: Session, args: argparse.Namespace) -> Result:
     Without a filename, use the active element's name and ``.fgl``.
     """
     element = session.gate_layouts.current()
-    path = output_path(element, args.file, ".fgl")
+    path = output_path(session, element, args.file, ".fgl")
     write_fgl_layout(element, str(path), on_progress=session.report_progress)
     return written(session, path)

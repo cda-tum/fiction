@@ -37,6 +37,6 @@ def write_verilog_command(session: Session, args: argparse.Namespace) -> Result:
     Without a filename, use the active element's name and ``.v``.
     """
     element = session.networks.current()
-    path = output_path(element, args.file, ".v")
+    path = output_path(session, element, args.file, ".v")
     write_verilog(element, str(path))
     return written(session, path)

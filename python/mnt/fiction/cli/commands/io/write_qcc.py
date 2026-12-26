@@ -46,7 +46,7 @@ def write_qcc_command(session: Session, args: argparse.Namespace) -> Result:
     """
     entry = session.cell_layouts.current()
     element = require_cell_type(entry.layout, (inml_layout,), ".qcc")
-    path = output_path(element, args.file, ".qcc")
+    path = output_path(session, element, args.file, ".qcc")
     write_qcc_layout(
         element, str(path), on_progress=session.report_progress, use_filename_as_component_name=args.component_name
     )

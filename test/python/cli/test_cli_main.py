@@ -295,3 +295,31 @@ def test_clustercomplete_reports_ground_state_space(resources_dir: Path, tmp_pat
     assert "Ground State Space took" in result.stdout
     entries = json.loads(log.read_text(encoding="utf-8"))
     assert entries[-1]["result"]["cell_layout"]["simulation"]["stable_states"] >= 1
+
+
+@pytest.mark.parametrize("source", ["script", "network", "hardlink"])
+def test_log_cannot_replace_input(tmp_path: Path, capsys: pytest.CaptureFixture[str], source: str) -> None:
+    """A conflicting statistics log must leave scripts and imported files intact."""
+    path = tmp_path / ("run.fs" if source == "script" else "and.pla")
+    original = b"version\n" if source == "script" else b".i 2\n.o 1\n11 1\n.e\n"
+    path.write_bytes(original)
+    log = path
+    if source == "hardlink":
+        log = tmp_path / "log.json"
+        log.hardlink_to(path)
+    args = ["-f", str(path)] if source == "script" else ["-c", f'read "{path}"']
+
+    assert main(["--log", str(log), *args]) == (2 if source == "script" else 1)
+    assert "log" in capsys.readouterr().err
+    assert path.read_bytes() == original
+    assert log.samefile(path)
+
+
+@pytest.mark.parametrize("command", ["write_dot -n", "show -n --silent -o"])
+def test_log_cannot_replace_output(tmp_path: Path, capsys: pytest.CaptureFixture[str], command: str) -> None:
+    """Reject conflicting outputs before either writer touches the destination."""
+    path = tmp_path / "circuit.dot"
+    path.write_bytes(b"existing")
+    assert main(["--log", str(path), "-c", f'generate mux -b 1; {command} "{path}"']) == 1
+    assert "statistics log" in capsys.readouterr().err
+    assert path.read_bytes() == b"existing"
