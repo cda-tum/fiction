@@ -27,7 +27,6 @@
 #include "fiction/technology/sidb/simulation/potential_landscape.hpp"
 #include "fiction/utils/math/math_utils.hpp"
 
-#include <btree.h>
 #include <fmt/format.h>
 #include <mockturtle/utils/stopwatch.hpp>
 
@@ -36,7 +35,6 @@
 #include <cassert>
 #include <chrono>
 #include <cstdint>
-#include <functional>
 #include <iostream>
 #include <iterator>
 #include <memory>
@@ -57,20 +55,13 @@ struct ground_state_space_params
      */
     const sidb::model::simulation_parameters sim_params{};
     /**
-     * @brief This specifies the maximum cluster size for which *Ground State Space* will solve an NP-complete
-     * sub-problem exhaustively. The sets of SiDBs that witness local population stability for each respective charge
-     * state may be partitioned into disjoint sets such that the number of required witnesses for each respective charge
-     * state is satisfied. If no such partition exists, the multiset charge configuration associated with the
-     * requirements may be rejected. The defaulted value is chosen such that some extra pruning may be performed, while
-     * the impact on the runtime remains negligible. Validity witness partitioning parameters are relevant for large
-     * simulation problems.
+     * @brief Largest cluster for which to check whether distinct SiDBs can fill all required charge counts.
+     * Larger clusters still check the number of eligible SiDBs for each charge separately.
      */
     uint64_t witness_partitioning_cluster_size_limit = 12;
     /**
-     * @brief The complexity is of validity witness partitioning bounded by a factorial in the number of overlapping
-     * witnesses. This parameter thus allows the validity witness partitioning procedure to perform the reduction to
-     * overlapping witnesses for larger cluster sizes that could be runtime-impairing, then limiting specifically the
-     * length of the input to the factorial call. As above, the defaulted value ensures no hindrance in runtimes.
+     * @brief Maximum number of SiDBs eligible for multiple required charges in the joint witness check.
+     * Above this limit, only the separate counts are checked.
      */
     uint64_t num_overlapping_witnesses_limit_gss = 6;
 };
@@ -444,176 +435,6 @@ class ground_state_space_impl
         }
     }
     /**
-     * @brief The witness partitioning state is used to collect which SiDBs are witness of (i.e., "accept") which charge
-     * state. After free witnesses are accounted for, a permutation problem is left: can the witnesses be partitioned in
-     * such a way that there are enough witnesses for each charge state? When no such witness partitioning exists, the
-     * given multiset charge configuration is invalid. This problem can quickly become very difficult for larger
-     * instances; therefore the problem instance size is limited by corresponding parameters.
-     */
-    struct witness_partitioning_state
-    {
-        /**
-         * @brief A witness set is a set of unsigned integers representing SiDBs.
-         */
-        using witness_set = phmap::btree_set<uint64_t>;
-        /**
-         * @brief The set of witnesses for the negative charge state.
-         */
-        witness_set negative_witnesses;
-        /**
-         * @brief The set of witnesses for the positive charge state.
-         */
-        witness_set positive_witnesses;
-        /**
-         * @brief The set of witnesses for the neutral charge state.
-         */
-        witness_set neutral_witnesses;
-        /**
-         * @brief The number of witnesses required for the negative charge state.
-         */
-        uint64_t required_neg_count;
-        /**
-         * @brief The number of witnesses required for the positive charge state.
-         */
-        uint64_t required_pos_count;
-        /**
-         * @brief The number of witnesses required for the neutral charge state.
-         */
-        uint64_t required_neut_count;
-        /**
-         * @brief Constructor. Converts the multiset charge configuration into requirements for each charge state.
-         *
-         * @param pst Projector state whose multiset determines the required charge counts.
-         */
-        explicit witness_partitioning_state(const cluster_projector_state& pst) noexcept :
-                required_neg_count{pst.get_count<sidb::model::charge_state::NEGATIVE>()},
-                required_pos_count{pst.get_count<sidb::model::charge_state::POSITIVE>()},
-                required_neut_count{pst.get_count<sidb::model::charge_state::NEUTRAL>()}
-        {}
-        /**
-         * @brief This function finds the free witnesses to reduce the problem, leaving only witnesses to partition that
-         * overlap.
-         *
-         * @return The number of overlapping witnesses that determines the resulting problem's complexity.
-         */
-        [[nodiscard]] uint64_t omit_free_witnesses_and_count_overlap() noexcept
-        {
-            witness_set overlap{};
-
-            for (const auto& [this_set, competing_sets] :
-                 std::array{std::make_pair(std::make_pair(std::ref(negative_witnesses), std::ref(required_neg_count)),
-                                           std::make_pair(std::ref(positive_witnesses), std::ref(neutral_witnesses))),
-                            std::make_pair(std::make_pair(std::ref(positive_witnesses), std::ref(required_pos_count)),
-                                           std::make_pair(std::ref(negative_witnesses), std::ref(neutral_witnesses))),
-                            std::make_pair(std::make_pair(std::ref(neutral_witnesses), std::ref(required_neut_count)),
-                                           std::make_pair(std::ref(negative_witnesses), std::ref(positive_witnesses)))})
-            {
-                for (witness_set::const_iterator it = this_set.first.cbegin(); it != this_set.first.cend();)
-                {
-                    if (competing_sets.first.find(*it) == competing_sets.first.cend() &&
-                        competing_sets.second.find(*it) == competing_sets.second.cend())
-                    {
-                        it = this_set.first.erase(it);
-                        this_set.second--;
-                        continue;
-                    }
-
-                    overlap.emplace(*it);
-
-                    ++it;
-                }
-            }
-
-            return overlap.size();
-        }
-    };
-    /**
-     * @brief A simple brute-force algorithm that solves the validity witness partitioning problem by looking for a
-     * partitioning, i.e., an assignment that maps each SiDB to a charge state that they are a witness of in such a way
-     * that required witness counts are met for each SiDB. Starting with the negative charge state, the requirement is
-     * fulfilled in a greedy manner by taking SiDBs witnessing this charge state. This process continues for the other
-     * charge states in the same way, though when an SiDB has already been assigned, it cannot be used to reduce the
-     * required witness count again. When all SiDBs have been assigned successfully, a partitioning is found and `true`
-     * is returned. Otherwise, when an in-progress assignment cannot be completed, the next assignment is tried through
-     * back-tracking. When no assignment can be completed, `false` is returned, which then proves that the multiset
-     * charge configuration that was given to create the witness partitioning state is invalid.
-     *
-     * @tparam current_fill_cs The charge state for which the function currently looks for available witnesses until no
-     * more witnesses are required.
-     * @param st The witness partitioning state, which holds the required witnesses counters for each charge state.
-     * @param num_witnesses_for_current_cs The number of available witnesses that are left for `current_fill_cs`.
-     * @return `true` if a validity witness partitioning was found, and `false` if no consistent partitioning was found.
-     */
-    template <sidb::model::charge_state current_fill_cs>
-    [[nodiscard]] static bool find_valid_witness_partitioning(witness_partitioning_state& st,
-                                                              const uint64_t num_witnesses_for_current_cs) noexcept
-    {
-        if constexpr (current_fill_cs == sidb::model::charge_state::NEUTRAL)
-        {
-            return st.neutral_witnesses.size() >= num_witnesses_for_current_cs;
-        }
-        else if constexpr (current_fill_cs == sidb::model::charge_state::POSITIVE)
-        {
-            if (num_witnesses_for_current_cs == 0)
-            {
-                return find_valid_witness_partitioning<sidb::model::charge_state::NEUTRAL>(st, st.required_neut_count);
-            }
-
-            for (typename witness_partitioning_state::witness_set::const_iterator it = st.positive_witnesses.cbegin();
-                 it != st.positive_witnesses.cend();)
-            {
-                const uint64_t take_witness = *st.positive_witnesses.cbegin();
-
-                st.positive_witnesses.erase(it);
-
-                st.neutral_witnesses.erase(take_witness);
-
-                if (find_valid_witness_partitioning<sidb::model::charge_state::POSITIVE>(
-                        st, num_witnesses_for_current_cs - 1))
-                {
-                    return true;
-                }
-
-                it = ++st.positive_witnesses.emplace(take_witness).first;
-
-                st.neutral_witnesses.emplace(take_witness);
-            }
-
-            return false;
-        }
-        else if constexpr (current_fill_cs == sidb::model::charge_state::NEGATIVE)
-        {
-            if (num_witnesses_for_current_cs == 0)
-            {
-                return find_valid_witness_partitioning<sidb::model::charge_state::POSITIVE>(st, st.required_pos_count);
-            }
-
-            for (typename witness_partitioning_state::witness_set::const_iterator it = st.negative_witnesses.cbegin();
-                 it != st.negative_witnesses.cend();)
-            {
-                const uint64_t take_witness = *it;
-
-                st.negative_witnesses.erase(it);
-
-                st.positive_witnesses.erase(take_witness);
-                st.neutral_witnesses.erase(take_witness);
-
-                if (find_valid_witness_partitioning<sidb::model::charge_state::NEGATIVE>(
-                        st, num_witnesses_for_current_cs - 1))
-                {
-                    return true;
-                }
-
-                it = ++st.negative_witnesses.emplace(take_witness).first;
-
-                st.positive_witnesses.emplace(take_witness);
-                st.neutral_witnesses.emplace(take_witness);
-            }
-
-            return false;
-        }
-    }
-    /**
      * @brief A switch to enable the potential bound analysis function to analyse both multiset charge configurations
      * without composition information, and those with.
      */
@@ -681,58 +502,53 @@ class ground_state_space_impl
      * @param pst The projector state for which the potential bound analysis is to be performed.
      * @param composition_potential_bounds Pointer to the additional composition information. This pointer must be
      * non-null in composition analysis mode.
-     * @return `false` if and only if `pst` can be excluded from the *Ground State Space*.
+     * @return `false` if the witness checks rule out `pst`. A passing candidate still needs physical validation.
      */
     template <potential_bound_analysis_mode mode>
     [[nodiscard]] bool perform_potential_bound_analysis(
         const cluster_projector_state&         pst,
         const complete_potential_bounds_store* composition_potential_bounds = nullptr) const noexcept
     {
-        witness_partitioning_state st{pst};
+        const auto size     = pst.cluster->num_sidbs();
+        const auto negative = pst.get_count<sidb::model::charge_state::NEGATIVE>();
+        const auto positive = pst.get_count<sidb::model::charge_state::POSITIVE>();
+        if (negative > size || positive > size - negative)
+        {
+            return false;
+        }
+        const auto neutral = size - negative - positive;
 
-        // count witnesses for each charge state
+        // Count each SiDB once by the subset of required charges allowed by its potential bounds.
+        std::array<uint64_t, 8> counts{};
         for (const uint64_t sidb_ix : pst.cluster->sidbs)
         {
-            const auto& [recv_pot_lb, recv_pot_ub] =
-                get_received_potential_bounds<mode>(pst, sidb_ix, composition_potential_bounds);
-
-            if (st.required_neg_count != 0 && !fail_onto_negative_charge(recv_pot_lb))
-            {
-                st.negative_witnesses.emplace(sidb_ix);
-            }
-
-            if (st.required_pos_count != 0 && !fail_onto_positive_charge(recv_pot_ub))
-            {
-                st.positive_witnesses.emplace(sidb_ix);
-            }
-
-            if (st.required_neut_count != 0 && !ub_fail_onto_neutral_charge(recv_pot_ub) &&
-                !lb_fail_onto_neutral_charge(recv_pot_lb))
-            {
-                st.neutral_witnesses.emplace(sidb_ix);
-            }
+            const auto [lower, upper] = get_received_potential_bounds<mode>(pst, sidb_ix, composition_potential_bounds);
+            const bool neg            = negative != 0 && !fail_onto_negative_charge(lower);
+            const bool neu = neutral != 0 && !ub_fail_onto_neutral_charge(upper) && !lb_fail_onto_neutral_charge(lower);
+            const bool pos = positive != 0 && !fail_onto_positive_charge(upper);
+            const auto mask = (neg ? 1u : 0u) | (neu ? 2u : 0u) | (pos ? 4u : 0u);
+            ++counts[mask];
         }
 
-        if (st.negative_witnesses.size() < st.required_neg_count ||
-            st.positive_witnesses.size() < st.required_pos_count ||
-            st.neutral_witnesses.size() < st.required_neut_count)
+        // Hall's condition reduces to seven charge subsets because all slots of a charge share the same witnesses.
+        // Always check the three singletons, even when the limits disable the full partition check.
+        const auto& [none, neg_only, neu_only, neg_neu, pos_only, neg_pos, neu_pos, all] = counts;
+        if (neg_only + neg_neu + neg_pos + all < negative || neu_only + neg_neu + neu_pos + all < neutral ||
+            pos_only + neg_pos + neu_pos + all < positive)
         {
             return false;
         }
 
-        if (pst.cluster->num_sidbs() > params.witness_partitioning_cluster_size_limit)
+        const auto overlap = neg_neu + neg_pos + neu_pos + all;
+        if (size > params.witness_partitioning_cluster_size_limit ||
+            overlap > params.num_overlapping_witnesses_limit_gss)
         {
             return true;
         }
 
-        // reduce problem to overlapping witnesses only and see if it exceeds the limit
-        if (st.omit_free_witnesses_and_count_overlap() > params.num_overlapping_witnesses_limit_gss)
-        {
-            return true;
-        }
-
-        // look for UNSAT (factorial)
-        return find_valid_witness_partitioning<sidb::model::charge_state::NEGATIVE>(st, st.required_neg_count);
+        // All sites must have a witness choice. Since the quotas sum to the cluster size, each pair has enough
+        // witnesses exactly when the sites forced to the omitted charge fit that charge's quota.
+        return none == 0 && neg_only <= negative && neu_only <= neutral && pos_only <= positive;
     }
     /**
      * @brief The charge space of the given cluster is checked by performing the potential bound analysis on each
@@ -1216,9 +1032,9 @@ class ground_state_space_impl
  * the configurations and compositions of the complete hierarchy. *ClusterComplete* unfolds this hierarchy to
  * enumerate physically valid charge distributions.
  *
- * Validity witness partitioning can strengthen the pruning of large layouts. Its subproblems can grow factorially,
- * so the pruning parameters limit their size and overlap. Raising those limits trades construction time for a
- * smaller search space during *ClusterComplete* simulation.
+ * Each charge must have enough eligible SiDBs. Within both pruning limits, a linear scan also checks whether
+ * distinct SiDBs can fill all charge counts simultaneously. This check uses constant extra space per cluster.
+ * Exceeding either limit skips only the joint check.
  *
  * @param land Potential landscape; its physical parameters, external potentials, and defects determine the bounds.
  * @param params Pruning limits. The landscape supplies the physical model; `params.sim_params` is ignored.
