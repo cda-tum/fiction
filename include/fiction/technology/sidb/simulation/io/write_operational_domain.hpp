@@ -25,8 +25,11 @@
 #include "fiction/utils/io/csv_writer.hpp"
 
 #include <cstdint>
+#include <iomanip>
 #include <ostream>
+#include <sstream>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 
 namespace fiction::sidb::simulation::io
@@ -97,6 +100,25 @@ namespace detail
     return "";
 }
 
+/**
+ * @brief Encode one status tag as a CSV field.
+ *
+ * @param tag Literal text supplied by the caller.
+ * @return The tag enclosed in double quotes with internal quotes doubled when CSV quoting is needed.
+ */
+[[nodiscard]] inline std::string csv_status_tag(const std::string_view tag)
+{
+    if (tag.find_first_of(",\"\r\n") == std::string_view::npos)
+    {
+        return std::string{tag};
+    }
+
+    std::ostringstream field{};
+    field.exceptions(std::ios::badbit | std::ios::failbit);
+    field << std::quoted(tag, '"', '"');
+    return field.str();
+}
+
 }  // namespace detail
 
 /**
@@ -105,6 +127,8 @@ namespace detail
  *
  * The sweep columns hold dimensionless relative permittivity, screening length in nm, or transition energy
  * in eV, in sweep order. Critical temperature domains append a temperature column in K after the status tag.
+ * Supply literal tags. The writer quotes tags containing commas, double quotes, or line breaks and doubles
+ * embedded double quotes.
  *
  * The output CSV format is e.g. as follows:
     \verbatim embed:rst
@@ -148,6 +172,11 @@ void write_operational_domain(const OpDomain& opdom, std::ostream& os,
         throw std::invalid_argument("unsupported number of dimensions in the given operational domain");
     }
 
+    /** @brief Encode the operational tag once for all samples. */
+    const auto operational_tag = detail::csv_status_tag(params.operational_tag);
+    /** @brief Encode the non-operational tag once for all samples. */
+    const auto non_operational_tag = detail::csv_status_tag(params.non_operational_tag);
+
     if constexpr (std::is_same_v<OpDomain, sidb::simulation::logic::critical_temperature_domain>)
     {
         if (num_dimensions == 1)
@@ -170,7 +199,8 @@ void write_operational_domain(const OpDomain& opdom, std::ostream& os,
         }
 
         opdom.for_each(
-            [&params, &writer, &num_dimensions](const auto& sim_param, const auto& op_val)
+            [&params, &writer, &num_dimensions, &operational_tag, &non_operational_tag](const auto& sim_param,
+                                                                                        const auto& op_val)
             {
                 // skip non-operational samples if the respective flag is set
                 if (params.writing_mode == write_operational_domain_params::sample_writing_mode::OPERATIONAL_ONLY &&
@@ -179,9 +209,9 @@ void write_operational_domain(const OpDomain& opdom, std::ostream& os,
                     return;
                 }
 
-                const auto  tag = std::get<0>(op_val) == sidb::simulation::logic::operational_status::OPERATIONAL ?
-                                      params.operational_tag :
-                                      params.non_operational_tag;
+                const auto& tag = std::get<0>(op_val) == sidb::simulation::logic::operational_status::OPERATIONAL ?
+                                      operational_tag :
+                                      non_operational_tag;
                 const auto& pp  = sim_param.get_parameters();
 
                 if (num_dimensions == 1)
@@ -217,7 +247,8 @@ void write_operational_domain(const OpDomain& opdom, std::ostream& os,
         }
 
         opdom.for_each(
-            [&params, &writer, &num_dimensions](const auto& sim_param, const auto& op_val)
+            [&params, &writer, &num_dimensions, &operational_tag, &non_operational_tag](const auto& sim_param,
+                                                                                        const auto& op_val)
             {
                 // skip non-operational samples if the respective flag is set
                 if (params.writing_mode == write_operational_domain_params::sample_writing_mode::OPERATIONAL_ONLY &&
@@ -226,9 +257,9 @@ void write_operational_domain(const OpDomain& opdom, std::ostream& os,
                     return;
                 }
 
-                const auto tag = std::get<0>(op_val) == sidb::simulation::logic::operational_status::OPERATIONAL ?
-                                     params.operational_tag :
-                                     params.non_operational_tag;
+                const auto& tag = std::get<0>(op_val) == sidb::simulation::logic::operational_status::OPERATIONAL ?
+                                      operational_tag :
+                                      non_operational_tag;
 
                 const auto& pp = sim_param.get_parameters();
 
@@ -253,6 +284,8 @@ void write_operational_domain(const OpDomain& opdom, std::ostream& os,
  *
  * The sweep columns hold dimensionless relative permittivity, screening length in nm, or transition energy
  * in eV, in sweep order. Critical temperature domains append a temperature column in K after the status tag.
+ * Supply literal tags. The writer quotes tags containing commas, double quotes, or line breaks and doubles
+ * embedded double quotes.
  *
  * The output CSV format is e.g. as follows:
     \verbatim embed:rst

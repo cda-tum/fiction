@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+import csv
+from io import StringIO
 from typing import TYPE_CHECKING
 
 import pytest
@@ -70,6 +72,18 @@ def test_write_operational_domain_with_floating_point_values():
     assert sorted(operational_domain_custom_as_string.strip().split("\n")) == sorted(
         expected_custom.strip().split("\n")
     )
+
+
+@pytest.mark.parametrize("tag", ["yes, stable", 'say "yes"', "line\nbreak", "carriage\rreturn"])
+def test_critical_temperature_tag_round_trip(tag: str) -> None:
+    """Keep each custom tag in one field before the temperature."""
+    domain = critical_temperature_domain([sweep_parameter.EPSILON_R])
+    domain[parameter_point([1])] = (operational_status.OPERATIONAL, 42.0)
+    output = write_critical_temperature_domain_to_string(domain, operational_tag=tag)
+    assert list(csv.reader(StringIO(output, newline=""))) == [
+        ["epsilon_r", "operational status", "critical temperature"],
+        ["1", tag, "42"],
+    ]
 
 
 def test_write_operational_domain_with_metric_values():
