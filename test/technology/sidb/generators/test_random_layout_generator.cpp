@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -193,6 +194,39 @@ TEST_CASE("Random SiDB layout generation", "[random-sidb-layout-generator]")
 
         CHECK(!generate_random_layout(params).has_value());
     }
+}
+
+TEST_CASE("Impossible SiDB counts skip placement attempts", "[random-sidb-layout-generator]")
+{
+    progress_recorder             rec{};
+    generate_random_layout_params params{.coordinate_pair                       = {{0, 0, 0}, {-1, -1, 1}},
+                                         .maximal_attempts                      = 5,
+                                         .maximal_attempts_for_multiple_layouts = 3,
+                                         .on_progress                           = rec.callback()};
+
+    SECTION("five dots exceed the four sites between reversed corners")
+    {
+        params.number_of_sidbs = 5;
+    }
+    SECTION("three attempts cannot place four dots")
+    {
+        params.number_of_sidbs  = 4;
+        params.maximal_attempts = 3;
+    }
+
+    CHECK_FALSE(generate_random_layout(params).has_value());
+    CHECK_FALSE(generate_multiple_random_layouts(params).has_value());
+    CHECK(rec.reports_of("placed SiDBs").empty());
+}
+
+TEST_CASE("A lattice rectangle larger than 64 bits can hold one SiDB", "[random-sidb-layout-generator]")
+{
+    const auto                          low  = std::numeric_limits<int32_t>::min();
+    const auto                          high = std::numeric_limits<int32_t>::max();
+    const generate_random_layout_params params{.coordinate_pair  = {{high, high, 1}, {low, low, 0}},
+                                               .number_of_sidbs  = 1,
+                                               .maximal_attempts = 1};
+    REQUIRE(generate_random_layout(params).has_value());
 }
 
 TEST_CASE("Random SiDB layout generation with defects", "[random-sidb-layout-generator]")

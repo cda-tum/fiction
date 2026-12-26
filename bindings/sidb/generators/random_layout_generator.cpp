@@ -91,6 +91,9 @@ void register_random_layout_generator(nb::module_& m)
         nb::arg("on_progress").none() = nb::none(),
         R"doc(Place SiDBs at random on unoccupied sites within a rectangle.
 
+If the requested number of new dots exceeds the site count or the
+per-layout attempt limit, return None without progress reports.
+
 Args:
     lyt_skeleton: Starting layout to copy, or None for an empty H-Si(100)-2x1
         surface. New dots are tagged as logic on a skeleton and normal otherwise.
@@ -162,6 +165,9 @@ Raises:
             generate_random_layout_options{}.maximal_attempts_for_multiple_layouts,
         nb::arg("on_progress").none() = nb::none(),
         R"doc(Generate distinct layouts by repeatedly sampling random SiDB positions.
+
+If the requested number of new dots exceeds the site count or the
+per-layout attempt limit, return None without progress reports.
 
 Args:
     lyt_skeleton: Starting layout to copy, or None for an empty H-Si(100)-2x1
