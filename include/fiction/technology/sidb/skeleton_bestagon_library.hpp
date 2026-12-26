@@ -47,8 +47,9 @@ class skeleton_bestagon_library : public fcn::gate_library<sidb::layout, 60, 46>
      *
      * @return Map of all gate functions supported by the library and their respective implementations as Bestagon
      * skeletons.
+     * @throws std::bad_alloc If allocating storage for the returned map fails.
      */
-    static gate_functions get_functional_implementations() noexcept
+    static gate_functions get_functional_implementations()
     {
         static const gate_functions implementations{
             {{synthesis::create_id_tt(),
@@ -74,8 +75,9 @@ class skeleton_bestagon_library : public fcn::gate_library<sidb::layout, 60, 46>
      * This is an optional interface function that is required by some algorithms.
      *
      * @return Map of all different gate implementations and their respective port information.
+     * @throws std::bad_alloc If allocating storage for the returned map fails.
      */
-    static gate_ports<fcn::port_direction> get_gate_ports() noexcept
+    static gate_ports<fcn::port_direction> get_gate_ports()
     {
         static const gate_ports<fcn::port_direction> ports{
             {{STRAIGHT_WIRE,
