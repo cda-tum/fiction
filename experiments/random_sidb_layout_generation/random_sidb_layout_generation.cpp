@@ -22,14 +22,18 @@
 
 #include <fmt/format.h>
 
+#include <charconv>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <iostream>
+#include <memory>
 #include <span>
+#include <stdexcept>
 #include <string>
+#include <system_error>
 #include <unordered_map>
 
 using namespace fiction;
@@ -56,10 +60,12 @@ using namespace fiction::sidb::model;
  *   --SE_y <value>             Sets the y coordinate of the south-east cell corner in SiQAD coordinates.
  *   --positive_charges <type>  Specifies whether positively charged SiDBs are allowed ("ALLOWED") or forbidden
  * ("FORBIDDEN") for default physical parameters.
+ *   Counts and the step must be unsigned decimal integers that fit in 64 bits. Invalid sweeps fail before any
+ *   output folders are created.
  *   --lower <value>            Sets the number of SiDBs for the first bunch of layouts.
- *   --upper <value>            Sets the number of SiDBs for the last bunch of layouts.
- *   --num_layouts <value>      Sets the number of layouts to generate for each SiDB count.
- *   --step <value>             Sets the step size for incrementing the SiDB count from lower to upper limit.
+ *   --upper <value>            Sets the inclusive upper bound on the SiDB count. Must be at least --lower.
+ *   --num_layouts <value>      Sets the positive number of layouts to generate for each SiDB count.
+ *   --step <value>             Sets the positive increment between counts. Defaults to 1.
  *
  * Example Usage:
  *   To generate layouts with default options and save them in a folder named "layout_random_cli/":
@@ -133,14 +139,29 @@ try
         charges = generate_random_layout_params::positive_charges::FORBIDDEN;
     }
 
-    // sets the number of SiDBs for the first bunch of layouts
-    const uint64_t lower_limit = std::stoull(options["--lower"]);
-    // sets the number of SiDBs for the last bunch of layouts
-    const uint64_t upper_limit = std::stoull(options["--upper"]);
-    // sets the number of layouts to generate for each SiDB count
-    const uint64_t number_of_layouts = std::stoull(options["--num_layouts"]);
-    // sets the step size for incrementing the SiDB count from lower to upper limit
-    const uint64_t step = std::stoull(options["--step"]);
+    /** Parse one unsigned count without accepting a minus sign or trailing characters. */
+    const auto parse_count = [&options](const std::string& option)
+    {
+        const auto& text = options.at(option);
+        const auto* end  = std::to_address(text.end());
+        uint64_t    value{};
+        const auto  result = std::from_chars(text.data(), end, value);
+        if (result.ec != std::errc{} || result.ptr != end)
+        {
+            throw std::invalid_argument{fmt::format("{} requires an unsigned decimal integer", option)};
+        }
+        return value;
+    };
+
+    const auto lower_limit       = parse_count("--lower");
+    const auto upper_limit       = parse_count("--upper");
+    const auto number_of_layouts = parse_count("--num_layouts");
+    const auto step              = parse_count("--step");
+    if (lower_limit > upper_limit || step == 0 || number_of_layouts == 0)
+    {
+        std::cerr << "Error: Require --lower <= --upper and positive --step and --num_layouts.\n";
+        return EXIT_FAILURE;
+    }
 
     // print the parsed values
     std::cout << fmt::format("Folder name: {}\n", folder_name);
@@ -220,6 +241,12 @@ try
             {
                 // exception is handled
                 std::cerr << fmt::format("Filesystem error: {}\n", ex.what());
+            }
+
+            // Check the remaining range before incrementing to avoid unsigned wraparound.
+            if (step > upper_limit - number_of_placed_sidbs)
+            {
+                break;
             }
         }
     }
