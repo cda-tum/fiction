@@ -71,6 +71,8 @@ constexpr auto geometric_temperature_schedule(const double t) noexcept
  *
  * @tparam State Copyable state type.
  * @tparam CostFunc Cost function with a signed result for State, also invocable on const and mutable state lvalues.
+ * Costs are compared and stored in the common type of the two lvalue results. The returned cost uses the result
+ * type for a State rvalue.
  * @tparam TempFunc Temperature schedule returning double and accepting a mutable temperature lvalue.
  * @tparam NextFunc Next-state function returning State and accepting a mutable state lvalue.
  * @param init_state The initial state to optimize.
@@ -113,7 +115,10 @@ simulated_annealing(const State& init_state, const double init_temp, const doubl
     /** @brief Acceptance draw distribution local to this thread. */
     static thread_local std::uniform_real_distribution<double> random_functor{0.0, 1.0};
 
-    auto current_cost  = std::invoke(cost, init_state);
+    /** @brief Store accepted neighbors without narrowing them to the initial cost type. */
+    using cost_t =
+        std::common_type_t<std::invoke_result_t<CostFunc&, const State&>, std::invoke_result_t<CostFunc&, State&>>;
+    auto current_cost  = static_cast<cost_t>(std::invoke(cost, init_state));
     auto current_state = init_state;
 
     State best_state = current_state;
@@ -126,7 +131,7 @@ simulated_annealing(const State& init_state, const double init_temp, const doubl
         for (std::size_t c = 0; c < cycles; ++c)
         {
             State new_state = std::invoke(next, current_state);
-            auto  new_cost  = std::invoke(cost, new_state);
+            auto  new_cost  = static_cast<cost_t>(std::invoke(cost, new_state));
 
             if (new_cost < best_cost)
             {
