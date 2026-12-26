@@ -16,7 +16,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 with TemporaryDirectory() as root:
-    command = [sys.argv[1], "--lower", "1", "--upper", "5", "--num_layouts", "1"]
+    generator = [sys.argv[1], "--num_layouts", "1"]
+    command = [*generator, "--lower", "1", "--upper", "5"]
     for step, counts in (("2", {1, 3, 5}), ("18446744073709551615", {1})):
         output = Path(root) / step
         subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - locally built experiment
@@ -26,7 +27,26 @@ with TemporaryDirectory() as root:
         )
         assert {path.name for path in output.iterdir()} == {f"number_sidbs_{count}" for count in counts}
 
+    for mode, count in (("ALLOWED", "1"), ("FORBIDDEN", "1"), ("MAY_OCCUR", "2")):
+        output = Path(root) / mode
+        # The two SiDBs on a single dimer allow positive charges.
+        corners = ["--NW_x", "-3", "--NW_y", "-2", "--SE_x", "-3", "--SE_y", "-1"]
+        batch = [*generator, *corners, "--lower", count, "--upper", count]
+        subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - locally built experiment
+            [*batch, "--positive_charges", mode, "--folder_name", f"{output}/"],
+            check=True,
+            timeout=10,
+        )
+        assert (output / f"number_sidbs_{count}" / "sqd" / "layout_0.sqd").is_file()
+
     for option, value in (
+        ("--positve_charges", "ALLOWED"),
+        ("--folder_name", "--upper"),
+        ("--positive_charges", "ALLOWD"),
+        ("--NW_x", "0tail"),
+        ("--NW_y", "-1.2"),
+        ("--SE_x", "2147483648"),
+        ("--SE_y", "2x"),
         ("--step", "0"),
         ("--step", "-1"),
         ("--lower", "6"),
