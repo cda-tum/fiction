@@ -92,18 +92,13 @@ struct clustercomplete_params
      */
     double global_potential = 0;
     /**
-     * @brief This specifies the maximum cluster size for which *Ground State Space* will solve an NP-complete
-     * sub-problem exhaustively. The sets of SiDBs that witness local population stability for each respective charge
-     * state may be partitioned into disjoint sets such that the number of required witnesses for each respective charge
-     * state is satisfied. If no such partition exists, the multiset charge configuration associated with the
-     * requirements may be rejected.
+     * @brief Largest cluster for which to check whether distinct SiDBs can fill all required charge counts.
+     * Larger clusters still check the number of eligible SiDBs for each charge separately.
      */
     uint64_t validity_witness_partitioning_max_cluster_size_gss = 6;
     /**
-     * @brief The complexity is of validity witness partitioning bounded by a factorial in the number of overlapping
-     * witnesses. This parameter thus allows the validity witness partitioning procedure to perform the reduction to
-     * overlapping witnesses for larger cluster sizes that could be runtime-impairing, then limiting specifically the
-     * length of the input to the factorial call.
+     * @brief Maximum number of SiDBs eligible for multiple required charges in the joint witness check.
+     * Above this limit, only the separate counts are checked.
      */
     uint64_t num_overlapping_witnesses_limit_gss = 6;
     /**

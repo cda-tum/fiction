@@ -243,6 +243,48 @@ TEST_CASE("Single SiDB ClusterComplete simulation with local external potential 
     CHECK(simulation_results.charge_distributions.front().get_charge_state_by_index(0) == charge_state::POSITIVE);
 }
 
+TEST_CASE("ClusterComplete preserves competing charge assignments under local potentials", "[clustercomplete]")
+{
+    // A five-site child needs three positive witnesses. One of them can also take the negative charge.
+    clustercomplete_params params{.sim_params = simulation_parameters{3, -0.32}, .available_threads = 1};
+
+    // Reference indices and energies come from enumerating all 729 charge distributions with the same potentials.
+    std::vector<uint64_t> expected{};
+    double                ground_energy{};
+    SECTION("Only one distribution is physically valid")
+    {
+        params.local_external_potential = {{{6, 0, 0}, -0.5}, {{1, 1, 0}, -1.5}, {{0, 1, 1}, -1.15},
+                                           {{1, 1, 1}, -0.5}, {{3, 1, 1}, -0.9}, {{3, 2, 1}, -1.35}};
+        expected                        = {464};
+        ground_energy                   = -4.574486331664745;
+    }
+    SECTION("The ground state and an excited state are both physically valid")
+    {
+        params.local_external_potential = {{{6, 0, 0}, -0.45}, {{1, 1, 0}, -1.3}, {{0, 1, 1}, -0.95},
+                                           {{1, 1, 1}, -0.25}, {{3, 1, 1}, -0.8}, {{3, 2, 1}, -1.25}};
+        expected                        = {221, 437};
+        ground_energy                   = -4.021781064495268;
+    }
+
+    layout lyt{};
+    for (const auto& entry : params.local_external_potential)
+    {
+        lyt.assign_sidb(entry.first, dot_tag::NORMAL);
+    }
+
+    const auto            simulation_results = clustercomplete(lyt, params);
+    std::vector<uint64_t> indices{};
+    for (const auto& cd : simulation_results.charge_distributions)
+    {
+        indices.push_back(cd.charge_index(3));
+    }
+    CHECK_THAT(indices, Catch::Matchers::UnorderedRangeEquals(expected));
+    const auto ground = simulation_results.groundstates();
+    REQUIRE(ground.size() == 1);
+    CHECK(ground.front().charge_index(3) == expected.front());
+    CHECK_THAT(ground.front().energy(), Catch::Matchers::WithinAbs(ground_energy, ERROR_MARGIN));
+}
+
 TEST_CASE("Single SiDB ClusterComplete simulation with global external potential", "[clustercomplete]")
 {
     layout lyt{};

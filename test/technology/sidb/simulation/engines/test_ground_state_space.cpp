@@ -76,6 +76,33 @@ TEST_CASE("Ground State Space statistics use the landscape charge base", "[groun
     CHECK(res.maximum_top_level_multisets == 2);
 }
 
+TEST_CASE("Ground State Space applies both witness limits inclusively", "[ground-state-space]")
+{
+    layout lyt{};
+    for (const auto& site :
+         std::array<lattice_site, 6>{{{6, 0, 0}, {1, 1, 0}, {0, 1, 1}, {1, 1, 1}, {3, 1, 1}, {3, 2, 1}}})
+    {
+        lyt.assign_sidb(site);
+    }
+    const potential_landscape land{
+        lyt,
+        simulation_parameters{3, -0.32},
+        {{{1, 1, 0}, -1.0}, {{0, 1, 1}, -1.4}, {{1, 1, 1}, -1.1}, {{3, 1, 1}, -0.3}, {{3, 2, 1}, -1.0}}};
+
+    // In a two-site child, only one site can witness either of two required charges.
+    // Separate counts pass, but the joint check rules out compositions that need the same site twice.
+    const auto candidates = [&land](const uint64_t size_limit, const uint64_t overlap_limit)
+    {
+        const auto res = ground_state_space(land, {.witness_partitioning_cluster_size_limit = size_limit,
+                                                   .num_overlapping_witnesses_limit_gss     = overlap_limit});
+        REQUIRE(res.top_cluster);
+        return res.top_cluster->charge_space.size();
+    };
+    const auto joint = candidates(2, 1);
+    CHECK(joint < candidates(1, 1));
+    CHECK(joint < candidates(2, 0));
+}
+
 TEST_CASE("Ground State Space construction of a single SiDB", "[ground-state-space]")
 {
     layout lyt{};
