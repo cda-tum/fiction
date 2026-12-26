@@ -17,7 +17,7 @@ import pytest
 
 from mnt.pyfiction.sidb import charge_distribution, lattice, lattice_site, sidb_dot_tag, sidb_layout
 from mnt.pyfiction.sidb.io import read_sqd_layout
-from mnt.pyfiction.sidb.model import sidb_charge_state
+from mnt.pyfiction.sidb.model import sidb_charge_state, sidb_defect, sidb_defect_type
 from mnt.pyfiction.sidb.simulation import parameter_point, sidb_simulation_engine, sweep_parameter
 from mnt.pyfiction.sidb.simulation.analysis import physically_valid_parameters
 from mnt.pyfiction.sidb.simulation.engines import quickexact
@@ -84,6 +84,25 @@ def test_three_dimensional_physical_validity_ranks(resources_dir: Path) -> None:
         parameters.get_excited_state_number_for_parameter(parameter_point([5.6, 5.0, mu_minus]))
         for mu_minus in (-0.33, -0.32, -0.31)
     ] == [0, 0, 1]
+
+
+def test_quicksim_rejects_charged_defects() -> None:
+    """A charged defect makes a valid point inaccessible to QuickSim."""
+    layout = sidb_layout()
+    site = lattice_site(1, 3)
+    layout.assign_sidb(site)
+    layout.assign_defect(lattice_site(1, 2), sidb_defect(sidb_defect_type.UNKNOWN, -1, 5.6, 5.0))
+    distribution = charge_distribution(layout)
+    distribution.assign_charge_state(site, sidb_charge_state.NEUTRAL)
+    options: dict[str, Any] = {
+        "base": 2,
+        "mu_minus": -0.25,
+        "sweep_dimensions": [operational_domain_value_range(sweep_parameter.EPSILON_R, 5.6, 5.6, 0.1)],
+    }
+    domain = physically_valid_parameters(layout, distribution, sim_engine=sidb_simulation_engine.QUICKEXACT, **options)
+    assert domain.get_excited_state_number_for_parameter(parameter_point([5.6])) == 0
+    with pytest.raises(ValueError, match="QuickSim does not support charged defects"):
+        physically_valid_parameters(layout, distribution, sim_engine=sidb_simulation_engine.QUICKSIM, **options)
 
 
 def test_one_sidb_100_lattice() -> None:
