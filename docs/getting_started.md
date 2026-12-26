@@ -228,6 +228,10 @@ find_package(fiction CONFIG REQUIRED)
 target_link_libraries(fanfiction PRIVATE fiction::libfiction)
 ```
 
+The installed target links the graph-coloring archive automatically. If the package was built
+with `FICTION_Z3=ON`, the consuming project also needs a {ref}`Z3 installation <z3-build-dependency>`.
+Set `Z3_ROOT` when configuring that project if CMake cannot locate Z3.
+
 Browse the {doc}`layout reference <layouts/layouts>` for headers and examples.
 
 (python-bindings)=

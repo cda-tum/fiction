@@ -18,7 +18,7 @@ from pathlib import Path
 
 
 def main() -> None:
-    """Install fiction, remove its producer tree, and check equivalence and SQD output.
+    """Install fiction, remove its producer tree, and test the relocated package.
 
     Raises:
         FileNotFoundError: If CMake is unavailable.
@@ -103,6 +103,19 @@ def main() -> None:
         )
         run(cmake, "--build", build, "--parallel", "2", "--verbose")
         run("ctest", "--test-dir", build, "--output-on-failure")
+        if (relocated / "lib/cmake/fiction/FindZ3.cmake").is_file():
+            run(
+                cmake,
+                "-S",
+                work / "consumer-source",
+                "-B",
+                work / "missing-z3-build",
+                "-G",
+                "Ninja",
+                "-DEXPECT_MISSING_DEPENDENCY=Z3",
+                "-DCMAKE_DISABLE_FIND_PACKAGE_Z3=ON",
+                f"-Dfiction_DIR={relocated.as_posix()}/lib/cmake/fiction",
+            )
         config_only = work / "missing-mockturtle/lib/cmake/fiction"
         config_only.mkdir(parents=True)
         shutil.copy2(relocated / "lib/cmake/fiction/fictionConfig.cmake", config_only)
