@@ -20,13 +20,14 @@
 #include "fiction/technology/sidb/lattice.hpp"
 #include "fiction/technology/sidb/layout.hpp"
 #include "fiction/technology/sidb/model/defect.hpp"
+#include "fiction/utils/open_input_file.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <fstream>
+#include <ios>
 #include <istream>
 #include <iterator>
 #include <regex>
@@ -222,17 +223,12 @@ class surface_defects_reader
  * @param filename The file to read.
  * @param name The name to give to the layout.
  * @return The layout holding the defects.
- * @throws std::ifstream::failure if the file cannot be opened.
+ * @throws std::ifstream::failure if the filename contains a NUL byte or the file cannot be opened.
  */
 [[nodiscard]] inline layout read_surface_defects(const std::string_view& filename, const std::string_view& name = "")
 {
-    std::ifstream is{std::string{filename}, std::ifstream::in | std::ifstream::binary};
-
-    if (!is.is_open())
-    {
-        throw std::ifstream::failure("could not open file");
-    }
-
+    /** @brief Binary input preserves all bytes on Windows. */
+    auto is = fiction::detail::open_input_file(filename, std::ios::in | std::ios::binary);
     return read_surface_defects(is, name);
 }
 
