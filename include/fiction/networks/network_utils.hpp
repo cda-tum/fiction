@@ -186,14 +186,15 @@ struct fanin_container
      */
     std::vector<mockturtle::node<Ntk>> fanin_nodes{};
     /**
-     * Has a value if a fanin node is constant. In that case, it represents the constant value.
+     * The constant value seen by the gate after edge complementation, or `std::nullopt` if no fanin is constant.
      */
     std::optional<bool> constant_fanin{std::nullopt};
 };
 /**
  * Returns a fanin container filled with all fanin nodes of some given network node.
  *
- * Note that this function assumes that each node has a maximum of one constant fanin.
+ * The node may have at most one constant fanin. Its value includes any inversion reported by
+ * `ntk.is_complemented`. Networks without this operation are assumed to have no complemented edges.
  *
  * @tparam Ntk `mockturtle` network type.
  * @param ntk Network in which the fanins are to be gathered.
@@ -214,7 +215,13 @@ fanin_container<Ntk> fanins(const Ntk& ntk, const mockturtle::node<Ntk>& n)
                           if (const auto fin = ntk.get_node(fi); ntk.is_constant(fin))
                           {
                               assert(!fc.constant_fanin.has_value());  // there can only be one constant input
-                              fc.constant_fanin = ntk.constant_value(fin);
+                              /** @brief Constant node value before accounting for edge polarity. */
+                              bool value{ntk.constant_value(fin)};
+                              if constexpr (mockturtle::has_is_complemented_v<Ntk>)
+                              {
+                                  value = value != ntk.is_complemented(fi);
+                              }
+                              fc.constant_fanin = value;
                           }
                           else
                           {
