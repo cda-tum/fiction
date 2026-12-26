@@ -260,8 +260,8 @@ class cell_grid : public cartesian_layout
         return count(cell_type::OUTPUT);
     }
     /**
-     * Applies a function to every cell position that holds a cell, in unspecified order. `fn` takes the position and
-     * may return `false` to stop the traversal. The grid must not be modified during the traversal.
+     * Visits occupied cells in unspecified order. Each call uses `fn` as an lvalue, even when passed a temporary.
+     * Returning `false` stops the traversal. The grid must not be modified during the traversal.
      *
      * @tparam Fn Callable on `(const cell&)`.
      * @param fn Function to apply.
@@ -347,7 +347,7 @@ class cell_grid : public cartesian_layout
                 continue;
             }
 
-            if constexpr (std::is_same_v<std::invoke_result_t<Fn, const cell&>, bool>)
+            if constexpr (std::is_same_v<decltype(fn(c)), bool>)
             {
                 if (!fn(c))
                 {
