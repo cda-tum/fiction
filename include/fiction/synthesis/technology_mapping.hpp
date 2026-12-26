@@ -18,6 +18,7 @@
 #pragma once
 
 #include "fiction/networks/name_utils.hpp"
+#include "fiction/networks/network_utils.hpp"
 #include "fiction/synthesis/network_conversion.hpp"
 #include "fiction/synthesis/technology_mapping_library.hpp"
 #include "fiction/synthesis/truth_tables.hpp"
@@ -320,23 +321,7 @@ class technology_mapping_impl
     /** @brief Returns the source network mapped to the supplied technology library. */
     [[nodiscard]] fiction::networks::named_technology_network run() const
     {
-        /** @brief Whether the optional source interface reports sequential state. */
-        const auto is_sequential = [&]
-        {
-            if constexpr (mockturtle::has_is_combinational_v<Ntk>)
-            {
-                return !ntk.is_combinational();
-            }
-            else if constexpr (mockturtle::has_num_registers_v<Ntk>)
-            {
-                return ntk.num_registers() != 0;
-            }
-            else
-            {
-                return false;
-            }
-        }();
-        if (is_sequential)
+        if (networks::detail::is_sequential(ntk))
         {
             stats.mapper_stats.mapping_error = true;
             return fiction::networks::named_technology_network{};
