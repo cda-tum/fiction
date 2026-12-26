@@ -60,11 +60,17 @@ def test_impossible_design_of_single_layout() -> None:
 
 
 def test_impossible_design_of_multiple_layouts() -> None:
-    """Repeated generation returns None when the requested SiDBs do not fit."""
+    """Skip all placement attempts when the requested SiDBs cannot fit."""
+    reports = []
     result_lyt = generate_multiple_random_sidb_layouts(
-        sidb_layout(), maximal_attempts_for_multiple_layouts=5, number_of_sidbs=2, maximal_attempts=5
+        sidb_layout(),
+        maximal_attempts_for_multiple_layouts=5,
+        number_of_sidbs=2,
+        maximal_attempts=5,
+        on_progress=lambda task, done, total: reports.append((task, done, total)),
     )
     assert result_lyt is None
+    assert not reports
 
 
 @pytest.mark.parametrize("option", ["number_of_unique_generated_layouts", "maximal_attempts_for_multiple_layouts"])
