@@ -31,14 +31,18 @@ namespace fiction::detail
  * @tparam Writer Callable accepting an output stream.
  * @param filename Destination file.
  * @param writer Serialization callback.
- * @throws std::ios_base::failure If creating, writing, closing, or replacing the file fails, or the serialization
- * callback raises std::filesystem::filesystem_error.
+ * @throws std::ios_base::failure If the filename contains a NUL byte, creating, writing, closing, or replacing
+ * the file fails, or the serialization callback raises std::filesystem::filesystem_error.
  * @throws Any other exception raised by the serialization callback.
  */
 template <typename Writer>
 void atomic_write(const std::string_view filename, const Writer& writer)
 try
 {
+    if (filename.find('\0') != std::string_view::npos)
+    {
+        throw std::ios_base::failure("output path contains a null character");
+    }
     const std::filesystem::path requested{filename};
     // Follow existing symbolic links; canonical rejects dangling links and cycles before writing.
     const auto destination = std::filesystem::is_symlink(requested) ? std::filesystem::canonical(requested) : requested;

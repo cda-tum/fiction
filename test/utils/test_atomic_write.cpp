@@ -55,6 +55,13 @@ TEST_CASE("Failed serialization preserves the destination", "[atomic-write]")
     std::filesystem::permissions(destination, permissions);
 #endif
 
+    SECTION("embedded NUL in the output path")
+    {
+        /** @brief Invalid path whose prefix names an existing file. */
+        const auto invalid_path = destination.string() + '\0' + ".backup";
+        CHECK_THROWS_AS(detail::atomic_write(invalid_path, [](std::ostream& stream) { stream << "replacement"; }),
+                        std::ios_base::failure);
+    }
     SECTION("writer exception")
     {
         CHECK_THROWS_AS(detail::atomic_write(destination.string(),
