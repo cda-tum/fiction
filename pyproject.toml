@@ -290,9 +290,7 @@ docstring-code-format = true
 "test/python/sidb/io/test_write_sidb_layout_svg.py" = [ "line-too-long" ]
 # RUF069: a test that stores a float through a binding and reads it back asserts that it
 # comes back unchanged, which is exact; pytest.approx there would hide a broken setter
-# PLR6201: a set literal tests membership by hash, a list literal by `__eq__`. The coordinate
-# bindings compare equal to the tuples these tests write but do not hash equal to them, so the
-# rule's rewrite turns a passing assertion into a failing one
+# PLR6201: keep equality-based membership checks independent of hashability.
 "test/python/**" = [
     "ANN",
     "D",

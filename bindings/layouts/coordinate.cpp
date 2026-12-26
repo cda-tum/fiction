@@ -19,7 +19,6 @@
 #include <fiction/layouts/layout_base.hpp>
 
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <stdexcept>
 
@@ -52,6 +51,37 @@ void set_axis(fiction::layouts::layout_base::coordinate& self,
     self.*axis = coordinate_axis(value);
 }
 
+/**
+ * @brief Builds the Python tuple used for both equality and hashing.
+ * @param self Coordinate to represent as a tuple.
+ * @return A pair on layer zero and a triple elsewhere.
+ */
+[[nodiscard]] nb::tuple coordinate_key(const fiction::layouts::layout_base::coordinate& self)
+{
+    return self.z == 0 ? nb::make_tuple(self.x, self.y) : nb::make_tuple(self.x, self.y, self.z);
+}
+
+/**
+ * @brief Compares coordinates directly and tuples by their Python values.
+ * @param self Coordinate on the left.
+ * @param other Right operand, without implicit tuple conversion.
+ * @return Whether both operands represent the same Python key.
+ * @throws nb::next_overload For unrelated types, allowing reflected comparison.
+ */
+[[nodiscard]] bool coordinate_equal(const fiction::layouts::layout_base::coordinate& self, const nb::handle other)
+{
+    if (nb::isinstance<nb::tuple>(other))
+    {
+        return coordinate_key(self).equal(other);
+    }
+    fiction::layouts::layout_base::coordinate point{};
+    if (nb::try_cast(other, point, false))
+    {
+        return self == point;
+    }
+    throw nb::next_overload();
+}
+
 }  // namespace
 
 /**
@@ -64,7 +94,10 @@ void register_coordinate(nb::module_& m)
     nb::class_<fiction::layouts::layout_base::coordinate>(
         m, "coordinate", R"doc(A mutable position with signed 32-bit column, row, and layer indices.
 
-Coordinates sort by z, then y, then x. Changing an axis also changes the hash.
+Coordinates sort by z, then y, then x. For equality and hashing, a coordinate
+uses (x, y) on layer zero and (x, y, z) on every other layer. An explicit
+(x, y, 0) tuple is a distinct key. Convert it with coordinate((x, y, 0))
+to compare positions. Changing an axis also changes the hash.
 Keep the axes fixed while using a coordinate as a dictionary key or set member.)doc")
         .def(nb::init<>(), R"doc(Create the origin (0, 0, 0).)doc")
         .def(
@@ -150,21 +183,25 @@ Raises:
     TypeError: An axis is outside the signed 64-bit range.
     OverflowError: A signed 64-bit axis does not fit in 32 signed bits.)doc")
 
+        .def("__eq__", &coordinate_equal, nb::arg("other"), nb::is_operator(),
+             R"doc(Compare coordinate keys for equality.
+
+Args:
+    other: Coordinate or tuple to compare with this one.
+
+Returns:
+    True if all axes match or the tuple equals this coordinate's key.)doc")
+        .def(
+            "__ne__", [](const fiction::layouts::layout_base::coordinate& self, const nb::handle other)
+            { return !coordinate_equal(self, other); }, nb::arg("other"), nb::is_operator(),
+            R"doc(Compare coordinate keys for inequality.
+
+Args:
+    other: Coordinate or tuple to compare with this one.
+
+Returns:
+    True if the keys differ.)doc")
         // NOLINTBEGIN(misc-redundant-expression): nanobind operator bindings intentionally compare placeholder objects.
-        .def(nb::self == nb::self, nb::arg("other"), R"doc(Compare all three axes for equality.
-
-Args:
-    other: Coordinate to compare with this one.
-
-Returns:
-    True if the coordinates denote the same position.)doc")
-        .def(nb::self != nb::self, nb::arg("other"), R"doc(Compare all three axes for inequality.
-
-Args:
-    other: Coordinate to compare with this one.
-
-Returns:
-    True if any axis differs.)doc")
         .def(nb::self < nb::self, nb::arg("other"), R"doc(Compare positions in layer, row, column order.
 
 Args:
@@ -198,9 +235,9 @@ Returns:
         .def("__repr__", &fiction::layouts::layout_base::coordinate::str,
              R"doc(Return the position as a string of the form (x,y,z).)doc")
         .def(
-            "__hash__", [](const fiction::layouts::layout_base::coordinate& self)
-            { return std::hash<fiction::layouts::layout_base::coordinate>{}(self); },
-            R"doc(Return a hash of the current axis values.)doc")
+            "__hash__",
+            [](const fiction::layouts::layout_base::coordinate& self) { return nb::hash(coordinate_key(self)); },
+            R"doc(Return the hash of (x, y) on layer zero or (x, y, z) elsewhere.)doc")
 
         ;
 
