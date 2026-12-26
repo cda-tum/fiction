@@ -18,6 +18,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include "utils/allocation_failure.hpp"
 #include "utils/blueprints/layout_blueprints.hpp"
 #include "utils/equivalence_checking_utils.hpp"
 
@@ -28,12 +29,17 @@
 #include <fiction/physical_design/routing_utils.hpp>
 #include <fiction/utils/graph/graph_coloring.hpp>
 
+#include <algorithm>
+#include <cstddef>
+#include <new>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
 using namespace fiction;
 using namespace fiction::layouts;
 using namespace fiction::physical_design;
+using namespace fiction::test;
 using namespace fiction::utils::graph;
 
 TEST_CASE("Color routing validates endpoints before changing the layout", "[color-routing]")
@@ -304,6 +310,137 @@ TEST_CASE("Routing with crossings", "[color-routing]")
         {
             ps.engine = graph_coloring_engine::SAT;
             check_color_routing(spec_layout, impl_layout, objectives, ps);
+        }
+    }
+}
+
+TEST_CASE("Color routing uses only available crossing layers", "[color-routing]")
+{
+    /** @brief Exercise exact and heuristic coloring, with and without partial routing. */
+    const auto engine  = GENERATE(graph_coloring_engine::MCS, graph_coloring_engine::SAT);
+    const auto partial = GENERATE(false, true);
+    CAPTURE(engine, partial);
+    cartesian_gate_layout                layout{{3, 3, 2}, clocking::twoddwave()};
+    const auto                           west  = layout.create_pi("west", {0, 1});
+    const auto                           north = layout.create_pi("north", {1, 0});
+    const auto                           east  = layout.create_po("east", {2, 1});
+    const auto                           south = layout.create_po("south", {1, 2});
+    const std::vector<routing_objective> objectives{{.source = {0, 1}, .target = {2, 1}},
+                                                    {.source = {1, 0}, .target = {1, 2}}};
+    /** @brief Only the free second layer permits both routes. */
+    bool available = false;
+    SECTION("single layer")
+    {
+        layout.resize({3, 3});
+    }
+    SECTION("occupied crossing")
+    {
+        layout.create_buf({1, 1, 1});
+    }
+    SECTION("obstructed crossing")
+    {
+        layout.obstruct_coordinate({1, 1, 1});
+    }
+    SECTION("neither path may enter the crossing layer")
+    {
+        layout.obstruct_connection({0, 1}, {1, 1, 1});
+        layout.obstruct_connection({1, 0}, {1, 1, 1});
+    }
+    SECTION("free crossing")
+    {
+        available = true;
+    }
+    const auto                 initial_size = layout.size();
+    color_routing_stats        stats{};
+    const color_routing_params params{.conduct_partial_routing = partial, .crossings = true, .engine = engine};
+    CHECK(color_routing(layout, objectives, params, &stats) == (available || partial));
+    const auto routed = available ? 2u : (partial ? 1u : 0u);
+    CHECK(stats.number_of_unsatisfied_objectives == objectives.size() - routed);
+    CHECK(layout.size() == initial_size + routed);
+    const auto horizontal = layout.source({east, 0});
+    const auto vertical   = layout.source({south, 0});
+    CHECK((horizontal ? 1u : 0u) + (vertical ? 1u : 0u) == routed);
+    if (horizontal)
+    {
+        CHECK(layout.source({*horizontal, 0}) == west);
+    }
+    if (vertical)
+    {
+        CHECK(layout.source({*vertical, 0}) == north);
+    }
+}
+
+TEST_CASE("Color routing can avoid a crossing when only one layer is available", "[color-routing]")
+{
+    /** @brief The route to the corner can pass below the vertical connection instead of crossing it. */
+    cartesian_gate_layout layout{{4, 4}, clocking::twoddwave()};
+    layout.create_pi("west", {0, 1});
+    layout.create_pi("north", {1, 0});
+    layout.create_po("corner", {3, 3});
+    layout.create_po("south", {1, 2});
+    const std::vector<routing_objective> objectives{{.source = {0, 1}, .target = {3, 3}},
+                                                    {.source = {1, 0}, .target = {1, 2}}};
+
+    REQUIRE(color_routing(layout, objectives, {.crossings = true}));
+    CHECK(layout.num_crossings() == 0);
+    CHECK(std::ranges::is_permutation(extract_routing_objectives(layout), objectives));
+}
+
+TEST_CASE("Color routing validates selected inputs before connecting any of them", "[color-routing]")
+{
+    /** @brief Two disjoint paths. One targets a nonexistent port. */
+    cartesian_gate_layout layout{{3, 2}, clocking::twoddwave()};
+    layout.create_pi("a", {0, 0});
+    layout.create_pi("b", {0, 1});
+    const auto                           x = layout.create_po("x", {2, 0});
+    const auto                           y = layout.create_po("y", {2, 1});
+    const std::vector<routing_objective> objectives{{.source = {0, 0}, .target = {2, 0}},
+                                                    {.source = {0, 1}, .target = {2, 1}, .input_index = 1}};
+    CHECK_THROWS_AS(color_routing(layout, objectives), std::out_of_range);
+    CHECK_FALSE(layout.source({x, 0}));
+    CHECK_FALSE(layout.source({y, 0}));
+    CHECK(layout.num_wires() == 0);
+}
+
+TEST_CASE("A failed color routing batch restores replaced and disconnected inputs", "[color-routing]")
+{
+    require_allocation_failure_support();
+    /** @brief The first route replaces an existing driver. The other routes connect empty inputs. */
+    cartesian_gate_layout original{{3, 3}, clocking::twoddwave()};
+    const auto            a = original.create_pi("a", {0, 0});
+    original.create_pi("b", {0, 1});
+    original.create_pi("c", {0, 2});
+    const auto x = original.create_po(a, "x", {2, 0});
+    const auto y = original.create_po("y", {2, 1});
+    const auto z = original.create_po("z", {2, 2});
+    /** @brief Inject failures only during route application, independently of graph coloring allocations. */
+    const std::vector<physical_design::detail::planned_route> routes{{{{0, 0}, {1, 0}, {2, 0}}, {x, 0}, a},
+                                                                     {{{0, 1}, {1, 1}, {2, 1}}, {y, 0}, std::nullopt},
+                                                                     {{{0, 2}, {1, 2}, {2, 2}}, {z, 0}, std::nullopt}};
+    for (std::size_t failure{};; ++failure)
+    {
+        REQUIRE(failure < ALLOCATION_FAILURE_ATTEMPT_LIMIT);
+        auto layout = original;
+        try
+        {
+            allocation_budget = failure;
+            physical_design::detail::apply_routes(layout, routes);
+            allocation_budget.reset();
+            CHECK(layout.num_wires() == 3);
+            break;
+        }
+        catch (const std::bad_alloc&)
+        {
+            allocation_budget.reset();
+            CHECK(layout.num_wires() == 0);
+            CHECK(layout.source({x, 0}) == a);
+            CHECK_FALSE(layout.source({y, 0}));
+            CHECK_FALSE(layout.source({z, 0}));
+        }
+        catch (...)
+        {
+            allocation_budget.reset();
+            throw;
         }
     }
 }

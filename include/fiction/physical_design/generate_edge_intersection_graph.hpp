@@ -213,20 +213,31 @@ class generate_edge_intersection_graph_impl
          * @brief Check whether a shared coordinate is interior to either path.
          *
          * @param other The other path.
-         * @return `true` if the paths intersect beyond their shared endpoints.
+         * @param crossing_layout If set, allow intersections with a free crossing layer.
+         * @return `true` if the paths have an incompatible intersection beyond their shared endpoints.
          */
-        [[nodiscard]] bool has_intersection_with(const layout_coordinate_path& other) const noexcept
+        [[nodiscard]] bool has_intersection_with(const layout_coordinate_path& other,
+                                                 const Lyt*                    crossing_layout = nullptr) const
         {
             // Pairwise scanning costs O(|p||q|); long-route workloads can use a query-local coordinate index.
             return std::ranges::any_of(other,
-                                       [this, &other](const auto& c)
+                                       [this, &other, crossing_layout](const auto& c)
                                        {
                                            if ((c == other.front() || c == other.back()) &&
                                                (c == front() || c == back()))
                                            {
                                                return false;
                                            }
-                                           return std::ranges::find(*this, c) != cend();
+                                           if (std::ranges::find(*this, c) == cend())
+                                           {
+                                               return false;
+                                           }
+                                           if (crossing_layout == nullptr)
+                                           {
+                                               return true;
+                                           }
+                                           const auto above = crossing_layout->above(c);
+                                           return !above || crossing_layout->is_obstructed_coordinate(*above);
                                        });
         }
         /**
@@ -274,7 +285,11 @@ class generate_edge_intersection_graph_impl
                 return true;
             }
         }
-        return ps.crossings ? a.has_overlap_with(b) : a.has_intersection_with(b);
+        if (!ps.crossings)
+        {
+            return a.has_intersection_with(b);
+        }
+        return a.has_overlap_with(b) || (ForRouting && a.has_intersection_with(b, &layout));
     }
     /**
      * Stores labeled paths to find intersections with each new objective. The graph stores plain paths.
