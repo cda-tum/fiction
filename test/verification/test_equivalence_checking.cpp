@@ -33,6 +33,7 @@
 #include <mockturtle/networks/klut.hpp>
 #include <mockturtle/networks/mig.hpp>
 #include <mockturtle/networks/xag.hpp>
+#include <mockturtle/views/dont_care_view.hpp>
 #include <mockturtle/views/names_view.hpp>
 
 #include <cstdint>
@@ -120,6 +121,23 @@ TEST_CASE("Network-network equivalence", "[equiv]")
                            blueprints::maj4_network<technology_network>());
     check_for_strong_equiv(blueprints::maj4_network<technology_network>(),
                            blueprints::maj4_network<mockturtle::aig_network>());
+}
+
+TEST_CASE("Equivalence checking respects the specification output relation", "[equiv]")
+{
+    technology_network spec{}, impl{};
+    spec.create_po(spec.create_pi());
+    impl.create_pi();
+    impl.create_po(impl.get_constant(false));
+
+    mockturtle::dont_care_view<technology_network, false, true> dc{spec};
+    equivalence_checking_stats                                  stats{};
+    CHECK(equivalence_checking(dc, impl, &stats) == eq_type::NO);
+    CHECK(stats.counter_example == std::vector<bool>{true});
+
+    dc.add_EXOEC_pair({false}, {true});
+    check_for_strong_equiv(dc, impl);
+    CHECK(equivalence_checking(impl, dc) == eq_type::NO);
 }
 
 TEST_CASE("Network-layout equivalence", "[equiv]")
