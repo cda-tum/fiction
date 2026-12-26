@@ -126,8 +126,9 @@ layout = exact(network, crossings=True)
 Select variants with `layout_type` or `network_type`, as in
 `exact(network, layout_type=hexagonal_gate_layout, layout_arrangement=arrangement.EVEN_ROW)`.
 Replace `offset_coordinate` with `coordinate` and `read_sqd_layout_100` or
-`read_sqd_layout_111` with `read_sqd_layout`. Missing neighbors and empty bounds
-return `None`. Key collections of `lattice`, `bdl_wire`, and
+`read_sqd_layout_111` with `read_sqd_layout`. Missing neighbors
+return `None`. `bounding_box()` returns `(None, None)` for an empty gate-level, QCA,
+iNML, or molQCA layout, so check an unpacked corner. Key collections of `lattice`, `bdl_wire`, and
 `bdl_input_iterator` objects by their field values. Synchronize threads that
 share native objects because more calls release the GIL.
 

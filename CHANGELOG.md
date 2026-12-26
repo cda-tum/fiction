@@ -89,8 +89,8 @@ _See the [upgrade guide](UPGRADING.md#090) for migration steps._
   describe each overload's arguments, results, and exceptions. ([#1249], [#1596], [#1597],
   [#1598], [#1599], [#1600]) ([**@marcelwa**])
 - ✨ Support CPython 3.15, including separate wheels for free-threaded CPython 3.15.
-  Concurrent BDL iterator calls yield distinct patterns there. Editable wheels built on
-  3.15 require 3.15 or later. ([#1494], [#1609]) ([**@marcelwa**])
+  Concurrent BDL iterator calls yield distinct patterns there, and editable wheels built
+  on 3.15 require 3.15 or later. ([#1494], [#1609]) ([**@marcelwa**])
 - ✨ Publish native Windows ARM64 wheels for CPython 3.11–3.15 and free-threaded 3.15.
   ([#1493]) ([**@marcelwa**])
 - ✨ Add `to_numpy()` to operational, critical temperature, and defect influence domains,
@@ -389,6 +389,8 @@ _See the [upgrade guide](UPGRADING.md#090) for migration steps._
   [#1488]) ([**@marcelwa**])
 - 🐛 Yield one empty combination when choosing zero entities. Asking for more entities than
   positions still yields none. ([#1537]) ([**@marcelwa**])
+- 🐛 Count repeated edges in crossing minimization and its statistics, and reject
+  unbalanced networks. ([#1399]) ([**@marcelwa**])
 - 🐛 Preserve 64-bit integers in `round_to_n_decimal_places`. ([#1560]) ([**@marcelwa**])
 - 🐛 Support C++20 forward iteration and `std::distance` in `aspect_ratio_iterator`.
   ([#1562]) ([**@marcelwa**])
@@ -2696,6 +2698,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1348]: https://github.com/cda-tum/fiction/pull/1348
 [#1349]: https://github.com/cda-tum/fiction/pull/1349
 [#1386]: https://github.com/cda-tum/fiction/pull/1386
+[#1399]: https://github.com/cda-tum/fiction/pull/1399
 [#1400]: https://github.com/cda-tum/fiction/pull/1400
 [#1450]: https://github.com/cda-tum/fiction/pull/1450
 [#1454]: https://github.com/cda-tum/fiction/pull/1454
