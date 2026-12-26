@@ -154,10 +154,12 @@ class a_star_impl
      */
     const a_star_params params;
 
-    /**
-     * The values used for g and f have a type in accordance with Dist and Cost.
-     */
-    using g_f_type = std::common_type_t<Dist, Cost>;
+    /** @brief Common type of individual heuristic and step values. */
+    using value_type = std::common_type_t<Dist, Cost>;
+    /** @brief Widen narrow integers before summing step costs and estimating total costs. */
+    using g_f_type =
+        std::conditional_t<std::integral<value_type> && sizeof(value_type) < sizeof(uint64_t),
+                           std::conditional_t<std::signed_integral<value_type>, int64_t, uint64_t>, value_type>;
     /**
      * Stores a coordinate and its search priorities.
      */
@@ -308,7 +310,10 @@ class a_star_impl
  * A* is an extension of Dijkstra's algorithm for shortest paths but offers better average complexity. It uses a
  * heuristic distance function that estimates the remaining costs towards the target in every step. The heuristic must
  * be consistent with the step costs: `h(u) <= cost(u, v) + h(v)` for every traversable step, with `h(target) = 0`.
- * Step costs must be nonnegative. Manhattan and Euclidean distance satisfy this condition for unit-cost Cartesian
+ * Step costs must be nonnegative. Accumulated costs and their sums with heuristic estimates must fit in the
+ * common type of `Dist` and `Cost`, widened to at least 64 bits for integers.
+ *
+ * Manhattan and Euclidean distance satisfy the consistency condition for unit-cost Cartesian
  * steps. The default uses Manhattan distance for Cartesian layouts and Chebyshev distance for shifted Cartesian and
  * hexagonal layouts, whose unit-cost steps can change both planar coordinates. See `distance_functor` for
  * implementations.
