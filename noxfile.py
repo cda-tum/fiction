@@ -317,7 +317,7 @@ def stubs(session: nox.Session) -> None:
     session.run("prek", "run", "ruff-check", "--files", *pyi_files, external=True)
 
 
-@nox.session(python="3.12", reuse_venv=True)
+@nox.session(python="3.13", reuse_venv=True)
 def docs(session: nox.Session) -> None:
     """Build documentation, serving interactive HTML builds with live reload.
 

@@ -159,7 +159,8 @@ An automated CodeRabbit review does not itself make the PR AI-assisted.
 
 The MyST Markdown sources live in `docs/`. Install Doxygen and the {ref}`native dependencies for the development CLI
 <development-cli>`.
-Use the documentation session to build the Python package, execute examples, and render HTML in `docs/_build/html`.
+The documentation session uses Python 3.13 to build the Python package, execute examples, and render HTML in
+`docs/_build/html`.
 
 ```console
 $ uvx nox --non-interactive -s docs
