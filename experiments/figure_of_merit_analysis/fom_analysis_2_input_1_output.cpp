@@ -15,8 +15,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#if (FICTION_ALGLIB_ENABLED)
-
 #include <fiction/synthesis/truth_tables.hpp>
 #include <fiction/technology/sidb/generators/design_gates.hpp>
 #include <fiction/technology/sidb/io/read_sqd_layout.hpp>
@@ -275,28 +273,3 @@ catch (const std::exception& exception)
     static_cast<void>(std::fputc('\n', stderr));
     return EXIT_FAILURE;
 }
-
-#else  // FICTION_ALGLIB_ENABLED
-
-#include <cstdio>
-#include <cstdlib>
-#include <exception>
-#include <iostream>
-
-/** @brief Runs the experiment. @return EXIT_SUCCESS on success, EXIT_FAILURE on error. */
-int main()
-try
-{
-    std::cerr << "[e] ALGLIB library is not enabled, please enable ALGLIB and recompile the code" << '\n';
-
-    return EXIT_FAILURE;
-}
-catch (const std::exception& exception)
-{
-    static_cast<void>(std::fputs("[e] Experiment failed: ", stderr));
-    static_cast<void>(std::fputs(exception.what(), stderr));
-    static_cast<void>(std::fputc('\n', stderr));
-    return EXIT_FAILURE;
-}
-
-#endif  // FICTION_ALGLIB_ENABLED

@@ -153,7 +153,6 @@ FICTION_EXPERIMENTS = "OFF"
 FICTION_ENABLE_IPO = "OFF"
 FICTION_ENABLE_PCH = "OFF"
 FICTION_Z3 = "ON"
-FICTION_ALGLIB = "ON"
 FICTION_PYTHON_BINDINGS = "ON"
 
 [tool.scikit-build.ninja]
@@ -226,10 +225,7 @@ build = "cp31[1-5]-* cp315t-*"
 skip = "*-musllinux*"
 archs = "auto64"
 build-frontend = "uv"
-test-command = """\
-    python -c \"from mnt.pyfiction import physical_design as p; from mnt.pyfiction.sidb.simulation import engines as \
-    e; assert hasattr(p, 'exact') and hasattr(e, 'clustercomplete')\" && pytest\
-    """
+test-command = 'python -c "from mnt.pyfiction.physical_design import exact" && pytest'
 test-extras = [ "plot" ]
 # The wheel does not ship its own tests, so the suite is copied in next to the installed
 # wheel. `test-sources` keeps the relative path, and copying `pyproject.toml` along with it

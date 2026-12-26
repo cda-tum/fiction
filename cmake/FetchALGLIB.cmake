@@ -108,9 +108,19 @@ if(NOT alglib-cmake_POPULATED)
   file(TOUCH "${alglib-cmake_SOURCE_DIR}/success")
 
   # Keep the wrapper's BUILD_SHARED_LIBS option out of the parent cache.
+  # The wrapper uses ALGLIB_HEADERS for its own install rule. We install
+  # the relocated headers from vendors/CMakeLists.txt instead.
   block()
     set(BUILD_SHARED_LIBS "${BUILD_SHARED_LIBS}")
+    set(ALGLIB_HEADERS "")
     add_subdirectory(${alglib-cmake_SOURCE_DIR} ${alglib-cmake_BINARY_DIR})
+
+    # Keep the wrapper's optimization flags private to the archive. Consumers
+    # still need its platform definitions and threading options.
+    get_target_property(alglib_options ALGLIB INTERFACE_COMPILE_OPTIONS)
+    list(REMOVE_ITEM alglib_options -O3 /Ox)
+    set_property(
+      TARGET ALGLIB PROPERTY INTERFACE_COMPILE_OPTIONS "${alglib_options}")
   endblock()
 
   # The wrapper's install rule reads the version file from the top-level build

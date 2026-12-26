@@ -165,7 +165,6 @@ TEST_CASE("Defect-aware circuit design propagates gate errors", "[on-the-fly-cir
         CHECK_THROWS_AS(on_the_fly_circuit_design_on_defective_surface(network, tiling, surface, params),
                         utils::timeout_error);
     }
-#if (FICTION_ALGLIB_ENABLED)
     SECTION("Simulator does not support a finite gate budget")
     {
         gates.operational_params.timeout    = 60'000;
@@ -173,7 +172,6 @@ TEST_CASE("Defect-aware circuit design propagates gate errors", "[on-the-fly-cir
         CHECK_THROWS_AS(on_the_fly_circuit_design_on_defective_surface(network, tiling, surface, params),
                         std::invalid_argument);
     }
-#endif
 }
 #endif
 

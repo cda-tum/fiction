@@ -84,14 +84,12 @@ TEST_CASE("Critical temperature shares one budget across simulation and analysis
         const critical_temperature_params params{.operational_params = {.timeout = 100}, .max_temperature = 1e12};
         CHECK_THROWS_AS(critical_temperature_non_gate_based(single_dot, params, &stats), utils::timeout_error);
     }
-#if (FICTION_ALGLIB_ENABLED)
     SECTION("ClusterComplete rejects finite budgets")
     {
         const critical_temperature_params params{
             .operational_params = {.sim_engine = engine::CLUSTERCOMPLETE, .timeout = 1000}};
         CHECK_THROWS_AS(critical_temperature_non_gate_based(lyt, params, &stats), std::invalid_argument);
     }
-#endif  // FICTION_ALGLIB_ENABLED
     CHECK(stats.num_valid_lyt == 42);
 }
 
@@ -138,8 +136,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
         CHECK(critical_stats.num_valid_lyt == 0);
         CHECK(ct_qe == 0.0);
 
-#if (FICTION_ALGLIB_ENABLED)
-
         params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
         const auto ct_cc =
@@ -147,8 +143,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
 
         CHECK(critical_stats.num_valid_lyt == 0);
         CHECK(ct_cc == 0.0);
-
-#endif  // FICTION_ALGLIB_ENABLED
     }
 
     SECTION("Not working diagonal wire where positively charged SiDBs can occur")
@@ -185,15 +179,11 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
 
         CHECK(ct == 0.0);
 
-#if (FICTION_ALGLIB_ENABLED)
-
         params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
         const auto ct_cc = critical_temperature_gate_based(lyt, std::vector{create_id_tt()}, params, &critical_stats);
 
         CHECK(ct_cc == 0.0);
-
-#endif  // FICTION_ALGLIB_ENABLED
     }
 
     SECTION("four SiDBs with two valid charge distributions, QuickExact")
@@ -218,8 +208,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
         CHECK(std::isinf(critical_stats.energy_between_ground_state_and_first_erroneous));
         CHECK(ct_qe == 350);
 
-#if (FICTION_ALGLIB_ENABLED)
-
         params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
         const auto ct_cc = critical_temperature_non_gate_based(lyt, params, &critical_stats);
@@ -227,8 +215,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
         CHECK(critical_stats.num_valid_lyt == 2);
         CHECK(std::isinf(critical_stats.energy_between_ground_state_and_first_erroneous));
         CHECK(ct_cc == 350);
-
-#endif  // FICTION_ALGLIB_ENABLED
     }
 
     SECTION("Y-shaped SiQAD AND gate")
@@ -264,16 +250,12 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
         CHECK(std::isinf(critical_stats.energy_between_ground_state_and_first_erroneous));
         CHECK(ct_qe == 350);
 
-#if (FICTION_ALGLIB_ENABLED)
-
         params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
         const auto ct_cc = critical_temperature_gate_based(lyt, std::vector{create_and_tt()}, params, &critical_stats);
 
         CHECK(std::isinf(critical_stats.energy_between_ground_state_and_first_erroneous));
         CHECK(ct_cc == 350);
-
-#endif  // FICTION_ALGLIB_ENABLED
     }
 
     SECTION("Y-shaped SiQAD OR gate")
@@ -297,8 +279,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
         CHECK(std::isinf(critical_stats.energy_between_ground_state_and_first_erroneous));
         CHECK(ct_qe == 400);
 
-#if (FICTION_ALGLIB_ENABLED)
-
         params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
         const auto ct_cc =
@@ -306,8 +286,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
 
         CHECK(std::isinf(critical_stats.energy_between_ground_state_and_first_erroneous));
         CHECK(ct_cc == 400);
-
-#endif  // FICTION_ALGLIB_ENABLED
     }
 
     SECTION("Bestagon AND gate, QuickExact")
@@ -357,8 +335,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
                        Catch::Matchers::WithinAbs(26.02, 0.01));
             CHECK_THAT(ct_qe, Catch::Matchers::WithinAbs(57.24, 0.01));
 
-#if (FICTION_ALGLIB_ENABLED)
-
             params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
             const auto ct_cc =
@@ -367,8 +343,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
             CHECK_THAT(std::abs(critical_stats.energy_between_ground_state_and_first_erroneous),
                        Catch::Matchers::WithinAbs(26.02, 0.01));
             CHECK_THAT(ct_cc, Catch::Matchers::WithinAbs(57.24, 0.01));
-
-#endif  // FICTION_ALGLIB_ENABLED
         }
         SECTION("Kinks are not allowed")
         {
@@ -381,8 +355,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
                        Catch::Matchers::WithinAbs(5.1153718076, 0.01));
             CHECK_THAT(ct_qe, Catch::Matchers::WithinAbs(12.92, 0.01));
 
-#if (FICTION_ALGLIB_ENABLED)
-
             params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
             const auto ct_cc =
@@ -391,8 +363,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
             CHECK_THAT(std::abs(critical_stats.energy_between_ground_state_and_first_erroneous),
                        Catch::Matchers::WithinAbs(5.1153718076, 0.01));
             CHECK_THAT(ct_cc, Catch::Matchers::WithinAbs(12.92, 0.01));
-
-#endif  // FICTION_ALGLIB_ENABLED
         }
     }
 
@@ -438,15 +408,11 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
 
         CHECK(ct_qs > 0);
 
-#if (FICTION_ALGLIB_ENABLED)
-
         params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
         const auto ct_cc = critical_temperature_gate_based(lyt, std::vector{create_and_tt()}, params, &critical_stats);
 
         CHECK(ct_cc > 0);
-
-#endif  // FICTION_ALGLIB_ENABLED
     }
 
     SECTION("Bestagon FO2 gate")
@@ -495,8 +461,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
                        Catch::Matchers::WithinAbs(0.56, 0.01));
             CHECK_THAT(ct_qe, Catch::Matchers::WithinAbs(1.41, 0.01));
 
-#if (FICTION_ALGLIB_ENABLED)
-
             params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
             const auto ct_cc =
@@ -505,8 +469,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
             CHECK_THAT(critical_stats.energy_between_ground_state_and_first_erroneous,
                        Catch::Matchers::WithinAbs(0.56, 0.01));
             CHECK_THAT(ct_cc, Catch::Matchers::WithinAbs(1.41, 0.01));
-
-#endif  // FICTION_ALGLIB_ENABLED
         }
         SECTION("Kinks are not allowed")
         {
@@ -518,8 +480,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
                        Catch::Matchers::WithinAbs(0.56, 0.01));
             CHECK_THAT(ct_qe, Catch::Matchers::WithinAbs(1.41, 0.01));
 
-#if (FICTION_ALGLIB_ENABLED)
-
             params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
             const auto ct_cc =
@@ -528,8 +488,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
             CHECK_THAT(critical_stats.energy_between_ground_state_and_first_erroneous,
                        Catch::Matchers::WithinAbs(0.56, 0.01));
             CHECK_THAT(ct_cc, Catch::Matchers::WithinAbs(1.41, 0.01));
-
-#endif  // FICTION_ALGLIB_ENABLED
         }
     }
 
@@ -550,8 +508,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
                    Catch::Matchers::WithinAbs(0.32, 0.01));
         CHECK_THAT(ct_qe, Catch::Matchers::WithinAbs(0.8199, 0.001));
 
-#if (FICTION_ALGLIB_ENABLED)
-
         params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
         const auto ct_cc = critical_temperature_gate_based(crossing_lyt, std::vector{create_crossing_wire_tt()}, params,
@@ -560,8 +516,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
         CHECK_THAT(critical_stats.energy_between_ground_state_and_first_erroneous,
                    Catch::Matchers::WithinAbs(0.32, 0.01));
         CHECK_THAT(ct_cc, Catch::Matchers::WithinAbs(0.81999, 0.0001));
-
-#endif  // FICTION_ALGLIB_ENABLED
     }
 
     SECTION("SiQAD OR gate")
@@ -604,16 +558,12 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
 
             CHECK(ct_qe < 350);
 
-#if (FICTION_ALGLIB_ENABLED)
-
             params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
             const auto ct_cc =
                 critical_temperature_gate_based(lyt, std::vector{create_or_tt()}, params, &critical_stats);
 
             CHECK(ct_cc < 350);
-
-#endif  // FICTION_ALGLIB_ENABLED
         }
         SECTION("Kinks are not allowed")
         {
@@ -623,16 +573,12 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
 
             CHECK(ct_qe < 350);
 
-#if (FICTION_ALGLIB_ENABLED)
-
             params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
             const auto ct_cc =
                 critical_temperature_gate_based(lyt, std::vector{create_or_tt()}, params, &critical_stats);
 
             CHECK(ct_cc < 350);
-
-#endif  // FICTION_ALGLIB_ENABLED
         }
     }
 
@@ -672,8 +618,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
                    Catch::Matchers::WithinAbs(305.95, 0.01));
         CHECK_THAT(std::abs(ct_qe), Catch::Matchers::WithinAbs(0.00, 0.01));
 
-#if (FICTION_ALGLIB_ENABLED)
-
         params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
         const auto ct_cc = critical_temperature_gate_based(lyt, std::vector{create_id_tt()}, params, &critical_stats);
@@ -683,8 +627,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
         CHECK_THAT(std::abs(critical_stats.energy_between_ground_state_and_first_erroneous),
                    Catch::Matchers::WithinAbs(305.95, 0.01));
         CHECK_THAT(std::abs(ct_cc), Catch::Matchers::WithinAbs(0.00, 0.01));
-
-#endif  // FICTION_ALGLIB_ENABLED
     }
 
     SECTION("nine SiDBs, QuickSim, non-gate-based")
@@ -713,8 +655,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
 
         CHECK_THAT(std::abs(ct_qe), Catch::Matchers::WithinAbs(11.17, 0.01));
 
-#if (FICTION_ALGLIB_ENABLED)
-
         params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
         const auto ct_cc = critical_temperature_non_gate_based(lyt, params, &critical_stats);
@@ -722,8 +662,6 @@ TEST_CASE("Test critical_temperature function", "[critical-temperature]")
         CHECK_THAT(critical_stats.algorithm_name, Catch::Matchers::Equals("ClusterComplete"));
 
         CHECK_THAT(std::abs(ct_cc), Catch::Matchers::WithinAbs(11.17, 0.01));
-
-#endif  // FICTION_ALGLIB_ENABLED
     }
 }
 
@@ -902,16 +840,12 @@ TEST_CASE("Critical temperature of Bestagon CX, QuickExact", "[critical-temperat
 
     CHECK_THAT(ct_qe, Catch::Matchers::WithinAbs(0.82, 0.01));
 
-#if (FICTION_ALGLIB_ENABLED)
-
     params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
     const auto ct_cc = critical_temperature_gate_based(lyt, create_crossing_wire_tt(), params, &critical_stats);
 
     CHECK_THAT(critical_stats.energy_between_ground_state_and_first_erroneous, Catch::Matchers::WithinAbs(0.32, 0.01));
     CHECK_THAT(ct_cc, Catch::Matchers::WithinAbs(0.82, 0.01));
-
-#endif  // FICTION_ALGLIB_ENABLED
 }
 
 TEST_CASE("Critical temperature of Bestagon double wire, QuickExact", "[critical-temperature], [quality]")
@@ -936,8 +870,6 @@ TEST_CASE("Critical temperature of Bestagon double wire, QuickExact", "[critical
                    Catch::Matchers::WithinAbs(10.717, 0.01));
         CHECK_THAT(ct_qe, Catch::Matchers::WithinAbs(23.38, 0.01));
 
-#if (FICTION_ALGLIB_ENABLED)
-
         params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
         const auto ct_cc =
@@ -946,8 +878,6 @@ TEST_CASE("Critical temperature of Bestagon double wire, QuickExact", "[critical
         CHECK_THAT(critical_stats.energy_between_ground_state_and_first_erroneous,
                    Catch::Matchers::WithinAbs(10.717, 0.01));
         CHECK_THAT(ct_cc, Catch::Matchers::WithinAbs(23.38, 0.01));
-
-#endif  // FICTION_ALGLIB_ENABLED
     }
     SECTION("Kinks are not allowed")
     {
@@ -959,8 +889,6 @@ TEST_CASE("Critical temperature of Bestagon double wire, QuickExact", "[critical
                    Catch::Matchers::WithinAbs(10.717, 0.01));
         CHECK_THAT(ct_qe, Catch::Matchers::WithinAbs(22.99, 0.01));
 
-#if (FICTION_ALGLIB_ENABLED)
-
         params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
         const auto ct_cc =
@@ -969,8 +897,6 @@ TEST_CASE("Critical temperature of Bestagon double wire, QuickExact", "[critical
         CHECK_THAT(critical_stats.energy_between_ground_state_and_first_erroneous,
                    Catch::Matchers::WithinAbs(10.717, 0.01));
         CHECK_THAT(ct_cc, Catch::Matchers::WithinAbs(22.99, 0.01));
-
-#endif  // FICTION_ALGLIB_ENABLED
     }
 }
 
@@ -996,8 +922,6 @@ TEST_CASE("Critical temperature of Bestagon half adder gate, QuickExact", "[crit
                    Catch::Matchers::WithinAbs(0.15, 0.01));
         CHECK_THAT(ct_qe, Catch::Matchers::WithinAbs(0.39, 0.01));
 
-#if (FICTION_ALGLIB_ENABLED)
-
         params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
         const auto ct_cc =
@@ -1006,8 +930,6 @@ TEST_CASE("Critical temperature of Bestagon half adder gate, QuickExact", "[crit
         CHECK_THAT(critical_stats.energy_between_ground_state_and_first_erroneous,
                    Catch::Matchers::WithinAbs(0.15, 0.01));
         CHECK_THAT(ct_cc, Catch::Matchers::WithinAbs(0.39, 0.01));
-
-#endif  // FICTION_ALGLIB_ENABLED
     }
     SECTION("Kinks are not allowed")
     {
@@ -1019,8 +941,6 @@ TEST_CASE("Critical temperature of Bestagon half adder gate, QuickExact", "[crit
                    Catch::Matchers::WithinAbs(0.15, 0.01));
         CHECK_THAT(ct_qe, Catch::Matchers::WithinAbs(0.39, 0.01));
 
-#if (FICTION_ALGLIB_ENABLED)
-
         params.operational_params.sim_engine = engine::CLUSTERCOMPLETE;
 
         const auto ct_cc =
@@ -1029,8 +949,6 @@ TEST_CASE("Critical temperature of Bestagon half adder gate, QuickExact", "[crit
         CHECK_THAT(critical_stats.energy_between_ground_state_and_first_erroneous,
                    Catch::Matchers::WithinAbs(0.15, 0.01));
         CHECK_THAT(ct_cc, Catch::Matchers::WithinAbs(0.39, 0.01));
-
-#endif  // FICTION_ALGLIB_ENABLED
     }
 }
 #endif

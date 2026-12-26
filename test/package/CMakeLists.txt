@@ -4,14 +4,19 @@ project(fiction_package_consumer LANGUAGES CXX)
 if(EXPECT_MISSING_DEPENDENCY)
   set(CMAKE_MODULE_PATH "consumer-module-path")
   set(PACKAGE_PREFIX_DIR "consumer-prefix")
-  set(mockturtle_DIR "consumer-mockturtle")
-  set(tinyxml2_DIR "consumer-tinyxml2")
+  foreach(dependency IN ITEMS mockturtle tinyxml2 ALGLIB)
+    set(${dependency}_DIR "consumer-${dependency}")
+  endforeach()
   find_package(fiction CONFIG QUIET)
+  foreach(dependency IN ITEMS mockturtle tinyxml2 ALGLIB)
+    if(NOT ${dependency}_DIR STREQUAL "consumer-${dependency}")
+      message(FATAL_ERROR "Package lookup changed ${dependency}_DIR")
+    endif()
+  endforeach()
   if(fiction_FOUND
+     OR TARGET fiction::libfiction
      OR NOT CMAKE_MODULE_PATH STREQUAL "consumer-module-path"
      OR NOT PACKAGE_PREFIX_DIR STREQUAL "consumer-prefix"
-     OR NOT mockturtle_DIR STREQUAL "consumer-mockturtle"
-     OR NOT tinyxml2_DIR STREQUAL "consumer-tinyxml2"
      OR NOT fiction_NOT_FOUND_MESSAGE MATCHES "${EXPECT_MISSING_DEPENDENCY}")
     message(
       FATAL_ERROR
@@ -26,17 +31,19 @@ get_target_property(tinyxml2_type tinyxml2::tinyxml2 TYPE)
 if(NOT tinyxml2_type STREQUAL "STATIC_LIBRARY")
   message(FATAL_ERROR "The installed TinyXML2 target is not static")
 endif()
+get_target_property(alglib_options ALGLIB INTERFACE_COMPILE_OPTIONS)
+if("-O3" IN_LIST alglib_options OR "/Ox" IN_LIST alglib_options)
+  message(FATAL_ERROR "ALGLIB overrides the consumer's optimization level")
+endif()
+
 add_executable(package_consumer package_consumer.cpp)
 target_link_libraries(package_consumer PRIVATE fiction::libfiction)
 add_executable(sqd_writer_consumer sqd_writer_consumer.cpp)
 target_link_libraries(sqd_writer_consumer PRIVATE fiction::libfiction)
+add_executable(clustercomplete_consumer clustercomplete_consumer.cpp)
+target_link_libraries(clustercomplete_consumer PRIVATE fiction::libfiction)
 
 enable_testing()
 add_test(NAME installed_equivalence COMMAND package_consumer)
 add_test(NAME installed_sqd_writer COMMAND sqd_writer_consumer)
-
-if(TARGET fiction::alglib)
-  add_executable(clustercomplete_consumer clustercomplete_consumer.cpp)
-  target_link_libraries(clustercomplete_consumer PRIVATE fiction::libfiction)
-  add_test(NAME installed_clustercomplete COMMAND clustercomplete_consumer)
-endif()
+add_test(NAME installed_clustercomplete COMMAND clustercomplete_consumer)

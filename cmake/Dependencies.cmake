@@ -157,6 +157,4 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(mockturtle)
 
 # ALGLIB
-if(FICTION_ALGLIB)
-  include(${PROJECT_SOURCE_DIR}/cmake/FetchALGLIB.cmake)
-endif()
+include(${PROJECT_SOURCE_DIR}/cmake/FetchALGLIB.cmake)

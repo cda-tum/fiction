@@ -26,11 +26,10 @@
       }
     },
     {
-      "name": "solvers",
+      "name": "z3",
       "hidden": true,
       "cacheVariables": {
-        "FICTION_Z3": "ON",
-        "FICTION_ALGLIB": "ON"
+        "FICTION_Z3": "ON"
       }
     },
     {
@@ -72,8 +71,8 @@
     {
       "name": "coverage",
       "displayName": "C++ test coverage",
-      "description": "Debug tests with Z3, ALGLIB, and coverage instrumentation for lcov",
-      "inherits": ["cpp-tests", "solvers"],
+      "description": "Debug tests with Z3 and coverage instrumentation for lcov",
+      "inherits": ["cpp-tests", "z3"],
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_UNITY_BUILD": "OFF",
@@ -83,8 +82,8 @@
     {
       "name": "experiments",
       "displayName": "Research experiments",
-      "description": "Optimized experiment executables with Z3 and ALGLIB enabled",
-      "inherits": ["base", "solvers"],
+      "description": "Optimized experiment executables with Z3 enabled",
+      "inherits": ["base", "z3"],
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "FICTION_EXPERIMENTS": "ON",
@@ -96,7 +95,7 @@
       "name": "pyfiction",
       "displayName": "Python binding development",
       "description": "Build the pyfiction extension modules directly with the wheel build type",
-      "inherits": ["base", "solvers"],
+      "inherits": ["base", "z3"],
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "FICTION_TEST": "OFF",
@@ -107,7 +106,7 @@
       "name": "lint",
       "displayName": "Clang-Tidy compilation database",
       "description": "Generate compile commands for tests, benchmarks, experiments, and Python bindings",
-      "inherits": ["cpp-tests", "solvers"],
+      "inherits": ["cpp-tests", "z3"],
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_UNITY_BUILD": "OFF",
@@ -119,7 +118,7 @@
     {
       "name": "ci-common",
       "hidden": true,
-      "inherits": ["cpp-tests", "solvers"],
+      "inherits": ["cpp-tests", "z3"],
       "cacheVariables": {
         "FICTION_BENCHMARK": "OFF",
         "FICTION_EXPERIMENTS": "OFF",
@@ -129,13 +128,13 @@
     {
       "name": "ci-debug",
       "displayName": "CI C++ tests (Debug)",
-      "description": "Debug test matrix baseline with Z3 and ALGLIB enabled",
+      "description": "Debug test matrix baseline with Z3 enabled",
       "inherits": ["ci-common", "debug"]
     },
     {
       "name": "ci-release",
       "displayName": "CI C++ tests (Release)",
-      "description": "Release test matrix baseline with Z3 and ALGLIB enabled",
+      "description": "Release test matrix baseline with Z3 enabled",
       "inherits": "ci-common",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"

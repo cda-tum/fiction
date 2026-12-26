@@ -30,7 +30,6 @@ from prompt_toolkit.output import DummyOutput
 from mnt.fiction.cli import Session, main
 from mnt.fiction.cli import repl as cli_app
 from mnt.fiction.cli.repl import CommandCompleter
-from mnt.pyfiction.sidb.simulation import engines
 from mnt.pyfiction.utils import __version__
 
 if TYPE_CHECKING:
@@ -272,7 +271,6 @@ def test_completion_respects_path_context(tmp_path: Path) -> None:
     assert not list(CommandCompleter().get_completions(Document(f"tt {directory}/circ"), event))
 
 
-@pytest.mark.skipif(not hasattr(engines, "clustercomplete"), reason="pyfiction was built without ALGLIB")
 def test_clustercomplete_reports_ground_state_space(resources_dir: Path, tmp_path: Path) -> None:
     """The reporting flag emits native Ground State Space statistics and logs a simulation result."""
     log = tmp_path / "simulation.json"

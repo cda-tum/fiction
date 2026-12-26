@@ -53,20 +53,15 @@ target_link_system_libraries(libfiction INTERFACE
 install(FILES ${tinyxml2_SOURCE_DIR}/tinyxml2.h DESTINATION include)
 
 # ALGLIB
-option(FICTION_ALGLIB "Automatically download, include, and utilize ALGLIB by the ALGLIB project.")
-if (FICTION_ALGLIB)
-    target_compile_definitions(libfiction INTERFACE FICTION_ALGLIB_ENABLED)
-    target_include_directories(libfiction SYSTEM INTERFACE
-        $<BUILD_INTERFACE:${alglib-cmake_SOURCE_DIR}/src/cpp/src/headers>
-    )
-    target_link_system_libraries(libfiction INTERFACE
-        $<BUILD_INTERFACE:ALGLIB>
-        $<INSTALL_INTERFACE:fiction::alglib>
-    )
-    target_compile_options(ALGLIB PRIVATE "${FICTION_SECTION_FLAGS}")
-    install(DIRECTORY ${alglib-cmake_SOURCE_DIR}/src/cpp/src/headers/ DESTINATION include/alglib)
-endif ()
-
+target_include_directories(libfiction SYSTEM INTERFACE
+    $<BUILD_INTERFACE:${alglib-cmake_SOURCE_DIR}/src/cpp/src/headers>
+)
+target_link_system_libraries(libfiction INTERFACE
+    $<BUILD_INTERFACE:ALGLIB>
+    $<INSTALL_INTERFACE:fiction::alglib>
+)
+target_compile_options(ALGLIB PRIVATE "${FICTION_SECTION_FLAGS}")
+install(DIRECTORY ${alglib-cmake_SOURCE_DIR}/src/cpp/src/headers/ DESTINATION include/alglib)
 
 ################################################################################
 # Vendored Dependencies (Shipped with fiction in vendors/)

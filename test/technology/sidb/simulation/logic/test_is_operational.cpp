@@ -69,11 +69,9 @@ TEST_CASE("Operational checks honor a shared caller deadline", "[is-operational]
         CHECK_THROWS_AS(is_operational(lyt, {create_or_tt()}, params), utils::timeout_error);
     }
 
-#if (FICTION_ALGLIB_ENABLED)
     const is_operational_params params{.sim_engine = engine::CLUSTERCOMPLETE,
                                        .deadline   = std::chrono::steady_clock::now() + std::chrono::hours{1}};
     CHECK_THROWS_AS(is_operational(lyt, {create_or_tt()}, params), std::invalid_argument);
-#endif  // FICTION_ALGLIB_ENABLED
 }
 
 TEST_CASE("Operational checks accept millisecond budgets", "[is-operational][application-timeout]")
@@ -336,8 +334,6 @@ TEST_CASE("Bestagon FO2 gate", "[is-operational]")
                   .first == operational_status::NON_OPERATIONAL);
     }
 
-#if (FICTION_ALGLIB_ENABLED)
-
     SECTION("using ClusterComplete")
     {
         CHECK(is_operational(lyt, std::vector<kitty::dynamic_truth_table>{create_fan_out_tt()},
@@ -349,8 +345,6 @@ TEST_CASE("Bestagon FO2 gate", "[is-operational]")
                                                    .sim_engine = engine::CLUSTERCOMPLETE})
                   .first == operational_status::NON_OPERATIONAL);
     }
-
-#endif  // FICTION_ALGLIB_ENABLED
 }
 
 TEST_CASE("QuickSim checks both input patterns of a four-SiDB wire", "[is-operational]")
