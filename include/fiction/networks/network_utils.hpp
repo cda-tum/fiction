@@ -80,6 +80,34 @@ struct hash<mockturtle::edge<Ntk>>
 
 namespace fiction::networks
 {
+namespace detail
+{
+
+/**
+ * @brief Checks whether an optional network interface reports sequential state.
+ * @tparam Ntk Network or layout type.
+ * @param ntk Operand to inspect.
+ * @return True for a non-combinational operand, false if neither query is available.
+ */
+template <typename Ntk>
+[[nodiscard]] bool is_sequential(const Ntk& ntk)
+{
+    if constexpr (mockturtle::has_is_combinational_v<Ntk>)
+    {
+        return !ntk.is_combinational();
+    }
+    else if constexpr (mockturtle::has_num_registers_v<Ntk>)
+    {
+        return ntk.num_registers() != 0;
+    }
+    else
+    {
+        return false;
+    }
+}
+
+}  // namespace detail
+
 /**
  * Applies a function to all edges in a `mockturtle` network.
  *
