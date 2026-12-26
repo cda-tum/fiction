@@ -22,7 +22,7 @@ from mnt.fiction.cli.drawing import (
     write_svg,
 )
 from mnt.fiction.cli.errors import CommandError
-from mnt.fiction.cli.output import open_viewer
+from mnt.fiction.cli.output import open_viewer, same_destination
 from mnt.fiction.cli.registry import Category, command, one_store, store_flags
 from mnt.pyfiction.mol_qca import mol_qca_layout
 from mnt.pyfiction.qca import qca_layout
@@ -61,9 +61,10 @@ def show(session: Session, args: argparse.Namespace) -> Result:
     """Draw the active network or layout and open it in the platform's viewer.
 
     Networks and gate-level layouts become SVG images through optional Graphviz; .dot keeps raw DOT.
-    Cell-level layouts become SVG images. A
-    simulated SiDB layout is drawn with its ground state charges. The viewer returns at once and
-    reads the file afterwards, so a temporary file is retained on disk; --delete removes it when the session closes.
+    An explicit SVG and its sibling .dot source must be distinct files.
+    Cell-level layouts become SVG images. A simulated SiDB layout is drawn with its ground state charges.
+    The viewer reads the file after the command returns. Temporary files stay on disk unless
+    --delete requests their removal when the session closes.
     """
     name = one_store(args, "network", "gate_layout", "cell_layout")
     suffix = (
@@ -96,6 +97,9 @@ def show(session: Session, args: argparse.Namespace) -> Result:
                 session.viewer_file(".dot", delete=args.delete) if args.output is None else path.with_suffix(".dot")
             )
             session.check_log_path(dot_path)
+            if same_destination(dot_path, path):
+                msg = "DOT and SVG output paths must be distinct"
+                raise CommandError(msg)
         write_dot(element, dot_path, indexes=args.indexes, clock_colors=args.clock_colors)
         if suffix == ".svg":
             render_dot(dot_path, path)
