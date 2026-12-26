@@ -2,12 +2,13 @@
 
 # Multi-Path Routing (Color Routing)
 
-Utilizes graph coloring to determine non-conflicting paths between multiple given routing objectives in an FCN
-gate-level layout. This approach can be parameterized to tradeoff completeness (full path enumeration and SAT-based
-coloring) and runtime (limited path exploration and/or heuristic coloring). This algorithm is suitable for all clocking
-schemes and layout topologies and will apply all determined paths directly to the given layout. In case heuristic
-settings have been specified, the `conduct_partial_routing` parameter must be set to apply a non-complete set of paths
-to the layout.
+Color routing selects compatible paths between gates. Each objective needs a distinct destination input.
+When crossings are enabled, sharing a wire position requires a free, unobstructed crossing layer.
+The router checks the selected paths together before changing the layout. It does not retry other crossing orders.
+
+By default, the router enumerates all paths and uses SAT coloring. To reduce runtime, limit the number of paths
+or choose a heuristic coloring engine. A false result leaves the layout unchanged. Enable `conduct_partial_routing`
+to keep a feasible subset when the router cannot connect every input.
 
 ::::{tab-set}
 :sync-group: language

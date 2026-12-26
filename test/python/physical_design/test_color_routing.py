@@ -84,6 +84,19 @@ def test_routing(make_lyt: Callable[[], cartesian_gate_layout | hexagonal_gate_l
     assert simulate_outputs(lyt) == [("f1", [True, False, False, False])]
 
 
+def test_unavailable_crossing_preserves_layout() -> None:
+    """Two competing wires cannot both use the same single-layer tile."""
+    layout = cartesian_gate_layout((3, 3), "2DDWave")
+    layout.create_pi("west", (0, 1))
+    layout.create_pi("north", (1, 0))
+    east = layout.create_po("east", (2, 1))
+    south = layout.create_po("south", (1, 2))
+    assert not color_routing(layout, [((0, 1), (2, 1), 0), ((1, 0), (1, 2), 0)], crossings=True)
+    assert layout.num_wires() == 0
+    assert layout.source(layout_input_port(east, 0)) is None
+    assert layout.source(layout_input_port(south, 0)) is None
+
+
 def test_crossings():
     lyt = cartesian_gate_layout((5, 3, 2), "2DDWave", "Layout")
 
@@ -120,6 +133,16 @@ def test_color_routing_preserves_noncommutative_input_indices(engine: graph_colo
     assert layout.source(layout_input_port(gate, 0)) == a
     assert layout.source(layout_input_port(gate, 1)) == b
     assert layout.is_lt(gate)
+
+
+def test_color_routing_conflicting_inputs() -> None:
+    """Keep the original input disconnected if both objectives require it."""
+    layout = cartesian_gate_layout((2, 2), "2DDWave")
+    layout.create_pi("a", (0, 1))
+    layout.create_pi("b", (1, 0))
+    output = layout.create_po("f", (1, 1))
+    assert not color_routing(layout, [((0, 1), (1, 1), 0), ((1, 0), (1, 1), 0)])
+    assert layout.source(layout_input_port(output, 0)) is None
 
 
 @pytest.mark.parametrize("partial", [False, True])
