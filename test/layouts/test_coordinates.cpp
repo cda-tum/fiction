@@ -35,7 +35,9 @@
 #include <fmt/format.h>
 
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -154,6 +156,26 @@ TEST_CASE("Every signed coordinate is a value", "[coordinates][size-contract]")
     /** @brief Distinct signed positions used to check coordinate hashing. */
     const std::unordered_set<coordinate> positions{{0, 0, 0}, {0, 0, 2}, {-2147483648ll, 0, 0}, {2147483647, 0, 0}};
     CHECK(positions.size() == 4);
+}
+
+TEST_CASE("Coordinate hashes separate dense columns on signed layers", "[coordinates]")
+{
+    using coordinate = layout_base::coordinate;
+    std::unordered_set<std::size_t> hashes{};
+
+    for (const auto z : {-1, 0, 1})
+    {
+        for (int x = -8; x < 8; ++x)
+        {
+            for (int y = -128; y < 128; ++y)
+            {
+                hashes.insert(std::hash<coordinate>{}({x, y, z}));
+            }
+        }
+    }
+
+    // Allow occasional collisions, but reject systematic overlap between neighboring columns.
+    CHECK(hashes.size() >= 3 * 16 * 256 * 99 / 100);
 }
 
 TEST_CASE("Extent sizes validate the coordinate domain", "[coordinates][size-contract]")
