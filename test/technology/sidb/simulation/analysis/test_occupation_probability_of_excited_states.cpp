@@ -30,6 +30,19 @@ using namespace fiction;
 using namespace fiction::sidb::simulation::analysis;
 using namespace fiction::utils::math;
 
+TEST_CASE("Ground states keep their weight at tiny positive temperatures", "[occupation-probability-erroneous]")
+{
+    /** @brief Positive temperature at which the thermal energy in joules underflows. */
+    constexpr double            temperature{1e-303};
+    const energy_and_state_type levels{{0.0, state_type::ACCEPTED}, {0.0, state_type::REJECTED}};
+    CHECK(occupation_probability_gate_based(levels, temperature) == 0.5);
+
+    energy_distribution distribution{};
+    distribution.add_energy_state({0.0, 1});
+    distribution.add_energy_state({0.1, 1});
+    CHECK(occupation_probability_non_gate_based(distribution, temperature) == 0.0);
+}
+
 TEST_CASE("Excited-state occupation includes levels at the tolerance boundary", "[occupation-probability-erroneous]")
 {
     constexpr auto      temperature = 0.1;

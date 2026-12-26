@@ -34,15 +34,16 @@ namespace fiction::sidb::simulation::analysis
 /**
  * This function computes the Boltzmann factor for a given energy, the minimal energy, and the temperature.
  *
- * @param energy Boltzmann factor for the given energy is calculated.
- * @param min_energy Minimum energy of the system.
- * @param temperature Temperature of the system (unit: K).
+ * @param energy Energy of the state in eV.
+ * @param min_energy Minimum energy of the system in eV.
+ * @param temperature Positive absolute temperature in K.
  * @return Boltzmann factor.
  */
 [[nodiscard]] inline double calculate_boltzmann_factor(const double energy, const double min_energy,
                                                        const double temperature) noexcept
 {
-    return std::exp(-((energy - min_energy) * model::EV_TO_JOULE / (model::BOLTZMANN_CONSTANT * temperature)));
+    // Form the ratio first so tiny positive temperatures do not round the thermal energy in joules to zero.
+    return std::exp(-((energy - min_energy) / temperature) * (model::EV_TO_JOULE / model::BOLTZMANN_CONSTANT));
 }
 
 /**
