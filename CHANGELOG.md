@@ -11,6 +11,10 @@ original commits.
 
 _See the [upgrade guide](UPGRADING.md#090) for migration steps._
 
+> As a fiction writer, I don't speak message. I speak story.
+>
+> — Ursula K. Le Guin
+
 ### Added
 
 #### Algorithms
