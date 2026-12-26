@@ -167,6 +167,48 @@ TEST_CASE("Cell traversal stops early and positions enumerate in order", "[cell-
                 layout_base::coordinate>{{0, 0}, {1, 0}, {2, 0}, {0, 1}, {1, 1}, {2, 1}, {0, 2}, {1, 2}, {2, 2}}));
 }
 
+TEST_CASE("Temporary cell visitors stop when their lvalue overload returns false", "[cell-grid]")
+{
+    /** @brief Requests termination only when called as an lvalue. */
+    struct visitor
+    {
+        /** @brief Number of cells visited. */
+        uint32_t& calls;
+        /** @brief Counts one cell. @return False to stop traversal. */
+        bool operator()(const grid::cell&) &
+        {
+            ++calls;
+            return false;
+        }
+        /** @brief A traversal must reuse the visitor as an lvalue. */
+        void operator()(const grid::cell&) &&
+        {
+            FAIL("Visitor invoked as an rvalue");
+        }
+    };
+
+    grid g{{2, 2}};
+    g.assign_cell_type({0, 0}, test_cell::INPUT);
+    g.assign_cell_type({1, 0}, test_cell::INPUT);
+    g.assign_cell_type({0, 1}, test_cell::OUTPUT);
+    g.assign_cell_type({1, 1}, test_cell::OUTPUT);
+
+    uint32_t calls{};
+    SECTION("All cells")
+    {
+        g.foreach_cell(visitor{calls});
+    }
+    SECTION("Primary inputs")
+    {
+        g.foreach_pi(visitor{calls});
+    }
+    SECTION("Primary outputs")
+    {
+        g.foreach_po(visitor{calls});
+    }
+    CHECK(calls == 1);
+}
+
 TEST_CASE("Cell grid copies are independent", "[cell-grid]")
 {
     grid original{{5, 5}, "original"};
