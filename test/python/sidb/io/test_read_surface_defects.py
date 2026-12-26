@@ -24,6 +24,14 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+def test_nul_in_filename(tmp_path: Path) -> None:
+    """A NUL byte in a filename must not redirect the read to an existing file."""
+    path = tmp_path / "input.txt"
+    path.write_text("[1]", encoding="utf-8")
+    with pytest.raises(RuntimeError):
+        read_surface_defects(f"{path}\0.txt")
+
+
 @pytest.mark.parametrize("surface", ["[]", "[[]]", "[[][][]]", "[[0 0] [0 0]]"])
 def test_empty_surface(tmp_path: Path, surface: str) -> None:
     """Empty rows and defect-free indices produce an empty surface."""

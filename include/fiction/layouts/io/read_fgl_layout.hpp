@@ -25,6 +25,7 @@
 #include "fiction/layouts/io/detail/fgl_layout_validation.hpp"
 #include "fiction/layouts/layout_base.hpp"
 #include "fiction/layouts/shifted_cartesian_layout.hpp"
+#include "fiction/utils/open_input_file.hpp"
 
 #include <fmt/format.h>
 #include <kitty/constructors.hpp>
@@ -37,7 +38,7 @@
 #include <charconv>
 #include <concepts>
 #include <cstdint>
-#include <fstream>
+#include <ios>
 #include <istream>
 #include <limits>
 #include <memory>
@@ -787,6 +788,7 @@ void read_fgl_layout(layouts::gate_layout<Geometry>& lyt, std::istream& is)
  * Reads a gate-level layout from an FGL file provided as a file name.
  * A stored name overrides `name`; otherwise, version 2 validates `name` as UTF-8 XML 1.0 text.
  *
+ * @throws std::ifstream::failure If the filename contains a NUL byte or the file cannot be opened.
  * @throws fgl_parsing_error If the FGL file is malformed or the resulting version-2 layout is invalid.
  *
  * @tparam Geometry Coordinate geometry of the returned gate-level layout.
@@ -797,19 +799,15 @@ template <typename Geometry>
 [[nodiscard]] layouts::gate_layout<Geometry> read_fgl_layout(const std::string_view& filename,
                                                              const std::string_view& name = "")
 {
-    std::ifstream is{std::string{filename}, std::ifstream::in | std::ifstream::binary};
-
-    if (!is.is_open())
-    {
-        throw std::ifstream::failure("could not open file");
-    }
-
+    /** @brief Binary input preserves all bytes on Windows. */
+    auto is = fiction::detail::open_input_file(filename, std::ios::in | std::ios::binary);
     return read_fgl_layout<Geometry>(is, name);
 }
 /**
  * Reads a gate-level layout from an FGL file provided as a file name.
  * A stored name overrides the target's name; otherwise, version 2 validates the retained name as UTF-8 XML 1.0 text.
  *
+ * @throws std::ifstream::failure If the filename contains a NUL byte or the file cannot be opened.
  * @throws fgl_parsing_error If the FGL file is malformed or the resulting version-2 layout is invalid.
  *
  * This is an in-place version of `read_fgl_layout` that utilizes the given layout as a target to write to.
@@ -821,13 +819,8 @@ template <typename Geometry>
 template <typename Geometry>
 void read_fgl_layout(layouts::gate_layout<Geometry>& lyt, const std::string_view& filename)
 {
-    std::ifstream is{std::string{filename}, std::ifstream::in | std::ifstream::binary};
-
-    if (!is.is_open())
-    {
-        throw std::ifstream::failure("could not open file");
-    }
-
+    /** @brief Binary input preserves all bytes on Windows. */
+    auto is = fiction::detail::open_input_file(filename, std::ios::in | std::ios::binary);
     read_fgl_layout<Geometry>(lyt, is);
 }
 

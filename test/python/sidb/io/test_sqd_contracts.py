@@ -22,6 +22,14 @@ if TYPE_CHECKING:
 EMPTY_SQD = "<siqad><layers><layer_prop><lat_vec/></layer_prop></layers><design/></siqad>"
 
 
+def test_nul_in_filename(tmp_path: Path) -> None:
+    """A NUL byte in a filename must not redirect the read to an existing file."""
+    path = tmp_path / "input.sqd"
+    path.write_text(EMPTY_SQD, encoding="utf-8")
+    with pytest.raises(RuntimeError):
+        read_sqd_layout(f"{path}\0.sqd")
+
+
 @pytest.mark.parametrize("name", ["custom & <surface>", "Si(100) 2x1", "Si(111) 1x1", ""])
 def test_explicit_geometry_precedes_lattice_name(tmp_path: Path, name: str) -> None:
     """SQD round trips preserve custom geometry even when its name matches a standard lattice."""

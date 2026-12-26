@@ -75,7 +75,8 @@ Returns:
 Raises:
     unsupported_defect_index_exception: If an index exceeds 10.
     missing_position_exception: If a row is shorter than an earlier row.
-    RuntimeError: If the file cannot be opened.)doc");
+    RuntimeError: If the filename contains a NUL byte or the file cannot
+        be opened.)doc");
 }
 
 }  // namespace pyfiction

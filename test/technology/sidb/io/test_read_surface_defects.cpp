@@ -163,4 +163,5 @@ TEST_CASE("Surface defect files preserve every parsed row", "[read-sidb-surface-
         output << surface;
     }
     CHECK(read_surface_defects(filename.string()) == expected);
+    CHECK_THROWS_AS(read_surface_defects(filename.string() + '\0' + ".txt"), std::ifstream::failure);
 }

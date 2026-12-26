@@ -21,6 +21,7 @@
 #include "fiction/technology/sidb/lattice.hpp"
 #include "fiction/technology/sidb/layout.hpp"
 #include "fiction/technology/sidb/model/defect.hpp"
+#include "fiction/utils/open_input_file.hpp"
 
 #include <tinyxml2.h>
 
@@ -29,7 +30,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <fstream>
+#include <ios>
 #include <istream>
 #include <sstream>
 #include <stdexcept>
@@ -536,17 +537,12 @@ class sqd_reader
  * @param name The name to give to the layout.
  * @return The layout read from the file.
  * @throws sqd_parsing_error if the file is malformed or a name-only lattice is unknown.
- * @throws std::ifstream::failure if the file cannot be opened.
+ * @throws std::ifstream::failure if the filename contains a NUL byte or the file cannot be opened.
  */
 [[nodiscard]] inline layout read_sqd_layout(const std::string_view& filename, const std::string_view& name = "")
 {
-    std::ifstream is{std::string{filename}, std::ifstream::in | std::ifstream::binary};
-
-    if (!is.is_open())
-    {
-        throw std::ifstream::failure("could not open file");
-    }
-
+    /** @brief Binary input preserves all bytes on Windows. */
+    auto is = fiction::detail::open_input_file(filename, std::ios::in | std::ios::binary);
     return read_sqd_layout(is, name);
 }
 
