@@ -108,7 +108,9 @@ Args:
 
 Raises:
     ValueError: If base is not 2 or 3, mu_minus is nonfinite, epsilon_r is nonpositive
-        or nonfinite, or lambda_tf is nonpositive or NaN.
+        or nonfinite, or lambda_tf is nonpositive or NaN. A defect with nonzero
+        charge on a site without an SiDB also requires its own positive relative
+        permittivity. Zero-charge defects need no material parameters.
     IndexError: If an SiDB or defect has an invalid lattice basis index.)doc")
         .def("get_layout", &potential_landscape::get_layout,
              R"doc(Return the SiDB layout used to build the landscape.)doc")
