@@ -19,6 +19,7 @@
 
 // Test dependencies follow the defining header to expose missing direct includes.
 #include <catch2/catch_message.hpp>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
@@ -36,6 +37,7 @@
 #include <fiction/technology/sidb/lattice.hpp>
 #include <fiction/technology/sidb/layout.hpp>
 #include <fiction/technology/sidb/model/defect.hpp>
+#include <fiction/technology/sidb/skeleton_bestagon_library.hpp>
 
 #include <kitty/dynamic_truth_table.hpp>
 
@@ -341,6 +343,34 @@ TEST_CASE("SiDB Bestagon gate library with simple defects", "[sidb-surface-analy
                        create_id_tt(), create_not_tt(), create_and_tt(), create_or_tt(), create_nand_tt(),
                        create_nor_tt(), create_xor_tt(), create_xnor_tt()}));
     }
+}
+
+TEMPLATE_TEST_CASE("Bestagon surface analysis blocks a defective southeast output without an incoming connection",
+                   "[sidb-surface-analysis]", bestagon_library, skeleton_bestagon_library)
+{
+    /** @brief The first row starts at the surface origin. */
+    const hexagonal_gate_layout gates{arrangement::ODD_ROW, {1, 1}};
+    /** @brief A defect on the last SiDB of the southeast output pair. */
+    layout surface{};
+    surface.assign_defect(site_at_row(42, 38), defect{defect_type::SILOXANE});
+
+    /** @brief Restrict the defect to its own site. */
+    const auto blocked = surface_analysis<TestType>(gates, surface, std::nullopt, std::pair<uint16_t, uint16_t>{0, 0});
+    /** @brief The two one-input functions use the same output position. */
+    const auto function = GENERATE(create_id_tt(), create_not_tt());
+    REQUIRE(blocked.contains({0, 0}));
+    REQUIRE(blocked.at({0, 0}).contains(function));
+
+    /** @brief Only the southeast output is obstructed for gates without an incoming connection. */
+    std::vector<port_list<port_direction>> blocked_starts{};
+    for (const auto& ports : blocked.at({0, 0}).at(function))
+    {
+        if (ports.inp.empty())
+        {
+            blocked_starts.push_back(ports);
+        }
+    }
+    CHECK(blocked_starts == std::vector<port_list<port_direction>>{{{}, {port_direction{port_direction::SOUTH_EAST}}}});
 }
 
 TEST_CASE("Surface analysis rejects affected gates without ports", "[sidb-surface-analysis]")

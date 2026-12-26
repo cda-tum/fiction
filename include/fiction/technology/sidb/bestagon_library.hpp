@@ -170,7 +170,8 @@ class bestagon_library : public fcn::gate_library<sidb::layout, 60, 46>  // widt
         return implementations;
     }
     /**
-     * Returns a map of all different gate implementations and their respective port information.
+     * Returns the port patterns of each gate implementation. A wire or inverter at the start of a route
+     * has no incoming connection and can drive the southwest or southeast output.
      *
      * This is an optional interface function that is required by some algorithms.
      *
@@ -189,9 +190,10 @@ class bestagon_library : public fcn::gate_library<sidb::layout, 60, 46>  // widt
                 {{{fcn::port_direction(fcn::port_direction::cardinal::NORTH_EAST)},
                   {fcn::port_direction(fcn::port_direction::cardinal::SOUTH_EAST)}}}}}},
              {DIAGONAL_WIRE,
-              {{{{fcn::port_direction(fcn::port_direction::cardinal::NORTH_WEST)}, {}},
-                {{{fcn::port_direction(fcn::port_direction::cardinal::NORTH_WEST)},
-                  {fcn::port_direction(fcn::port_direction::cardinal::SOUTH_EAST)}}}}}},
+              {{{}, {fcn::port_direction{fcn::port_direction::SOUTH_EAST}}},
+               {{fcn::port_direction{fcn::port_direction::NORTH_WEST}}, {}},
+               {{fcn::port_direction{fcn::port_direction::NORTH_WEST}},
+                {fcn::port_direction{fcn::port_direction::SOUTH_EAST}}}}},
              {MIRRORED_DIAGONAL_WIRE,
               {{{{fcn::port_direction(fcn::port_direction::cardinal::NORTH_EAST)},
                  {fcn::port_direction(fcn::port_direction::cardinal::SOUTH_WEST)}}}}},
@@ -215,9 +217,10 @@ class bestagon_library : public fcn::gate_library<sidb::layout, 60, 46>  // widt
                 {{{fcn::port_direction(fcn::port_direction::cardinal::NORTH_EAST)},
                   {fcn::port_direction(fcn::port_direction::cardinal::SOUTH_EAST)}}}}}},
              {DIAGONAL_INVERTER,
-              {{{{fcn::port_direction(fcn::port_direction::cardinal::NORTH_WEST)}, {}},
-                {{{fcn::port_direction(fcn::port_direction::cardinal::NORTH_WEST)},
-                  {fcn::port_direction(fcn::port_direction::cardinal::SOUTH_EAST)}}}}}},
+              {{{}, {fcn::port_direction{fcn::port_direction::SOUTH_EAST}}},
+               {{fcn::port_direction{fcn::port_direction::NORTH_WEST}}, {}},
+               {{fcn::port_direction{fcn::port_direction::NORTH_WEST}},
+                {fcn::port_direction{fcn::port_direction::SOUTH_EAST}}}}},
              {MIRRORED_DIAGONAL_INVERTER,
               {{{{fcn::port_direction(fcn::port_direction::cardinal::NORTH_EAST)},
                  {fcn::port_direction(fcn::port_direction::cardinal::SOUTH_WEST)}}}}},
