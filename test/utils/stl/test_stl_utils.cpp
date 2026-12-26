@@ -20,12 +20,50 @@
 #include <fiction/utils/stl/stl_utils.hpp>
 
 #include <array>
+#include <compare>
 #include <iterator>
+#include <stdexcept>
+#include <utility>
 #include <vector>
 
 using namespace fiction;
 using namespace fiction::physical_design;
 using namespace fiction::utils::stl;
+
+/** @brief Key whose equality check rejects negative values. */
+struct search_key
+{
+    /** @brief Priority and lookup value. */
+    int value{};
+    /** @brief Order keys by priority. */
+    auto operator<=>(const search_key&) const = default;
+    /** @brief Compare valid keys. @throws std::invalid_argument If either key is negative. */
+    bool operator==(const search_key& other) const
+    {
+        if (value < 0 || other.value < 0)
+        {
+            throw std::invalid_argument{"Negative search key"};
+        }
+        return value == other.value;
+    }
+};
+
+TEST_CASE("Searches propagate equality errors", "[stl_utils]")
+{
+    /** @brief Keys used by both search helpers. */
+    const std::array keys{search_key{1}, search_key{2}};
+    /** @brief Query with an invalid second element. */
+    const std::array query{search_key{1}, search_key{-1}};
+    CHECK_THROWS_AS(find_first_two_of(keys.begin(), keys.end(), query.begin(), query.end()), std::invalid_argument);
+
+    /** @brief Queue with a valid element to compare against. */
+    searchable_priority_queue<search_key> queue{};
+    queue.push(keys.front());
+    CHECK_THROWS_AS(queue.find(query.back()), std::invalid_argument);
+    CHECK_THROWS_AS(std::as_const(queue).find(query.back()), std::invalid_argument);
+    CHECK_THROWS_AS(queue.contains(query.back()), std::invalid_argument);
+    CHECK(queue.contains(keys.front()));
+}
 
 TEST_CASE("Test find_first_two_of with vector input", "[find_first_two_of]")
 {
