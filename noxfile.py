@@ -61,12 +61,12 @@ def preserve_lockfile(session: nox.Session) -> Generator[None]:
     the stand-in instead of the real lockfile. Run one such session at a time per worktree, and do
     not commit from a worktree while one runs.
 
-    Starting on a `uv.lock` that already differs from `HEAD` aborts the session, because restoring
-    would overwrite that difference.
+    Starting with staged or unstaged changes to `uv.lock` aborts the session, because moving
+    the file aside would hide those edits while the session runs.
     """
-    pending = session.run("git", "diff", "--name-only", "--", "uv.lock", external=True, silent=True)
+    pending = session.run("git", "status", "--porcelain", "--", "uv.lock", external=True, silent=True)
     if pending is not None and pending.strip():
-        session.error("`uv.lock` differs from HEAD. Commit or restore it before running this session")
+        session.error("`uv.lock` has pending changes. Commit or restore it before running this session")
 
     with tempfile.TemporaryDirectory() as temp_dir_name:
         shutil.move("uv.lock", f"{temp_dir_name}/uv.lock")
