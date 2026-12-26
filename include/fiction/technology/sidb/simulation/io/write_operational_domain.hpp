@@ -24,6 +24,8 @@
 #include "fiction/utils/atomic_write.hpp"
 #include "fiction/utils/io/csv_writer.hpp"
 
+#include <fmt/format.h>
+
 #include <cstdint>
 #include <ostream>
 #include <stdexcept>
@@ -183,18 +185,21 @@ void write_operational_domain(const OpDomain& opdom, std::ostream& os,
                                       params.operational_tag :
                                       params.non_operational_tag;
                 const auto& pp  = sim_param.get_parameters();
+                /** @brief Round-trip decimal temperature independent of the output stream's precision and locale. */
+                const auto temperature = fmt::to_string(std::get<1>(op_val));
 
                 if (num_dimensions == 1)
                 {
-                    writer.write_line(pp.at(0), tag, std::get<1>(op_val));
+                    writer.write_line(fmt::to_string(pp.at(0)), tag, temperature);
                 }
                 else if (num_dimensions == 2)
                 {
-                    writer.write_line(pp.at(0), pp.at(1), tag, std::get<1>(op_val));
+                    writer.write_line(fmt::to_string(pp.at(0)), fmt::to_string(pp.at(1)), tag, temperature);
                 }
                 else  // num_dimensions == 3
                 {
-                    writer.write_line(pp.at(0), pp.at(1), pp.at(2), tag, std::get<1>(op_val));
+                    writer.write_line(fmt::to_string(pp.at(0)), fmt::to_string(pp.at(1)), fmt::to_string(pp.at(2)), tag,
+                                      temperature);
                 }
             });
     }
@@ -234,15 +239,16 @@ void write_operational_domain(const OpDomain& opdom, std::ostream& os,
 
                 if (num_dimensions == 1)
                 {
-                    writer.write_line(pp.at(0), tag);
+                    writer.write_line(fmt::to_string(pp.at(0)), tag);
                 }
                 else if (num_dimensions == 2)
                 {
-                    writer.write_line(pp.at(0), pp.at(1), tag);
+                    writer.write_line(fmt::to_string(pp.at(0)), fmt::to_string(pp.at(1)), tag);
                 }
                 else  // num_dimensions == 3
                 {
-                    writer.write_line(pp.at(0), pp.at(1), pp.at(2), tag);
+                    writer.write_line(fmt::to_string(pp.at(0)), fmt::to_string(pp.at(1)), fmt::to_string(pp.at(2)),
+                                      tag);
                 }
             });
     }

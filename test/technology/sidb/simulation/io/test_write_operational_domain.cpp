@@ -219,6 +219,32 @@ TEST_CASE("Write operational domain with one and three sweep dimensions", "[writ
     }
 }
 
+TEST_CASE("Domain CSV preserves distinct sweep points and critical temperatures", "[write-operational-domain]")
+{
+    /** @brief CSV stream with the default precision of six significant digits. */
+    std::ostringstream os{};
+    SECTION("nearby points with opposite statuses")
+    {
+        /** @brief Two points that would both round to 1 at the default precision. */
+        operational_domain opdom{};
+        opdom.add_dimension(sweep_parameter::EPSILON_R);
+        opdom.add_value(parameter_point{{1.000001}}, {operational_status::OPERATIONAL});
+        opdom.add_value(parameter_point{{1.000002}}, {operational_status::NON_OPERATIONAL});
+        REQUIRE(opdom.size() == 2);
+        write_operational_domain(opdom, os);
+        check_csv_output(os.str(), {"epsilon_r,operational status", "1.000001,1", "1.000002,0"});
+    }
+    SECTION("critical temperature and sweep coordinates")
+    {
+        /** @brief Temperature sample with more than six significant digits in both numeric columns. */
+        critical_temperature_domain opdom{};
+        opdom.add_dimension(sweep_parameter::LAMBDA_TF);
+        opdom.add_value(parameter_point{{5.1234567}}, {operational_status::OPERATIONAL, 50.123456});
+        write_operational_domain(opdom, os);
+        check_csv_output(os.str(), {"lambda_tf,operational status,critical temperature", "5.1234567,1,50.123456"});
+    }
+}
+
 TEST_CASE("Write operational domain with floating-point parameter values", "[write-operational-domain]")
 {
     operational_domain opdom{};
