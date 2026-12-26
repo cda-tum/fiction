@@ -290,9 +290,13 @@ template <typename Lyt>
     /** Copy retaining layout metadata while cells move. */
     Lyt normalized{lyt};
 
-    lyt.foreach_cell([&normalized](const auto& c) { normalized.assign_cell_type(c, Lyt::cell_type::EMPTY); });
-
     normalized.resize({x_end - x_offset, y_end - y_offset, z_end});
+    if (x_offset == 0 && y_offset == 0)
+    {
+        return normalized;
+    }
+
+    lyt.foreach_cell([&normalized](const auto& c) { normalized.assign_cell_type(c, Lyt::cell_type::EMPTY); });
 
     lyt.foreach_cell(
         [&normalized, &lyt, x_offset, y_offset](const auto& c)

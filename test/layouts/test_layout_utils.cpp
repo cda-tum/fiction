@@ -259,11 +259,15 @@ TEST_CASE("Normalize occupied cells outside the layout extent", "[layout-utils]"
 {
     /** Frame may be empty or smaller than its occupied coordinates. */
     const auto size = GENERATE(0, 3);
-    CAPTURE(size);
+    /** Minimum occupied column. */
+    const auto x = GENERATE(0, 5);
+    /** Minimum occupied row. */
+    const auto y = GENERATE(0, 7);
+    CAPTURE(size, x, y);
     /** Sparse layout with occupied cells beyond its declared frame. */
     qca::layout lyt{{size, size, size == 0 ? 0 : 1}};
-    lyt.assign_cell_type({5, 7}, qca::cell_type::INPUT);
-    lyt.assign_cell_type({8, 9}, qca::cell_type::NORMAL);
+    lyt.assign_cell_type({x, y}, qca::cell_type::INPUT);
+    lyt.assign_cell_type({x + 3, y + 2}, qca::cell_type::NORMAL);
     /** Normalized frame encloses every translated cell. */
     const auto normalized = normalize_layout_coordinates(lyt);
     CHECK(normalized.get_cell_type({0, 0}) == qca::cell_type::INPUT);
@@ -271,6 +275,14 @@ TEST_CASE("Normalize occupied cells outside the layout extent", "[layout-utils]"
     CHECK(normalized.width() == 4);
     CHECK(normalized.height() == 3);
     CHECK(normalized.layers() == 1);
+}
+
+TEST_CASE("Normalize checks the layer limit even when no cells move", "[layout-utils]")
+{
+    /** A cell above the two supported layers. */
+    qca::layout lyt{};
+    lyt.assign_cell_type({0, 0, 2}, qca::cell_type::NORMAL);
+    CHECK_THROWS_AS(normalize_layout_coordinates(lyt), std::out_of_range);
 }
 
 TEST_CASE("Normalize negative cells preserves trailing padding", "[layout-utils]")
