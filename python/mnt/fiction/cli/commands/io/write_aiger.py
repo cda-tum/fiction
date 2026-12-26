@@ -42,6 +42,6 @@ def write_aiger_command(session: Session, args: argparse.Namespace) -> Result:
     if not isinstance(element, aig_network):
         msg = "only an AIG can be written as AIGER; read the network with --type aig"
         raise CommandError(msg)
-    path = output_path(element, args.file, ".aig")
+    path = output_path(session, element, args.file, ".aig")
     write_aiger(element, str(path))
     return written(session, path)

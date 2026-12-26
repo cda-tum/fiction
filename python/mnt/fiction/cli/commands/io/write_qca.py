@@ -47,7 +47,7 @@ def write_qca_command(session: Session, args: argparse.Namespace) -> Result:
     """
     entry = session.cell_layouts.current()
     element = require_cell_type(entry.layout, (qca_layout,), ".qca")
-    path = output_path(element, args.file, ".qca")
+    path = output_path(session, element, args.file, ".qca")
     write_qca_layout(
         element, str(path), on_progress=session.report_progress, create_inter_layer_via_cells=args.via_layers
     )

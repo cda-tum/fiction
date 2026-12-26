@@ -183,6 +183,7 @@ def read_file(
     Raises:
         CommandError: The file or selected format is invalid.
     """
+    session.check_log_path(path)
     existing_file(path, suffixes)
     suffix = f".{file_format}" if file_format not in {None, ""} else path.suffix.lower()
     if suffix in {".v", ".aig", ".blif", ".aag", ".pla"}:
