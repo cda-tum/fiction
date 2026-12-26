@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <future>
@@ -194,11 +195,11 @@ class displacement_robustness_domain_impl
                 logic::operational_status::OPERATIONAL) &&
                "The given layout is not a valid SiDB layout for the given Boolean function");
 
-        if (params.analysis_mode == displacement_robustness_domain_params::displacement_analysis_mode::RANDOM)
+        if (params.analysis_mode == displacement_robustness_domain_params::displacement_analysis_mode::RANDOM &&
+            !(params.percentage_of_analyzed_displaced_layouts >= 0.0 &&
+              params.percentage_of_analyzed_displaced_layouts <= 1.0))
         {
-            assert(params.percentage_of_analyzed_displaced_layouts >= 0.0 &&
-                   params.percentage_of_analyzed_displaced_layouts <= 1.0 &&
-                   "percentage_of_analyzed_displaced_layouts must be between 0.0 and 1.0");
+            throw std::invalid_argument{"percentage_of_analyzed_displaced_layouts must be between 0 and 1"};
         }
 
         sidbs_of_the_original_layout.reserve(layout_to_analyze.num_dots());
@@ -282,61 +283,65 @@ class displacement_robustness_domain_impl
     /**
      * Estimates the probability that a fabricated gate is operational when a share of its SiDBs is displaced.
      *
-     * @param fabrication_error_rate Share of the SiDBs that are displaced.
-     * @return The probability.
+     * @param fabrication_error_rate Fraction of all SiDBs selected for displacement.
+     * @return Fraction of collision-free trials classified as operational.
+     * @throws std::invalid_argument If the rate is non-finite or requires more movable sites than available.
+     * @throws std::domain_error If every sampled displacement causes a collision.
      */
-    [[nodiscard]] double determine_probability_of_fabricating_operational_gate(double fabrication_error_rate)
+    [[nodiscard]] double determine_probability_of_fabricating_operational_gate(const double fabrication_error_rate)
     {
         utils::check_deadline(params.operational_params.deadline);
-        fabrication_error_rate = std::min(1.0, fabrication_error_rate);
-
-        if (fabrication_error_rate < std::numeric_limits<double>::epsilon())
+        if (!std::isfinite(fabrication_error_rate))
         {
-            return 1.0;
+            throw std::invalid_argument{"fabrication_error_rate must be finite"};
         }
 
-        const auto number_of_displaced_sidbs =
-            static_cast<uint64_t>(static_cast<double>(sidbs_of_the_original_layout.size()) * fabrication_error_rate);
-
+        const auto number_of_displaced_sidbs = static_cast<std::size_t>(
+            static_cast<double>(sidbs_of_the_original_layout.size()) * std::clamp(fabrication_error_rate, 0.0, 1.0));
         if (number_of_displaced_sidbs == 0)
         {
-            assert(false && "The error rate is too small for the given SiDB layout. Hence, no SiDB is misplaced");
             return 1.0;
         }
 
-        const auto all_combinations = utils::math::determine_all_combinations_of_distributing_k_entities_on_n_positions(
-            number_of_displaced_sidbs, sidbs_of_the_original_layout.size(), params.operational_params.deadline);
-
-        const auto max_tested = std::max(
-            uint64_t{1}, static_cast<uint64_t>(static_cast<double>(all_combinations.size()) *
-                                               std::min(params.percentage_of_analyzed_displaced_layouts, 1.0)));
-
-        uint64_t tested = 0;
-
-        for (const auto& displaced_indices : all_combinations)
+        auto movable_sites = sidbs_of_the_original_layout;
+        std::erase_if(movable_sites, [this](const auto& site) { return params.fixed_sidbs.contains(site); });
+        if (number_of_displaced_sidbs > movable_sites.size())
         {
-            if (tested >= max_tested)
-            {
-                break;
-            }
+            throw std::invalid_argument{"fabrication error rate requires more movable SiDBs than available"};
+        }
 
-            for (const auto& c : sidbs_of_the_original_layout)
-            {
-                params.fixed_sidbs.insert(c);
-            }
+        auto combinations = utils::math::determine_all_combinations_of_distributing_k_entities_on_n_positions(
+            number_of_displaced_sidbs, movable_sites.size(), params.operational_params.deadline);
+        if (params.analysis_mode == displacement_robustness_domain_params::displacement_analysis_mode::RANDOM)
+        {
+            std::ranges::shuffle(combinations, generator);
+            combinations.resize(
+                std::max(std::size_t{1}, static_cast<std::size_t>(static_cast<double>(combinations.size()) *
+                                                                  params.percentage_of_analyzed_displaced_layouts)));
+        }
+
+        params.fixed_sidbs.insert(movable_sites.cbegin(), movable_sites.cend());
+        for (const auto& displaced_indices : combinations)
+        {
             for (const auto i : displaced_indices)
             {
-                params.fixed_sidbs.erase(sidbs_of_the_original_layout[i]);
+                params.fixed_sidbs.erase(movable_sites[i]);
             }
 
             static_cast<void>(determine_robustness_domain());
 
-            ++tested;
+            for (const auto i : displaced_indices)
+            {
+                params.fixed_sidbs.insert(movable_sites[i]);
+            }
         }
 
-        return static_cast<double>(stats.num_operational_sidb_displacements) /
-               static_cast<double>(stats.num_non_operational_sidb_displacements +
-                                   stats.num_operational_sidb_displacements);
+        const auto total = stats.num_non_operational_sidb_displacements + stats.num_operational_sidb_displacements;
+        if (total == 0)
+        {
+            throw std::domain_error{"no collision-free displacement was sampled"};
+        }
+        return static_cast<double>(stats.num_operational_sidb_displacements) / static_cast<double>(total);
     }
 
   private:
@@ -523,6 +528,7 @@ class displacement_robustness_domain_impl
  * @param params Parameters for the displacement robustness computation.
  * @param stats Statistics related to the displacement robustness computation.
  * @return The displacement robustness domain of the SiDB layout.
+ * @throws std::invalid_argument if the sampling fraction in `RANDOM` mode is outside [0, 1] or non-finite.
  * @throws std::out_of_range if a displacement exceeds the lattice-site range.
  */
 [[nodiscard]] inline displacement_robustness_domain
@@ -548,16 +554,22 @@ determine_displacement_robustness_domain(const layout& lyt, const std::vector<ki
  * away. The percentage of displaced SiDBs depends on the fabrication speed. Therefore, SiDB layouts with high
  * displacement tolerance are preferred to speed up the fabrication process.
  *
- * This function calculates the probability of
- * fabricating an operational SiDB layout for an originally given SiDB layout and a given fabrication error rate. A
- * fabrication error rate of 0.0 or negative indicates that the SiDB layout is designed without displacement.
+ * The number of SiDBs selected for displacement is the fabrication error rate clamped to [0, 1], multiplied by
+ * the total number of SiDBs and rounded down. Fixed sites count toward the total but cannot be selected.
+ * A count of zero leaves the original operational gate unchanged and returns 1.
+ *
+ * By default every eligible subset and every combination of positions, including the original positions, is
+ * considered. In `RANDOM` mode the sampling fraction applies first to subsets and then to position combinations
+ * within each sampled subset. Each stage tries at least one combination. Collisions are discarded after sampling.
  *
  * @param lyt The SiDB layout which is analyzed.
  * @param spec Vector of truth table specifications.
  * @param params Parameters for the displacement robustness computation.
- * @param fabrication_error_rate The fabrication error rate. For example, 0.1 describes that 10% of all manufactured
- *        SiDBs have a slight displacement.
- * @return The probability of fabricating an operational SiDB layout.
+ * @param fabrication_error_rate Fraction of all SiDBs selected for displacement. Defaults to 1.
+ * @return Fraction of collision-free trials classified as operational.
+ * @throws std::invalid_argument if the rate is non-finite, the requested count exceeds the number of movable
+ * SiDBs, or the sampling fraction in `RANDOM` mode is outside [0, 1] or non-finite.
+ * @throws std::domain_error if every sampled displacement causes a collision.
  * @throws std::out_of_range if a displacement exceeds the lattice-site range.
  */
 [[nodiscard]] inline double determine_probability_of_fabricating_operational_gate(
