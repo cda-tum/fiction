@@ -334,10 +334,7 @@ class simulation_state
                     model::charge_state_to_sign(charge_distribution_state.charge_states()[changed]) -
                     gray_code_history.second);
 
-                for (std::size_t j = 0; j < num_sites; ++j)
-                {
-                    internal_potential_values[j] += landscape_ptr->chargeless_potential(changed, j) * charge_diff;
-                }
+                landscape_ptr->apply_charge_change(changed, charge_diff, internal_potential_values);
             }
         }
         else
@@ -348,10 +345,7 @@ class simulation_state
                                              charge_distribution_state.charge_states()[changed])) -
                                          old_sign;
 
-                for (std::size_t j = 0; j < num_sites; ++j)
-                {
-                    internal_potential_values[j] += landscape_ptr->chargeless_potential(changed, j) * charge_diff;
-                }
+                landscape_ptr->apply_charge_change(changed, charge_diff, internal_potential_values);
             }
         }
     }
@@ -1057,14 +1051,7 @@ class simulation_state
             const auto charge_diff = static_cast<double>(model::charge_state_to_sign(cs)) -
                                      static_cast<double>(model::charge_state_to_sign(current));
 
-            for (std::size_t i = 0; i < num_sites; ++i)
-            {
-                if (i != d)
-                {
-                    internal_potential_values[i] += landscape_ptr->chargeless_potential(i, d) * charge_diff;
-                }
-            }
-
+            landscape_ptr->apply_charge_change(d, charge_diff, internal_potential_values);
             charge_distribution_state.assign_charge_state_by_index(d, cs);
         };
 

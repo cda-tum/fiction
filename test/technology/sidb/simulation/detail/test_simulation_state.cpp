@@ -83,6 +83,38 @@ TEST_CASE("Gray-code updates address every independent SiDB", "[simulation-state
     }
 }
 
+TEST_CASE("Incremental potentials follow both directions of a dependent SiDB flip", "[simulation-state]")
+{
+    layout lyt{};
+    for (int x = 0; x < 10; ++x)
+    {
+        lyt.assign_sidb({x, 0});
+    }
+    const potential_landscape land{lyt, simulation_parameters{2}};
+    detail::simulation_state  state{land, charge_state::NEUTRAL};
+    state.assign_dependent_dot(1);
+
+    /** @brief The last independent bit skips the dependent SiDB at index 1. */
+    constexpr auto last = 1u << 8u;
+    uint64_t       previous{0};
+    for (const uint64_t code : {0u, 1u, last | 1u, last, 0u})
+    {
+        CAPTURE(code);
+        state.assign_charge_index_by_gray_code(code, previous, detail::dependent_dot_mode::VARIABLE,
+                                               detail::energy_calculation::KEEP_OLD_ENERGY_VALUE,
+                                               detail::charge_distribution_history::CONSIDER);
+        previous = code;
+
+        const auto expected = (code & 1u) != 0 ? charge_state::NEUTRAL : charge_state::NEGATIVE;
+        CHECK(state.get_charge_state_by_index(1) == expected);
+        const auto potentials = land.local_internal_potentials(state.current());
+        for (std::size_t i = 0; i < potentials.size(); ++i)
+        {
+            CHECK_THAT(state.local_internal_potential(i), WithinAbs(potentials[i], 1E-12));
+        }
+    }
+}
+
 TEST_CASE("Simulation state over a landscape", "[simulation-state]")
 {
     const auto                lyt = three_sidbs();
