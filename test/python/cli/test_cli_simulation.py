@@ -18,7 +18,7 @@ import pytest
 from mnt.fiction.cli.registry import REGISTRY
 from mnt.fiction.cli.stores import CellEntry
 from mnt.pyfiction.sidb import sidb_layout
-from mnt.pyfiction.sidb.simulation import engines, sidb_simulation_engine, sweep_parameter
+from mnt.pyfiction.sidb.simulation import sidb_simulation_engine, sweep_parameter
 from mnt.pyfiction.sidb.simulation.logic import (
     operational_condition,
     operational_domain_grid_search,
@@ -46,8 +46,6 @@ def or_gate(shell: Shell, resource: Callable[[str], str]) -> Shell:
 
 @pytest.mark.parametrize("engine", ["quickexact", "quicksim", "clustercomplete"])
 def test_ground_state_engines(or_gate: Shell, engine: str) -> None:
-    if engine == "clustercomplete" and not hasattr(engines, "clustercomplete"):
-        pytest.skip("pyfiction was built without ALGLIB")
     or_gate.ok(f"{engine} -e 5.6 -l 5 -m -0.28")
     entry = or_gate.session.cell_layouts.current()
     assert entry.result is not None

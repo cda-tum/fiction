@@ -218,12 +218,10 @@ inline void time_to_solution(const layout& lyt, const engines::quicksim_params& 
 {
     const auto deadline = utils::make_deadline(tts_params.timeout, std::min(tts_params.deadline, qs_params.deadline));
     utils::check_deadline(deadline);
-#if (FICTION_ALGLIB_ENABLED)
     if (deadline != std::chrono::steady_clock::time_point::max() && tts_params.engine == exact_engine::CLUSTERCOMPLETE)
     {
         throw std::invalid_argument("ClusterComplete does not support a shared deadline");
     }
-#endif  // FICTION_ALGLIB_ENABLED
     time_to_solution_stats st{};
 
     if (lyt.num_dots() == 0)
@@ -254,7 +252,6 @@ inline void time_to_solution(const layout& lyt, const engines::quicksim_params& 
         st.algorithm      = engine_name(exact_engine::QUICKEXACT);
         simulation_result = engines::quickexact(lyt, params);
     }
-#if (FICTION_ALGLIB_ENABLED)
     else if (tts_params.engine == exact_engine::CLUSTERCOMPLETE)
     {
         const engines::clustercomplete_params params{.sim_params = qs_params.sim_params};
@@ -262,7 +259,6 @@ inline void time_to_solution(const layout& lyt, const engines::quicksim_params& 
         st.algorithm      = engine_name(exact_engine::CLUSTERCOMPLETE);
         simulation_result = engines::clustercomplete(lyt, params);
     }
-#endif  // FICTION_ALGLIB_ENABLED
     else
     {
         st.algorithm      = engine_name(exact_engine::EXGS);

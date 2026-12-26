@@ -402,7 +402,6 @@ class critical_temperature_impl
             // simulation is used to provide 100 % accuracy for the Critical Temperature).
             simulation_results = sidb::simulation::engines::quickexact(sidb_layout, qe_params);
         }
-#if (FICTION_ALGLIB_ENABLED)
         else if (params.operational_params.sim_engine == engine::CLUSTERCOMPLETE)
         {
             const sidb::simulation::engines::clustercomplete_params cc_params{
@@ -414,7 +413,6 @@ class critical_temperature_impl
             // simulation is used to provide 100 % accuracy for the Critical Temperature).
             simulation_results = sidb::simulation::engines::clustercomplete(sidb_layout, cc_params);
         }
-#endif  // FICTION_ALGLIB_ENABLED
         else if (params.operational_params.sim_engine == engine::QUICKSIM)
         {
             const sidb::simulation::engines::quicksim_params qs_params{.sim_params =
@@ -620,7 +618,6 @@ class critical_temperature_impl
                 .deadline = params.operational_params.deadline};
             return sidb::simulation::engines::quickexact(lyt_with_input_pattern, qe_params);
         }
-#if (FICTION_ALGLIB_ENABLED)
         if (params.operational_params.sim_engine == engine::CLUSTERCOMPLETE)
         {
             // perform ClusterComplete exact simulation
@@ -629,7 +626,6 @@ class critical_temperature_impl
                 .on_worker_progress = params.on_worker_progress};
             return sidb::simulation::engines::clustercomplete(lyt_with_input_pattern, cc_params);
         }
-#endif  // FICTION_ALGLIB_ENABLED
         if (params.operational_params.sim_engine == engine::QUICKSIM)
         {
             const sidb::simulation::engines::quicksim_params qs_params{.sim_params =
@@ -764,7 +760,7 @@ inline double critical_temperature_gate_based(const std::vector<layout>&        
  * is the confidence level for ground-state occupation.
  *
  * @param lyt The layout to simulate.
- * @param params Simulation and physical parameters.
+ * @param params Simulation and physical parameters. Supported engines are QuickExact, QuickSim, and ClusterComplete.
  * @param pst Statistics.
  * @return The critical temperature (unit: K).
  * @throws std::invalid_argument If the engine is unsupported or `max_temperature` is negative, non-finite, or

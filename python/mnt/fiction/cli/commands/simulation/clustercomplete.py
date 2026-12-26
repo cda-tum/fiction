@@ -41,9 +41,6 @@ def _clustercomplete_arguments(parser: Parser) -> None:
     _clustercomplete_arguments,
     inputs="Active cell-level layout.",
     example="read layout.sqd; clustercomplete",
-    unavailable=None
-    if hasattr(engines, "clustercomplete")
-    else "this build of pyfiction has no ALGLIB, which 'clustercomplete' needs",
     progress=True,
 )
 def clustercomplete_command(session: Session, args: argparse.Namespace) -> Result:

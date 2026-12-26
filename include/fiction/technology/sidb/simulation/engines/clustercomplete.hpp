@@ -18,8 +18,6 @@
 
 #pragma once
 
-#if (FICTION_ALGLIB_ENABLED)
-
 #include "fiction/technology/sidb/charge_distribution.hpp"
 #include "fiction/technology/sidb/lattice.hpp"
 #include "fiction/technology/sidb/layout.hpp"
@@ -1196,4 +1194,3 @@ class clustercomplete_impl
 }
 
 }  // namespace fiction::sidb::simulation::engines
-#endif  // FICTION_ALGLIB_ENABLED

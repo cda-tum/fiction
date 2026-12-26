@@ -16,8 +16,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#if (FICTION_ALGLIB_ENABLED)
-
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
@@ -477,14 +475,3 @@ TEST_CASE("Ground State Space construction of sub-10 DB layouts", "[ground-state
         }
     }
 }
-
-#else  // FICTION_ALGLIB_ENABLED
-
-#include <catch2/catch_test_macros.hpp>
-
-TEST_CASE("Ground State Space", "[ground-state-space]")
-{
-    CHECK(true);  // workaround for empty test case
-}
-
-#endif  // FICTION_ALGLIB_ENABLED

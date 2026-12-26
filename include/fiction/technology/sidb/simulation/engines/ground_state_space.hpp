@@ -18,8 +18,6 @@
 
 #pragma once
 
-#if (FICTION_ALGLIB_ENABLED)
-
 #include "fiction/technology/sidb/layout.hpp"
 #include "fiction/technology/sidb/model/charge_state.hpp"
 #include "fiction/technology/sidb/model/simulation_parameters.hpp"
@@ -1259,4 +1257,3 @@ class ground_state_space_impl
 }
 
 }  // namespace fiction::sidb::simulation::engines
-#endif  // FICTION_ALGLIB_ENABLED

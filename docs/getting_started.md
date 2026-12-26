@@ -144,11 +144,18 @@ When building tests, use the same preset to configure, build, and run them. Each
 
 See [CMakePresets.json](https://github.com/cda-tum/fiction/blob/main/CMakePresets.json) for preset settings.
 
-### Optional dependencies
+### Build dependencies
+
+(alglib-build-dependency)=
+
+#### ALGLIB
+
+CMake downloads and links [ALGLIB](https://www.alglib.net) for {ref}`ClusterComplete <clustercomplete>` in every build.
+On Windows, use MSVC. When relocating an installed _fiction_ package, keep its ALGLIB files in the same prefix.
 
 (z3-build-dependency)=
 
-#### Z3
+#### Z3 (optional)
 
 The {ref}`exact placement and routing algorithm <exact>` uses Z3. Enable it with `-DFICTION_Z3=ON` if the preset
 leaves it off. Install Z3 4.8.5 or later with headers and a link library from a system package or the
@@ -157,13 +164,6 @@ matching import library.
 
 Set `Z3_ROOT` to the installation directory if CMake cannot find Z3. CMake can also use `z3-solver` from the
 Python environment it detects when the package includes compatible headers and a link library.
-
-(alglib-build-dependency)=
-
-#### ALGLIB
-
-{ref}`ClusterComplete <clustercomplete>` uses [ALGLIB](https://www.alglib.net). CMake downloads and links it
-when a preset or `-DFICTION_ALGLIB=ON` enables it. For ALGLIB builds on Windows, use MSVC.
 
 ### Noteworthy CMake options
 
@@ -303,10 +303,10 @@ $ cmake --build --preset experiments --target libfiction_demo
 ### Building code benchmarks
 
 The `test/benchmark` directory contains Catch2 microbenchmarks. Enable them with `-DFICTION_BENCHMARK=ON`.
-To run the ClusterComplete benchmarks, enable ALGLIB and pass the Catch2 tag filter.
+To run the ClusterComplete benchmarks, pass the Catch2 tag filter.
 
 ```console
-$ cmake -S . --preset release -DFICTION_BENCHMARK=ON -DFICTION_ALGLIB=ON
+$ cmake -S . --preset release -DFICTION_BENCHMARK=ON
 $ cmake --build --preset release --target bench_simulation --parallel
 $ ./build-release/test/benchmark/bench_simulation "[benchmark][clustercomplete]"
 ```

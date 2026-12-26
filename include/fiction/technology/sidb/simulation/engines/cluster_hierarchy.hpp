@@ -17,8 +17,6 @@
 
 #pragma once
 
-#if (FICTION_ALGLIB_ENABLED)
-
 /**
  * @brief Uncomment this line to switch to STL containers, which are slower than their respective analogues from the
  * Parallel-Hashmap library by Gregory Popovitch, but may be inspected with ease in a debugger.
@@ -1299,4 +1297,3 @@ get_projector_state_compositions(const cluster_projector_state& pst) noexcept
 }
 
 }  // namespace fiction::sidb::simulation::engines::detail
-#endif  // FICTION_ALGLIB_ENABLED

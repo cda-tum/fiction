@@ -16,8 +16,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#if (FICTION_ALGLIB_ENABLED)
-
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -1840,14 +1838,3 @@ TEST_CASE("ClusterComplete reports progress", "[clustercomplete]")
     REQUIRE(!reports.empty());
     CHECK(reports.back().total == 0);
 }
-
-#else  // FICTION_ALGLIB_ENABLED
-
-#include <catch2/catch_test_macros.hpp>
-
-TEST_CASE("ClusterComplete", "[clustercomplete]")
-{
-    CHECK(true);  // workaround for empty test case
-}
-
-#endif  // FICTION_ALGLIB_ENABLED

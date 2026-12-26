@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from mnt.fiction.cli.parsing import Parser
 
 ENGINES = {name.lower(): member for name, member in sidb_simulation_engine.__members__.items()}
-"""The ``--engine`` names and the engines they select; ``clustercomplete`` exists only with ALGLIB."""
+"""The ``--engine`` names and the engines they select."""
 
 
 DEFAULT_SWEEP_STEPS = {"epsilon_r": 0.1, "lambda_tf": 0.1, "mu_minus": 0.025}

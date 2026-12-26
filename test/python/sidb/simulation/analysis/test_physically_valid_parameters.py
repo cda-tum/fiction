@@ -137,7 +137,6 @@ def test_physical_validity_rejects_gate_options(name: str, value: object) -> Non
         physically_valid_parameters(layout, charge_distribution(layout), **options)
 
 
-@pytest.mark.skipif(not hasattr(sidb_simulation_engine, "CLUSTERCOMPLETE"), reason="ALGLIB is not available")
 def test_physical_validity_rejects_unsupported_engine() -> None:
     """Physical-validity sweeps reject engines that cannot count excited states."""
     layout = sidb_layout()

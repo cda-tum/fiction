@@ -259,8 +259,7 @@ def cpp_lint(session: nox.Session) -> None:
 def stubs(session: nox.Session) -> None:
     """Generate the type stubs of the `mnt.pyfiction` extension modules with nanobind.
 
-    The stubs cover the optional bindings only when the build finds Z3 and ALGLIB, which is what
-    `pyproject.toml` requests.
+    The optional exact placement and routing bindings require Z3, enabled in `pyproject.toml`.
     """
     env = {"UV_PROJECT_ENVIRONMENT": session.virtualenv.location}
     _install_build_tools(session)

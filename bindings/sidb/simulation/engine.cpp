@@ -76,15 +76,11 @@ void register_engine(nb::module_& m)
 
 Pruning reduces the search space compared with EXGS, but the worst-case
 runtime remains exponential.)doc")
-#if (FICTION_ALGLIB_ENABLED)
         .value("CLUSTERCOMPLETE", fiction::sidb::simulation::engine::CLUSTERCOMPLETE,
                R"doc(Find all physically valid distributions with ClusterComplete.
 
 Hierarchical pruning reduces the search space for both two and three
-charge states. Worst-case runtime remains exponential.)doc")
-#endif  // FICTION_ALGLIB_ENABLED
-
-        ;
+charge states. Worst-case runtime remains exponential.)doc");
 
     nb::enum_<fiction::sidb::simulation::exact_engine>(
         m, "exact_sidb_simulation_engine", R"doc(SiDB simulation algorithms that perform an exact search.)doc")
@@ -96,22 +92,16 @@ charge states. Worst-case runtime remains exponential.)doc")
 
 Pruning reduces the search space compared with EXGS, but the worst-case
 runtime remains exponential.)doc")
-#if (FICTION_ALGLIB_ENABLED)
         .value("CLUSTERCOMPLETE", fiction::sidb::simulation::exact_engine::CLUSTERCOMPLETE,
                R"doc(Find all physically valid distributions with ClusterComplete.
 
 Hierarchical pruning reduces the search space for both two and three
-charge states. Worst-case runtime remains exponential.)doc")
-#endif  // FICTION_ALGLIB_ENABLED
-
-        ;
+charge states. Worst-case runtime remains exponential.)doc");
 
     nb::enum_<fiction::sidb::simulation::heuristic_engine>(
         m, "heuristic_sidb_simulation_engine", R"doc(SiDB simulation algorithms that use a heuristic search.)doc")
         .value("QUICKSIM", fiction::sidb::simulation::heuristic_engine::QUICKSIM,
-               R"doc(Estimate ground states in polynomial time with the QuickSim heuristic.)doc")
-
-        ;
+               R"doc(Estimate ground states in polynomial time with the QuickSim heuristic.)doc");
 
     detail::register_sidb_simulation_engine_name_impl<fiction::sidb::simulation::engine>(m);
     detail::register_sidb_simulation_engine_name_impl<fiction::sidb::simulation::exact_engine>(m);

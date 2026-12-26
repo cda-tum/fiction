@@ -15,8 +15,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#if (FICTION_ALGLIB_ENABLED)
-
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -148,14 +146,3 @@ TEST_CASE("SiDB cluster hierarchy of an 8 DB layout with separated groups of SiD
     CHECK(h.sub.at(1)->sub.at(0)->c == set_container{0, 1});
     CHECK(h.sub.at(1)->sub.at(1)->c == set_container{6, 7});
 }
-
-#else  // FICTION_ALGLIB_ENABLED
-
-#include <catch2/catch_test_macros.hpp>
-
-TEST_CASE("SiDB Cluster Hierarchy", "[sidb-cluster-hierarchy]")
-{
-    CHECK(true);  // workaround for empty test case
-}
-
-#endif  // FICTION_ALGLIB_ENABLED

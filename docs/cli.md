@@ -390,7 +390,6 @@ _ClusterComplete_ is exact as well and scales to layouts with several gates in b
 assignments to clusters of SiDBs in a hierarchy. `--base 2|3` sets the charge states, `-w` and `-o` set the
 witness partitioning limits of the first pruning stage, and `-r` reports its statistics, which indicate the
 complexity of the remaining problem. `--base` defaults to 3 for `clustercomplete` and to 2 for `temp` and `opdom`.
-`clustercomplete` requires {ref}`ALGLIB <alglib-build-dependency>`. `help` indicates which commands are available.
 
 ### QuickSim (`quicksim`)
 

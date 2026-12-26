@@ -197,7 +197,6 @@ def test_writer_counts_and_output(mux21: technology_network, tmp_path: Path, kin
 
 
 @pytest.mark.parametrize("threads", [1, 4])
-@pytest.mark.skipif(not hasattr(engines, "clustercomplete"), reason="pyfiction was built without ALGLIB")
 def test_clustercomplete_worker_counts(resources_dir: Path, threads: int) -> None:
     """Serial and stolen compositions contribute to the same aggregate count."""
     layout = read_sqd_layout(str(resources_dir / "21_hex_inputsdbp_and_v19.sqd"))
@@ -243,7 +242,6 @@ def test_exact_clears_candidates_on_timeout(mux21: technology_network) -> None:
     assert not any(active.values())
 
 
-@pytest.mark.skipif(not hasattr(engines, "clustercomplete"), reason="pyfiction was built without ALGLIB")
 def test_temperature_forwards_simulation_workers(resources_dir: Path) -> None:
     """Temperature analysis keeps outer phases and forwards the active simulation's workers."""
     layout = read_sqd_layout(str(resources_dir / "hex_11_inputsdbp_inv_straight_v0_manual.sqd"))
