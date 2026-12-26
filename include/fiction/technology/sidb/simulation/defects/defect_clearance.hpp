@@ -10,7 +10,7 @@
 
 /**
  * @file
- * @brief Minimum distance a defect must keep for a layout to stay operational.
+ * @brief Defect clearance over the sites evaluated in a defect influence domain.
  * @author Jan Drewniok (Drewniok)
  * @author Marcel Walter (marcelwa)
  */
@@ -27,13 +27,12 @@ namespace fiction::sidb::simulation::defects
 {
 
 /**
- * The defect clearance of a layout: the farthest influential defect position, measured by the distance to the
- * closest SiDB, and that distance.
+ * The farthest influential site in the supplied domain and its distance to the closest SiDB.
  */
 struct defect_clearance
 {
     /**
-     * The influential defect position farthest from the layout.
+     * A farthest influential site in the domain, or a default-constructed site if none was found.
      */
     lattice_site defect_position{};
     /**
@@ -43,13 +42,13 @@ struct defect_clearance
 };
 
 /**
- * Computes the defect clearance from a defect influence domain: for every influential position, the distance to the
- * closest SiDB of the layout is determined, and the maximum of those distances is the clearance. Any defect farther
- * away than that does not influence the layout.
+ * Computes the largest distance from an influential defect site in the supplied domain to its nearest SiDB.
+ * Unvisited sites may still influence the layout. To check every site in a scanning area, use
+ * `defect_influence_grid_search` with a step size of one.
  *
  * @param lyt The layout.
  * @param defect_inf_domain The defect influence domain of `lyt`.
- * @return The defect clearance.
+ * @return The defect clearance, with a distance of zero if the domain contains no influential sites.
  */
 [[nodiscard]] inline defect_clearance
 calculate_defect_clearance(const layout& lyt, const defect_influence_domain& defect_inf_domain) noexcept
