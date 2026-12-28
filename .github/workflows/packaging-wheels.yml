@@ -80,6 +80,24 @@ jobs:
           uv_dir=$(dirname "$(command -v uv)")
           echo "CIBW_TEST_ENVIRONMENT_LINUX=UV_CACHE_DIR=/host$UV_CACHE_DIR PATH=/host$uv_dir:\$PATH" >> "$GITHUB_ENV"
 
+      - name: Select sccache for MSVC
+        if: runner.os == 'Windows' && github.event_name != 'release'
+        shell: bash
+        run: |
+          uv tool install sccache
+          echo "CMAKE_ARGS=-DCACHE_OPTION=sccache" >> "$GITHUB_ENV"
+
+      # Linux builds inside manylinux. Native jobs cache compiler objects across runs on the same runner image.
+      - name: Cache wheel compilation
+        if: runner.os != 'Linux' && github.event_name != 'release'
+        uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
+        with:
+          variant: ${{ runner.os == 'Windows' && 'sccache' || 'ccache' }}
+          key: ${{ inputs.runs-on }}-wheels
+          max-size: 512M
+          save: ${{ github.ref == 'refs/heads/main' }}
+          evict-old-files: job
+
       - name: Build wheels
         env:
           # Keep the required exports in test-environment when Linux ARM adds cache paths.

@@ -271,7 +271,7 @@ jobs:
         shell: bash
         run: |
           gh cache list --ref refs/heads/main --limit 1000 --json id,key,version,createdAt --jq '
-            map(. + (.key | (capture("^(?<job>ccache-.+)-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"),
+            map(. + (.key | (capture("^(?<job>s?ccache-.+)-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"),
                              capture("^(?<job>sccache-.+-python-tests)-[0-9]+$"))))
             | group_by([.job, .version])[] | sort_by(.createdAt, .id) | .[:-1][].id' |
             while read -r id; do
