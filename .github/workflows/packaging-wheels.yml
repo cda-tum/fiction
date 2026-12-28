@@ -81,6 +81,11 @@ jobs:
           echo "CIBW_TEST_ENVIRONMENT_LINUX=UV_CACHE_DIR=/host$UV_CACHE_DIR PATH=/host$uv_dir:\$PATH" >> "$GITHUB_ENV"
 
       - name: Build wheels
+        env:
+          # Keep the required exports in test-environment when Linux ARM adds cache paths.
+          CIBW_INHERIT: test-environment-linux
+          # Exercise intermediate abi3 interpreters once per PR and on every platform for releases.
+          CIBW_TEST_SKIP: ${{ github.event_name == 'pull_request' && inputs.runs-on != 'ubuntu-26.04' && 'cp31[2-4]-*' || '' }}
         uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
 
       - name: Check the stable ABI wheel tags

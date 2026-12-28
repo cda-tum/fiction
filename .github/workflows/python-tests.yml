@@ -67,8 +67,7 @@ jobs:
           {
             echo "CMAKE_GENERATOR=Ninja"
             echo "SCCACHE_DIR=$GITHUB_WORKSPACE/.sccache"
-            # One build per interpreter plus `minimums`. GitHub evicts caches
-            # repo-wide at 10 GB, so size this to what the statistics step actually reports
+            # Leave room for other jobs in the shared 10 GB cache.
             echo "SCCACHE_CACHE_SIZE=2G"
             # One server for the whole job; a restart would reset the counters
             echo "SCCACHE_IDLE_TIMEOUT=0"
@@ -133,7 +132,7 @@ jobs:
         env:
           COVERAGE_CORE: sysmon
           RUNS_ON: ${{ inputs.runs-on }}
-        run: uvx nox -s tests --verbose -- --cov --cov-config=pyproject.toml --cov-append --cov-report=xml:coverage-$RUNS_ON.xml
+        run: uvx nox -s tests-3.15 --verbose -- --cov --cov-config=pyproject.toml --cov-report="xml:coverage-$RUNS_ON.xml"
 
       - name: Upload Python coverage report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

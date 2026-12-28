@@ -128,6 +128,13 @@ the C++ tests. On Codecov, check the `python` or `cpp` flag that reported the dr
 The change detection job compares the pull request merge commit with its first parent and selects jobs using the
 `run-*` rules in `.gitattributes`. Both names of a renamed file select jobs. Pushes to `main`, merge groups, and
 manual runs enable every job.
+
+CI runs the C++ tests in Release mode and checks the installed package on Linux, macOS, and Windows.
+On each platform, Nox tests source builds on Python 3.11 with minimum dependencies and on Python 3.15 with
+current dependencies. Pull requests test the installed wheels on Python 3.11, 3.15, and free-threaded 3.15
+on each platform. Linux x64 also tests Python 3.12 through 3.14. Merge groups, pushes to `main`, manual runs,
+and releases test the wheels on every supported interpreter on each platform.
+
 Open the `🚨 Clang-Tidy` job summary for inline diagnostic locations and the Codecov report for uncovered lines.
 
 (code-review)=
