@@ -71,9 +71,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Configure CMake
-        # the `coverage` preset keeps unity builds off: gcov attributes lines per
-        # translation unit, and a unity build would collapse them into one
-        run: cmake -S . --preset coverage -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-15
+        # Keep assertions for gcov. The optimized runners cover the exhaustive NDEBUG cases.
+        run: >
+          cmake -S . --preset coverage -DCMAKE_CXX_COMPILER=g++-15
+          -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=-UNDEBUG
 
       - name: Build
         run: cmake --build --preset coverage
@@ -93,6 +94,7 @@ jobs:
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: lcov_filtered.info
+          disable_search: true
           flags: cpp
           fail_ci_if_error: true
           verbose: true

@@ -124,15 +124,14 @@ jobs:
           echo "AIGVERSE_ABC=/usr/bin/yosys-abc" >> "$GITHUB_ENV"
           echo "FICTION_REQUIRE_ABC=1" >> "$GITHUB_ENV"
 
-      # Run the dependency floors on the oldest supported interpreter first.
-      - name: ⬇️ Test the lowest supported dependency versions
-        run: uvx nox -s minimums --verbose
-
-      - name: 🐍 Test
+      # Collect both sides of the CLI's version checks in one report per platform.
+      - name: Test minimum and current dependencies
         env:
           COVERAGE_CORE: sysmon
           RUNS_ON: ${{ inputs.runs-on }}
-        run: uvx nox -s tests-3.15 --verbose -- --cov --cov-config=pyproject.toml --cov-report="xml:coverage-$RUNS_ON.xml"
+        run: >
+          uvx nox -s minimums tests-3.15 --verbose --
+          --cov --cov-config=pyproject.toml --cov-append --cov-report="xml:coverage-$RUNS_ON.xml"
 
       - name: Upload Python coverage report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

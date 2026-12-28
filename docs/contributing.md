@@ -130,7 +130,9 @@ The change detection job compares the pull request merge commit with its first p
 manual runs enable every job.
 
 CI runs the C++ tests in Release mode and checks the installed package on Linux, macOS, and Windows.
-On each platform, Nox tests source builds on Python 3.11 with minimum dependencies and on Python 3.15 with
+The C++ coverage job keeps assertions enabled. The optimized builds run the exhaustive cases that require
+`NDEBUG`. Each platform combines Python coverage from both Nox sessions.
+Nox tests source builds on Python 3.11 with minimum dependencies and on Python 3.15 with
 current dependencies. Pull requests test the installed wheels on Python 3.11, 3.15, and free-threaded 3.15
 on each platform. Linux x64 also tests Python 3.12 through 3.14. Merge groups, pushes to `main`, manual runs,
 and releases test the wheels on every supported interpreter on each platform.
