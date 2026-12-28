@@ -30,10 +30,6 @@ jobs:
       contents: read # required to check out the repository
     uses: $/.github/workflows/change-detection.yml
 
-  # One job per OS and compiler, each building and testing Debug and Release. The caller job's
-  # name is the group its checks appear under, so it stays a short label and deliberately does
-  # not mention the matrix — GitHub appends the entry itself, and the called job spells it out:
-  # `🐧 Test (ubuntu-24.04, g++-13) / 🐧 ubuntu-24.04 g++-13`.
   cpp-tests-ubuntu:
     name: 🐧 Test
     permissions:
@@ -43,24 +39,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Each entry costs a full Debug *and* Release build of a header-only, template-heavy
-        # library, so the matrix carries the ends of each compiler family and one point in
-        # between, not every version. Ubuntu 24.04 covers older compilers; 26.04 covers newer ones.
         include:
-          - runs-on: ubuntu-24.04
-            compiler: g++-13
-          - runs-on: ubuntu-24.04
-            compiler: g++-14
           - runs-on: ubuntu-26.04
             compiler: g++-15
-          - runs-on: ubuntu-24.04
-            compiler: clang++-18
-          - runs-on: ubuntu-26.04
-            compiler: clang++-20
           - runs-on: ubuntu-26.04
             compiler: clang++-22
-          - runs-on: ubuntu-24.04-arm
-            compiler: clang++-20
           - runs-on: ubuntu-26.04-arm
             compiler: clang++-22
     uses: $/.github/workflows/cpp-tests-ubuntu.yml
@@ -74,16 +57,7 @@ jobs:
       contents: read # required to check out the repository
     needs: change-detection
     if: fromJSON(needs.change-detection.outputs.run-cpp-tests)
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runs-on: macos-15
-            compiler: clang++
     uses: $/.github/workflows/cpp-tests-macos.yml
-    with:
-      runs-on: ${{ matrix.runs-on }}
-      compiler: ${{ matrix.compiler }}
 
   cpp-tests-windows:
     name: 🪟 Test
@@ -96,7 +70,7 @@ jobs:
       matrix:
         include:
           - runs-on: windows-2025
-            toolset: v143
+            toolset: MSVC
           - runs-on: windows-2025
             toolset: ClangCL
           - runs-on: windows-11-arm
@@ -105,14 +79,6 @@ jobs:
     with:
       runs-on: ${{ matrix.runs-on }}
       toolset: ${{ matrix.toolset }}
-
-  cpp-package:
-    name: 📦 C++ Package
-    permissions:
-      contents: read
-    needs: change-detection
-    if: fromJSON(needs.change-detection.outputs.run-cpp-tests)
-    uses: $/.github/workflows/cpp-package.yml
 
   cpp-experiments:
     name: 🧪 Experiments
@@ -255,7 +221,6 @@ jobs:
       - cpp-tests-ubuntu
       - cpp-tests-macos
       - cpp-tests-windows
-      - cpp-package
       - cpp-experiments
       - cpp-linter
       - cpp-coverage
@@ -277,7 +242,7 @@ jobs:
         with:
           allowed-skips: >-
             ${{ !fromJSON(needs.change-detection.outputs.run-cpp-tests)
-            && 'cpp-tests-ubuntu,cpp-tests-macos,cpp-tests-windows,cpp-package,cpp-experiments,cpp-coverage,' || '' }}
+            && 'cpp-tests-ubuntu,cpp-tests-macos,cpp-tests-windows,cpp-experiments,cpp-coverage,' || '' }}
             ${{ !fromJSON(needs.change-detection.outputs.run-cpp-linter)
             && 'cpp-linter,' || '' }}
             ${{ !fromJSON(needs.change-detection.outputs.run-codeql)

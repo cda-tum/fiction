@@ -24,7 +24,7 @@ env:
 
 jobs:
   coverage:
-    name: ☂️ ubuntu-26.04 g++-13
+    name: ☂️ ubuntu-26.04 g++-15
     runs-on: ubuntu-26.04
     permissions:
       contents: read # required to check out the repository
@@ -37,7 +37,7 @@ jobs:
         # bound the wait instead, and retry the transient failures that bounding surfaces
         run: |
           timeout 10m sudo -E apt-get update -o Acquire::Retries=3
-          timeout 10m sudo -E apt-get install -yq -o Acquire::Retries=3 g++-13 lcov ninja-build
+          timeout 10m sudo -E apt-get install -yq -o Acquire::Retries=3 g++-15 lcov ninja-build
 
       - name: Clone Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,7 +47,7 @@ jobs:
       - name: Setup ccache
         uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
         with:
-          key: "ubuntu-26.04-g++-13-coverage"
+          key: "ubuntu-26.04-g++-15-coverage"
           variant: ccache
           # Only `main` writes; pull requests restore its cache. Caches are
           # branch-scoped and the repository shares a 10 GB budget.
@@ -73,7 +73,7 @@ jobs:
       - name: Configure CMake
         # the `coverage` preset keeps unity builds off: gcov attributes lines per
         # translation unit, and a unity build would collapse them into one
-        run: cmake -S . --preset coverage -DCMAKE_CXX_COMPILER=g++-13
+        run: cmake -S . --preset coverage -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-15
 
       - name: Build
         run: cmake --build --preset coverage
@@ -82,11 +82,11 @@ jobs:
         run: ctest --preset coverage --output-on-failure --repeat until-pass:3
 
       - name: Generate Coverage Report
-        # GCC 13 reports conflicting function ranges and function/line hit counts.
+        # GCC can report conflicting function ranges and function/line hit counts.
         # lcov 2.4 checks these inconsistencies during capture, extraction, and listing.
         run: |
-          lcov --gcov-tool gcov-13 -t "fiction-coverage" -o lcov.info -c -d build-coverage/ --ignore-errors mismatch,inconsistent --ignore-errors gcov
-          lcov --gcov-tool gcov-13 -e lcov.info "$GITHUB_WORKSPACE/include*" -o lcov_filtered.info --ignore-errors inconsistent
+          lcov --gcov-tool gcov-15 -t "fiction-coverage" -o lcov.info -c -d build-coverage/ --ignore-errors mismatch,inconsistent --ignore-errors gcov
+          lcov --gcov-tool gcov-15 -e lcov.info "$GITHUB_WORKSPACE/include*" -o lcov_filtered.info --ignore-errors inconsistent
           lcov -l lcov_filtered.info --ignore-errors inconsistent
 
       - name: Upload report to Codecov

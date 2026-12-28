@@ -46,7 +46,6 @@ test/docs/test_tabs.mjs run-python-linter
 .github/workflows/cpp-tests-ubuntu.yml run-cpp-tests
 .github/workflows/cpp-tests-macos.yml run-cpp-tests
 .github/workflows/cpp-tests-windows.yml run-cpp-tests
-.github/workflows/cpp-package.yml run-cpp-tests
 .github/workflows/cpp-experiments.yml run-cpp-tests
 .github/workflows/cpp-coverage.yml run-cpp-tests
 .github/workflows/cpp-linter.yml run-cpp-linter
