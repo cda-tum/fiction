@@ -226,7 +226,7 @@ build = "cp31[1-5]-* cp315t-*"
 skip = "*-musllinux*"
 archs = "auto64"
 build-frontend = "uv"
-test-command = "pytest test/python --maxprocesses=4"
+test-command = "pytest"
 test-extras = [ "plot" ]
 # Run against the installed wheel in isolation with the project pytest settings.
 test-groups = [ "test" ]

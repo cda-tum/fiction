@@ -94,17 +94,17 @@ jobs:
           version: ${{ env.Z3_VERSION }}
 
       # MSVC regenerates the precompiled header and invalidates every cached test object.
-      - name: Configure CMake (Release)
+      - name: Configure CMake
         run: >
           cmake -S . --preset ci-release
           -DCMAKE_CXX_COMPILER="$env:COMPILER"
           -DCMAKE_C_COMPILER="$env:COMPILER"
           $(if ($env:COMPILER -eq 'cl') { '-DFICTION_ENABLE_PCH=OFF' })
 
-      - name: Build (Release)
+      - name: Build
         run: cmake --build --preset ci-release
 
-      - name: Test (Release)
+      - name: Test
         run: ctest --preset ci-release --output-on-failure --repeat until-pass:3
 
       - name: Check installed C++ package

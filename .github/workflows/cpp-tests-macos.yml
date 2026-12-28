@@ -56,16 +56,16 @@ jobs:
         with:
           version: ${{ env.Z3_VERSION }}
 
-      - name: Configure CMake (Release)
+      - name: Configure CMake
         run: >
           cmake -S . --preset ci-release
           -DCMAKE_CXX_COMPILER=clang++
           -DFICTION_ENABLE_JEMALLOC=ON
 
-      - name: Build (Release)
+      - name: Build
         run: cmake --build --preset ci-release
 
-      - name: Test (Release)
+      - name: Test
         run: ctest --preset ci-release --output-on-failure --repeat until-pass:3
 
       - name: Check installed C++ package
