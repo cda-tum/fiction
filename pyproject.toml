@@ -260,6 +260,11 @@ repair-wheel-command = "delvewheel repair -w {dest_dir} {wheel} --namespace-pkg 
 inherit.test-environment = "append"
 test-environment = { Z3_ROOT = "${VIRTUAL_ENV}/no-external-z3" }
 
+[[tool.cibuildwheel.overrides]]
+select = "*-manylinux_aarch64"
+# Each isolated test environment needs its own Z3. A newer sdist can trigger a ten-minute source build.
+before-test = "uv pip install --only-binary z3-solver z3-solver"
+
 [tool.ruff]
 line-length = 120
 namespace-packages = [ "python/mnt" ]
