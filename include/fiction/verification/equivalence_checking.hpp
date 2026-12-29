@@ -24,21 +24,19 @@
 #include "fiction/traits.hpp"
 #include "fiction/verification/critical_path_length_and_throughput.hpp"
 #include "fiction/verification/design_rule_violations.hpp"
+#include "fiction/verification/virtual_miter.hpp"
 
 #include <mockturtle/algorithms/cleanup.hpp>
 #include <mockturtle/algorithms/equivalence_checking.hpp>
-#include <mockturtle/algorithms/miter.hpp>
 #include <mockturtle/networks/klut.hpp>
 #include <mockturtle/traits.hpp>
 #include <mockturtle/utils/stopwatch.hpp>
 
 #include <algorithm>
 #include <concepts>
-#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
-#include <numeric>
 #include <sstream>
 #include <stdexcept>
 #include <type_traits>
@@ -210,16 +208,7 @@ class equivalence_checking_impl
         mockturtle::klut_network aligned{};
         // the aligned copy of the implementation reads the specification inputs in their declared order
         std::vector<mockturtle::klut_network::signal> spec_inputs(spec_ntk.num_pis());
-        std::vector<uint32_t>                         spec_order(spec_inputs.size());
-        std::iota(spec_order.begin(), spec_order.end(), 0u);
-        if constexpr (has_foreach_pi_unranked_v<std::remove_cvref_t<decltype(spec_ntk)>>)
-        {
-            spec_order = networks::inputs_in_traversal_order(spec_ntk, spec_order);
-        }
-        for (const auto input : spec_order)
-        {
-            spec_inputs[input] = aligned.create_pi();
-        }
+        std::ranges::generate(spec_inputs, [&] { return aligned.create_pi(); });
         std::vector<mockturtle::klut_network::signal> inputs(impl_ntk.num_pis());
         std::vector<uint32_t>                         output_order{};
         if (ps.input_mapping.empty())
@@ -248,7 +237,7 @@ class equivalence_checking_impl
         {
             aligned.create_po(outputs[output]);
         }
-        const auto miter = mockturtle::miter<mockturtle::klut_network>(spec_ntk, aligned);
+        const auto miter = detail::combinational_miter<mockturtle::klut_network>(spec_ntk, aligned);
 
         if (miter)
         {
@@ -293,18 +282,7 @@ class equivalence_checking_impl
 
                 if (!(*eq))
                 {
-                    if constexpr (has_foreach_pi_unranked_v<std::remove_cvref_t<decltype(spec_ntk)>>)
-                    {
-                        pst.counter_example.resize(st.counter_example.size());
-                        for (std::size_t i = 0; i < st.counter_example.size(); ++i)
-                        {
-                            pst.counter_example[spec_order[i]] = st.counter_example[i];
-                        }
-                    }
-                    else
-                    {
-                        pst.counter_example = st.counter_example;
-                    }
+                    pst.counter_example = st.counter_example;
                 }
             }
             else
@@ -364,6 +342,9 @@ class equivalence_checking_impl
  * missing required inputs, and required dependency cycles return `NO`. `ps.input_mapping` replaces the input
  * matching with an explicit one, under which the implementation may have more inputs than the specification, as a
  * layout with duplicated inputs does.
+ *
+ * When the specification defines external observability don't-cares (EXODCs), the comparison uses its output
+ * relation after matching outputs. An implementation alone cannot relax the specification's output requirements.
  *
  * This implementation enables the comparison of two logic networks, a logic network and a gate-level layout or two
  * gate-level layouts. Since gate-level layouts have a notion of timing that logic networks do not, this function does

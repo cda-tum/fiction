@@ -68,6 +68,18 @@ Ntk handle_virtual_pis(const Ntk& network)
     }
 }
 
+/**
+ * @brief Builds a miter in declared input order without removing virtual primary inputs.
+ * @tparam NtkDest Destination network type.
+ * @tparam NtkSrc1 First input network type.
+ * @tparam NtkSrc2 Second input network type.
+ * @param ntk1 First network, whose output relation takes precedence.
+ * @param ntk2 Second network.
+ * @return The miter or `std::nullopt` for incompatible primary interfaces.
+ */
+template <typename NtkDest, typename NtkSrc1, typename NtkSrc2>
+[[nodiscard]] std::optional<NtkDest> combinational_miter(const NtkSrc1& ntk1, const NtkSrc2& ntk2);
+
 }  // namespace detail
 
 /**
@@ -106,6 +118,16 @@ template <typename NtkDest, typename NtkSrc1, typename NtkSrc2>
     const NtkSrc1 ntk1 = detail::handle_virtual_pis(ntk1_in);
     const NtkSrc2 ntk2 = detail::handle_virtual_pis(ntk2_in);
 
+    return detail::combinational_miter<NtkDest>(ntk1, ntk2);
+}
+
+namespace detail
+{
+
+/** @brief Copies both networks into a shared miter and compares the output pairs. */
+template <typename NtkDest, typename NtkSrc1, typename NtkSrc2>
+[[nodiscard]] std::optional<NtkDest> combinational_miter(const NtkSrc1& ntk1, const NtkSrc2& ntk2)
+{
     // both networks must have same number of inputs and outputs
     if ((ntk1.num_pis() != ntk2.num_pis()) || (ntk1.num_pos() != ntk2.num_pos()))
     {
@@ -128,8 +150,7 @@ template <typename NtkDest, typename NtkSrc1, typename NtkSrc2>
     const auto pos1 = cleanup_dangling(ntk1, dest, leaves1.cbegin(), leaves1.cend());
     const auto pos2 = cleanup_dangling(ntk2, dest, leaves2.cbegin(), leaves2.cend());
 
-    if constexpr (mockturtle::has_EXODC_interface_v<decltype(ntk1)> ||
-                  mockturtle::has_EXODC_interface_v<decltype(ntk2)>)
+    if constexpr (mockturtle::has_EXODC_interface_v<NtkSrc1> || mockturtle::has_EXODC_interface_v<NtkSrc2>)
     {
         /** @brief Builds the output relation without applying Boolean negation to integer signals. */
         const auto build_oe_miter = [&](const auto& ntk)
@@ -152,7 +173,7 @@ template <typename NtkDest, typename NtkSrc1, typename NtkSrc2>
             }
         };
 
-        if constexpr (mockturtle::has_EXODC_interface_v<decltype(ntk1)>)
+        if constexpr (mockturtle::has_EXODC_interface_v<NtkSrc1>)
         {
             build_oe_miter(ntk1);
         }
@@ -174,5 +195,7 @@ template <typename NtkDest, typename NtkSrc1, typename NtkSrc2>
 
     return dest;
 }
+
+}  // namespace detail
 
 }  // namespace fiction::verification
