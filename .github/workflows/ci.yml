@@ -257,7 +257,7 @@ jobs:
     name: 🧹 Prune compiler caches
     needs: required-checks-pass
     # Successful jobs save even if another runner fails. Keep one snapshot per key.
-    # Compiler caches share about 8 GiB. Leave the rest for uv, CodeQL and cache updates.
+    # One set of compiler caches uses up to about 8 GiB. Old and new snapshots overlap until pruning.
     if: "!cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'"
     runs-on: ubuntu-slim
     permissions:

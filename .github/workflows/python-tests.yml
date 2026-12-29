@@ -54,7 +54,7 @@ jobs:
         with:
           install: ${{ runner.os == 'Linux' && 'binary' || 'detect' }}
           key: "${{ inputs.runs-on }}-python-tests"
-          save: ${{ github.ref == 'refs/heads/main' }}
+          save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           evict-old-files: job
           max-size: ${{ runner.os == 'macOS' && '64M' || '192M' }}
 
@@ -111,7 +111,7 @@ jobs:
         with:
           version: "latest"
           enable-cache: true
-          save-cache: ${{ github.ref == 'refs/heads/main' }}
+          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
       - if: runner.os == 'Windows'
         name: Install sccache
@@ -176,7 +176,7 @@ jobs:
           sccache --show-stats
           sccache --stop-server || true
 
-      - if: runner.os == 'Windows' && github.ref == 'refs/heads/main' && steps.sccache.outputs.cache-hit != 'true'
+      - if: runner.os == 'Windows' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.sccache.outputs.cache-hit != 'true'
         name: Save sccache objects
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

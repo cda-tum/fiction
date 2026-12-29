@@ -69,7 +69,7 @@ jobs:
         with:
           version: "latest"
           enable-cache: ${{ steps.wheel-cache.outputs.week != '' }}
-          save-cache: ${{ github.ref == 'refs/heads/main' }}
+          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
           cache-dependency-glob: ""
           cache-suffix: manylinux-wheel-tests-${{ steps.wheel-cache.outputs.week }}
@@ -112,7 +112,7 @@ jobs:
           variant: ${{ runner.os == 'Windows' && 'sccache' || 'ccache' }}
           key: ${{ inputs.runs-on }}-wheels
           max-size: ${{ runner.os == 'Windows' && '896M' || runner.os == 'macOS' && '96M' || env.MANYLINUX_CACHE_SIZE }}
-          save: ${{ github.ref == 'refs/heads/main' }}
+          save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           evict-old-files: job
 
       - name: Share ccache with manylinux
@@ -131,7 +131,7 @@ jobs:
         uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
 
       - name: Return manylinux compiler objects to the runner before cache cleanup
-        if: runner.os == 'Linux' && github.ref == 'refs/heads/main' && github.event_name != 'release'
+        if: runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: sudo chown -hR "$(id -u):$(id -g)" -- "$CCACHE_DIR"
 
       - name: Check the stable ABI wheel tags
@@ -161,5 +161,5 @@ jobs:
           overwrite: true
 
       - name: Give the runner ownership of the cache before setup-uv prunes it
-        if: steps.wheel-cache.outputs.week != '' && github.ref == 'refs/heads/main' && steps.uv.outputs.cache-hit != 'true'
+        if: steps.wheel-cache.outputs.week != '' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.uv.outputs.cache-hit != 'true'
         run: sudo chown -hR "$(id -u):$(id -g)" -- "$UV_CACHE_DIR"
