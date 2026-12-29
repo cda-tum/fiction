@@ -50,7 +50,7 @@ namespace
  */
 int32_t tuple_axis(const nb::handle axis)
 {
-    if (!PyIndex_Check(axis.ptr()))
+    if (PyIndex_Check(axis.ptr()) == 0)
     {
         throw nb::type_error("A coordinate axis must be an integer");
     }
