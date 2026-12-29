@@ -78,13 +78,14 @@ inline void register_is_operational_functions(nb::module_& m)
                               .maximum_distance)                         maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status)
         {
-            const auto params =
-                make_operational_parameters(timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
-                                            threshold_bdl_interdistance, minimum_distance, maximum_distance,
-                                            input_bdl_config, op_condition, strategy_to_analyze_operational_status);
+            const auto params = make_operational_parameters(
+                timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine, threshold_bdl_interdistance,
+                minimum_distance, maximum_distance, input_bdl_config, op_condition,
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::is_operational(lyt, spec, params);
@@ -101,8 +102,9 @@ inline void register_is_operational_functions(nb::module_& m)
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         R"doc(Check the gate against its truth tables for every input pattern.
@@ -123,6 +125,7 @@ Args:
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Whether to tolerate or reject kinks along BDL wires.
+    op_condition_positive_charges: Select whether to reject possible positive charges.
     strategy_to_analyze_operational_status: How to combine filtering and simulation.
 
 Returns:
@@ -130,7 +133,7 @@ Returns:
     With kink rejection and a nonempty canvas, ``FILTER_ONLY`` can report
     false positives because it skips simulation. When simulation runs,
     every ground state must satisfy the outputs and kink policy. It stops
-    at the first failing input. In base 2, possible positive charges also
+    at the first failing input. By default, possible positive charges in base 2 also
     rule out operation.
 
 Raises:
@@ -158,6 +161,7 @@ Raises:
                               .maximum_distance)                                               maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
            const std::optional<layout>&                                canvas_lyt)
@@ -166,7 +170,7 @@ Raises:
                 timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
                 is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance,
                 minimum_distance, maximum_distance, input_bdl_config, op_condition,
-                strategy_to_analyze_operational_status);
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::is_operational(lyt, spec, params, in, out, canvas_lyt);
@@ -182,8 +186,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         nb::arg("canvas_lyt") = std::nullopt,
@@ -204,6 +209,7 @@ Args:
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Whether to tolerate or reject kinks along BDL wires.
+    op_condition_positive_charges: Select whether to reject possible positive charges.
     strategy_to_analyze_operational_status: How to combine filtering and simulation.
     canvas_lyt: Optional layout of the logic sites to use for filtering.
         None selects the logic sites in lyt.
@@ -213,7 +219,7 @@ Returns:
     With kink rejection and a nonempty canvas, ``FILTER_ONLY`` can report
     false positives because it skips simulation. When simulation runs,
     every ground state must satisfy the outputs and kink policy. It stops
-    at the first failing input. In base 2, possible positive charges also
+    at the first failing input. By default, possible positive charges in base 2 also
     rule out operation.
 
 Raises:
@@ -242,6 +248,7 @@ Raises:
                               .maximum_distance)                                               maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
            const std::optional<layout>&                                canvas_lyt)
@@ -250,7 +257,7 @@ Raises:
                 timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
                 is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance,
                 minimum_distance, maximum_distance, input_bdl_config, op_condition,
-                strategy_to_analyze_operational_status);
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::is_operational(input_pattern_layouts, spec, params, in, out,
@@ -267,8 +274,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         nb::arg("canvas_lyt") = std::nullopt,
@@ -289,6 +297,7 @@ Args:
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
     input_bdl_config: Ignored because the supplied layouts already encode the inputs.
     op_condition: Whether to tolerate or reject kinks along BDL wires.
+    op_condition_positive_charges: Select whether to reject possible positive charges.
     strategy_to_analyze_operational_status: How to combine filtering and simulation.
     canvas_lyt: Optional layout of the logic sites to use for filtering.
         None selects the logic sites in the first layout.
@@ -298,7 +307,7 @@ Returns:
     With kink rejection and a nonempty canvas, ``FILTER_ONLY`` can report
     false positives because it skips simulation. When simulation runs,
     every ground state must satisfy the outputs and kink policy. It stops
-    at the first failing input. In base 2, possible positive charges also
+    at the first failing input. By default, possible positive charges in base 2 also
     rule out operation.
 
 Raises:
@@ -331,13 +340,14 @@ Raises:
                               .maximum_distance)                         maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status)
         {
-            const auto params =
-                make_operational_parameters(timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
-                                            threshold_bdl_interdistance, minimum_distance, maximum_distance,
-                                            input_bdl_config, op_condition, strategy_to_analyze_operational_status);
+            const auto params = make_operational_parameters(
+                timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine, threshold_bdl_interdistance,
+                minimum_distance, maximum_distance, input_bdl_config, op_condition,
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::operational_input_patterns(lyt, spec, params);
@@ -354,8 +364,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         R"doc(Find the input patterns that produce the specified outputs.
@@ -374,6 +385,7 @@ Args:
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Whether to tolerate or reject kinks along BDL wires.
+    op_condition_positive_charges: Select whether to reject possible positive charges.
     strategy_to_analyze_operational_status: Ignored when listing individual input
         patterns. This check always uses simulation.
 
@@ -404,6 +416,7 @@ Raises:
                               .maximum_distance)                                               maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
            const std::optional<layout>&                                canvas_lyt)
@@ -412,7 +425,7 @@ Raises:
                 timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
                 is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance,
                 minimum_distance, maximum_distance, input_bdl_config, op_condition,
-                strategy_to_analyze_operational_status);
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::operational_input_patterns(lyt, spec, params, in, out, canvas_lyt);
@@ -428,8 +441,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         nb::arg("canvas_lyt") = std::nullopt,
@@ -450,6 +464,7 @@ Args:
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Whether to tolerate or reject kinks along BDL wires.
+    op_condition_positive_charges: Select whether to reject possible positive charges.
     strategy_to_analyze_operational_status: Ignored when listing individual input
         patterns. This check always uses simulation.
     canvas_lyt: Optional filtering canvas. This check does not apply filters.
@@ -484,13 +499,14 @@ Raises:
                               .maximum_distance)                         maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status)
         {
-            const auto params =
-                make_operational_parameters(timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
-                                            threshold_bdl_interdistance, minimum_distance, maximum_distance,
-                                            input_bdl_config, op_condition, strategy_to_analyze_operational_status);
+            const auto params = make_operational_parameters(
+                timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine, threshold_bdl_interdistance,
+                minimum_distance, maximum_distance, input_bdl_config, op_condition,
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::kink_induced_non_operational_input_patterns(lyt, spec, params);
@@ -507,8 +523,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         R"doc(Identify input patterns that fail because of wire kinks.
@@ -527,6 +544,7 @@ Args:
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Ignored for this check, which always rejects kinks.
+    op_condition_positive_charges: Select whether to reject possible positive charges.
     strategy_to_analyze_operational_status: Ignored when listing individual input
         patterns. This check always uses simulation.
 
@@ -557,6 +575,7 @@ Raises:
                               .maximum_distance)                                               maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
            const std::optional<layout>&                                canvas_lyt)
@@ -565,7 +584,7 @@ Raises:
                 timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
                 is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance,
                 minimum_distance, maximum_distance, input_bdl_config, op_condition,
-                strategy_to_analyze_operational_status);
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::kink_induced_non_operational_input_patterns(lyt, spec, params, in,
@@ -582,8 +601,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         nb::arg("canvas_lyt") = std::nullopt,
@@ -604,6 +624,7 @@ Args:
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Ignored for this check, which always rejects kinks.
+    op_condition_positive_charges: Select whether to reject possible positive charges.
     strategy_to_analyze_operational_status: Ignored when listing individual input
         patterns. This check always uses simulation.
     canvas_lyt: Optional filtering canvas. This check does not apply filters.
@@ -638,13 +659,14 @@ Raises:
                               .maximum_distance)                         maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status)
         {
-            const auto params =
-                make_operational_parameters(timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
-                                            threshold_bdl_interdistance, minimum_distance, maximum_distance,
-                                            input_bdl_config, op_condition, strategy_to_analyze_operational_status);
+            const auto params = make_operational_parameters(
+                timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine, threshold_bdl_interdistance,
+                minimum_distance, maximum_distance, input_bdl_config, op_condition,
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::is_kink_induced_non_operational(lyt, spec, params);
@@ -661,8 +683,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         R"doc(Check whether a wire kink causes the gate to fail.
@@ -681,6 +704,7 @@ Args:
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Ignored for this check, which always rejects kinks.
+    op_condition_positive_charges: Select whether to reject possible positive charges.
     strategy_to_analyze_operational_status: How to combine filtering and simulation.
 
 Returns:
@@ -710,6 +734,7 @@ Raises:
                               .maximum_distance)                                               maximum_distance,
            const decltype(is_operational_options{}.input_bdl_iterator_params.input_bdl_config) input_bdl_config,
            const decltype(is_operational_options{}.op_condition)                               op_condition,
+           const decltype(is_operational_options{}.op_condition_positive_charges) op_condition_positive_charges,
            const decltype(is_operational_options{}
                               .strategy_to_analyze_operational_status) strategy_to_analyze_operational_status,
            const std::optional<layout>&                                canvas_lyt)
@@ -718,7 +743,7 @@ Raises:
                 timeout, base, mu_minus, epsilon_r, lambda_tf, sim_engine,
                 is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.threshold_bdl_interdistance,
                 minimum_distance, maximum_distance, input_bdl_config, op_condition,
-                strategy_to_analyze_operational_status);
+                strategy_to_analyze_operational_status, op_condition_positive_charges);
 
             const nb::gil_scoped_release release{};
             return fiction::sidb::simulation::logic::is_kink_induced_non_operational(lyt, spec, params, in, out,
@@ -735,8 +760,9 @@ Raises:
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.minimum_distance,
         nb::arg("maximum_distance") =
             is_operational_options{}.input_bdl_iterator_params.bdl_wire_params.bdl_pairs_params.maximum_distance,
-        nb::arg("input_bdl_config") = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
-        nb::arg("op_condition")     = is_operational_options{}.op_condition,
+        nb::arg("input_bdl_config")              = is_operational_options{}.input_bdl_iterator_params.input_bdl_config,
+        nb::arg("op_condition")                  = is_operational_options{}.op_condition,
+        nb::arg("op_condition_positive_charges") = is_operational_options{}.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") =
             is_operational_options{}.strategy_to_analyze_operational_status,
         nb::arg("canvas_lyt") = std::nullopt, R"doc(Check whether a kink on the supplied wires causes the gate to fail.
@@ -756,6 +782,7 @@ Args:
     maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
     input_bdl_config: Encode input bits by perturber presence or distance.
     op_condition: Ignored for this check, which always rejects kinks.
+    op_condition_positive_charges: Select whether to reject possible positive charges.
     strategy_to_analyze_operational_status: How to combine filtering and simulation.
     canvas_lyt: Optional layout of the logic sites to use for filtering.
 
@@ -809,6 +836,16 @@ operational domain sketch. It can classify a non-operational gate as operational
 
 Filtering only saves work when the check rejects kinks and the layout
 has logic sites to filter.)doc");
+
+    using positive_charges = is_operational_options::operational_condition_positive_charges;
+    nb::enum_<positive_charges>(m, "operational_condition_positive_charges", "Policy for possible positive charges.")
+        .value("DEFAULT", positive_charges::DEFAULT,
+               "Reject possible positive charges in base 2 and simulate them in base 3.")
+        .value("REJECT_POSITIVE_CHARGES", positive_charges::REJECT_POSITIVE_CHARGES,
+               "Reject possible positive charges.")
+        .value("TOLERATE_POSITIVE_CHARGES", positive_charges::TOLERATE_POSITIVE_CHARGES,
+               "Skip the positive-charge precheck. A base-2 verdict covers negative and neutral charges only. "
+               "Use base 3 with a compatible engine to include positive charge states.");
 
     detail::register_is_operational_functions(m);
 }

@@ -29,6 +29,7 @@
 
 #include <fiction/synthesis/truth_tables.hpp>
 #include <fiction/technology/sidb/generators/design_gates.hpp>
+#include <fiction/technology/sidb/generators/gate_ordering.hpp>
 #include <fiction/technology/sidb/lattice.hpp>
 #include <fiction/technology/sidb/layout.hpp>
 #include <fiction/technology/sidb/model/defect.hpp>
@@ -37,14 +38,19 @@
 #include <fiction/technology/sidb/simulation/logic/bdl_input_iterator.hpp>
 #include <fiction/technology/sidb/simulation/logic/detect_bdl_wires.hpp>
 #include <fiction/technology/sidb/simulation/logic/is_operational.hpp>
+#include <fiction/technology/sidb/simulation/result.hpp>
 #include <fiction/utils/execution_timeout.hpp>
 
 #include <kitty/dynamic_truth_table.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <future>
+#include <limits>
 #include <stdexcept>
 #include <thread>
 #include <utility>
@@ -84,6 +90,73 @@ TEST_CASE("Gate design propagates worker failures", "[design-sidb-gates]")
 TEST_CASE("Reject an empty gate specification", "[design-sidb-gates]")
 {
     CHECK_THROWS_AS(design_gates(layout{}, std::vector<kitty::dynamic_truth_table>{}), std::invalid_argument);
+}
+
+TEST_CASE("Pruning an empty canvas checks the skeleton output topology", "[design-sidb-gates]")
+{
+    const auto                skeleton = blueprints::two_input_one_output_skeleton_west_west();
+    const design_gates_params params{.design_mode            = design_gates_params::design_gates_mode::PRUNING_ONLY,
+                                     .number_of_canvas_sidbs = 0};
+    design_gates_stats        stats{};
+
+    CHECK(design_gates(skeleton, std::vector{create_and_tt()}, params, &stats) == std::vector{skeleton});
+    CHECK(stats.number_of_layouts_after_third_pruning == 1);
+    CHECK(design_gates(skeleton, std::vector{create_and_tt(), create_and_tt()}, params, &stats).empty());
+    CHECK(stats.number_of_layouts_after_second_pruning == 1);
+    CHECK(stats.number_of_layouts_after_third_pruning == 0);
+}
+
+TEST_CASE("QuickCell retains a base-3 gate whose added SiDB must be positive", "[design-sidb-gates]")
+{
+    auto skeleton = blueprints::bdl_wire();
+    skeleton.assign_sidb({100, 100, 0}, dot_tag::LOGIC);
+    skeleton.assign_defect({200, 203, 0}, defect{defect_type::UNKNOWN, -1, 0.3, 5.0});
+    const lattice_site added{200, 200, 0};
+    auto               expected = skeleton;
+    expected.assign_sidb(added, dot_tag::LOGIC);
+    const auto          spec = std::vector{create_id_tt()};
+    design_gates_params params{
+        .operational_params = {.sim_params   = simulation_parameters{3, -0.32},
+                               .sim_engine   = engine::EXGS,
+                               .op_condition = is_operational_params::operational_condition::REJECT_KINKS},
+        .canvas             = {added, added}};
+    const auto exact = design_gates(skeleton, spec, params);
+    REQUIRE(exact == std::vector{expected});
+    params.design_mode = design_gates_params::design_gates_mode::PRUNING_ONLY;
+    CHECK(design_gates(skeleton, spec, params) == exact);
+    params.design_mode = design_gates_params::design_gates_mode::QUICKCELL;
+    CHECK(design_gates(skeleton, spec, params) == exact);
+}
+
+TEST_CASE("A gate worker failure cancels siblings and preserves the first error", "[design-sidb-gates]")
+{
+    std::atomic<bool>  stop{false};
+    std::promise<void> sibling_started{};
+    const auto         started = sibling_started.get_future();
+    bool               sibling_saw_stop{false};
+
+    const auto worker = [&](const std::size_t index)
+    {
+        if (index == 1)
+        {
+            if (started.wait_for(std::chrono::seconds{5}) != std::future_status::ready)
+            {
+                throw std::runtime_error{"Sibling did not start"};
+            }
+            throw std::out_of_range{"Scoring failed"};
+        }
+        sibling_started.set_value();
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+        while (!stop && std::chrono::steady_clock::now() < deadline)
+        {
+            std::this_thread::yield();
+        }
+        sibling_saw_stop = stop;
+        throw std::runtime_error{"Secondary failure while completing the in-flight candidate"};
+    };
+
+    CHECK_THROWS_AS(generators::detail::run_gate_design_workers(2, stop, worker), std::out_of_range);
+    CHECK(sibling_saw_stop);
 }
 
 TEST_CASE("Gate-design timeouts cover every search mode", "[design-sidb-gates]")
@@ -251,6 +324,200 @@ TEST_CASE("Use SiQAD XNOR skeleton and generate SiQAD XNOR gate, exhaustive", "[
         }
         CHECK_THAT(found_gate_layouts, Catch::Matchers::UnorderedRangeEquals(expected));
     }
+    SECTION("Gate limits count distinct solutions across workers")
+    {
+        const auto mode =
+            GENERATE(design_gates_params::design_gates_mode::EXHAUSTIVE,
+                     design_gates_params::design_gates_mode::QUICKCELL, design_gates_params::design_gates_mode::RANDOM);
+        design_gates_params params{.operational_params = {.sim_params = simulation_parameters{2, -0.32}},
+                                   .design_mode        = mode,
+                                   .canvas             = {{10, 4, 0}, {13, 4, 0}},
+                                   .termination_cond = design_gates_params::termination_condition::OBTAINED_N_SOLUTIONS,
+                                   .maximum_number_of_solutions = 2,
+                                   .available_threads           = 4};
+        if (mode == design_gates_params::design_gates_mode::RANDOM)
+        {
+            params.termination_cond = design_gates_params::termination_condition::AFTER_FIRST_SOLUTION;
+        }
+        const auto gates = design_gates(lyt, std::vector{create_xnor_tt()}, params);
+        REQUIRE(gates.size() == 2);
+        CHECK(gates.front() != gates.back());
+        params.maximum_number_of_solutions = 0;
+        CHECK(design_gates(lyt, std::vector{create_xnor_tt()}, params).empty());
+    }
+    SECTION("The recipe ranks each gate using the simulations for its own inputs")
+    {
+        const auto          mode = GENERATE(design_gates_params::design_gates_mode::EXHAUSTIVE,
+                                            design_gates_params::design_gates_mode::QUICKCELL);
+        design_gates_params params{.operational_params = {.sim_params = simulation_parameters{2, -0.32}},
+                                   .design_mode        = mode,
+                                   .canvas             = {{10, 4, 0}, {13, 4, 0}},
+                                   .termination_cond =
+                                       design_gates_params::termination_condition::ALL_COMBINATIONS_ENUMERATED,
+                                   .available_threads = 4};
+        params.post_design_process = {{.metric      = gate_ordering_metric::CUSTOM,
+                                       .sensitivity = 2.0,
+                                       .custom_score =
+                                           [](const layout& gate, const std::vector<result>& inputs)
+                                       {
+                                           if (inputs.size() != 4)
+                                           {
+                                               throw std::logic_error{"Missing simulation for an input"};
+                                           }
+                                           const auto site = gate.dots_with_tag(dot_tag::LOGIC).front();
+                                           for (const auto& input : inputs)
+                                           {
+                                               if (input.lyt.get_dot_tag(site) != dot_tag::LOGIC)
+                                               {
+                                                   throw std::logic_error{"Unrelated gate simulations"};
+                                               }
+                                           }
+                                           return static_cast<double>(site.x);
+                                       }},
+                                      {.metric       = gate_ordering_metric::CUSTOM,
+                                       .custom_score = [](const layout& gate, const std::vector<result>&)
+                                       { return -static_cast<double>(gate.dots_with_tag(dot_tag::LOGIC).front().x); }}};
+        const auto gates           = design_gates(lyt, std::vector{create_xnor_tt()}, params);
+        REQUIRE(gates.size() == 4);
+        const std::vector<int32_t> expected{12, 13, 10, 11};
+        for (std::size_t i = 0; i < expected.size(); ++i)
+        {
+            CHECK(gates[i].get_dot_tag({expected[i], 4, 0}) == dot_tag::LOGIC);
+        }
+    }
+    SECTION("Negative score bins resolve ties and infinite scores retain their order")
+    {
+        const bool                extreme  = GENERATE(false, true);
+        const auto                largest  = std::numeric_limits<double>::max();
+        const auto                infinity = std::numeric_limits<double>::infinity();
+        const std::vector<double> scores   = extreme ?
+                                                 std::vector<double>{-largest, -infinity, infinity, -largest / 4.0} :
+                                                 std::vector<double>{-1.0, -0.5, infinity, -infinity};
+        design_gates_params       params{.operational_params = {.sim_params = simulation_parameters{2, -0.32}},
+                                         .canvas             = {{10, 4, 0}, {13, 4, 0}},
+                                         .termination_cond =
+                                             design_gates_params::termination_condition::ALL_COMBINATIONS_ENUMERATED};
+        params.post_design_process = {
+            {.metric       = gate_ordering_metric::CUSTOM,
+             .sensitivity  = extreme ? largest * 0.75 : 1.0,
+             .custom_score = [&](const layout& gate, const std::vector<result>&)
+             { return scores.at(static_cast<std::size_t>(gate.dots_with_tag(dot_tag::LOGIC).front().x - 10)); }},
+            {.metric       = gate_ordering_metric::CUSTOM,
+             .custom_score = [&](const layout& gate, const std::vector<result>&)
+             {
+                 const auto x = static_cast<double>(gate.dots_with_tag(dot_tag::LOGIC).front().x);
+                 return extreme ? x : -x;
+             }}};
+        const auto gates = design_gates(lyt, std::vector{create_xnor_tt()}, params);
+        REQUIRE(gates.size() == 4);
+        const auto expected = extreme ? std::vector<int32_t>{12, 13, 10, 11} : std::vector<int32_t>{12, 10, 11, 13};
+        for (std::size_t i = 0; i < expected.size(); ++i)
+        {
+            CHECK(gates[i].get_dot_tag({expected[i], 4, 0}) == dot_tag::LOGIC);
+        }
+    }
+    SECTION("Zero canvas SiDBs assess the unmodified skeleton")
+    {
+        lyt.assign_sidb({10, 4, 0}, dot_tag::LOGIC);
+        const auto mode = GENERATE(
+            design_gates_params::design_gates_mode::EXHAUSTIVE, design_gates_params::design_gates_mode::QUICKCELL,
+            design_gates_params::design_gates_mode::RANDOM, design_gates_params::design_gates_mode::PRUNING_ONLY);
+        const design_gates_params params{.operational_params     = {.sim_params = simulation_parameters{2, -0.32}},
+                                         .design_mode            = mode,
+                                         .number_of_canvas_sidbs = 0};
+        design_gates_stats        stats{};
+        CHECK(design_gates(lyt, std::vector{create_xnor_tt()}, params, &stats) == std::vector{lyt});
+        CHECK(stats.number_of_layouts == 1);
+    }
+    SECTION("Built-in criteria order the gates by worst input gap, then by mean gap")
+    {
+        design_gates_params params{
+            .operational_params  = {.sim_params = simulation_parameters{2, -0.32}},
+            .canvas              = {{10, 4, 0}, {13, 4, 0}},
+            .termination_cond    = design_gates_params::termination_condition::ALL_COMBINATIONS_ENUMERATED,
+            .post_design_process = {{.metric = gate_ordering_metric::MINIMUM_GROUND_STATE_ISOLATION},
+                                    {.metric = gate_ordering_metric::AVERAGE_GROUND_STATE_ISOLATION}}};
+        const auto spec  = std::vector{create_xnor_tt()};
+        const auto gates = design_gates(lyt, spec, params);
+        REQUIRE(gates.size() == 4);
+        params.operational_params.simulation_results_retention =
+            is_operational_params::simulation_results_mode::KEEP_SIMULATION_RESULTS;
+        std::vector<std::pair<double, double>> measured{};
+        for (const auto& gate : gates)
+        {
+            const auto scores = ground_state_isolation(
+                assess_operationality(gate, spec, params.operational_params).extract_simulation_results_per_input());
+            measured.emplace_back(scores.minimum, scores.average);
+        }
+        CHECK(std::ranges::is_sorted(measured, std::greater{}));
+        CHECK(measured.front() != measured.back());
+    }
+    SECTION("Ranked FILTER_ONLY search follows the effective simulation mode")
+    {
+        const auto mode =
+            GENERATE(design_gates_params::design_gates_mode::EXHAUSTIVE,
+                     design_gates_params::design_gates_mode::QUICKCELL, design_gates_params::design_gates_mode::RANDOM);
+        const auto         spec = std::vector{create_xnor_tt()};
+        const lattice_site added{10, 4, 0};
+        auto               expected = lyt;
+        expected.assign_sidb(added, dot_tag::LOGIC);
+        design_gates_params params{
+            .operational_params  = {.sim_params = simulation_parameters{2, -0.32},
+                                    .strategy_to_analyze_operational_status =
+                                        is_operational_params::operational_analysis_strategy::FILTER_ONLY},
+            .design_mode         = mode,
+            .canvas              = {added, added},
+            .post_design_process = {{}}};
+        SECTION("Tolerating kinks uses physical simulation")
+        {
+            CHECK(design_gates(lyt, spec, params) == std::vector{expected});
+        }
+        SECTION("Without any logic dots the operational check simulates even when kinks are rejected")
+        {
+            lyt.assign_sidb(added, dot_tag::NORMAL);
+            params.number_of_canvas_sidbs          = 0;
+            params.operational_params.op_condition = is_operational_params::operational_condition::REJECT_KINKS;
+            CHECK(design_gates(lyt, spec, params) == std::vector{lyt});
+        }
+        SECTION("An applicable filter-only assessment provides no ranking evidence")
+        {
+            const auto logic_dot_on_skeleton = GENERATE(false, true);
+            if (logic_dot_on_skeleton)
+            {
+                lyt                           = expected;
+                params.number_of_canvas_sidbs = 0;
+            }
+            params.operational_params.op_condition = is_operational_params::operational_condition::REJECT_KINKS;
+            if (mode == design_gates_params::design_gates_mode::QUICKCELL)
+            {
+                CHECK(design_gates(lyt, spec, params) == std::vector{expected});
+            }
+            else
+            {
+                CHECK_THROWS_AS(design_gates(lyt, spec, params), std::invalid_argument);
+            }
+        }
+    }
+    SECTION("Gate ordering rejects incompatible recipes and NaN scores")
+    {
+        design_gates_params params{.operational_params  = {.sim_params = simulation_parameters{2, -0.32}},
+                                   .canvas              = {{10, 4, 0}, {10, 4, 0}},
+                                   .post_design_process = {{.sensitivity = -1.0}}};
+        const auto          spec = std::vector{create_xnor_tt()};
+        CHECK_THROWS_AS(design_gates(lyt, spec, params), std::invalid_argument);
+        params.post_design_process = {{.metric = gate_ordering_metric::CUSTOM}};
+        CHECK_THROWS_AS(design_gates(lyt, spec, params), std::invalid_argument);
+        params.post_design_process.front().custom_score = [](const layout&, const std::vector<result>&)
+        { return std::numeric_limits<double>::quiet_NaN(); };
+        CHECK_THROWS_AS(design_gates(lyt, spec, params), std::invalid_argument);
+
+        params.post_design_process = {{}};
+        params.design_mode         = design_gates_params::design_gates_mode::PRUNING_ONLY;
+        CHECK_THROWS_AS(design_gates(lyt, spec, params), std::invalid_argument);
+        params.design_mode                   = design_gates_params::design_gates_mode::EXHAUSTIVE;
+        params.operational_params.sim_engine = engine::QUICKSIM;
+        CHECK_THROWS_AS(design_gates(lyt, spec, params), std::invalid_argument);
+    }
     SECTION("Occupied canvas sites are excluded from exhaustive combinations")
     {
         auto occupied_lyt = lyt;
@@ -393,16 +660,18 @@ TEST_CASE("Use SiQAD's AND gate skeleton to generate all possible AND gates", "[
         params.design_mode            = design_gates_params::design_gates_mode::AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER;
         const auto found_gate_layouts_exhaustive =
             design_gates(lyt, std::vector<kitty::dynamic_truth_table>{create_and_tt()}, params);
-        CHECK(found_gate_layouts_exhaustive.empty());
+        REQUIRE(is_operational(lyt, std::vector{create_and_tt()}, params.operational_params).first ==
+                operational_status::OPERATIONAL);
+        CHECK(found_gate_layouts_exhaustive == std::vector{lyt});
         params.design_mode = design_gates_params::design_gates_mode::QUICKCELL;
         design_gates_stats stats{};
         const auto         found_gate_layouts_quickcell =
             design_gates(lyt, std::vector<kitty::dynamic_truth_table>{create_and_tt()}, params, &stats);
-        CHECK(found_gate_layouts_quickcell.empty());
-        CHECK(stats.number_of_layouts == 0);
-        CHECK(stats.number_of_layouts_after_first_pruning == 0);
-        CHECK(stats.number_of_layouts_after_second_pruning == 0);
-        CHECK(stats.number_of_layouts_after_third_pruning == 0);
+        CHECK(found_gate_layouts_quickcell == std::vector{lyt});
+        CHECK(stats.number_of_layouts == 1);
+        CHECK(stats.number_of_layouts_after_first_pruning == 1);
+        CHECK(stats.number_of_layouts_after_second_pruning == 1);
+        CHECK(stats.number_of_layouts_after_third_pruning == 1);
     }
 
     SECTION("canvas hits wires and defect lies inside the canvas")

@@ -8,6 +8,7 @@
 
 """Generate SiDB layouts, gates, and circuits."""
 
+import datetime as dt
 import enum
 from collections.abc import Callable, Sequence
 
@@ -121,6 +122,48 @@ def generate_multiple_random_sidb_layouts(
         ValueError: If a physical parameter is outside its allowed range.
     """
 
+class gate_ordering_metric(enum.Enum):
+    """Score used to rank operational gates."""
+
+    MINIMUM_GROUND_STATE_ISOLATION = 0
+
+    AVERAGE_GROUND_STATE_ISOLATION = 1
+
+    CUSTOM = 2
+
+class gate_ordering_criterion:
+    """One criterion of a gate ordering recipe."""
+
+    def __init__(
+        self,
+        metric: gate_ordering_metric = ...,
+        sensitivity: float = 0.0,
+        custom_score: Callable[
+            [mnt.pyfiction.sidb.sidb_layout, Sequence[mnt.pyfiction.sidb.simulation.sidb_simulation_result]], float
+        ]
+        | None = None,
+    ) -> None:
+        """
+        Rank gates by descending score.
+
+        Args:
+            metric: Built-in measure or CUSTOM for a user-defined score.
+            sensitivity: Finite, nonnegative score resolution. Zero compares exact
+                scores. The last criterion always compares exact scores.
+            custom_score: Required for CUSTOM. The callback receives independent
+                copies of the layout and its simulation results in input order.
+                It may retain or modify these copies. Callback exceptions propagate
+                to the caller. A NaN score raises ValueError during ranking.
+        """
+
+    @property
+    def metric(self) -> gate_ordering_metric:
+        """Metric used to score each gate."""
+
+    @property
+    def sensitivity(self) -> float:
+        """Score resolution, or zero for exact comparisons."""
+
 class design_sidb_gates_stats:
     """
     Search statistics collected by ``design_sidb_gates``.
@@ -131,6 +174,34 @@ class design_sidb_gates_stats:
 
     def __init__(self) -> None:
         """Create an empty gate design report."""
+
+    @property
+    def time_total(self) -> dt.timedelta:
+        """Total search time including pruning."""
+
+    @property
+    def pruning_total(self) -> dt.timedelta:
+        """Time spent on enumeration and pruning."""
+
+    @property
+    def sim_engine(self) -> mnt.pyfiction.sidb.simulation.sidb_simulation_engine:
+        """Simulation engine used for the search."""
+
+    @property
+    def number_of_layouts(self) -> int:
+        """Number of canvas layouts."""
+
+    @property
+    def number_of_layouts_after_first_pruning(self) -> int:
+        """Layouts that pass the first filter."""
+
+    @property
+    def number_of_layouts_after_second_pruning(self) -> int:
+        """Layouts that pass the second filter."""
+
+    @property
+    def number_of_layouts_after_third_pruning(self) -> int:
+        """Layouts that pass the third filter."""
 
 class design_sidb_gates_mode(enum.Enum):
     """Strategy for finding SiDB placements on the gate canvas."""
@@ -144,18 +215,21 @@ class design_sidb_gates_mode(enum.Enum):
     """
 
     RANDOM = 2
-    """
-    Sample placements until a gate is found or the attempt limit is reached.
-    """
+    """Sample placements until the solution or attempt limit is reached."""
 
     PRUNING_ONLY = 3
     """Return candidates that survive pruning without simulating them."""
+
+    EXHAUSTIVE = AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER
 
 class termination_condition(enum.Enum):
     """When to stop enumerating gate placements."""
 
     AFTER_FIRST_SOLUTION = 0
     """Stop searching once a solution is found."""
+
+    OBTAINED_N_SOLUTIONS = 2
+    """Stop once the requested number of solutions is found."""
 
     ALL_COMBINATIONS_ENUMERATED = 1
     """Search every combination of SiDB placements on the canvas."""
@@ -175,12 +249,16 @@ def design_sidb_gates(
     maximum_distance: float = 1.5,
     input_bdl_config: mnt.pyfiction.sidb.simulation.logic.input_bdl_configuration = ...,
     op_condition: mnt.pyfiction.sidb.simulation.logic.operational_condition = ...,
+    op_condition_positive_charges: mnt.pyfiction.sidb.simulation.logic.operational_condition_positive_charges = ...,
     strategy_to_analyze_operational_status: mnt.pyfiction.sidb.simulation.logic.operational_analysis_strategy = ...,
     design_mode: design_sidb_gates_mode = ...,
     canvas: tuple[mnt.pyfiction.sidb.lattice_site, mnt.pyfiction.sidb.lattice_site] = ...,
     number_of_canvas_sidbs: int = 1,
     maximal_random_design_attempts: int = 1000000,
     termination_cond: termination_condition = ...,
+    maximum_number_of_solutions: int = 1,
+    available_threads: int = 0,
+    post_design_process: Sequence[gate_ordering_criterion] = [],
     on_progress: Callable[[str, int, int], None] | None = None,
     stats: design_sidb_gates_stats | None = None,
 ) -> list[mnt.pyfiction.sidb.sidb_layout]:
@@ -215,6 +293,7 @@ def design_sidb_gates(
         maximum_distance: Inclusive upper bound in nm, at least ``minimum_distance``.
         input_bdl_config: Encode inputs by perturber distance (default) or presence.
         op_condition: Whether to tolerate (default) or reject kinks on I/O wires.
+        op_condition_positive_charges: Select whether to reject possible positive charges.
         strategy_to_analyze_operational_status: Use simulation alone (default),
             filtering alone, or filtering followed by simulation. Filtering
             alone can accept false positives and requires kink rejection
@@ -225,22 +304,28 @@ def design_sidb_gates(
         number_of_canvas_sidbs: Number of SiDBs to place in the canvas.
         maximal_random_design_attempts: Limit on random candidates across all
             search threads.
-        termination_cond: Stop at the first solution (default) or enumerate all
-            placements in exhaustive and QuickCell searches. Random search stops
-            on success and pruning alone returns all survivors.
+        termination_cond: Search termination condition. Random search always uses maximum_number_of_solutions.
+        maximum_number_of_solutions: Maximum number of distinct solutions for random search or OBTAINED_N_SOLUTIONS.
+            Zero returns an empty list in these modes.
+        available_threads: Maximum number of search workers. Zero selects hardware concurrency.
+        post_design_process: Scoring criteria in order of precedence. Ranking needs physical simulation.
+            Ground-state isolation requires an exact engine. The default search returns at most one gate.
+            Use ALL_COMBINATIONS_ENUMERATED to rank every exhaustive or QuickCell solution. An empty sequence skips ranking.
         on_progress: Optional callable receiving ``(task, completed, total)``
             during gate design. A total of zero means the work count is unknown.
         stats: Optional ``design_sidb_gates_stats`` object to update on completion.
 
     Returns:
-        A list of gate layouts. The list is empty if the search finds none
-        or ``number_of_canvas_sidbs`` is zero. In ``PRUNING_ONLY`` mode,
+        A list of gate layouts. With zero canvas SiDBs, the search checks
+        the unmodified skeleton. In ``PRUNING_ONLY`` mode,
         candidates pass the filters without a final simulation.
 
     Raises:
-        ValueError: If ``spec`` is empty, the input count disagrees with the
-            skeleton, the physical or BDL parameters are invalid, or the
-            engine does not support the base, defects, or deadline.
+        ValueError: If ``spec`` is empty, the truth tables disagree on the input count,
+            the input count differs from the skeleton, the physical or BDL parameters
+            are invalid, or the engine does not support the base, defects, or deadline.
+            Invalid ordering criteria, incompatible search modes or engines, and
+            NaN scores also raise this error.
         TimeoutError: If the budget expires. Partial results are discarded.
     """
 

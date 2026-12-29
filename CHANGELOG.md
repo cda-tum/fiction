@@ -7,10 +7,23 @@ original commits.
 
 ## [Unreleased]
 
+### Added
+
+- ✨ Report per-input verdicts and simulation results with `assess_operationality`.
+  ([#552]) ([**@wlambooy**], [**@Drewniok**], [**@marcelwa**])
+- ✨ Limit SiDB gate search results and workers, rank gates by ground-state isolation or
+  a custom score, and check the original skeleton when the canvas needs no extra SiDBs.
+  ([#552]) ([**@wlambooy**], [**@Drewniok**], [**@marcelwa**])
+
 ### Changed
 
 - 👷 Run C++ tests in Release on current toolchains, trim repeated Python tests, and
   run CodeQL on pull requests without recompiling C++. ([#1684]) ([**@marcelwa**])
+
+### Fixed
+
+- 🐛 Keep base-3 SiDB gates that require a positive canvas charge during pruning.
+  ([#552]) ([**@wlambooy**], [**@Drewniok**], [**@marcelwa**])
 
 ## [0.9.0] - 2026-12-26
 
@@ -2500,6 +2513,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#543]: https://github.com/cda-tum/fiction/pull/543
 [#546]: https://github.com/cda-tum/fiction/pull/546
 [#551]: https://github.com/cda-tum/fiction/pull/551
+[#552]: https://github.com/cda-tum/fiction/pull/552
 [#553]: https://github.com/cda-tum/fiction/pull/553
 [#554]: https://github.com/cda-tum/fiction/pull/554
 [#555]: https://github.com/cda-tum/fiction/pull/555
