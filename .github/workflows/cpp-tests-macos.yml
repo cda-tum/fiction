@@ -2,9 +2,20 @@ name: 🍎 • C++ Tests
 
 on:
   workflow_call:
+    inputs:
+      runs-on:
+        description: The runner to execute on
+        required: true
+        type: string
+      compiler:
+        description: The C++ compiler binary on the runner
+        required: true
+        type: string
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}-cpp-tests-macos
+  group: >-
+    ${{ github.workflow }}-${{ github.head_ref || github.run_id }}-cpp-tests-${{
+    inputs.runs-on }}-${{ inputs.compiler }}
   cancel-in-progress: true
 
 permissions: {}
@@ -20,8 +31,10 @@ env:
 
 jobs:
   build_and_test:
-    name: 🍎 macos-26 clang++
-    runs-on: macos-26
+    name: 🍎 ${{ inputs.runs-on }} ${{ inputs.compiler }}
+    runs-on: ${{ inputs.runs-on }}
+    env:
+      CXX: ${{ inputs.compiler }}
     permissions:
       contents: read # required to check out the repository
 
@@ -42,7 +55,7 @@ jobs:
       - name: Setup ccache
         uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
         with:
-          key: "macos-26-clang++"
+          key: "${{ inputs.runs-on }}-${{ inputs.compiler }}"
           variant: ccache
           # Only `main` writes; pull requests restore its cache. Caches are
           # branch-scoped and the repository shares a 10 GB budget.
@@ -57,10 +70,7 @@ jobs:
           version: ${{ env.Z3_VERSION }}
 
       - name: Configure CMake
-        run: >
-          cmake -S . --preset ci-release
-          -DCMAKE_CXX_COMPILER=clang++
-          -DFICTION_ENABLE_JEMALLOC=ON
+        run: cmake -S . --preset ci-release -DFICTION_ENABLE_JEMALLOC=ON
 
       - name: Build
         run: cmake --build --preset ci-release

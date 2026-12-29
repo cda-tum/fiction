@@ -57,7 +57,16 @@ jobs:
       contents: read # required to check out the repository
     needs: change-detection
     if: fromJSON(needs.change-detection.outputs.run-cpp-tests)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runs-on: macos-26
+            compiler: clang++
     uses: $/.github/workflows/cpp-tests-macos.yml
+    with:
+      runs-on: ${{ matrix.runs-on }}
+      compiler: ${{ matrix.compiler }}
 
   cpp-tests-windows:
     name: 🪟 Test
