@@ -119,8 +119,11 @@ foreach(FILE IN LISTS FILENAMES)
   endif()
 endforeach()
 
-# Start the long operational-domain sweep early on fresh Unix Debug runners.
+# Start the long operational-domain sweep early in unoptimized Unix builds.
 if(UNIX)
   set_tests_properties(
-    test_operational_domain PROPERTIES COST "$<$<CONFIG:Debug>:120>")
+    test_operational_domain
+    PROPERTIES COST
+               "$<$<OR:$<CONFIG:Debug>,$<BOOL:${FICTION_ENABLE_COVERAGE}>>:120>"
+  )
 endif()
