@@ -585,10 +585,7 @@ class potential_landscape
     void apply_charge_change(const std::size_t changed, const double delta, const std::span<double> values) const
     {
         validate_index(changed);
-        if (values.size() != num_sites)
-        {
-            throw std::invalid_argument("One local internal potential per SiDB required");
-        }
+        validate_potential_count(values.size());
 
         const auto offset = changed * num_sites;
         for (std::size_t i = 0; i < num_sites; ++i)
@@ -633,7 +630,16 @@ class potential_landscape
     void validate_distribution(const charge_distribution& cd, const std::vector<double>& internal_potentials) const
     {
         validate_distribution(cd);
-        if (internal_potentials.size() != num_sites)
+        validate_potential_count(internal_potentials.size());
+    }
+    /**
+     * @brief Checks that every SiDB has one cached internal potential.
+     * @param count Number of cached potentials.
+     * @throws std::invalid_argument if the count differs from the number of SiDBs.
+     */
+    void validate_potential_count(const std::size_t count) const
+    {
+        if (count != num_sites)
         {
             throw std::invalid_argument("One local internal potential per SiDB required");
         }
