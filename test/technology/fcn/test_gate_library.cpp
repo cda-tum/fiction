@@ -20,6 +20,7 @@
 #include <fiction/technology/fcn/gate_library.hpp>
 #include <fiction/technology/qca/layout.hpp>
 
+#include <stdexcept>
 #include <type_traits>
 
 using namespace fiction;
@@ -154,6 +155,19 @@ TEST_CASE("Gate merging", "[fcn-gate-library]")
     // clang-format on
 
     CHECK(lib_t::merge({{pi_pin, po_pin}}) == io_pin);
+}
+
+TEST_CASE("Cell marking checks both dimensions of a rectangular gate", "[fcn-gate-library]")
+{
+    /** @brief Two columns and three rows distinguish the horizontal and vertical bounds. */
+    using lib_t                   = gate_library<qca::layout, 2, 3>;
+    constexpr auto          empty = lib_t::cell_list_to_gate<char>({{{' ', ' '}, {' ', ' '}, {' ', ' '}}});
+    constexpr port_position corner{1, 2};
+    STATIC_REQUIRE(lib_t::mark_cell(empty, corner, cell_type::INPUT)[2][1] == cell_type::INPUT);
+
+    REQUIRE_FALSE(noexcept(lib_t::mark_cell(empty, corner, cell_type::INPUT)));
+    CHECK_THROWS_AS(lib_t::mark_cell(empty, port_position{2, 0}, cell_type::INPUT), std::out_of_range);
+    CHECK_THROWS_AS(lib_t::mark_cell(empty, port_position{0, 3}, cell_type::INPUT), std::out_of_range);
 }
 
 TEST_CASE("Cell marking", "[fcn-gate-library]")

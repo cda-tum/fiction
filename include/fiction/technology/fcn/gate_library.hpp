@@ -300,13 +300,14 @@ class gate_library
      * @param p Port specifying which cell to replace.
      * @param mark Cell type to place at `p`.
      * @return Marked `gate`.
+     * @throws std::out_of_range If the port lies outside the gate.
      */
     template <typename Port>
-    static constexpr gate mark_cell(const gate& g, const Port& p, const cell_type mark) noexcept
+    static constexpr gate mark_cell(const gate& g, const Port& p, const cell_type mark)
     {
         auto marked_gate = g;
 
-        marked_gate[p.y][p.x] = mark;
+        marked_gate.at(p.y).at(p.x) = mark;
 
         return marked_gate;
     }
