@@ -8,6 +8,10 @@ the check stops at the first failing input and discards simulation results. Requ
 simulated input. Inputs decided by a filter have no simulation result and do not count as
 simulator invocations. Both entry points use the same physical parameters and timeout.
 
+In C++, `is_operational` honors the assessment options but discards the per-input
+results. Keep the default termination and retention settings for status-only checks
+to avoid extra simulations and storage at each sample of an operational domain.
+
 The default positive-charge policy rejects inputs that could carry a positive charge in
 base 2 and simulates them in base 3. `TOLERATE_POSITIVE_CHARGES` skips that precheck
 and keeps the selected base. In base 2 the engine considers only negative and neutral

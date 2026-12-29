@@ -206,9 +206,7 @@ class design_sidb_gates_mode(enum.Enum):
     """
 
     RANDOM = 2
-    """
-    Sample placements until a gate is found or the attempt limit is reached.
-    """
+    """Sample placements until the solution or attempt limit is reached."""
 
     PRUNING_ONLY = 3
     """Return candidates that survive pruning without simulating them."""
@@ -314,9 +312,11 @@ def design_sidb_gates(
         candidates pass the filters without a final simulation.
 
     Raises:
-        ValueError: If ``spec`` is empty, the input count disagrees with the
-            skeleton, the physical or BDL parameters are invalid, or the
-            engine does not support the base, defects, or deadline.
+        ValueError: If ``spec`` is empty, the truth tables disagree on the input count,
+            the input count differs from the skeleton, the physical or BDL parameters
+            are invalid, or the engine does not support the base, defects, or deadline.
+            Invalid ordering criteria, incompatible search modes or engines, and
+            NaN scores also raise this error.
         TimeoutError: If the budget expires. Partial results are discarded.
     """
 

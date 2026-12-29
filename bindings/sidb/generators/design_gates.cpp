@@ -114,7 +114,7 @@ Random search leaves this time at zero.)doc")
                design_gates_options::design_gates_mode::AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER,
                R"doc(Enumerate placements and check each with the selected operational strategy.)doc")
         .value("RANDOM", design_gates_options::design_gates_mode::RANDOM,
-               R"doc(Sample placements until a gate is found or the attempt limit is reached.)doc")
+               R"doc(Sample placements until the solution or attempt limit is reached.)doc")
         .value("PRUNING_ONLY", design_gates_options::design_gates_mode::PRUNING_ONLY,
                R"doc(Return candidates that survive pruning without simulating them.)doc");
     // Nanobind's value() creates a distinct Enum instance for a duplicate value. Keep the existing member's identity.
@@ -283,9 +283,11 @@ Returns:
     candidates pass the filters without a final simulation.
 
 Raises:
-    ValueError: If ``spec`` is empty, the input count disagrees with the
-        skeleton, the physical or BDL parameters are invalid, or the
-        engine does not support the base, defects, or deadline.
+    ValueError: If ``spec`` is empty, the truth tables disagree on the input count,
+        the input count differs from the skeleton, the physical or BDL parameters
+        are invalid, or the engine does not support the base, defects, or deadline.
+        Invalid ordering criteria, incompatible search modes or engines, and
+        NaN scores also raise this error.
     TimeoutError: If the budget expires. Partial results are discarded.)doc");
 }
 
