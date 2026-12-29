@@ -131,6 +131,11 @@ class potential_landscape
         for (std::size_t d = 0; d < charged_defects.size(); ++d)
         {
             const auto& [ds, defect] = charged_defects[d];
+            // Spacing rules include some zero-charge defects. They contribute no energy and may lack material data.
+            if (defect.charge == 0)
+            {
+                continue;
+            }
 
             for (std::size_t i = 0; i < num_sites; ++i)
             {
@@ -147,6 +152,10 @@ class potential_landscape
 
             for (std::size_t e = 0; e < charged_defects.size(); ++e)
             {
+                if (charged_defects[e].second.charge == 0)
+                {
+                    continue;
+                }
                 defect_defect_potentials[(d * charged_defects.size()) + e] = chargeless_potential_of_defect_at_distance(
                     lyt.get_lattice().nm_distance(ds, charged_defects[e].first), charged_defects[e].second);
             }
