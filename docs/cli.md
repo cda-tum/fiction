@@ -404,7 +404,8 @@ The critical temperature is the temperature at which the ground state's populati
 confidence level `-c` (default 0.99), see [the paper](https://doi.org/10.1109/NANO58406.2023.10231259). `temp`
 searches up to `-t` K (default 400). With `-g`, the layout is a gate implementing the active truth table, and
 the erroneous states are those with a wrong output. `--engine quickexact|clustercomplete|quicksim|exgs` chooses the
-simulator and `--base 2|3` the charge states.
+simulator and `--base 2|3` the charge states. With `--quiet`, `temp` still reports the temperature and
+any available energy gap, or explains when it cannot determine the ground state.
 
 ### Operational domain (`opdom`)
 
