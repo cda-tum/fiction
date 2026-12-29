@@ -56,7 +56,7 @@ jobs:
           key: "${{ inputs.runs-on }}-python-tests"
           save: ${{ github.ref == 'refs/heads/main' }}
           evict-old-files: job
-          max-size: 512M
+          max-size: ${{ runner.os == 'macOS' && '64M' || '192M' }}
 
       # MSBuild ignores CMAKE_<LANG>_COMPILER_LAUNCHER, so scikit-build-core's default Visual
       # Studio generator never invokes the cache. Ninja honours it, but needs MSVC on PATH.
@@ -68,12 +68,13 @@ jobs:
 
       - if: runner.os == 'Windows'
         name: Build with Ninja so that the compiler cache is used
+        env:
+          SCCACHE_CACHE_SIZE: ${{ runner.arch == 'ARM64' && '1536M' || '1152M' }}
         run: |
           {
             echo "CMAKE_GENERATOR=Ninja"
             echo "SCCACHE_DIR=$GITHUB_WORKSPACE/.sccache"
-            # Leave room for other jobs in the shared 10 GB cache.
-            echo "SCCACHE_CACHE_SIZE=2G"
+            echo "SCCACHE_CACHE_SIZE=$SCCACHE_CACHE_SIZE"
             # One server for the whole job; a restart would reset the counters
             echo "SCCACHE_IDLE_TIMEOUT=0"
             # `cmake/Cache.cmake` defaults to ccache, and the runner image ships one at

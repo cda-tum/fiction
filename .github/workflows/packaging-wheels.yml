@@ -18,6 +18,7 @@ permissions: {}
 env:
   # Match the Linux wheel-build pin in pyproject.toml and preserve the macOS deployment target.
   Z3_VERSION: 4.14.1
+  MANYLINUX_CACHE_SIZE: 352M
 
 jobs:
   build_wheels:
@@ -110,7 +111,7 @@ jobs:
           install: ${{ runner.os == 'Linux' && 'binary' || 'detect' }}
           variant: ${{ runner.os == 'Windows' && 'sccache' || 'ccache' }}
           key: ${{ inputs.runs-on }}-wheels
-          max-size: 512M
+          max-size: ${{ runner.os == 'Windows' && '896M' || runner.os == 'macOS' && '96M' || env.MANYLINUX_CACHE_SIZE }}
           save: ${{ github.ref == 'refs/heads/main' }}
           evict-old-files: job
 
@@ -118,7 +119,7 @@ jobs:
         if: runner.os == 'Linux' && github.event_name != 'release'
         run: |
           install -D "$(command -v ccache)" "$RUNNER_TEMP/ccache-bin/ccache"
-          echo "CIBW_ENVIRONMENT_LINUX=CCACHE_DIR=/host$CCACHE_DIR CCACHE_MAXSIZE=512M \
+          echo "CIBW_ENVIRONMENT_LINUX=CCACHE_DIR=/host$CCACHE_DIR CCACHE_MAXSIZE=$MANYLINUX_CACHE_SIZE \
             CCACHE_COMPILERCHECK=content PATH=/host$RUNNER_TEMP/ccache-bin:\$PATH" >> "$GITHUB_ENV"
 
       - name: Build wheels

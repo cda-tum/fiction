@@ -51,7 +51,7 @@ jobs:
           # branch-scoped and the repository shares a 10 GB budget.
           save: ${{ github.ref == 'refs/heads/main' }}
           evict-old-files: job
-          max-size: 500M
+          max-size: ${{ startsWith(inputs.compiler, 'g++') && '288M' || '192M' }}
 
       - name: Setup mold
         uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1

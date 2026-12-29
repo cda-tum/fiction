@@ -256,9 +256,9 @@ jobs:
   prune-caches:
     name: 🧹 Prune compiler caches
     needs: required-checks-pass
-    if: >-
-      always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-      && needs.required-checks-pass.result == 'success'
+    # Successful jobs save even if another runner fails. Keep one snapshot per key.
+    # Compiler caches share about 8 GiB. Leave the rest for uv, CodeQL and cache updates.
+    if: "!cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'"
     runs-on: ubuntu-slim
     permissions:
       actions: write # required to delete cache entries
