@@ -49,7 +49,9 @@ using namespace fiction::sidb::model;
  * @return Returns 0 on successful execution, or EXIT_FAILURE if an error occurs.
  *
  * Command-line Options:
- *   --folder_name <name>       Specifies the name of the folder to store generated layouts.
+ *   --folder_name <name>       Writes each batch under <name>/number_sidbs_<count>/sqd and prepares a sibling loc
+ *                              folder for simulation. Relative names start in the experiments directory. The default
+ *                              is random_sidb_layouts/. A trailing separator is optional.
  *   --NW_x <value>             Sets the x coordinate of the north-west cell corner in SiQAD coordinates.
  *   --NW_y <value>             Sets the y coordinate of the north-west cell corner in SiQAD coordinates.
  *   --SE_x <value>             Sets the x coordinate of the south-east cell corner in SiQAD coordinates.
@@ -62,7 +64,7 @@ using namespace fiction::sidb::model;
  *   --step <value>             Sets the step size for incrementing the SiDB count from lower to upper limit.
  *
  * Example Usage:
- *   To generate layouts with default options and save them in a folder named "layout_random_cli/":
+ *   To generate layouts with default options and save them in a folder named "random_sidb_layouts/":
  *   ./random_sidb_layout_generation
  *
  *   To specify custom options:
@@ -159,44 +161,32 @@ try
 
         folder_path /= folder_name;
 
-        if (std::filesystem::exists(folder_path))
+        if (std::filesystem::create_directories(folder_path))
         {
-            std::cout << fmt::format("Folder * {} * exists!\n", folder_path.string());
+            std::cout << fmt::format("Folder {} created successfully\n", folder_name);
         }
         else
         {
-            if (std::filesystem::create_directory(folder_path))
-            {
-                std::cout << fmt::format("Folder {} created successfully\n", folder_name);
-            }
-            else
-            {
-                std::cout << "Failed to create folder\n";
-            }
+            std::cout << fmt::format("Folder * {} * exists!\n", folder_path.string());
         }
 
         for (uint64_t number_of_placed_sidbs = lower_limit; number_of_placed_sidbs <= upper_limit;
              number_of_placed_sidbs += step)
         {
-            const std::filesystem::path dir_path =
-                folder_path.string() + "number_sidbs_" + std::to_string(number_of_placed_sidbs);
-            const std::filesystem::path dir_path_sqd =
-                folder_path.string() + "number_sidbs_" + std::to_string(number_of_placed_sidbs) + "/sqd";
-            const std::filesystem::path dir_path_loc =
-                folder_path.string() + "number_sidbs_" + std::to_string(number_of_placed_sidbs) + "/loc";
+            const auto dir_path     = folder_path / fmt::format("number_sidbs_{}", number_of_placed_sidbs);
+            const auto dir_path_sqd = dir_path / "sqd";
             try
             {
-                if (!std::filesystem::exists(dir_path))
+                if (std::filesystem::create_directory(dir_path))
                 {
-                    std::filesystem::create_directory(dir_path);
                     std::cout << "Folder created.\n";
-                    std::filesystem::create_directory(dir_path_sqd);
-                    std::filesystem::create_directory(dir_path_loc);
                 }
                 else
                 {
                     std::cout << "Folder already exists.\n";
                 }
+                std::filesystem::create_directory(dir_path_sqd);
+                std::filesystem::create_directory(dir_path / "loc");
 
                 const generate_random_layout_params params{
                     .coordinate_pair                    = {site_at_row(nw_x, nw_y), site_at_row(se_x, se_y)},
@@ -212,21 +202,21 @@ try
                     for (auto i = 0u; i < unique_lyts.value().size(); i++)
                     {
                         write_sqd_layout(unique_lyts.value()[i],
-                                         fmt::format("{}/layout_{}.sqd", dir_path_sqd.string(), i));
+                                         (dir_path_sqd / fmt::format("layout_{}.sqd", i)).string());
                     }
                 }
             }
             catch (const std::filesystem::filesystem_error& ex)
             {
-                // exception is handled
                 std::cerr << fmt::format("Filesystem error: {}\n", ex.what());
+                return EXIT_FAILURE;
             }
         }
     }
     catch (const std::filesystem::filesystem_error& ex)
     {
-        // exception occurred, handle it here
         std::cerr << fmt::format("Filesystem error: {}\n", ex.what());
+        return EXIT_FAILURE;
     }
 
     return EXIT_SUCCESS;
