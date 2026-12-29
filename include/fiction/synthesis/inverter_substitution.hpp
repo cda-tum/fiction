@@ -278,10 +278,19 @@ initialize_copy_network_virtual(NtkSrc const& src)
     return {dest, old2new};
 }
 
+/**
+ * @brief Rebuilds a network with one kind of inverter substitution per pass.
+ * @tparam Ntk Combinational network type.
+ */
 template <typename Ntk>
 class inverter_substitution_impl
 {
   public:
+    /**
+     * @brief Checks whether the input has enough gates for the selected substitution.
+     * @param ntk_src Input network.
+     * @param p Selects either fanout or AND/OR substitution.
+     */
     explicit inverter_substitution_impl(const Ntk& ntk_src, const inverter_substitution_params& p) : ntk{ntk_src}, ps{p}
     {
         verification::count_gate_types_stats st{};
@@ -291,12 +300,19 @@ class inverter_substitution_impl
                                                                                    st.num_and2 != 0 || st.num_or2 != 0);
     }
 
-    // check if optimizations were made
+    /**
+     * @brief Reports whether to run a substitution pass.
+     * @return Before the pass, whether a match is possible. Afterwards, whether the pass changed the network.
+     */
     [[nodiscard]] bool is_rerun() const
     {
         return rerun;
     }
 
+    /**
+     * @brief Applies the selected substitutions in topological order.
+     * @return The rebuilt network with its primary outputs in the original order.
+     */
     Ntk run()
     {
         auto  init     = initialize_copy_network_virtual<Ntk>(ntk);
@@ -382,6 +398,7 @@ class inverter_substitution_impl
      */
     inverter_substitution_params ps;
 
+    /** @brief Connects deferred gates whose last missing input is now available. */
     template <typename NtkSrc>
     void resolve_unplaced_nodes_rec(Ntk& ntk_dest, mockturtle::node_map<mockturtle::signal<Ntk>, NtkSrc>& old2new,
                                     const mockturtle::node<Ntk>& g)
@@ -401,6 +418,7 @@ class inverter_substitution_impl
         }
     }
 
+    /** @brief Collects the destination signals for a gate after substitution. */
     template <typename NtkSrc>
     auto gather_fanin_signals(const typename Ntk::node&                              n,
                               mockturtle::node_map<mockturtle::signal<Ntk>, NtkSrc>& old2new)
@@ -483,6 +501,7 @@ class inverter_substitution_impl
         return children;
     }
 
+    /** @brief Creates a gate or reuses its replacement in the destination network. */
     template <typename NtkSrc>
     void connect_children_to_gates(Ntk& ntk_dest, mockturtle::node_map<mockturtle::signal<Ntk>, NtkSrc>& old2new,
                                    const mockturtle::node<Ntk>& g, const std::vector<typename Ntk::signal>& children)
