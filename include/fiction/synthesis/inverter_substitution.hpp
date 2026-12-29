@@ -85,7 +85,7 @@ void set_level_and_rank(NtkDest& ntk_dest, mockturtle::node_map<mockturtle::sign
 {
     if constexpr (mockturtle::has_depth_v<NtkDest> || mockturtle::has_rank_position_v<NtkDest>)
     {
-        ntk_dest.on_add(old2new[g]);
+        ntk_dest.on_add(ntk_dest.get_node(old2new[g]));
     }
 }
 
@@ -322,7 +322,7 @@ class inverter_substitution_impl
         // Restore the rank order of the PIs
         if constexpr (mockturtle::has_rank_position_v<Ntk>)
         {
-            ntk.foreach_pi([&ntk_dest](const auto& pi) { ntk_dest.on_add(pi); });
+            ntk.foreach_pi([&ntk_dest, &old2new](const auto& pi) { set_level_and_rank(ntk_dest, old2new, pi); });
         }
         ntk.foreach_gate(
             [&, this](const auto& g, auto)

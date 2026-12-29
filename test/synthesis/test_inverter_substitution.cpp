@@ -127,12 +127,14 @@ TEST_CASE("Ranked FO inverter substitution", "[inverter-substitution]")
     technology_network tec{};
     const auto         pi0  = tec.create_pi();
     const auto         buf0 = tec.create_buf(pi0);
+    const auto         pi1  = tec.create_pi();
     const auto         inv0 = tec.create_not(buf0);
     const auto         inv1 = tec.create_not(buf0);
     const auto         buf1 = tec.create_buf(inv0);
     const auto         buf2 = tec.create_buf(inv1);
     tec.create_po(buf1);
     tec.create_po(buf2);
+    tec.create_po(pi1);
 
     std::vector<mockturtle::node<technology_network>> nodes;
     const auto                                        tec_rank = mutable_rank_view(tec);
@@ -149,6 +151,7 @@ TEST_CASE("Ranked FO inverter substitution", "[inverter-substitution]")
     inverter_substitution_params ps{};
     ps.mode                  = inverter_substitution_params::operation_mode::FO_ONLY;
     auto substituted_network = inverter_substitution(tec_rank, ps);
+    CHECK(substituted_network.rank_position(substituted_network.pi_at(1)) == tec_rank.rank_position(tec_rank.pi_at(1)));
     nodes.clear();
     substituted_network.foreach_node(
         [&](const auto n)
