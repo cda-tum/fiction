@@ -96,107 +96,211 @@ class dynamic_truth_table:
         """
 
 def create_id_tt() -> dynamic_truth_table:
-    """Return the one-input identity truth table."""
+    """
+    Return the one-input identity truth table.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
+    """
 
 def create_not_tt() -> dynamic_truth_table:
-    """Return the one-input inverter truth table."""
+    """
+    Return the one-input inverter truth table.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
+    """
 
 def create_and_tt() -> dynamic_truth_table:
-    """Return the two-input AND truth table."""
+    """
+    Return the two-input AND truth table.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
+    """
 
 def create_or_tt() -> dynamic_truth_table:
-    """Return the two-input OR truth table."""
+    """
+    Return the two-input OR truth table.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
+    """
 
 def create_nand_tt() -> dynamic_truth_table:
-    """Return the two-input NAND truth table."""
+    """
+    Return the two-input NAND truth table.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
+    """
 
 def create_nor_tt() -> dynamic_truth_table:
-    """Return the two-input NOR truth table."""
+    """
+    Return the two-input NOR truth table.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
+    """
 
 def create_xor_tt() -> dynamic_truth_table:
-    """Return the two-input XOR truth table."""
+    """
+    Return the two-input XOR truth table.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
+    """
 
 def create_xnor_tt() -> dynamic_truth_table:
-    """Return the two-input equality (XNOR) truth table."""
+    """
+    Return the two-input equality (XNOR) truth table.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
+    """
 
 def create_lt_tt() -> dynamic_truth_table:
     """
     Return the less-than table ``b < a`` (0010) for variables 0 (``a``) and 1 (``b``).
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
     """
 
 def create_gt_tt() -> dynamic_truth_table:
     """
     Return the greater-than table ``b > a`` (0100) for variables 0 (``a``) and 1 (``b``).
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
     """
 
 def create_le_tt() -> dynamic_truth_table:
     """
     Return the less-than-or-equal table ``b <= a`` (1011) for variables 0 (``a``) and 1 (``b``).
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
     """
 
 def create_ge_tt() -> dynamic_truth_table:
     """
     Return the greater-than-or-equal table ``b >= a`` (1101) for variables 0 (``a``) and 1 (``b``).
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
     """
 
 def create_and3_tt() -> dynamic_truth_table:
-    """Return the three-input AND truth table."""
+    """
+    Return the three-input AND truth table.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
+    """
 
 def create_xor_and_tt() -> dynamic_truth_table:
     """
     Return the XOR-AND table ``a & (b ^ c)`` (00101000) for variables ``a``, ``b``, ``c`` in that order.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
     """
 
 def create_or_and_tt() -> dynamic_truth_table:
     """
     Return the OR-AND table ``a & (b | c)`` (10101000) for variables ``a``, ``b``, ``c`` in that order.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
     """
 
 def create_onehot_tt() -> dynamic_truth_table:
     """
     Return the truth table that accepts exactly one of three inputs being high.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
     """
 
 def create_maj_tt() -> dynamic_truth_table:
-    """Return the truth table for a majority vote among three inputs."""
+    """
+    Return the truth table for a majority vote among three inputs.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
+    """
 
 def create_gamble_tt() -> dynamic_truth_table:
-    """Return the GAMBLE truth table, true when all three inputs agree."""
+    """
+    Return the GAMBLE truth table, true when all three inputs agree.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
+    """
 
 def create_dot_tt() -> dynamic_truth_table:
     """
     Return the DOT table ``a ^ (c | (a & b))`` (01010010) for variables ``a``, ``b``, ``c`` in that order.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
     """
 
 def create_ite_tt() -> dynamic_truth_table:
     """
     Return the multiplexer table ``b if a else c`` for variables ``a``, ``b``, ``c`` in that order.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
     """
 
 def create_and_xor_tt() -> dynamic_truth_table:
     """
     Return the AND-XOR table ``a ^ (b & c)`` (01101010) for variables ``a``, ``b``, ``c`` in that order.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
     """
 
 def create_xor3_tt() -> dynamic_truth_table:
-    """Return the odd-parity truth table for three inputs."""
+    """
+    Return the odd-parity truth table for three inputs.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
+    """
 
 def create_double_wire_tt() -> list[dynamic_truth_table]:
     """
     Return parallel wire tables for ports 0 and 1, passing input bits 1 (1100) and 0 (1010).
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
     """
 
 def create_crossing_wire_tt() -> list[dynamic_truth_table]:
     """
     Return crossing wire tables for ports 0 and 1, passing input bits 0 (1010) and 1 (1100).
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
     """
 
 def create_fan_out_tt() -> list[dynamic_truth_table]:
-    """Return a list of two identical one-input truth tables for a fanout."""
+    """
+    Return a list of two identical one-input truth tables for a fanout.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
+    """
 
 def create_half_adder_tt() -> list[dynamic_truth_table]:
     """
     Return a list containing the sum (XOR) and carry (AND) truth tables, in that order.
+
+    Raises:
+        MemoryError: The truth table data could not be allocated.
     """
 
 class substitution_strategy(enum.Enum):
