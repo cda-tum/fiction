@@ -16,6 +16,8 @@ original commits.
 
 - 🐛 Write generated SiDB batches under `--folder_name` with or without a trailing
   separator. ([#1665]) ([**@marcelwa**])
+- 🐛 Return failure for incomplete random SiDB batches and report the number of layouts
+  generated. ([#1670]) ([**@marcelwa**])
 
 ## [0.9.0] - 2026-12-26
 
@@ -2791,6 +2793,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
 [#1665]: https://github.com/cda-tum/fiction/pull/1665
+[#1670]: https://github.com/cda-tum/fiction/pull/1670
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
 
 <!-- Commit links -->

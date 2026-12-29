@@ -46,7 +46,8 @@ using namespace fiction::sidb::model;
  *
  * @param argc The number of command-line arguments.
  * @param argv An array of C-style strings containing the command-line arguments.
- * @return Returns 0 on successful execution, or EXIT_FAILURE if an error occurs.
+ * @return Returns 0 if all batches are complete, or EXIT_FAILURE on error or incomplete generation. When the
+ * attempt limit prevents a full batch, the generator keeps the available layouts and continues the sweep.
  *
  * Command-line Options:
  *   --folder_name <name>       Writes each batch under <name>/number_sidbs_<count>/sqd and prepares a sibling loc
@@ -154,7 +155,8 @@ try
     std::cout << fmt::format("number_of_layouts: {}\n", number_of_layouts);
     std::cout << fmt::format("step: {}\n", step);
 
-    // generates random SiDB layouts as .sqd file
+    /** @brief Whether any batch fell short of the requested number of unique layouts. */
+    bool incomplete = false;
     try
     {
         std::filesystem::path folder_path(EXPERIMENTS_PATH);
@@ -197,9 +199,18 @@ try
                     .number_of_unique_generated_layouts = number_of_layouts};
                 const auto unique_lyts = generate_multiple_random_layouts(params);
 
+                /** @brief Number of distinct layouts available after the attempt limit. */
+                const auto generated = unique_lyts ? unique_lyts->size() : 0;
+                if (generated < number_of_layouts)
+                {
+                    incomplete = true;
+                    std::cerr << fmt::format("Generated {} of {} requested layouts with {} SiDBs.\n", generated,
+                                             number_of_layouts, number_of_placed_sidbs);
+                }
+
                 if (unique_lyts.has_value())
                 {
-                    for (auto i = 0u; i < unique_lyts.value().size(); i++)
+                    for (uint64_t i = 0; i < generated; ++i)
                     {
                         write_sqd_layout(unique_lyts.value()[i],
                                          (dir_path_sqd / fmt::format("layout_{}.sqd", i)).string());
@@ -219,7 +230,7 @@ try
         return EXIT_FAILURE;
     }
 
-    return EXIT_SUCCESS;
+    return incomplete ? EXIT_FAILURE : EXIT_SUCCESS;
 }
 catch (const std::exception& exception)
 {

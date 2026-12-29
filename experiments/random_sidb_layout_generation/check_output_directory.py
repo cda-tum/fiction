@@ -31,3 +31,29 @@ with TemporaryDirectory() as root:
     (batch / "loc").touch()
     result = subprocess.run([*command, str(output)], check=False, timeout=10)  # ruff: ignore[subprocess-without-shell-equals-true] - locally built experiment
     assert result.returncode > 0
+
+    # There is only one layout with zero SiDBs. It cannot support positive charges.
+    for mode, generated in (("ALLOWED", 1), ("MAY_OCCUR", 0)):
+        output = Path(root) / mode
+        result = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - locally built experiment
+            [
+                sys.argv[1],
+                "--lower",
+                "0",
+                "--upper",
+                "0",
+                "--num_layouts",
+                "2",
+                "--positive_charges",
+                mode,
+                "--folder_name",
+                str(output),
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        assert result.returncode > 0
+        assert f"{generated} of 2" in result.stderr
+        assert len(list((output / "number_sidbs_0" / "sqd").glob("*.sqd"))) == generated
