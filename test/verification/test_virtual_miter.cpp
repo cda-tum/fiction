@@ -29,6 +29,7 @@
 #include <mockturtle/algorithms/simulation.hpp>
 #include <mockturtle/networks/aig.hpp>
 #include <mockturtle/networks/mig.hpp>
+#include <mockturtle/networks/sequential.hpp>
 #include <mockturtle/networks/xag.hpp>
 #include <mockturtle/networks/xmg.hpp>
 #include <mockturtle/views/dont_care_view.hpp>
@@ -276,4 +277,20 @@ TEMPLATE_TEST_CASE("Virtual miter handles empty EXODC interfaces", "[virtual-mit
         CHECK_FALSE(virtual_miter<TestType>(dc, nonempty).has_value());
         CHECK_FALSE(virtual_miter<TestType>(nonempty, dc).has_value());
     }
+}
+
+TEST_CASE("Virtual miter rejects register interfaces on either side", "[virtual-miter]")
+{
+    technology_network identity{};
+    identity.create_po(identity.create_pi());
+
+    mockturtle::sequential<technology_network> combinational{}, registered{};
+    combinational.create_po(combinational.create_pi());
+    const auto input = registered.create_pi();
+    registered.create_po(registered.create_ro());
+    registered.create_ri(input);
+
+    CHECK(virtual_miter<technology_network>(combinational, identity).has_value());
+    CHECK_FALSE(virtual_miter<technology_network>(registered, identity).has_value());
+    CHECK_FALSE(virtual_miter<technology_network>(identity, registered).has_value());
 }

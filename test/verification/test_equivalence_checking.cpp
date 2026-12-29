@@ -32,6 +32,7 @@
 #include <mockturtle/networks/aig.hpp>
 #include <mockturtle/networks/klut.hpp>
 #include <mockturtle/networks/mig.hpp>
+#include <mockturtle/networks/sequential.hpp>
 #include <mockturtle/networks/xag.hpp>
 #include <mockturtle/views/names_view.hpp>
 
@@ -375,4 +376,22 @@ TEST_CASE("Equivalence input mapping uses declared rather than ranked input orde
     equivalence_checking_stats stats{};
     CHECK(equivalence_checking(ranked_spec, restricted_impl, identity, &stats) == eq_type::NO);
     CHECK(stats.counter_example == std::vector<bool>{true, false});
+}
+
+TEST_CASE("Equivalence checking rejects register interfaces on either side", "[equiv]")
+{
+    technology_network identity{};
+    identity.create_po(identity.create_pi());
+
+    mockturtle::sequential<technology_network> combinational{}, registered{};
+    combinational.create_po(combinational.create_pi());
+    const auto input = registered.create_pi();
+    registered.create_po(registered.create_ro());
+    registered.create_ri(input);
+
+    check_for_strong_equiv(combinational, identity);
+    equivalence_checking_stats stats{};
+    CHECK(equivalence_checking(registered, identity, &stats) == eq_type::NO);
+    CHECK(stats.eq == eq_type::NO);
+    CHECK(equivalence_checking(identity, registered) == eq_type::NO);
 }

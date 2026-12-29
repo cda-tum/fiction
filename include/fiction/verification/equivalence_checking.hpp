@@ -165,7 +165,8 @@ class equivalence_checking_impl
             }
         }
 
-        if ((ps.input_mapping.empty() && spec.num_pis() != impl.num_pis()) || spec.num_pos() != impl.num_pos())
+        if (networks::detail::is_sequential(spec) || networks::detail::is_sequential(impl) ||
+            (ps.input_mapping.empty() && spec.num_pis() != impl.num_pis()) || spec.num_pos() != impl.num_pos())
         {
             return eq_type::NO;
         }
@@ -359,7 +360,8 @@ class equivalence_checking_impl
 
 /**
  * Performs SAT-based equivalence checking between a specification of type `Spec` and an implementation of type `Impl`.
- * Each operand is a logic network or a placed gate-level layout. Layout logic is extracted before SAT checking.
+ * Each operand is a combinational logic network or a placed gate-level layout. A network that reports sequential
+ * state returns `NO`. Layout logic is extracted before SAT checking.
  * Interfaces match by names unique on both sides, then by remaining declared positions. Unequal interface sizes,
  * missing required inputs, and required dependency cycles return `NO`. `ps.input_mapping` replaces the input
  * matching with an explicit one, under which the implementation may have more inputs than the specification, as a
