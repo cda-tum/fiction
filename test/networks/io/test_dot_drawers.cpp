@@ -1007,7 +1007,7 @@ TEST_CASE("Layout DOT closes the graph without topology constraints", "[dot-draw
     struct unconstrained_drawer : gate_layout_cartesian_drawer<cartesian_gate_layout>
     {
         /** @brief Return no additional DOT statements. */
-        [[nodiscard]] std::string enforce_topology(const cartesian_gate_layout&) const
+        [[nodiscard]] static std::string enforce_topology(const cartesian_gate_layout&)
         {
             return {};
         }
