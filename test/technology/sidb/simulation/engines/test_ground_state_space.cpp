@@ -80,7 +80,7 @@ TEST_CASE("Ground State Space applies both witness limits inclusively", "[ground
 {
     layout lyt{};
     for (const auto& site :
-         std::array<lattice_site, 6>{{{6, 0, 0}, {1, 1, 0}, {0, 1, 1}, {1, 1, 1}, {3, 1, 1}, {3, 2, 1}}})
+         std::array<lattice_site, 6>{{{5, 0, 0}, {1, 1, 0}, {0, 1, 1}, {1, 1, 1}, {3, 1, 1}, {3, 2, 1}}})
     {
         lyt.assign_sidb(site);
     }

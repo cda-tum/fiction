@@ -527,7 +527,7 @@ class ground_state_space_impl
             const bool neu = neutral != 0 && !ub_fail_onto_neutral_charge(upper) && !lb_fail_onto_neutral_charge(lower);
             const bool pos = positive != 0 && !fail_onto_positive_charge(upper);
             const auto mask = (neg ? 1u : 0u) | (neu ? 2u : 0u) | (pos ? 4u : 0u);
-            ++counts[mask];
+            ++counts.at(mask);
         }
 
         // Hall's condition reduces to seven charge subsets because all slots of a charge share the same witnesses.

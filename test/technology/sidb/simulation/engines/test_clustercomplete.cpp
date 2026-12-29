@@ -274,6 +274,7 @@ TEST_CASE("ClusterComplete preserves competing charge assignments under local po
 
     const auto            simulation_results = clustercomplete(lyt, params);
     std::vector<uint64_t> indices{};
+    indices.reserve(simulation_results.charge_distributions.size());
     for (const auto& cd : simulation_results.charge_distributions)
     {
         indices.push_back(cd.charge_index(3));
