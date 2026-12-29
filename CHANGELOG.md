@@ -7,6 +7,13 @@ original commits.
 
 ## [Unreleased]
 
+### Changed
+
+- 👷 Run C++ tests in Release on current toolchains, trim repeated Python tests, and
+  run CodeQL on pull requests without recompiling C++. ([#1684]) ([**@marcelwa**])
+- ✅ Share the empty bounding box check across Python gate and cell layout tests. ([#1643])
+  ([**@marcelwa**])
+
 ## [0.9.0] - 2026-12-26
 
 _See the [upgrade guide](UPGRADING.md#090) for migration steps._
@@ -2780,6 +2787,8 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1601]: https://github.com/cda-tum/fiction/pull/1601
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
+[#1643]: https://github.com/cda-tum/fiction/pull/1643
+[#1684]: https://github.com/cda-tum/fiction/pull/1684
 
 <!-- Commit links -->
 
