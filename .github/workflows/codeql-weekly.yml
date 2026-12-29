@@ -22,3 +22,5 @@ jobs:
       contents: read # required to check out the repository
       security-events: write # required to upload the SARIF results
     uses: $/.github/workflows/codeql.yml
+    with:
+      trace-cpp: true
