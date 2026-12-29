@@ -354,7 +354,7 @@ TEST_CASE("Color routing uses only available crossing layers", "[color-routing]"
     color_routing_stats        stats{};
     const color_routing_params params{.conduct_partial_routing = partial, .crossings = true, .engine = engine};
     CHECK(color_routing(layout, objectives, params, &stats) == (available || partial));
-    const auto routed = available ? 2u : (partial ? 1u : 0u);
+    const auto routed = available ? 2u : static_cast<unsigned>(partial);
     CHECK(stats.number_of_unsatisfied_objectives == objectives.size() - routed);
     CHECK(layout.size() == initial_size + routed);
     const auto horizontal = layout.source({east, 0});
@@ -414,9 +414,10 @@ TEST_CASE("A failed color routing batch restores replaced and disconnected input
     const auto y = original.create_po("y", {2, 1});
     const auto z = original.create_po("z", {2, 2});
     /** @brief Inject failures only during route application, independently of graph coloring allocations. */
-    const std::vector<physical_design::detail::planned_route> routes{{{{0, 0}, {1, 0}, {2, 0}}, {x, 0}, a},
-                                                                     {{{0, 1}, {1, 1}, {2, 1}}, {y, 0}, std::nullopt},
-                                                                     {{{0, 2}, {1, 2}, {2, 2}}, {z, 0}, std::nullopt}};
+    const std::vector<physical_design::detail::planned_route> routes{
+        {{{0, 0}, {1, 0}, {2, 0}}, {.object = x, .index = 0}, a},
+        {{{0, 1}, {1, 1}, {2, 1}}, {.object = y, .index = 0}, std::nullopt},
+        {{{0, 2}, {1, 2}, {2, 2}}, {.object = z, .index = 0}, std::nullopt}};
     for (std::size_t failure{};; ++failure)
     {
         REQUIRE(failure < ALLOCATION_FAILURE_ATTEMPT_LIMIT);
