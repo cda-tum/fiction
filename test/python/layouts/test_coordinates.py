@@ -56,6 +56,21 @@ def test_construction_from_a_tuple():
     coordinate((1, 0, 0))
 
 
+@pytest.mark.parametrize("axes", [(1.75, 0), (0, "1"), (0, 0, -0.5)])
+def test_coordinate_tuple_rejects_non_integer_axes(axes: tuple[object, ...]) -> None:
+    """Tuple construction requires integer indices just like individual arguments."""
+    with pytest.raises(TypeError):
+        coordinate(axes)  # ty: ignore[no-matching-overload]  # deliberately non-integer axes
+
+
+def test_fractional_coordinate_cannot_obstruct_another_site() -> None:
+    """Implicit tuple conversion must reject a fractional axis before changing the layout."""
+    layout = cartesian_gate_layout((2, 2))
+    with pytest.raises(TypeError):
+        layout.obstruct_coordinate((1.75, 0))  # ty: ignore[invalid-argument-type]  # deliberately fractional
+    assert layout.obstructed_coordinates() == []
+
+
 @pytest.mark.parametrize("dimensions", [(0,), (0, 0, 1, 1), (0, 0, 1, 1, 3)])
 def test_construction_from_a_tuple_of_the_wrong_length(dimensions):
     with pytest.raises(RuntimeError):
