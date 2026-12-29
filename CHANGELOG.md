@@ -7,6 +7,14 @@ original commits.
 
 ## [Unreleased]
 
+### Changed
+
+- 👷 Run C++ tests in Release on current toolchains, trim repeated Python tests, and
+  run CodeQL on pull requests without recompiling C++. ([#1684]) ([**@marcelwa**])
+- 🔧 Include ClusterComplete in every build and preserve consumer optimization settings on
+  fresh ALGLIB installs. Remove the `FICTION_ALGLIB` option and `FICTION_ALGLIB_ENABLED`
+  guards from downstream projects. ([#1680]) ([**@marcelwa**])
+
 ## [0.9.0] - 2026-12-26
 
 _See the [upgrade guide](UPGRADING.md#090) for migration steps._
@@ -2780,6 +2788,8 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1601]: https://github.com/cda-tum/fiction/pull/1601
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
+[#1680]: https://github.com/cda-tum/fiction/pull/1680
+[#1684]: https://github.com/cda-tum/fiction/pull/1684
 
 <!-- Commit links -->
 

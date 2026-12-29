@@ -185,9 +185,8 @@ def minimums(session: nox.Session) -> None:
 def check_sdist(session: nox.Session) -> None:
     """Diff the built source distribution against the files git tracks.
 
-    Not a prek hook: it builds an sdist, which needs a build environment that the pre-commit
-    sandbox does not have. The packaging workflow's sdist job runs `check-sdist` directly, so this
-    session is the local entry point.
+    Building an sdist needs a build environment outside the pre-commit sandbox.
+    The Linux x64 wheel job runs `check-sdist` directly. This session runs it locally.
     """
     session.install("check-sdist")
     session.run("check-sdist", "--inject-junk", *session.posargs)
