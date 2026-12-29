@@ -238,14 +238,11 @@ class defect_influence_impl
     {
         const mockturtle::stopwatch stop{stats.time_total};
 
-        auto positions = all_positions();
-        std::ranges::shuffle(positions, generator);
+        const auto positions = sample_positions(samples);
 
-        const auto num = std::min(positions.size(), samples);
+        utils::progress_reporter progress{params.on_progress, "defect positions", positions.size()};
 
-        utils::progress_reporter progress{params.on_progress, "defect positions", num};
-
-        run_in_parallel(num, progress,
+        run_in_parallel(positions.size(), progress,
                         [this, &positions, &spec](const std::size_t i) { is_defect_influential(spec, positions[i]); });
 
         log_stats();
@@ -414,13 +411,42 @@ class defect_influence_impl
         se_row = std::clamp(row_of(se) + params.additional_scanning_area.second, min_row, max_row);
     }
     /**
-     * All positions of the scanning area in raster order.
+     * Draws positions uniformly without replacement using space proportional to the sample size.
      *
-     * @return The positions.
+     * @param samples Maximum number of sites to draw.
+     * @return Distinct sites within the scanning area.
      */
-    [[nodiscard]] std::vector<lattice_site> all_positions() const
+    [[nodiscard]] std::vector<lattice_site> sample_positions(const std::size_t samples)
     {
-        return sites_in_area(site_at_row(nw_x, nw_row), site_at_row(se_x, se_row));
+        const auto nw     = site_at_row(nw_x, nw_row);
+        const auto se     = site_at_row(se_x, se_row);
+        const auto width  = static_cast<uint64_t>(int64_t{se_x} - nw_x + 1);
+        const auto height = static_cast<uint64_t>(se_row - nw_row + 1);
+
+        // Shuffle dense scans to avoid repeated draws. The full lattice spans 2^65 sites.
+        const auto limit = std::vector<lattice_site>{}.max_size();
+        if (width <= limit / height && width * height / 2 <= samples)
+        {
+            auto positions = sites_in_area(nw, se);
+            std::ranges::shuffle(positions, generator);
+            positions.resize(std::min(samples, positions.size()));
+            return positions;
+        }
+
+        if (samples > limit)
+        {
+            throw std::length_error{"Defect sample exceeds the maximum vector size"};
+        }
+
+        // Rejecting repeats keeps each draw uniform over the remaining sites.
+        std::unordered_set<lattice_site> positions{};
+        positions.reserve(samples);
+        while (positions.size() < samples)
+        {
+            utils::check_deadline(params.operational_params.deadline);
+            positions.insert(random_site_in_area(nw, se, generator));
+        }
+        return {positions.cbegin(), positions.cend()};
     }
     /**
      * @brief Runs `fn(i)` for `i` in `[0, n)` on the configured number of threads.
@@ -829,14 +855,16 @@ defect_influence_grid_search(const layout& lyt, const std::vector<kitty::dynamic
 }
 /**
  * @brief This algorithm uses random sampling to find a part of the defect influence domain that might not be
- * complete. It performs a total of `samples` uniformly-distributed random samples within the specified area.
+ * complete. It samples uniformly without replacement, evaluating every site if `samples` exceeds the number of
+ * sites in the scanning area. Sparse scans store only the sampled positions.
  *
  * @param lyt Layout to compute the defect influence domain for.
  * @param spec Expected Boolean function of the layout given as a multi-output truth table.
- * @param samples Number of random samples to perform.
+ * @param samples Maximum number of distinct sites to evaluate.
  * @param params Defect influence domain computation parameters.
  * @param stats Statistics.
  * @return The (partial) defect influence domain of the layout.
+ * @throws std::length_error if the sampled positions exceed the maximum vector size.
  * @throws std::invalid_argument if `spec` is empty, inconsistent or incompatible with the layout.
  * @throws std::invalid_argument if `params.additional_scanning_area` contains a negative value.
  */
@@ -860,16 +888,18 @@ defect_influence_random_sampling(const layout& lyt, const std::vector<kitty::dyn
 }
 /**
  * @brief This algorithm uses random sampling to find a part of the defect influence domain that might not be
- * complete. It performs a total of `samples` uniformly-distributed random samples within the specified area.
+ * complete. It samples uniformly without replacement, evaluating every site if `samples` exceeds the number of
+ * sites in the scanning area. Sparse scans store only the sampled positions.
  *
  * Set `params.influence_def` to `GROUND_STATE_CHANGE` to compare ground states without a truth table.
  * With `OPERATIONALITY_CHANGE`, this overload classifies sampled defect positions as non-influential.
  *
  * @param lyt Layout to compute the defect influence domain for.
- * @param samples Number of random samples to perform.
+ * @param samples Maximum number of distinct sites to evaluate.
  * @param params Defect influence domain computation parameters.
  * @param stats Statistics.
  * @return The (partial) defect influence domain of the layout.
+ * @throws std::length_error if the sampled positions exceed the maximum vector size.
  * @throws std::invalid_argument if `params.additional_scanning_area` contains a negative value.
  */
 [[nodiscard]] inline defect_influence_domain
