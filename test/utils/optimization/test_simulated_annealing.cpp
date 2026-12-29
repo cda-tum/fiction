@@ -209,6 +209,29 @@ TEST_CASE("Annealing preserves the declared cost type with overloaded costs", "[
     CHECK(multi.second == -0.75);
 }
 
+TEST_CASE("Annealing preserves fractional improvements after an integral initial cost", "[sim-anneal]")
+{
+    /** @brief The initial state has exact integral cost 1. Its neighbors cost 0.75 and 0.5. */
+    const auto cost = [](auto&& state)
+    {
+        if constexpr (std::same_as<decltype(state), const int&>)
+        {
+            return state / 4;
+        }
+        else
+        {
+            return state / 4.0;
+        }
+    };
+    /** @brief Visit the next cheaper state. */
+    const auto next = [](int state) { return state - 1; };
+
+    /** @brief Two improvements in a single temperature step. */
+    const auto result = simulated_annealing(4, 2.0, 1.0, 2, cost, linear_temperature_schedule, next);
+    CHECK(result.first == 2);
+    CHECK(result.second == 0.5);
+}
+
 /**
  * The 1D Schwefel function is a non-convex function with many local minima. It is used to test optimization algorithms.
  * This definition is taken from: https://www.sfu.ca/~ssurjano/schwef.html
