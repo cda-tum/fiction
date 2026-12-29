@@ -19,7 +19,8 @@
 #include <mockturtle/networks/aig.hpp>
 
 #if FICTION_Z3_SOLVER
-#include <z3.h>
+#include <z3.h>  // IWYU pragma: keep -- z3_api.h requires the macros from z3.h.
+#include <z3_api.h>
 #endif
 
 using namespace fiction;

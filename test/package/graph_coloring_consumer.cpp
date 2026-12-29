@@ -16,7 +16,6 @@
 #include <fiction/layouts/clocking_scheme.hpp>
 #include <fiction/layouts/gate_layout.hpp>
 #include <fiction/physical_design/color_routing.hpp>
-#include <fiction/physical_design/routing_utils.hpp>
 #include <fiction/utils/graph/graph_coloring.hpp>
 
 #include <cstddef>
@@ -35,6 +34,7 @@ using namespace fiction::utils::graph;
  * @return Zero if all adjacent vertices differ in color and the wire connects the endpoints.
  */
 int main()
+try
 {
     undirected_graph<std::size_t, uint8_t, undirected_pair<std::size_t>, uint8_t> triangle{};
     for (std::size_t i = 0; i < 3; ++i)
@@ -64,4 +64,8 @@ int main()
     }
     const auto wire = layout.source({output, 0});
     return wire && layout.source({*wire, 0}) == input ? 0 : 3;
+}
+catch (...)
+{
+    return 4;
 }
