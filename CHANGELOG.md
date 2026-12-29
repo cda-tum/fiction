@@ -7,6 +7,18 @@ original commits.
 
 ## [Unreleased]
 
+### Changed
+
+- 👷 Run C++ tests in Release on current toolchains, trim repeated Python tests, and
+  run CodeQL on pull requests without recompiling C++. ([#1684]) ([**@marcelwa**])
+
+### Fixed
+
+- 🐛 Reject invalid SiDB count sweeps and stop before unsigned steps wrap around. ([#1666])
+  ([**@marcelwa**])
+- 🐛 Reject unknown generator options, invalid charge modes and malformed SiDB rectangle
+  coordinates. ([#1669]) ([**@marcelwa**])
+
 ## [0.9.0] - 2026-12-26
 
 _See the [upgrade guide](UPGRADING.md#090) for migration steps._
@@ -2780,6 +2792,9 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1601]: https://github.com/cda-tum/fiction/pull/1601
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
+[#1666]: https://github.com/cda-tum/fiction/pull/1666
+[#1669]: https://github.com/cda-tum/fiction/pull/1669
+[#1684]: https://github.com/cda-tum/fiction/pull/1684
 
 <!-- Commit links -->
 
