@@ -19,6 +19,7 @@
 
 // Test dependencies follow the defining header to expose missing direct includes.
 #include <catch2/catch_message.hpp>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -36,6 +37,7 @@
 #include <mockturtle/views/depth_view.hpp>
 #include <mockturtle/views/fanout_view.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <new>
 #include <string>
@@ -70,6 +72,24 @@ TEST_CASE("Collecting fanins propagates allocation failure", "[network-utils]")
     }
     test::allocation_budget.reset();
     FAIL("Expected fanin collection to propagate std::bad_alloc");
+}
+
+TEMPLATE_TEST_CASE("Majority fanins report the constant seen by the gate", "[network-utils]", mockturtle::mig_network,
+                   technology_network)
+{
+    TestType          ntk{};
+    const auto        a = ntk.create_pi();
+    const auto        b = ntk.create_pi();
+    const std::vector inputs{ntk.get_node(a), ntk.get_node(b)};
+
+    for (const bool value : {false, true})
+    {
+        CAPTURE(value);
+        const auto gate      = ntk.create_maj(a, b, ntk.get_constant(value));
+        const auto collected = fanins(ntk, ntk.get_node(gate));
+        CHECK(collected.constant_fanin == value);
+        CHECK(std::ranges::is_permutation(collected.fanin_nodes, inputs));
+    }
 }
 
 TEST_CASE("Number of constant fanins", "[network-utils]")
