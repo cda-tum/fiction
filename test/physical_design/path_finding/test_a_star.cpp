@@ -15,6 +15,7 @@
  */
 
 #include <catch2/catch_message.hpp>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
@@ -100,6 +101,28 @@ TEST_CASE("A* accepts custom costs with ordering alone", "[A*]")
     const auto path = a_star(layout, {.source = {0, 0}, .target = {2, 2}}, distance, cost);
 
     CHECK(path.size() == 5);
+}
+
+TEMPLATE_TEST_CASE("A* accumulates route costs beyond the range of individual steps", "[A*]", uint8_t, uint32_t,
+                   int32_t)
+{
+    /** @brief Two paths connect opposite corners. */
+    const cartesian_layout layout{{2, 2}};
+    /** @brief Zero keeps every priority equal to the accumulated cost. */
+    const distance_functor<TestType> zero{[](const auto&, const auto&) { return TestType{0}; }};
+    /** @brief The eastward route costs one more than the maximum step cost. */
+    const cost_functor<TestType> cost{[](const auto& source, const auto& target)
+                                      {
+                                          if (source == layout_base::coordinate{1, 0})
+                                          {
+                                              return std::numeric_limits<TestType>::max();
+                                          }
+                                          return target == layout_base::coordinate{1, 0} ? TestType{1} : TestType{2};
+                                      }};
+    /** @brief The cheaper route costs four. */
+    const auto path = a_star(layout, {.source = {0, 0}, .target = {1, 1}}, zero, cost);
+    REQUIRE(path.size() == 3);
+    CHECK(static_cast<uint64_t>(cost(path[0], path[1])) + static_cast<uint64_t>(cost(path[1], path[2])) == 4);
 }
 
 TEST_CASE("A* preserves priority after improving a queued coordinate", "[A*]")
