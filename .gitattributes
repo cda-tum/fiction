@@ -49,16 +49,13 @@ test/docs/test_tabs.mjs run-python-linter
 .github/workflows/cpp-tests-ubuntu.yml run-cpp-tests
 .github/workflows/cpp-tests-macos.yml run-cpp-tests
 .github/workflows/cpp-tests-windows.yml run-cpp-tests
-.github/workflows/cpp-package.yml run-cpp-tests
 .github/workflows/cpp-experiments.yml run-cpp-tests
 .github/workflows/cpp-coverage.yml run-cpp-tests
 .github/workflows/cpp-linter.yml run-cpp-linter
 .github/workflows/codeql.yml run-codeql
 .github/codeql-config.yml run-codeql
-.github/workflows/python-linter.yml run-python-linter
-.github/workflows/python-tests.yml run-python-tests
+.github/workflows/python-tests.yml run-python-linter run-python-tests
 .github/workflows/python-coverage.yml run-python-tests
-.github/workflows/packaging-sdist.yml run-packaging
 .github/workflows/packaging-wheels.yml run-packaging
 .github/workflows/docker.yml run-docker
 .github/workflows/cd.yml run-packaging run-docker
