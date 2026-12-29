@@ -15,5 +15,10 @@ query-filters:
   - exclude:
       id: cpp/poorly-documented-function
 
+# Skip these sources during build-free extraction. Traced builds filter SARIF on upload.
 paths-ignore:
+  - "vendors"
+  - "docs"
+  - "experiments"
+  - "build-ci-codeql"
   - "**/_deps/**"
