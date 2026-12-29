@@ -26,6 +26,7 @@
 
 #include <cstdint>
 #include <iomanip>
+#include <ios>
 #include <ostream>
 #include <sstream>
 #include <stdexcept>
