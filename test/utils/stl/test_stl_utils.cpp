@@ -20,7 +20,6 @@
 #include <fiction/utils/stl/stl_utils.hpp>
 
 #include <array>
-#include <compare>
 #include <iterator>
 #include <stdexcept>
 #include <utility>
