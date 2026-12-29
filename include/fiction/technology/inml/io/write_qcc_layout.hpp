@@ -21,6 +21,7 @@
 #include "fiction/technology/inml/layout.hpp"
 #include "fiction/technology/inml/magcad_magnet_count.hpp"
 #include "fiction/utils/atomic_write.hpp"
+#include "fiction/utils/io/xml_character.hpp"
 #include "fiction/utils/progress.hpp"
 #include "fiction/utils/version_info.hpp"
 
@@ -51,7 +52,7 @@ namespace fiction::inml::io
 struct write_qcc_layout_params
 {
     /**
-     * Use the given filename as the component name inside the QCC file.
+     * Use the filename stem as the component name. Defaults to false, which uses the layout name.
      */
     bool use_filename_as_component_name = false;
     /**
@@ -281,23 +282,27 @@ class write_qcc_layout_impl
     {
         os << fmt::format(qcc::VERSION_HEADER, FICTION_VERSION, FICTION_REPO);
         os << fmt::format(qcc::OPEN_QCA_COMPONENT, qcc::TECHNOLOGY, qcc::LIBRARY_NAME,
-                          ps.use_filename_as_component_name ? std::filesystem::path{ps.filename}.stem().string() :
-                                                              lyt.get_layout_name(),
+                          utils::io::detail::xml_attribute_value(
+                              ps.use_filename_as_component_name ? std::filesystem::path{ps.filename}.stem().string() :
+                                                                  lyt.get_layout_name()),
                           generate_layout_id_hash(), (bb.get_x_size() == 0 ? 0 : bb.get_x_size() - 1),
                           (bb.get_y_size() == 0 ? 0 : bb.get_y_size() - 1), num_magnets);
     }
 
+    /** @brief Writes the names and positions of the input and output pins. */
     void write_entity()
     {
         os << qcc::OPEN_ENTITY;
 
         for (const auto& pi : sorted_pi_list)
         {
-            os << fmt::format(qcc::PIN, qcc::TECHNOLOGY, lyt.get_cell_name(pi), 0, bb_x(pi), bb_y(pi));
+            os << fmt::format(qcc::PIN, qcc::TECHNOLOGY, utils::io::detail::xml_attribute_value(lyt.get_cell_name(pi)),
+                              0, bb_x(pi), bb_y(pi));
         }
         for (const auto& po : sorted_po_list)
         {
-            os << fmt::format(qcc::PIN, qcc::TECHNOLOGY, lyt.get_cell_name(po), 1, bb_x(po), bb_y(po));
+            os << fmt::format(qcc::PIN, qcc::TECHNOLOGY, utils::io::detail::xml_attribute_value(lyt.get_cell_name(po)),
+                              1, bb_x(po), bb_y(po));
         }
         os << qcc::CLOSE_ENTITY;
     }
@@ -369,10 +374,12 @@ class write_qcc_layout_impl
  *
  * This overload uses an output stream to write into.
  *
- * @param lyt The layout to be written.
+ * @param lyt Layout to write. Counting from the leftmost occupied column as zero, inputs must be in column zero
+ * and outputs in column `lyt.width() - 1` (zero for a zero-width layout).
  * @param os The output stream to write into.
  * @param ps Parameters.
- * @throws std::invalid_argument If an input or output cell is not at its designated horizontal border.
+ * @throws std::invalid_argument If a pin is outside its designated horizontal border or a serialized name contains
+ * invalid XML 1.0 text.
  */
 inline void write_qcc_layout(const inml::layout& lyt, std::ostream& os, write_qcc_layout_params ps = {})
 {
@@ -387,10 +394,12 @@ inline void write_qcc_layout(const inml::layout& lyt, std::ostream& os, write_qc
  *
  * This overload uses a file name to create and write into.
  *
- * @param lyt The layout to be written.
+ * @param lyt Layout to write. Counting from the leftmost occupied column as zero, inputs must be in column zero
+ * and outputs in column `lyt.width() - 1` (zero for a zero-width layout).
  * @param filename The file name to create and write into. Should preferably use the `.qcc` extension.
  * @param ps Parameters.
- * @throws std::invalid_argument If an input or output cell is not at its designated horizontal border.
+ * @throws std::invalid_argument If a pin is outside its designated horizontal border or a serialized name contains
+ * invalid XML 1.0 text.
  * @throws std::ios_base::failure If creating, writing, closing, or replacing the output file fails.
  */
 inline void write_qcc_layout(const inml::layout& lyt, const std::string_view& filename, write_qcc_layout_params ps = {})

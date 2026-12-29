@@ -18,13 +18,12 @@ import pytest
 from mnt.fiction.cli.registry import REGISTRY
 from mnt.fiction.cli.stores import CellEntry
 from mnt.pyfiction.sidb import sidb_layout
-from mnt.pyfiction.sidb.simulation import engines, sidb_simulation_engine
+from mnt.pyfiction.sidb.simulation import engines, sidb_simulation_engine, sweep_parameter
 from mnt.pyfiction.sidb.simulation.logic import (
     operational_condition,
     operational_domain_grid_search,
     operational_domain_value_range,
     operational_status,
-    sweep_parameter,
 )
 
 if TYPE_CHECKING:
@@ -42,17 +41,6 @@ def or_gate(shell: Shell, resource: Callable[[str], str]) -> Shell:
         The shell.
     """
     shell.ok(f'read "{resource("siqad_or_gate.sqd")}"; tt -t 1110')
-    return shell
-
-
-@pytest.fixture
-def xor_gate(shell: Shell, resource: Callable[[str], str]) -> Shell:
-    """A shell holding a Bestagon XOR gate and the XOR truth table.
-
-    Returns:
-        The shell.
-    """
-    shell.ok(f'read "{resource("hex_21_inputsdbp_xor_v1.sqd")}"; tt -t 0110')
     return shell
 
 

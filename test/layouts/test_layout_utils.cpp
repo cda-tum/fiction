@@ -64,6 +64,33 @@ static_assert(relative_position_layout<shifted_cartesian_gate_layout>);
 static_assert(relative_position_layout<hexagonal_gate_layout>);
 static_assert(!relative_position_layout<cartesian_layout>);
 
+TEMPLATE_TEST_CASE("Adjacent coordinate counts match each layout's neighbors", "[layout-utils]", cartesian_gate_layout,
+                   shifted_cartesian_gate_layout, hexagonal_gate_layout)
+{
+    const auto a =
+        GENERATE(arrangement::ODD_ROW, arrangement::EVEN_ROW, arrangement::ODD_COLUMN, arrangement::EVEN_COLUMN);
+    const auto lyt = make_gate_level_layout<TestType>(a, {3, 3}, clocking::twoddwave());
+    const auto c   = GENERATE(layout_base::coordinate{-1, 0}, layout_base::coordinate{0, 0},
+                              layout_base::coordinate{1, 0}, layout_base::coordinate{1, 1});
+    CHECK(num_adjacent_coordinates(lyt, c) == lyt.adjacent_coordinates(c).size());
+}
+
+TEST_CASE("Adjacent coordinate counts retain a custom neighborhood", "[layout-utils]")
+{
+    /** @brief Layout with a range that counts both connections to the same neighbor. */
+    struct custom_layout : cartesian_layout
+    {
+        /** @brief Returns the two connections for this coordinate. */
+        [[nodiscard]] static std::array<coordinate, 2> adjacent_coordinates(const coordinate& c) noexcept
+        {
+            return {c, c};
+        }
+    };
+
+    const custom_layout lyt{cartesian_layout{{3, 3}}};
+    CHECK(num_adjacent_coordinates(lyt, {1, 1}) == 2);
+}
+
 TEST_CASE("Gate-level layouts are created with the required arrangement", "[layout-utils]")
 {
     SECTION("Cartesian layouts ignore the arrangement")

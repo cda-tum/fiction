@@ -149,11 +149,11 @@ struct defect
 };
 
 /**
- * Checks whether the given defect type is a charged one. `DB`, `SI_VACANCY` and `ARSENIC` types are charged. Those
- * charged defects are to be avoided by a larger distance.
+ * Checks whether the larger spacing for charged defects applies. Any nonzero charge qualifies, as do
+ * `DB`, `SI_VACANCY`, and `ARSENIC` even at zero charge.
  *
  * @param defect Defect to check.
- * @return `true` iff `defect` is of a charged type.
+ * @return `true` if `defect` requires charged-defect spacing.
  */
 [[nodiscard]] static constexpr bool is_charged_defect_type(const defect& defect) noexcept
 {
@@ -166,7 +166,7 @@ struct defect
  * this function returns false on the `NONE` defect input.
  *
  * @param defect Defect to check.
- * @return `true` iff `defect` is not of a charged type.
+ * @return `true` if the type is not `NONE` and `is_charged_defect_type` returns `false`.
  */
 [[nodiscard]] static constexpr bool is_neutral_defect_type(const defect& defect) noexcept
 {
@@ -206,36 +206,31 @@ struct defect
     return defect.charge == 0;
 }
 /**
- * Horizontal distance to keep from charged SiDB defects. The value is to be understood as the number of DB positions
- * rather than the number of dimers. This is true even though each defect always affects the entire dimer.
+ * Default horizontal extent of a charged defect in unit cells along the first lattice vector.
  */
 inline constexpr const uint16_t CHARGED_DEFECT_HORIZONTAL_SPACING = 26u;
 /**
- * Vertical distance to keep from charged SiDB defects. The value is to be understood as the number of DB positions
- * rather than the number of dimers. This is true even though each defect always affects the entire dimer.
+ * Default vertical extent of a charged defect in unit cells along the second lattice vector.
  */
 inline constexpr const uint16_t CHARGED_DEFECT_VERTICAL_SPACING = 13u;
 /**
- * Horizontal distance to keep from neutral SiDB defects. The value is to be understood as the number of DB positions
- * rather than the number of dimers. This is true even though each defect always affects the entire dimer.
+ * Default horizontal extent of a neutral defect in unit cells along the first lattice vector.
  */
 inline constexpr const uint16_t NEUTRAL_DEFECT_HORIZONTAL_SPACING = 1u;
 /**
- * Vertical distance to keep from neutral SiDB defects. The value is to be understood as the number of DB positions
- * rather than the number of dimers. This is true even though each defect always affects the entire dimer.
+ * Default vertical extent of a neutral defect in unit cells along the second lattice vector.
  */
 inline constexpr const uint16_t NEUTRAL_DEFECT_VERTICAL_SPACING = 0u;
 /**
- * Returns the extent of a defect as a pair of SiDB distances in the horizontal and vertical directions.
- * If the defect type is `NONE`, `{0, 0}` is returned.
+ * Returns the horizontal and vertical extents of the influence rectangle on either side of the defect.
+ * Count unit cells along the two lattice vectors, keeping the basis index fixed.
  *
  * @param defect Defect type to evaluate.
  * @param charged_defect_spacing_overwrite Override the default influence distance of charged atomic defects on SiDBs
  * with an optional pair of horizontal and vertical distances.
  * @param neutral_defect_spacing_overwrite Override the default influence distance of neutral atomic defects on SiDBs
  * with an optional pair of horizontal and vertical distances.
- * @return A pair of uint16_t values representing the number of horizontal and vertical SiDBs affected by the given
- * defect type.
+ * @return The horizontal and vertical extents in unit cells, or `{0, 0}` for type `NONE` with zero charge.
  */
 [[nodiscard]] static constexpr std::pair<uint16_t, uint16_t> defect_extent(
     const defect&                                       defect,

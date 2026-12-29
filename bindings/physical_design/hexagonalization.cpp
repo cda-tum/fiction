@@ -15,8 +15,6 @@
  * @author Simon Hofmann (simon1hofmann)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/layouts/gate_layout.hpp>
 #include <fiction/physical_design/hexagonalization.hpp>
 
@@ -57,21 +55,23 @@ void register_hexagonalization(nb::module_& m)
         m, "hexagonalization_io_pin_routing_error",
         PyExc_RuntimeError);  // NOLINT(misc-include-cleaner): Included through nanobind.h
     // NOLINTEND(bugprone-throw-keyword-missing,bugprone-unused-raii)
+    m.attr("hexagonalization_io_pin_routing_error").attr("__doc__") =
+        R"doc(An input or output pin could not be routed to the border.)doc";
 
     nb::enum_<hexagonalization_options::io_pin_extension_mode>(
         m, "hexagonalization_io_pin_extension_mode",
-        DOC(fiction_physical_design_hexagonalization_params_io_pin_extension_mode))
+        R"doc(How to route primary inputs and outputs during hexagonalization.)doc")
         .value("NONE", hexagonalization_options::io_pin_extension_mode::NONE,
-               DOC(fiction_physical_design_hexagonalization_params_io_pin_extension_mode_NONE))
+               R"doc(Keep terminal positions after geometry conversion.)doc")
         .value("EXTEND", hexagonalization_options::io_pin_extension_mode::EXTEND,
-               DOC(fiction_physical_design_hexagonalization_params_io_pin_extension_mode_EXTEND))
+               R"doc(Route terminals to the top or bottom row.)doc")
         .value("EXTEND_PLANAR", hexagonalization_options::io_pin_extension_mode::EXTEND_PLANAR,
-               DOC(fiction_physical_design_hexagonalization_params_io_pin_extension_mode_EXTEND_PLANAR));
+               R"doc(Route terminals to the top or bottom row without wire crossings.)doc");
 
     // Keep the GIL for statistics construction, field access, and bounded report formatting.
-    nb::class_<fiction::physical_design::hexagonalization_stats>(m, "hexagonalization_stats",
-                                                                 DOC(fiction_physical_design_hexagonalization_stats))
-        .def(nb::init<>(), "Default constructor.")
+    nb::class_<fiction::physical_design::hexagonalization_stats>(
+        m, "hexagonalization_stats", R"doc(Conversion time and output geometry from ``hexagonalization``.)doc")
+        .def(nb::init<>(), R"doc(Create an empty statistics object to pass as ``statistics``.)doc")
         .def(
             "__repr__",
             [](const fiction::physical_design::hexagonalization_stats& stats)
@@ -80,19 +80,19 @@ void register_hexagonalization(nb::module_& m)
                 stats.report(stream);
                 return stream.str();
             },
-            "Returns a string representation of the statistics.")
+            R"doc(Return a text report of the collected statistics.)doc")
         .def_ro("time_total", &fiction::physical_design::hexagonalization_stats::time_total,
-                DOC(fiction_physical_design_hexagonalization_stats_time_total))
+                R"doc(Elapsed time as a ``datetime.timedelta``.)doc")
         .def_ro("x_size", &fiction::physical_design::hexagonalization_stats::x_size,
-                DOC(fiction_physical_design_hexagonalization_stats_x_size))
+                R"doc(Width of the resulting layout in tiles.)doc")
         .def_ro("y_size", &fiction::physical_design::hexagonalization_stats::y_size,
-                DOC(fiction_physical_design_hexagonalization_stats_y_size))
+                R"doc(Height of the resulting layout in tiles.)doc")
         .def_ro("num_gates", &fiction::physical_design::hexagonalization_stats::num_gates,
-                DOC(fiction_physical_design_hexagonalization_stats_num_gates))
+                R"doc(Number of logic gates, excluding primary inputs and outputs.)doc")
         .def_ro("num_wires", &fiction::physical_design::hexagonalization_stats::num_wires,
-                DOC(fiction_physical_design_hexagonalization_stats_num_wires))
+                R"doc(Number of wire segments, excluding primary inputs and outputs.)doc")
         .def_ro("num_crossings", &fiction::physical_design::hexagonalization_stats::num_crossings,
-                DOC(fiction_physical_design_hexagonalization_stats_num_crossings));
+                R"doc(Number of wires crossing occupied ground-layer tiles.)doc");
 
     m.def(
         "hexagonalization",
@@ -112,17 +112,24 @@ void register_hexagonalization(nb::module_& m)
         nb::arg("input_pin_extension")  = hexagonalization_options{}.input_pin_extension,
         nb::arg("output_pin_extension") = hexagonalization_options{}.output_pin_extension,
         nb::arg("on_progress").none() = nb::none(), nb::arg("statistics") = nullptr,
-        R"doc(Convert a 2DDWave-clocked Cartesian gate layout to an even-row hexagonal layout.
-The keyword options select input and output pin extension and progress reporting.
-Raises ValueError for unsupported clocking or invalid occupied geometry.
-Raises OverflowError when transformed coordinates exceed the signed coordinate range.
+        R"doc(Convert a 2DDWave Cartesian layout to an even-row hexagonal layout.
 
 Args:
-    input_pin_extension: Input pin extension mode: NONE, EXTEND, or EXTEND_PLANAR.
-    output_pin_extension: Output pin extension mode: NONE, EXTEND, or EXTEND_PLANAR.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    statistics: Statistics object filled by the algorithm; None discards statistics.
-)doc");
+    layout: Cartesian gate layout to convert.
+    input_pin_extension: How to extend inputs to the top row. Disabled by default.
+    output_pin_extension: How to extend outputs to the bottom row. Disabled by default.
+    on_progress: Optional callable receiving ``(task, completed, total)``
+        during mapping and pin extension.
+    statistics: Optional ``hexagonalization_stats`` object to update.
+
+Returns:
+    A new hexagonal gate layout with the requested pin extensions.
+
+Raises:
+    ValueError: If clocking differs from 2DDWave or an object lies outside
+        the layout.
+    OverflowError: If the transformed layout exceeds the coordinate range.
+    hexagonalization_io_pin_routing_error: If an extended pin cannot be routed.)doc");
 }
 
 }  // namespace pyfiction

@@ -140,28 +140,46 @@ class gate_layout : public CoordinateLayout
     /** @brief Concrete layout type. */
     using base_type = gate_layout;
 
-    /** @brief Creates an empty layout with the given geometry and name. */
+    /**
+     * @brief Creates an empty layout with four-phase open clocking.
+     * All zones start at phase zero.
+     * @throws std::invalid_argument If a size exceeds the coordinate domain.
+     * @throws std::out_of_range If the layer count exceeds two.
+     */
     explicit gate_layout(const layout_base::extent& size = {}, std::string name = {})
         requires std::constructible_from<CoordinateLayout, const layout_base::extent&>
             : CoordinateLayout{size}, layout_name{std::move(name)}
     {
         initialize_functions();
     }
-    /** @brief Creates an empty layout with the given geometry, clocking, and name. */
+    /**
+     * @brief Creates an empty layout with the given geometry, clocking, and name.
+     * @throws std::invalid_argument If a size exceeds the coordinate domain.
+     * @throws std::out_of_range If the layer count exceeds two.
+     */
     gate_layout(const layout_base::extent& size, const clocking::scheme& scheme, const std::string& name = {})
         requires std::constructible_from<CoordinateLayout, const layout_base::extent&>
             : gate_layout{size, name}
     {
         replace_clocking_scheme(scheme);
     }
-    /** @brief Creates an empty layout with shifted rows or columns. */
+    /**
+     * @brief Creates an empty layout with shifted rows or columns and four-phase open clocking.
+     * All zones start at phase zero.
+     * @throws std::invalid_argument If a size exceeds the coordinate domain.
+     * @throws std::out_of_range If the layer count exceeds two.
+     */
     explicit gate_layout(const layouts::arrangement a, const layout_base::extent& size = {}, std::string name = {})
         requires std::constructible_from<CoordinateLayout, layouts::arrangement, const layout_base::extent&>
             : CoordinateLayout{a, size}, layout_name{std::move(name)}
     {
         initialize_functions();
     }
-    /** @brief Creates an empty layout with shifted rows or columns and clocking. */
+    /**
+     * @brief Creates an empty layout with shifted rows or columns and the given clocking scheme.
+     * @throws std::invalid_argument If a size exceeds the coordinate domain.
+     * @throws std::out_of_range If the layer count exceeds two.
+     */
     gate_layout(const layouts::arrangement a, const layout_base::extent& size, const clocking::scheme& scheme,
                 const std::string& name = {})
         requires std::constructible_from<CoordinateLayout, layouts::arrangement, const layout_base::extent&>
@@ -1275,9 +1293,10 @@ class gate_layout : public CoordinateLayout
     }
 
     /**
-     * Replaces the stored clocking scheme with the provided one.
+     * Replaces the scheme and its clock overrides. Synchronization elements stay in place.
      *
-     * @param scheme New clocking scheme.
+     * @param scheme New clocking scheme, including its overrides.
+     * @throws std::bad_alloc If copying the scheme fails.
      */
     void replace_clocking_scheme(const clocking_scheme_t& scheme)
     {
@@ -1288,7 +1307,8 @@ class gate_layout : public CoordinateLayout
      * so the z-coordinate of `cz` is ignored.
      *
      * @param cz Clock zone to override.
-     * @param cn New clock number for `cz`.
+     * @param cn New clock number for `cz`, reduced modulo the number of phases.
+     * @throws std::bad_alloc If allocating the override fails.
      */
     void assign_clock_number(const clock_zone& cz, const clock_number_t cn)
     {
@@ -1374,9 +1394,10 @@ class gate_layout : public CoordinateLayout
     /**
      * Assigns a synchronization element to the provided clock zone.
      *
-     * @param cz Clock zone to turn into a synchronization element.
+     * @param cz Clock zone to turn into a synchronization element, including its layer.
      * @param se Number of full clock cycles to extend `cz`'s Hold phase by. If this value is 0, `cz` is turned back
      * into a normal clock zone.
+     * @throws std::bad_alloc If allocating the synchronization element fails.
      */
     void assign_synchronization_element(const clock_zone& cz, const sync_elem_t se)
     {

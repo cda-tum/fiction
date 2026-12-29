@@ -7,7 +7,7 @@
 # Licensed under the MIT License
 
 """
-Design rule, equivalence, and performance checks of gate-level layouts.
+Check logic equivalence, count gates, and analyze layout timing and design rules.
 """
 
 import datetime as dt
@@ -19,70 +19,114 @@ import mnt.pyfiction.layouts
 import mnt.pyfiction.networks
 
 class count_gate_types_stats:
-    """
-    Counts logic gates and placed wires, excluding primary terminals and network constants.
-    """
+    """Gate and wire counts for a logic network or gate-level layout."""
 
     def __init__(self) -> None:
-        """Default constructor."""
+        """Initialize all gate and wire counts to zero."""
 
     def report(self, detailed: bool = False) -> str:
         """
         Return the gate-count report as a string.
 
         Args:
-            detailed: List every gate type when True; otherwise combine less-common types under other. Defaults to False.
+            detailed: Set to True to list every gate type separately. By default,
+                the report groups less common types under "other".
 
         Returns:
-            The formatted report.
+            The formatted counts and their total.
         """
 
     @property
-    def num_fanout(self) -> int: ...
+    def num_fanout(self) -> int:
+        """Number of fanouts, including wires that drive multiple inputs."""
+
     @property
-    def num_buf(self) -> int: ...
+    def num_buf(self) -> int:
+        """Number of buffers, including wires that drive at most one input."""
+
     @property
-    def num_inv(self) -> int: ...
+    def num_inv(self) -> int:
+        """Number of inverters."""
+
     @property
-    def num_and2(self) -> int: ...
+    def num_and2(self) -> int:
+        """Number of two-input AND gates."""
+
     @property
-    def num_or2(self) -> int: ...
+    def num_or2(self) -> int:
+        """Number of two-input OR gates."""
+
     @property
-    def num_nand2(self) -> int: ...
+    def num_nand2(self) -> int:
+        """Number of two-input NAND gates."""
+
     @property
-    def num_nor2(self) -> int: ...
+    def num_nor2(self) -> int:
+        """Number of two-input NOR gates."""
+
     @property
-    def num_xor2(self) -> int: ...
+    def num_xor2(self) -> int:
+        """Number of two-input XOR gates."""
+
     @property
-    def num_xnor2(self) -> int: ...
+    def num_xnor2(self) -> int:
+        """Number of two-input XNOR gates."""
+
     @property
-    def num_lt2(self) -> int: ...
+    def num_lt2(self) -> int:
+        """Number of less-than comparators."""
+
     @property
-    def num_gt2(self) -> int: ...
+    def num_gt2(self) -> int:
+        """Number of greater-than comparators."""
+
     @property
-    def num_le2(self) -> int: ...
+    def num_le2(self) -> int:
+        """Number of less-than-or-equal comparators."""
+
     @property
-    def num_ge2(self) -> int: ...
+    def num_ge2(self) -> int:
+        """Number of greater-than-or-equal comparators."""
+
     @property
-    def num_and3(self) -> int: ...
+    def num_and3(self) -> int:
+        """Number of three-input AND gates."""
+
     @property
-    def num_xor_and(self) -> int: ...
+    def num_xor_and(self) -> int:
+        """Number of XOR-AND gates."""
+
     @property
-    def num_or_and(self) -> int: ...
+    def num_or_and(self) -> int:
+        """Number of OR-AND gates."""
+
     @property
-    def num_onehot(self) -> int: ...
+    def num_onehot(self) -> int:
+        """Number of one-hot gates."""
+
     @property
-    def num_maj3(self) -> int: ...
+    def num_maj3(self) -> int:
+        """Number of three-input majority gates."""
+
     @property
-    def num_gamble(self) -> int: ...
+    def num_gamble(self) -> int:
+        """Number of Gamble gates."""
+
     @property
-    def num_dot(self) -> int: ...
+    def num_dot(self) -> int:
+        """Number of Dot gates."""
+
     @property
-    def num_mux(self) -> int: ...
+    def num_mux(self) -> int:
+        """Number of multiplexers."""
+
     @property
-    def num_and_xor(self) -> int: ...
+    def num_and_xor(self) -> int:
+        """Number of AND-XOR gates."""
+
     @property
-    def num_other(self) -> int: ...
+    def num_other(self) -> int:
+        """Number of gates outside the recognized categories."""
 
 @overload
 def count_gate_types(ntk_or_lyt: mnt.pyfiction.networks.technology_network) -> count_gate_types_stats: ...
@@ -99,15 +143,16 @@ def count_gate_types(ntk_or_lyt: mnt.pyfiction.layouts.shifted_cartesian_gate_la
 @overload
 def count_gate_types(ntk_or_lyt: mnt.pyfiction.layouts.hexagonal_gate_layout) -> count_gate_types_stats:
     """
-    Return gate-type counts for a logic network or gate-level layout.
-    Primary terminals and network constants do not enter the counts. Placed wires
-    count as fanouts when they drive multiple inputs, or as buffers otherwise.
+    Count gates and wires by type.
+
+    Primary terminals and network constants are excluded. A placed wire
+    driving multiple inputs counts as a fanout. Other wires count as buffers.
 
     Args:
-        ntk_or_lyt: Network or gate-level layout to inspect.
+        ntk_or_lyt: Logic network or gate-level layout to inspect.
 
     Returns:
-        A count_gate_types_stats object containing the counts.
+        A count_gate_types_stats object with a separate count for each gate type.
     """
 
 @overload
@@ -119,40 +164,48 @@ def critical_path_length_and_throughput(
 @overload
 def critical_path_length_and_throughput(layout: mnt.pyfiction.layouts.hexagonal_gate_layout) -> tuple[int, int]:
     """
-    Return the critical path length and throughput denominator of a gate-level layout.
-    The critical path counts every placed object on the longest path to a primary
-    output, including wires and terminals. Only output dependencies enter the
-    analysis. Traversal follows declared input ports, independent of physical
-    adjacency and clocking legality; zero-input functions act as path sources.
-    The throughput is one result per returned denominator of full clock cycles.
+    Measure the longest output path and the clock cycles needed per result.
+
+    The analysis follows declared input ports backward from primary outputs.
+    It counts wires and terminals and treats zero-input functions as sources.
+    It does not check physical adjacency or clocking legality.
+
+    Each source starts at its clock phase. Every subsequent object adds
+    one phase to its latest input arrival. If the largest difference between
+    input arrivals at a gate is ``d`` phases and a cycle contains ``c`` phases,
+    the throughput is one result every ``d // c + 1`` cycles.
 
     Args:
         layout: Gate-level layout to analyze.
 
     Returns:
-        A tuple (critical_path_length, throughput_denominator).
+        A tuple (critical_path_length, throughput_denominator). The first value
+        counts placed objects on the longest path. The second gives the number
+        of full clock cycles for which to hold the primary inputs constant.
 
     Raises:
-        ValueError: An output dependency has a disconnected input or a cycle.
+        ValueError: If an output depends on a disconnected input or a cycle.
     """
 
 class gate_level_drv_stats:
-    """Design rule report and issue counts."""
+    """Design rule violations, warnings, and the full report for a layout."""
 
     def __init__(self) -> None:
-        """Default constructor."""
+        """Initialize both counts to zero."""
 
     @property
     def drvs(self) -> int:
-        """Number of design rule violations."""
+        """Number of design rule violations, excluding warnings."""
 
     @property
     def warnings(self) -> int:
-        """Number of warnings."""
+        """Number of warnings reported by the selected checks."""
 
     @property
     def report(self) -> str:
-        """The full design rule check report as a JSON string."""
+        """
+        Full design rule report as a JSON string. Use json.loads() to inspect its fields.
+        """
 
 @overload
 def gate_level_drvs(
@@ -200,84 +253,85 @@ def gate_level_drvs(
     statistics: gate_level_drv_stats | None = None,
 ) -> tuple[int, int]:
     """
-    Count design-rule violations in the gate-level layout.
-    Returns (warnings, drvs); statistics receives their counts.
-    The keyword options select which checks run.
+    Check the selected design rules on a gate-level layout.
+
+    All checks run by default. Set an individual check to False to skip it.
 
     Args:
-        on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-        non_adjacent_connections: Check for nodes that are connected to non-adjacent ones.
-        missing_connections: Check for nodes without connections.
-        crossing_gates: Check for wires that are crossing gates.
-        clocked_data_flow: Check if all node connections obey the clocking scheme data flow.
-        has_io: Check if the layout has I/Os.
-        border_io: Check whether primary inputs and outputs lie on the layout border.
-        print_report: Print the design-rule report to Python stdout.
-        statistics: Statistics object filled by the algorithm; None discards statistics.
-        outside_extent: Check that every live object lies within the layout extent.
+        layout: Gate-level layout to inspect.
+        on_progress: Callback called with (task, completed, total), or None to skip progress reports.
+        outside_extent: Check that all placed objects lie within the layout bounds.
+        non_adjacent_connections: Check that connected objects are adjacent.
+        missing_connections: Flag disconnected inputs and objects with no fanout
+            unless they are primary outputs.
+        crossing_gates: Require every crossing-layer object to be a wire above another wire.
+        clocked_data_flow: Check that connections follow the clocking scheme.
+        has_io: Require a primary input and a primary output in a nonempty layout.
+        border_io: Warn about primary inputs or outputs away from the border.
+        print_report: Print the report to Python's standard output.
+        statistics: A gate_level_drv_stats object to fill in place, or None to discard the report.
+
+    Returns:
+        A tuple (warnings, drvs) with the warning count followed by the violation count.
     """
 
 class eq_type(enum.Enum):
-    """Equivalence classification for logic and layout throughput."""
+    """
+    Logical and timing relationship between the specification and implementation.
+    """
 
     NO = 0
-    """
-    `Spec` and `Impl` differ logically, contain required topology defects,
-    or either layout has DRVs.
-    """
+    """Equivalence failed or could not be established."""
 
     WEAK = 1
-    """
-    `Spec` and `Impl` are logically equivalent and have different
-    throughput denominators.
-    """
+    """The functions match but throughputs differ."""
 
     STRONG = 2
-    """
-    `Spec` and `Impl` are logically equivalent and have equal throughput
-    denominators.
-    """
+    """Both functions and throughputs match."""
 
 class equivalence_checking_stats:
-    """Physical equivalence result, throughput, and diagnostics."""
+    """
+    Equivalence result, throughput measurements, and verification diagnostics.
+    """
 
     def __init__(self) -> None:
-        """Default constructor."""
+        """
+        Initialize the result to eq_type.NO and both throughput denominators to one.
+        """
 
     @property
     def eq(self) -> eq_type:
-        """Stores the equivalence type."""
+        """Equivalence classification returned by the check."""
 
     @property
     def tp_spec(self) -> int:
-        """Specification throughput denominator. Defaults to `1`."""
+        """Specification clock cycles per result. Defaults to one."""
 
     @property
     def tp_impl(self) -> int:
-        """Implementation throughput denominator. Defaults to `1`."""
+        """Implementation clock cycles per result. Defaults to one."""
 
     @property
     def tp_diff(self) -> int:
-        """
-        Absolute difference between the throughput denominators. Defaults to
-        `0`.
-        """
+        """Absolute difference in clock cycles per result. Defaults to zero."""
 
     @property
     def counter_example(self) -> list[bool]:
-        """Stores a possible counter example."""
+        """
+        List of Boolean inputs exposing a mismatch, empty if no counterexample was recorded.
+        """
 
     @property
     def runtime(self) -> dt.timedelta:
-        """Stores the runtime."""
+        """Elapsed verification time as a datetime.timedelta."""
 
     @property
     def spec_drv_stats(self) -> gate_level_drv_stats:
-        """Design rule violations in the specification layout."""
+        """Design rule statistics for the specification layout."""
 
     @property
     def impl_drv_stats(self) -> gate_level_drv_stats:
-        """Design rule violations in the implementation layout."""
+        """Design rule statistics for the implementation layout."""
 
 @overload
 def equivalence_checking(
@@ -408,28 +462,30 @@ def equivalence_checking(
     input_mapping: Sequence[int] = [],
 ) -> eq_type:
     """
-    Check a specification against an implementation by SAT, taking layout timing into account.
-    Each operand is a logic network or a gate-level layout; layout logic is extracted first. The inputs match by names
-    unique on both sides, then by remaining declared positions, unless `input_mapping` names the specification input of
-    every implementation input. The outputs match by names and positions either way. The approach was first proposed in
-    "Verification for Field-coupled Nanocomputing Circuits" by M. Walter, R. Wille, F. Sill Torres, D. Große, and
-    R. Drechsler in DAC 2020.
+    Check logical equivalence with a SAT solver and compare throughput.
+
+    Inputs and outputs match first by names unique on both sides, then by
+    remaining declaration order. An explicit mapping overrides input matching
+    only. A technology network produces one result per clock cycle.
+
+    The check follows "Verification for Field-coupled Nanocomputing Circuits"
+    by Walter et al. (DAC 2020).
 
     Args:
-        specification: The specification.
-        implementation: The implementation.
-        statistics: Statistics object filled by the check; None discards statistics.
-        input_mapping: For every implementation input in declared order, the index of the specification input it reads.
-            Empty matches the inputs by names and positions, which requires equal input counts. With a mapping, several
-            implementation inputs may read the same specification input, as the duplicated inputs of a planarized layout
-            do.
+        specification: Reference technology network or gate-level layout.
+        implementation: Technology network or gate-level layout to verify.
+        statistics: An equivalence_checking_stats object to fill in place, or None.
+        input_mapping: Sequence of zero-based specification input indices in
+            implementation input order. Repeated indices allow duplicated inputs.
+            The default empty sequence uses automatic matching and requires equal
+            input counts.
 
     Returns:
-        `eq_type.NO` when the functions differ, the interfaces do not match, or a layout has design rule violations;
-        `eq_type.STRONG` when the functions agree at equal throughput; `eq_type.WEAK` when they agree with different
-        throughput.
+        eq_type.STRONG for matching functions and throughput, eq_type.WEAK for
+        matching functions with different throughput, or eq_type.NO for a logic
+        mismatch, incompatible interfaces, or a layout that fails verification.
 
     Raises:
-        ValueError: If `input_mapping` is non-empty and does not name one specification input for every implementation
-            input.
+        ValueError: If a nonempty input_mapping has the wrong length or refers
+            to a specification input that does not exist.
     """

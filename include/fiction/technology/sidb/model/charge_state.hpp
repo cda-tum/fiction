@@ -50,7 +50,7 @@ static inline const std::vector<charge_state> CHARGE_STATES_BASE_3{charge_state:
  * simulation base.
  *
  * @param base The simulation base number to get the associated SiDB charge states for.
- * @return NEG, NEUT, POS for base 3 (full base), and NEG, NEUT otherwise, associated with base 2 simulation.
+ * @return Negative and neutral states for base 2. All other bases also include the positive state.
  */
 [[nodiscard]] inline std::vector<charge_state> charge_states_for_base_number(const uint8_t base) noexcept
 {
@@ -60,7 +60,7 @@ static inline const std::vector<charge_state> CHARGE_STATES_BASE_3{charge_state:
  * Converts the charge state into an integer (`-1`, `0`, `1`).
  *
  * @param cs SiDB charge state.
- * @return Integer representing the SiDB's charge state.
+ * @return `-1` for negative, `1` for positive, and `0` for neutral or empty sites.
  */
 [[nodiscard]] constexpr int8_t charge_state_to_sign(const charge_state& cs) noexcept
 {
@@ -84,7 +84,7 @@ static inline const std::vector<charge_state> CHARGE_STATES_BASE_3{charge_state:
  * Converts an integer (`-1`, `0`, `1`) into a charge state.
  *
  * @param sg Integer (`-1`, `0`, `1`) representing a charge state.
- * @return charge_state representation of `sg`.
+ * @return The corresponding state, or `charge_state::NONE` for any other value.
  */
 [[nodiscard]] constexpr charge_state sign_to_charge_state(const int8_t sg) noexcept
 {
@@ -109,7 +109,7 @@ static inline const std::vector<charge_state> CHARGE_STATES_BASE_3{charge_state:
     }
 }
 /**
- * Converts a vector of charge states to a string representation (`"-101..."`).
+ * Formats negative, neutral, and positive states as `-`, `0`, and `+` in order. Empty sites are omitted.
  *
  * @param charge_distribution A vector of SiDBs charge states.
  * @return A string representation of the charge states.

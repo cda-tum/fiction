@@ -18,7 +18,7 @@
 
 #include "fiction/layouts/gate_layout.hpp"
 #include "fiction/layouts/layout_base.hpp"
-#include "fiction/utils/stl/hash.hpp"  // NOLINT(misc-include-cleaner): supplies the std::pair hash specialization.
+#include "fiction/utils/stl/hash.hpp"
 
 #include <bill/sat/cardinality.hpp>
 #include <bill/sat/interface/common.hpp>
@@ -129,7 +129,7 @@ class sat_clocking_handler
     /** @brief Clock-zone and phase key. */
     using tile_clock_number = std::pair<fiction::layouts::layout_base::coordinate, typename Lyt::clock_number_t>;
     /** @brief Variables for every occupied clock zone and phase. */
-    std::unordered_map<tile_clock_number, bill::var_type> variables{};
+    std::unordered_map<tile_clock_number, bill::var_type, utils::stl::hash<tile_clock_number>> variables{};
     /** @brief Distinct occupied clock zones, shared across all layers. */
     std::vector<fiction::layouts::layout_base::coordinate> clock_zones{};
 

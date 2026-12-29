@@ -15,7 +15,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/types.hpp"  // NOLINT(misc-include-cleaner): defines the nanobind coordinate type casters
 
 #include <fiction/layouts/gate_layout.hpp>
@@ -51,9 +50,9 @@ void register_wiring_reduction(nb::module_& m)
 {
 
     // Keep the GIL for statistics construction, field access, and bounded report formatting.
-    nb::class_<fiction::physical_design::wiring_reduction_stats>(m, "wiring_reduction_stats",
-                                                                 DOC(fiction_physical_design_wiring_reduction_stats))
-        .def(nb::init<>(), "Default constructor.")
+    nb::class_<fiction::physical_design::wiring_reduction_stats>(
+        m, "wiring_reduction_stats", R"doc(Changes in area and wire count from ``wiring_reduction``.)doc")
+        .def(nb::init<>(), R"doc(Create an empty statistics object to pass as ``statistics``.)doc")
         .def(
             "__repr__",
             [](const fiction::physical_design::wiring_reduction_stats& stats)
@@ -62,25 +61,25 @@ void register_wiring_reduction(nb::module_& m)
                 stats.report(stream);
                 return stream.str();
             },
-            "Returns a string representation of the statistics.")
+            R"doc(Return a text report of the collected statistics.)doc")
         .def_ro("time_total", &fiction::physical_design::wiring_reduction_stats::time_total,
-                DOC(fiction_physical_design_wiring_reduction_stats_time_total))
+                R"doc(Elapsed time as a ``datetime.timedelta``.)doc")
         .def_ro("x_size_before", &fiction::physical_design::wiring_reduction_stats::x_size_before,
-                DOC(fiction_physical_design_wiring_reduction_stats_x_size_before))
+                R"doc(Original width in tiles.)doc")
         .def_ro("y_size_before", &fiction::physical_design::wiring_reduction_stats::y_size_before,
-                DOC(fiction_physical_design_wiring_reduction_stats_y_size_before))
+                R"doc(Original height in tiles.)doc")
         .def_ro("x_size_after", &fiction::physical_design::wiring_reduction_stats::x_size_after,
-                DOC(fiction_physical_design_wiring_reduction_stats_x_size_after))
+                R"doc(Width in tiles after optimization.)doc")
         .def_ro("y_size_after", &fiction::physical_design::wiring_reduction_stats::y_size_after,
-                DOC(fiction_physical_design_wiring_reduction_stats_y_size_after))
+                R"doc(Height in tiles after optimization.)doc")
         .def_ro("num_wires_before", &fiction::physical_design::wiring_reduction_stats::num_wires_before,
-                DOC(fiction_physical_design_wiring_reduction_stats_num_wires_before))
+                R"doc(Original number of wire segments.)doc")
         .def_ro("num_wires_after", &fiction::physical_design::wiring_reduction_stats::num_wires_after,
-                DOC(fiction_physical_design_wiring_reduction_stats_num_wires_after))
+                R"doc(Number of wire segments after optimization.)doc")
         .def_ro("wiring_improvement", &fiction::physical_design::wiring_reduction_stats::wiring_improvement,
-                DOC(fiction_physical_design_wiring_reduction_stats_wiring_improvement))
+                R"doc(Wire reduction in percent, rounded to two decimals. Zero if there were no wires.)doc")
         .def_ro("area_improvement", &fiction::physical_design::wiring_reduction_stats::area_improvement,
-                DOC(fiction_physical_design_wiring_reduction_stats_area_improvement))
+                R"doc(Area reduction in percent, rounded to two decimals. Zero if the original area was zero.)doc")
 
         ;
 
@@ -96,16 +95,22 @@ void register_wiring_reduction(nb::module_& m)
         },
         nb::arg("layout"), nb::kw_only(), nb::arg("timeout") = wiring_reduction_options{}.timeout,
         nb::arg("on_progress").none() = nb::none(), nb::arg("statistics") = nullptr,
-        R"doc(Reduce wires in a 2DDWave-clocked gate layout in place with A* routing.
-The keyword options bound runtime and report progress.
-Raises ValueError for unsupported clocking or invalid occupied geometry.
-Raises OverflowError when the extent exceeds signed routing coordinates.
+        R"doc(Shorten wires in place by rerouting paths with A*.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    statistics: Statistics object filled by the algorithm; None discards statistics.
-)doc");
+    layout: Cartesian gate layout with 2DDWave clocking.
+    timeout: Budget in milliseconds. Completing a routing step can take
+        the runtime past this limit.
+    on_progress: Optional callable receiving ``(task, completed, total)``
+        for the paths processed. The total is zero because the number of
+        paths is unknown.
+    statistics: Optional ``wiring_reduction_stats`` object to update.
+
+Raises:
+    ValueError: If the layout lacks 2DDWave clocking, has objects outside
+        its bounds, or a proposed cut encounters a cyclic wire chain or
+        an object that must be retained.
+    OverflowError: If the layout leaves no room for routing coordinates.)doc");
 }
 
 }  // namespace pyfiction

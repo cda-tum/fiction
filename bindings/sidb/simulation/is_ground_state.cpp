@@ -14,8 +14,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/technology/sidb/simulation/is_ground_state.hpp>
 
 #include <nanobind/nanobind.h>
@@ -34,10 +32,16 @@ namespace pyfiction
  */
 void register_is_ground_state(nb::module_& m)
 {
-    m.def(
-        "is_ground_state", &fiction::sidb::simulation::is_ground_state, nb::call_guard<nb::gil_scoped_release>(),
-        nb::arg("heuristic_results"), nb::arg("exhaustive_results"),
-        parameter_doc(DOC(fiction_sidb_simulation_is_ground_state), {{"exact_results", "exhaustive_results"}}).c_str());
+    m.def("is_ground_state", &fiction::sidb::simulation::is_ground_state, nb::call_guard<nb::gil_scoped_release>(),
+          nb::arg("heuristic_results"), nb::arg("exhaustive_results"),
+          R"doc(Check whether a heuristic simulation recovered all the exact ground states.
+
+Args:
+    heuristic_results: Result of the heuristic simulation.
+    exhaustive_results: Exact reference result for the same layout.
+
+Returns:
+    True if the two sets of ground states are equal and nonempty, otherwise False.)doc");
 }
 
 }  // namespace pyfiction

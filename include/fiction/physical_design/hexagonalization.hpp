@@ -854,6 +854,7 @@ class hexagonalization_impl
  * @return Hexagonal representation of the Cartesian layout.
  * @throws std::invalid_argument If clocking or placed geometry does not satisfy the input contract.
  * @throws std::overflow_error If the transformed coordinates exceed the signed coordinate range.
+ * @throws hexagonalization_io_pin_routing_error If an extended input or output pin cannot be routed.
  */
 [[nodiscard]] inline layouts::hexagonal_gate_layout hexagonalization(const layouts::cartesian_gate_layout& lyt,
                                                                      const hexagonalization_params&        params = {},

@@ -5,3 +5,6 @@ disable = ["MD013", "MD014", "MD033", "MD041"]
 
 [MD024]
 siblings-only = true
+
+[MD052]
+shortcut-syntax = true

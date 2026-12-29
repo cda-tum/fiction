@@ -9,10 +9,10 @@ placement, routing, clocking, and verification.
 
 ## Start with your task
 
-Install the [Python package](https://pypi.org/project/mnt.pyfiction/) or follow the
+Try the {ref}`Python package <python-quick-start>` or follow the
 {ref}`source-build instructions <cli-source>`. Then choose a starting point:
 
-- {ref}`Run the released CLI <cli-docker>` with Docker, or {ref}`try the development shell <cli-pip>` to export a first QCA layout.
+- {ref}`Run the CLI <cli-uv>` from PyPI with uv to export a first QCA layout, or {ref}`start it with Docker <cli-docker>`.
 - {ref}`Use the Python bindings <python-bindings>` to work with layouts in scripts and notebooks.
 - {ref}`Link the C++ library <header-only>` to use _fiction_ in a CMake project.
 
@@ -37,7 +37,8 @@ about
 getting_started
 cli
 publications
-changelog
+CHANGELOG
+UPGRADING
 acknowledgments
 ```
 

@@ -20,7 +20,9 @@
 #include <catch2/matchers/catch_matchers_range_equals.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <fiction/technology/sidb/simulation/domain.hpp>
 #include <fiction/technology/sidb/simulation/io/write_operational_domain.hpp>
+#include <fiction/technology/sidb/simulation/logic/critical_temperature_domain.hpp>
 #include <fiction/technology/sidb/simulation/logic/is_operational.hpp>
 #include <fiction/technology/sidb/simulation/logic/operational_domain.hpp>
 
@@ -29,6 +31,7 @@
 #include <vector>
 
 using namespace fiction;
+using namespace fiction::sidb::simulation;
 using namespace fiction::sidb::simulation::io;
 using namespace fiction::sidb::simulation::logic;
 

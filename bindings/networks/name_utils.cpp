@@ -14,8 +14,6 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/layouts/gate_layout.hpp>
 #include <fiction/networks/name_utils.hpp>
 #include <fiction/technology/inml/layout.hpp>
@@ -51,9 +49,20 @@ template <typename NtkOrLyt>
 void register_name_utils(nb::module_& m)
 {
     // Keep the GIL for these short name lookups and updates; a release adds overhead.
-    m.def("get_name", &fiction::networks::get_name<NtkOrLyt>, nb::arg("ntk_or_lyt"), DOC(fiction_networks_get_name));
+    m.def("get_name", &fiction::networks::get_name<NtkOrLyt>, nb::arg("ntk_or_lyt"),
+          R"doc(Look up the name of a network or layout.
+
+Args:
+    ntk_or_lyt: Network or layout to inspect.
+
+Returns:
+    The name as a string, or an empty string if no name is set.)doc");
     m.def("set_name", &fiction::networks::set_name<NtkOrLyt>, nb::arg("ntk_or_lyt"), nb::arg("name"),
-          DOC(fiction_networks_set_name));
+          R"doc(Rename a network or layout in place.
+
+Args:
+    ntk_or_lyt: Network or layout to rename.
+    name: New name.)doc");
 }
 
 }  // namespace detail

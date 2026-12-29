@@ -27,6 +27,8 @@
 #include <fiction/technology/sidb/simulation/is_ground_state.hpp>
 #include <fiction/technology/sidb/simulation/result.hpp>
 
+#include <limits>
+
 using namespace fiction;
 using namespace fiction::sidb;
 using namespace fiction::sidb::model;
@@ -90,6 +92,13 @@ TEST_CASE("check if ground state is found", "[is-ground-state]")
         SECTION("no exact result")
         {
             CHECK_FALSE(is_ground_state(simulation_result_exhaustive, result{}));
+        }
+
+        SECTION("no exact ground state")
+        {
+            first.assign_energy(std::numeric_limits<double>::quiet_NaN());
+            simulation_result_exhaustive.charge_distributions = {first};
+            CHECK_FALSE(is_ground_state(result{}, simulation_result_exhaustive));
         }
     }
 

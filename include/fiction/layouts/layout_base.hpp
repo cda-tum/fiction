@@ -177,9 +177,7 @@ class layout_base
             return !(*this < other);
         }
         /**
-         * Returns a string representation of the coordinate of the form `"(x, y, z)"`.
-         *
-         * @return String representation of the form `"(x, y, z)"`.
+         * @brief Formats the coordinate as `(x,y,z)` without spaces.
          */
         [[nodiscard]] std::string str() const
         {

@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Readers and writers of QCA cell-level layouts."""
+"""Export QCA layouts to QCADesigner and SVG files."""
 
 from collections.abc import Callable
 
@@ -20,18 +20,20 @@ def write_qca_layout(
     create_inter_layer_via_cells: bool = True,
 ) -> None:
     """
-    Write the QCA layout to the supplied QCADesigner filename.
-    create_inter_layer_via_cells controls via cells; on_progress reports writing progress.
+    Export a QCA layout for QCADesigner.
+
+    Cells outside the layout bounds are skipped. Within each layer, cells are
+    written in row order, then by column.
 
     Args:
-        layout: Layout to write.
-        filename: Output file path.
-        on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-        create_inter_layer_via_cells: Create via cells in between each layer.
+        layout: QCA layout to save.
+        filename: Output path, conventionally ending in .qca.
+        on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
+        create_inter_layer_via_cells: Insert via cells between layers. Defaults to True.
 
     Raises:
         ValueError: The layout name or a serialized cell name contains a line break or null byte.
-        RuntimeError: The file cannot be created, written, closed, or replaced.
+        RuntimeError: The output file cannot be created, written, closed, or replaced.
     """
 
 def write_qca_layout_svg(
@@ -42,16 +44,17 @@ def write_qca_layout_svg(
     simple: bool = False,
 ) -> None:
     """
-    Write an SVG representation of the QCA layout to the supplied filename.
-    simple selects a compact drawing; on_progress reports writing progress.
+    Draw a QCA layout as an SVG file using QCADesigner colors.
+
+    The drawing supports individual cells and clock zones of 5 by 5 cells.
+    It skips cells outside the layout bounds and draws lower layers first.
 
     Args:
-        layout: Layout to write.
-        filename: Output file path.
-        on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-        simple: Use a compact SVG drawing.
+        layout: QCA layout to draw.
+        filename: Output path, conventionally ending in .svg.
+        on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
+        simple: Reduce drawing detail for a smaller file. Defaults to False.
 
     Raises:
-        RuntimeError: The file cannot be created, written, closed, or replaced, or the layout contains
-            an unsupported cell type.
+        RuntimeError: A cell type cannot be drawn or the output file cannot be created, written, closed, or replaced.
     """

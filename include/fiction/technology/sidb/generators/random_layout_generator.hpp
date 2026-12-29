@@ -82,7 +82,7 @@ struct generate_random_layout_params
      */
     uint64_t number_of_unique_generated_layouts = 1;
     /**
-     * Maximum number of generation attempts for multiple layouts.
+     * Maximum number of failed attempts across all requested layouts, including duplicate layouts.
      */
     uint64_t maximal_attempts_for_multiple_layouts = 1'000'000;
     /**

@@ -34,7 +34,7 @@ void register_version_info(nb::module_& m);
 
 NB_MODULE(utils, m)
 {
-    m.doc() = "Version information and shared utilities.";
+    m.doc() = R"doc(Build version, source repository, and compilation date and time.)doc";
 
     pyfiction::register_version_info(m);
 }

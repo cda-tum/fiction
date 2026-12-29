@@ -15,8 +15,6 @@
  * @author Simon Hofmann (simon1hofmann)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/layouts/clocking_scheme.hpp>
 #include <fiction/layouts/gate_layout.hpp>
 #include <fiction/physical_design/orthogonal.hpp>
@@ -50,6 +48,27 @@ using orthogonal_physical_design_options = fiction::physical_design::orthogonal_
 
 namespace detail
 {
+/** @brief Python documentation shared by the `orthogonal` layout overloads. */
+constexpr auto ORTHOGONAL_HELP = R"doc(Place and route a technology network using orthogonal graph drawing.
+
+Args:
+    network: Technology network with at most two nonconstant inputs per node.
+    layout_type: Output class, either ``cartesian_gate_layout`` (default)
+        or ``hexagonal_gate_layout``.
+    statistics: Optional ``orthogonal_stats`` object to update.
+    number_of_clock_phases: Use ``num_clks.THREE`` or ``num_clks.FOUR`` (default).
+    layout_arrangement: Row or column arrangement for hexagonal layouts.
+        Cartesian layouts ignore this option.
+    on_progress: Optional callable receiving ``(task, completed, total)``.
+
+Returns:
+    A new gate layout of the selected type.
+
+Raises:
+    TypeError: If ``layout_type`` is not a supported gate layout class.
+    ValueError: If a hexagonal layout has no ``layout_arrangement``.
+    networks.high_degree_fanin_exception: If a node has more than two nonconstant inputs.)doc";
+
 /**
  * @brief Bind orthogonal physical design for a registered output layout class.
  * @tparam Lyt Layout representation.
@@ -84,20 +103,7 @@ void register_orthogonal(nb::module_& m, const char* signature)
               nb::arg("statistics")             = nullptr,
               nb::arg("number_of_clock_phases") = orthogonal_physical_design_options{}.number_of_clock_phases,
               nb::arg("layout_arrangement")     = orthogonal_physical_design_options{}.layout_arrangement,
-              nb::arg("on_progress").none()     = nb::none(), nb::sig(signature),
-              R"doc(Place and route a technology network with orthogonal graph drawing.
-The layout_type keyword selects Cartesian or hexagonal gate layouts.
-The keyword options select clock phases, arrangement, and progress reporting.
-Raises ValueError when a hexagonal layout requires layout_arrangement and none is supplied.
-Raises high_degree_fanin_exception for network nodes with more than two inputs.
-
-Args:
-    layout_type: Registered gate-layout class for the returned layout.
-    statistics: Statistics object filled by the algorithm; None discards statistics.
-    number_of_clock_phases: Number of clock phases to use. 3 and 4 are supported.
-    layout_arrangement: Row or column arrangement; required for hexagonal layouts, ignored for Cartesian layouts.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-)doc");
+              nb::arg("on_progress").none()     = nb::none(), nb::sig(signature), ORTHOGONAL_HELP);
     }
     else
     {
@@ -105,7 +111,7 @@ Args:
               nb::arg("statistics")             = nullptr,
               nb::arg("number_of_clock_phases") = orthogonal_physical_design_options{}.number_of_clock_phases,
               nb::arg("layout_arrangement")     = orthogonal_physical_design_options{}.layout_arrangement,
-              nb::arg("on_progress").none()     = nb::none(), nb::sig(signature));
+              nb::arg("on_progress").none()     = nb::none(), nb::sig(signature), ORTHOGONAL_HELP);
     }
 }
 }  // namespace detail
@@ -116,14 +122,14 @@ Args:
  */
 void register_orthogonal(nb::module_& m)
 {
-    nb::enum_<fiction::layouts::clocking::num_clks>(m, "num_clks", DOC(fiction_layouts_clocking_num_clks))
-        .value("THREE", fiction::layouts::clocking::num_clks::THREE, DOC(fiction_layouts_clocking_num_clks_THREE))
-        .value("FOUR", fiction::layouts::clocking::num_clks::FOUR, DOC(fiction_layouts_clocking_num_clks_FOUR));
+    nb::enum_<fiction::layouts::clocking::num_clks>(m, "num_clks", R"doc(Number of phases in a clock cycle.)doc")
+        .value("THREE", fiction::layouts::clocking::num_clks::THREE, R"doc(Use three clock phases.)doc")
+        .value("FOUR", fiction::layouts::clocking::num_clks::FOUR, R"doc(Use four clock phases.)doc");
 
     // Keep the GIL for statistics construction, field access, and bounded report formatting.
     nb::class_<fiction::physical_design::orthogonal_physical_design_stats>(
-        m, "orthogonal_stats", DOC(fiction_physical_design_orthogonal_physical_design_stats))
-        .def(nb::init<>(), "Default constructor.")
+        m, "orthogonal_stats", R"doc(Placement and routing statistics from ``orthogonal``.)doc")
+        .def(nb::init<>(), R"doc(Create an empty statistics object to pass as ``statistics``.)doc")
         .def(
             "__repr__",
             [](const fiction::physical_design::orthogonal_physical_design_stats& stats)
@@ -132,19 +138,19 @@ void register_orthogonal(nb::module_& m)
                 stats.report(stream);
                 return stream.str();
             },
-            "Returns a string representation of the statistics.")
+            R"doc(Return a text report of the collected statistics.)doc")
         .def_ro("time_total", &fiction::physical_design::orthogonal_physical_design_stats::time_total,
-                DOC(fiction_physical_design_orthogonal_physical_design_stats_time_total))
+                R"doc(Elapsed time as a ``datetime.timedelta``.)doc")
         .def_ro("x_size", &fiction::physical_design::orthogonal_physical_design_stats::x_size,
-                DOC(fiction_physical_design_orthogonal_physical_design_stats_x_size))
+                R"doc(Width of the resulting layout in tiles.)doc")
         .def_ro("y_size", &fiction::physical_design::orthogonal_physical_design_stats::y_size,
-                DOC(fiction_physical_design_orthogonal_physical_design_stats_y_size))
+                R"doc(Height of the resulting layout in tiles.)doc")
         .def_ro("num_gates", &fiction::physical_design::orthogonal_physical_design_stats::num_gates,
-                DOC(fiction_physical_design_orthogonal_physical_design_stats_num_gates))
+                R"doc(Number of logic gates, excluding primary inputs and outputs.)doc")
         .def_ro("num_wires", &fiction::physical_design::orthogonal_physical_design_stats::num_wires,
-                DOC(fiction_physical_design_orthogonal_physical_design_stats_num_wires))
+                R"doc(Number of wire segments, excluding primary inputs and outputs.)doc")
         .def_ro("num_crossings", &fiction::physical_design::orthogonal_physical_design_stats::num_crossings,
-                DOC(fiction_physical_design_orthogonal_physical_design_stats_num_crossings));
+                R"doc(Number of wires crossing occupied ground-layer tiles.)doc");
 
     detail::register_orthogonal<fiction::layouts::cartesian_gate_layout>(
         m, "def orthogonal(network: mnt.pyfiction.networks.technology_network, *, layout_type: "
@@ -176,7 +182,8 @@ void register_orthogonal(nb::module_& m)
             "type[mnt.pyfiction.layouts.cartesian_gate_layout | mnt.pyfiction.layouts.hexagonal_gate_layout], "
             "statistics: orthogonal_stats | None = None, number_of_clock_phases: num_clks = ..., layout_arrangement: "
             "mnt.pyfiction.layouts.arrangement | None = ..., on_progress: Callable[[str, int, int], None] | None = "
-            "...) -> mnt.pyfiction.layouts.cartesian_gate_layout | mnt.pyfiction.layouts.hexagonal_gate_layout"));
+            "...) -> mnt.pyfiction.layouts.cartesian_gate_layout | mnt.pyfiction.layouts.hexagonal_gate_layout"),
+        detail::ORTHOGONAL_HELP);
 }
 
 }  // namespace pyfiction

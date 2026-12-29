@@ -215,12 +215,9 @@ class path_set : public std::set<layout_coordinate_path>
 };
 
 /**
- * Checks whether a given coordinate `successor` hosts a crossable wire when coming from coordinate `src` in a given
- * layout. A wire is said to be crossable if a potential cross-over would not result in running along the same
- * information flow direction. For example, a wire segment hosted by `successor` that is horizontal and runs from west
- * to east is crossable by a wire segment coming from `src` that is vertical and runs from north to south. However, if
- * the wire segment coming from `src` were also horizontal and ran from west to east, the cross-over would be
- * prohibited.
+ * Checks whether a route can cross the wire at the adjacent coordinate `successor`. The wire must have both
+ * incoming and outgoing signals. From the ground layer, the route can cross any such wire. From the crossing
+ * layer, it cannot follow the wire if the tile beneath `src` supplies an incoming signal to `successor`.
  *
  * @note This function can be called on layout types other than gate-level layouts, but will then always return
  * `false`. This is helpful for general routing in, e.g., clocked layouts.
@@ -273,7 +270,8 @@ namespace detail
 /**
  * @brief Resolves the coordinate that a path search enters when it steps from `current` to the adjacent coordinate
  * `successor`. The search returns to the ground layer, switches to the crossing layer to pass over a crossable wire if
- * `crossings` is set, and rejects obstructed coordinates and connections. The target is never obstructed.
+ * `crossings` is set, and rejects obstructed connections. The target itself may be blocked. With crossings
+ * enabled, a blocked ground tile also permits a step to the target directly above it.
  * @tparam Lyt Layout type.
  * @param lyt Layout.
  * @param current Coordinate that the search expands.

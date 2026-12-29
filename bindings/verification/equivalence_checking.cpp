@@ -15,8 +15,6 @@
  * @author Simon Hofmann (simon1hofmann)
  */
 
-#include "pyfiction/documentation.hpp"
-
 #include <fiction/layouts/gate_layout.hpp>
 #include <fiction/types.hpp>
 #include <fiction/verification/equivalence_checking.hpp>
@@ -73,30 +71,32 @@ void register_equivalence_checking_impl(nb::module_& m)
         },
         nb::arg("specification"), nb::arg("implementation"), nb::arg("statistics") = nullptr, nb::kw_only(),
         nb::arg("input_mapping") = std::vector<uint32_t>{},
-        R"doc(Check a specification against an implementation by SAT, taking layout timing into account.
-Each operand is a logic network or a gate-level layout; layout logic is extracted first. The inputs match by names
-unique on both sides, then by remaining declared positions, unless `input_mapping` names the specification input of
-every implementation input. The outputs match by names and positions either way. The approach was first proposed in
-"Verification for Field-coupled Nanocomputing Circuits" by M. Walter, R. Wille, F. Sill Torres, D. Große, and
-R. Drechsler in DAC 2020.
+        R"doc(Check logical equivalence with a SAT solver and compare throughput.
+
+Inputs and outputs match first by names unique on both sides, then by
+remaining declaration order. An explicit mapping overrides input matching
+only. A technology network produces one result per clock cycle.
+
+The check follows "Verification for Field-coupled Nanocomputing Circuits"
+by Walter et al. (DAC 2020).
 
 Args:
-    specification: The specification.
-    implementation: The implementation.
-    statistics: Statistics object filled by the check; None discards statistics.
-    input_mapping: For every implementation input in declared order, the index of the specification input it reads.
-        Empty matches the inputs by names and positions, which requires equal input counts. With a mapping, several
-        implementation inputs may read the same specification input, as the duplicated inputs of a planarized layout
-        do.
+    specification: Reference technology network or gate-level layout.
+    implementation: Technology network or gate-level layout to verify.
+    statistics: An equivalence_checking_stats object to fill in place, or None.
+    input_mapping: Sequence of zero-based specification input indices in
+        implementation input order. Repeated indices allow duplicated inputs.
+        The default empty sequence uses automatic matching and requires equal
+        input counts.
 
 Returns:
-    `eq_type.NO` when the functions differ, the interfaces do not match, or a layout has design rule violations;
-    `eq_type.STRONG` when the functions agree at equal throughput; `eq_type.WEAK` when they agree with different
-    throughput.
+    eq_type.STRONG for matching functions and throughput, eq_type.WEAK for
+    matching functions with different throughput, or eq_type.NO for a logic
+    mismatch, incompatible interfaces, or a layout that fails verification.
 
 Raises:
-    ValueError: If `input_mapping` is non-empty and does not name one specification input for every implementation
-        input.)doc");
+    ValueError: If a nonempty input_mapping has the wrong length or refers
+        to a specification input that does not exist.)doc");
 }
 
 /**
@@ -124,33 +124,35 @@ void register_equivalence_checking(nb::module_& m)
     /**
      * Result type for equivalence checking.
      */
-    nb::enum_<fiction::verification::eq_type>(m, "eq_type", DOC(fiction_verification_eq_type))
-        .value("NO", fiction::verification::eq_type::NO, DOC(fiction_verification_eq_type_NO))
-        .value("WEAK", fiction::verification::eq_type::WEAK, DOC(fiction_verification_eq_type_WEAK))
-        .value("STRONG", fiction::verification::eq_type::STRONG, DOC(fiction_verification_eq_type_STRONG))
+    nb::enum_<fiction::verification::eq_type>(
+        m, "eq_type", R"doc(Logical and timing relationship between the specification and implementation.)doc")
+        .value("NO", fiction::verification::eq_type::NO, R"doc(Equivalence failed or could not be established.)doc")
+        .value("WEAK", fiction::verification::eq_type::WEAK, R"doc(The functions match but throughputs differ.)doc")
+        .value("STRONG", fiction::verification::eq_type::STRONG, R"doc(Both functions and throughputs match.)doc")
 
         ;
 
     // Keep the GIL for statistics construction and field access; conversions can create Python objects.
-    nb::class_<fiction::verification::equivalence_checking_stats>(m, "equivalence_checking_stats",
-                                                                  DOC(fiction_verification_equivalence_checking_stats))
-        .def(nb::init<>(), "Default constructor.")
+    nb::class_<fiction::verification::equivalence_checking_stats>(
+        m, "equivalence_checking_stats",
+        R"doc(Equivalence result, throughput measurements, and verification diagnostics.)doc")
+        .def(nb::init<>(), R"doc(Initialize the result to eq_type.NO and both throughput denominators to one.)doc")
         .def_ro("eq", &fiction::verification::equivalence_checking_stats::eq,
-                DOC(fiction_verification_equivalence_checking_stats_eq))
+                R"doc(Equivalence classification returned by the check.)doc")
         .def_ro("tp_spec", &fiction::verification::equivalence_checking_stats::tp_spec,
-                DOC(fiction_verification_equivalence_checking_stats_tp_spec))
+                R"doc(Specification clock cycles per result. Defaults to one.)doc")
         .def_ro("tp_impl", &fiction::verification::equivalence_checking_stats::tp_impl,
-                DOC(fiction_verification_equivalence_checking_stats_tp_impl))
+                R"doc(Implementation clock cycles per result. Defaults to one.)doc")
         .def_ro("tp_diff", &fiction::verification::equivalence_checking_stats::tp_diff,
-                DOC(fiction_verification_equivalence_checking_stats_tp_diff))
+                R"doc(Absolute difference in clock cycles per result. Defaults to zero.)doc")
         .def_ro("counter_example", &fiction::verification::equivalence_checking_stats::counter_example,
-                DOC(fiction_verification_equivalence_checking_stats_counter_example))
+                R"doc(List of Boolean inputs exposing a mismatch, empty if no counterexample was recorded.)doc")
         .def_ro("runtime", &fiction::verification::equivalence_checking_stats::runtime,
-                DOC(fiction_verification_equivalence_checking_stats_runtime))
+                R"doc(Elapsed verification time as a datetime.timedelta.)doc")
         .def_ro("spec_drv_stats", &fiction::verification::equivalence_checking_stats::spec_drv_stats,
-                DOC(fiction_verification_equivalence_checking_stats_spec_drv_stats))
+                R"doc(Design rule statistics for the specification layout.)doc")
         .def_ro("impl_drv_stats", &fiction::verification::equivalence_checking_stats::impl_drv_stats,
-                DOC(fiction_verification_equivalence_checking_stats_impl_drv_stats))
+                R"doc(Design rule statistics for the implementation layout.)doc")
 
         ;
 

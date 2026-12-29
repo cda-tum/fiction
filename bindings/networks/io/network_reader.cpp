@@ -35,6 +35,24 @@ namespace pyfiction
 namespace detail
 {
 
+/** @brief Python help for the read_network overloads. */
+inline constexpr auto READ_NETWORK_HELP = R"doc(Read a logic network without adding output buffers.
+
+Args:
+    filename: File path or directory. In a directory, the first readable
+        network in filename order is used.
+    format: Format override (``"v"``, ``"aig"``, or ``"blif"``). An empty
+        string selects the format by file extension.
+    network_type: Network class to construct. BLIF requires the default
+        ``technology_network`` class.
+
+Returns:
+    The parsed network. Verilog input must define a module named ``top``.
+
+Raises:
+    RuntimeError: The format is unknown or no network can be read.
+    TypeError: The requested network class is unsupported.)doc";
+
 /**
  * @brief Bind a reader that preserves the parsed network's output signals.
  * @tparam Ntk Network type to read.
@@ -59,16 +77,12 @@ void register_network_reader(nb::module_& m, const char* signature)
     if constexpr (std::is_same_v<Ntk, fiction::networks::named_technology_network>)
     {
         m.def("read_network", read, nb::arg("filename"), nb::arg("format") = "", nb::kw_only(),
-              nb::arg("network_type") = nb::type<Ntk>(), nb::sig(signature),
-              "Read Verilog, AIGER, or BLIF, or the first readable network in filename order from a directory. "
-              "Select a registered network class with network_type (technology_network by default). "
-              "Preserve output signals without adding output buffers. Raise RuntimeError with parser diagnostics "
-              "when no network can be read. BLIF supports technology_network only.");
+              nb::arg("network_type") = nb::type<Ntk>(), nb::sig(signature), READ_NETWORK_HELP);
     }
     else
     {
         m.def("read_network", read, nb::arg("filename"), nb::arg("format") = "", nb::kw_only(), nb::arg("network_type"),
-              nb::sig(signature));
+              nb::sig(signature), READ_NETWORK_HELP);
     }
 }
 
@@ -101,7 +115,8 @@ void register_network_reader(nb::module_& m)
                 "type[mnt.pyfiction.networks.technology_network | mnt.pyfiction.networks.aig_network | "
                 "mnt.pyfiction.networks.xag_network | mnt.pyfiction.networks.mig_network]) -> "
                 "mnt.pyfiction.networks.technology_network | mnt.pyfiction.networks.aig_network | "
-                "mnt.pyfiction.networks.xag_network | mnt.pyfiction.networks.mig_network"));
+                "mnt.pyfiction.networks.xag_network | mnt.pyfiction.networks.mig_network"),
+        detail::READ_NETWORK_HELP);
 }
 
 }  // namespace pyfiction

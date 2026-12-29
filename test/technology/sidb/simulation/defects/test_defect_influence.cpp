@@ -41,6 +41,7 @@
 #include <barrier>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <future>
 #include <limits>
@@ -103,6 +104,26 @@ TEST_CASE("Defect influence grid-search edge cases", "[defect-influence]")
         CHECK(value == std::optional{std::tuple{defect_influence_status::NON_INFLUENTIAL}});
     }
 
+    SECTION("a missing defect leaves a dense three-state layout unchanged")
+    {
+        layout lyt{};
+        for (int32_t x = 0; x < 6; ++x)
+        {
+            lyt.assign_sidb({x, 0}, dot_tag::NORMAL);
+        }
+        auto dense                          = params;
+        dense.additional_scanning_area      = {1, 0};
+        dense.operational_params.sim_params = simulation_parameters{3};
+        defect_influence_stats stats{};
+        const auto             domain = defect_influence_grid_search(lyt, dense, 1, &stats);
+        CHECK(domain.size() == 8);
+        CHECK(stats.num_influencing_defect_positions == 0);
+        CHECK(stats.num_simulator_invocations > 0);
+        dense.additional_scanning_area = {0, 0};
+        static_cast<void>(defect_influence_grid_search(lyt, dense, 1, &stats));
+        CHECK(stats.num_simulator_invocations == 0);
+    }
+
     SECTION("existing defect")
     {
         auto lyt = layout{};
@@ -117,6 +138,31 @@ TEST_CASE("Defect influence grid-search edge cases", "[defect-influence]")
                                     .number_of_threads = 1});
 
         CHECK(domain.contains({1, 0}) == std::optional{std::tuple{defect_influence_status::NON_INFLUENTIAL}});
+    }
+
+    SECTION("sparse scans align signed coordinates to multiples of the step")
+    {
+        auto sparse                     = params;
+        sparse.additional_scanning_area = {4, 5};
+        const auto domain               = defect_influence_grid_search(layout{}, sparse, 3);
+        CHECK(domain.size() == 9);
+        for (const auto x : {-3, 0, 3})
+        {
+            for (const auto row : {-3, 0, 3})
+            {
+                CHECK(domain.contains(site_at_row(x, row)).has_value());
+            }
+        }
+        CHECK(defect_influence_grid_search(layout{}, sparse, std::numeric_limits<std::size_t>::max()).size() == 1);
+
+        layout lyt{};
+        lyt.assign_sidb({1, 0}, dot_tag::NORMAL);
+        sparse.additional_scanning_area = {0, 0};
+        CHECK(defect_influence_grid_search(lyt, sparse, 3).empty());
+
+        sparse.additional_scanning_area = {std::numeric_limits<int32_t>::max(), std::numeric_limits<int32_t>::max()};
+        CHECK_THROWS_AS(defect_influence_grid_search(layout{}, sparse), std::length_error);
+        CHECK(defect_influence_grid_search(layout{}, sparse, std::numeric_limits<std::size_t>::max()).size() == 1);
     }
 
     SECTION("maximum lattice boundary")

@@ -274,6 +274,7 @@ struct on_the_fly_circuit_design_on_defective_surface_stats
  * @throws std::invalid_argument if gate mapping uses a column arrangement instead of a row arrangement.
  * @throws fcn::unsupported_gate_type_exception if any object has an unsupported function.
  * @throws fcn::unsupported_gate_orientation_exception if a gate orientation has no implementation.
+ * @throws std::overflow_error if a mapped cell exceeds the signed 32-bit coordinate range.
  * @throws unsuccessful_gate_design_error if a gate cannot be designed.
  * @throws utils::timeout_error if the shared circuit budget or an individual gate budget expires. No partial circuit
  * is returned. Deadline checks are cooperative and do not interrupt allocation or cell placement.

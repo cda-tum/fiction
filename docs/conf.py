@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import warnings
 from importlib.metadata import metadata
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -32,7 +33,7 @@ llms_txt_description = package_metadata["Summary"]
 
 extensions = [
     "breathe",
-    "myst_parser",
+    "myst_nb",
     "sphinx_copybutton",
     "sphinx_design",
     "sphinx_llm.txt",
@@ -50,6 +51,11 @@ exclude_patterns = ["_build", "doxyxml", "**/AGENTS.md", "AGENTS.md"]
 myst_enable_extensions = ["amsmath", "colon_fence", "deflist", "dollarmath", "substitution"]
 myst_heading_anchors = 3
 
+nb_execution_mode = "cache"
+nb_execution_raise_on_error = True
+nb_execution_in_temp = True
+nb_execution_timeout = 120
+
 bibtex_bibfiles = ["references.bib"]
 bibtex_default_style = "unsrt"
 
@@ -59,6 +65,10 @@ ogp_image_alt = "Munich Nanotech Toolkit logo"
 
 breathe_projects = {"fiction": "doxyxml/xml"}
 breathe_default_project = "fiction"
+# Doxygen's <conceptparts> repeats the <initializer> Breathe already reads, with syntax highlighting.
+warnings.filterwarnings(
+    "ignore", message=r'^Warning on line \d+: unexpected element "conceptparts"$', module=r"^breathe\._parser$"
+)
 autodoc_member_order = "bysource"
 # The nanobind extension uses Sphinx's class-based documenter API.
 autodoc_use_legacy_class_based = True
@@ -67,7 +77,6 @@ python_use_unqualified_type_names = True
 toc_object_entries_show_parents = "hide"
 modindex_common_prefix = ["mnt.pyfiction."]
 napoleon_numpy_docstring = False
-napoleon_custom_sections = [("Template Args", "params_style")]
 intersphinx_mapping = {
     "kitty": ("https://libkitty.readthedocs.io/en/stable/", None),
     "mockturtle": ("https://mockturtle.readthedocs.io/en/stable/", None),
@@ -75,7 +84,7 @@ intersphinx_mapping = {
     "numpy": ("https://numpy.org/doc/stable/", None),
 }
 
-copybutton_prompt_text = r"(?:\(\.?venv\) )?(?:\[.*\] )?\$ "
+copybutton_prompt_text = r"(?:\[.*\] )?\$ "
 copybutton_prompt_is_regexp = True
 copybutton_line_continuation_character = "\\"
 

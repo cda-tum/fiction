@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Version information and shared utilities."""
+"""Build version, source repository, and compilation date and time."""
 
 __repo__: str = "https://github.com/cda-tum/fiction"
 

@@ -15,7 +15,6 @@
  */
 
 #include "fiction/layouts/layout_base.hpp"
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/types.hpp"  // NOLINT(misc-include-cleaner): preserves coordinate tuple input signatures.
 
 #include <fiction/layouts/cartesian_layout.hpp>
@@ -79,18 +78,44 @@ void register_a_star_impl(nb::module_& m)
         nb::arg("layout"), nb::arg("source"), nb::arg("target"), nb::kw_only(),
         nb::arg("crossings") = a_star_options{}.crossings, nb::arg("obstructions") = nb::none(),
         nb::call_guard<nb::gil_scoped_release>(),
-        R"doc(Find a shortest loop-free path from source to target in the layout.
-The keyword options select obstructions and crossing constraints.
-Raises ValueError when source or target lies outside the layout extent.
+        R"doc(Find a shortest loop-free path using A* with unit step costs.
 
 Args:
-    obstructions: Coordinates and connections to avoid; None supplies no additional obstructions.
-    crossings: Allow wires to cross on separate layers.
-)doc");
+    layout: Layout whose geometry and clocking constrain the search.
+        Gate layouts also block occupied tiles and existing connections.
+    source: Starting coordinate. The tile may be blocked.
+    target: Destination coordinate. The tile may be blocked, but the
+        connection to it must be free.
+    crossings: Allow a route over a crossable wire on a free crossing layer.
+        Also allow a final step to a target above a blocked tile. Defaults to False.
+    obstructions: Additional coordinates and connections to avoid, or None.
+        The search leaves these and the layout's obstructions unchanged.
+
+Returns:
+    A list of coordinates including both endpoints, or an empty list
+    if no path exists.
+
+Raises:
+    ValueError: If either endpoint is outside the layout.)doc");
 
     m.def("a_star_distance", &fiction::physical_design::path_finding::a_star_distance<Lyt>, nb::arg("layout"),
           nb::arg("source"), nb::arg("target"), nb::arg("obstructions") = fiction::layouts::obstructions{},
-          nb::call_guard<nb::gil_scoped_release>(), DOC(fiction_physical_design_path_finding_a_star_distance));
+          nb::call_guard<nb::gil_scoped_release>(), R"doc(Count steps along a shortest path without wire crossings.
+
+Args:
+    layout: Layout whose geometry and clocking constrain the search.
+        Gate layouts also block occupied tiles and existing connections.
+    source: Starting coordinate. The tile may be blocked.
+    target: Destination coordinate. The tile may be blocked, but the
+        connection to it must be free.
+    obstructions: Additional blocked coordinates and connections. Empty
+        by default. The search leaves all obstructions unchanged.
+
+Returns:
+    The minimum number of steps, or ``2**64 - 1`` if no path exists.
+
+Raises:
+    ValueError: If either endpoint is outside the layout.)doc");
 }
 
 }  // namespace detail

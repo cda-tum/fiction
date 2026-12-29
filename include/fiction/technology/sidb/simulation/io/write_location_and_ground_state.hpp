@@ -27,6 +27,7 @@
 #include "fmt/format.h"
 
 #include <cmath>
+#include <compare>
 #include <cstddef>
 #include <ostream>
 #include <ranges>
@@ -58,6 +59,7 @@ class location_and_ground_state_writer
      * @brief Writes positions in nanometers and one column per minimum-energy entry.
      *
      * Preserves input order and duplicates; writes nothing for an empty result.
+     * @throws std::out_of_range If an SiDB has an invalid lattice basis index.
      * @throws std::invalid_argument If a distribution has different sites from the result layout or a nonfinite energy.
      */
     void run()
@@ -86,8 +88,10 @@ class location_and_ground_state_writer
 
         for (const auto& cd : sim_result.charge_distributions)
         {
-            if (cd.energy() == min_energy || std::fabs(fiction::utils::math::round_to_n_decimal_places(cd.energy(), 6) -
-                                                       rounded_min_energy) < utils::math::ERROR_MARGIN)
+            // Rounding can overflow for finite energies. Keep every exact minimum even in that case.
+            if (std::is_eq(cd.energy() <=> min_energy) ||
+                std::fabs(fiction::utils::math::round_to_n_decimal_places(cd.energy(), 6) - rounded_min_energy) <
+                    utils::math::ERROR_MARGIN)
             {
                 ground_states.push_back(&cd);
             }
@@ -133,12 +137,15 @@ class location_and_ground_state_writer
 }  // namespace detail
 
 /**
- * @brief Writes SiDB positions and minimum-energy charge distributions as CSV to a stream.
+ * @brief Writes SiDB positions in nm and minimum-energy charge distributions as semicolon-separated CSV to a stream.
  *
- * Preserves input order and duplicate minimum-energy entries. Invalid input leaves the stream unchanged.
+ * Compares energies in eV rounded to six decimal places, with a tolerance of `utils::math::ERROR_MARGIN`.
+ * Preserves input order and duplicate minimum-energy entries. Inconsistent sites or nonfinite energies leave
+ * the stream unchanged.
  *
  * @param sim_result Result to write.
  * @param os Output stream to write into.
+ * @throws std::out_of_range If an SiDB has an invalid lattice basis index.
  * @throws std::invalid_argument If a distribution has different sites from the result layout or a nonfinite energy.
  */
 inline void write_location_and_ground_state(const sidb::simulation::result& sim_result, std::ostream& os)
@@ -148,13 +155,15 @@ inline void write_location_and_ground_state(const sidb::simulation::result& sim_
     p.run();
 }
 /**
- * @brief Writes SiDB positions and minimum-energy charge distributions as CSV.
+ * @brief Writes SiDB positions in nm and minimum-energy charge distributions as semicolon-separated CSV.
  *
+ * Compares energies in eV rounded to six decimal places, with a tolerance of `utils::math::ERROR_MARGIN`.
  * Preserves input order and duplicate minimum-energy entries. Invalid input preserves an existing file.
  *
  * @param sim_result Result to write.
  * @param filename File to write into.
  * @throws std::ios_base::failure If creating, writing, closing, or replacing the output file fails.
+ * @throws std::out_of_range If an SiDB has an invalid lattice basis index.
  * @throws std::invalid_argument If a distribution has different sites from the result layout or a nonfinite energy.
  */
 inline void write_location_and_ground_state(const sidb::simulation::result& sim_result,

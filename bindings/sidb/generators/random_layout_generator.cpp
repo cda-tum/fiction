@@ -15,7 +15,6 @@
  * @author Jan Drewniok (Drewniok)
  */
 
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/simulation_parameters.hpp"
 
 #include <fiction/technology/sidb/generators/random_layout_generator.hpp>
@@ -50,13 +49,13 @@ void register_random_layout_generator(nb::module_& m)
     using fiction::sidb::layout;
 
     nb::enum_<generate_random_layout_options::positive_charges>(
-        m, "positive_charges", DOC(fiction_sidb_generators_generate_random_layout_params_positive_charges))
+        m, "positive_charges", R"doc(How random placement handles the possibility of positive charges.)doc")
         .value("ALLOWED", generate_random_layout_options::positive_charges::ALLOWED,
-               DOC(fiction_sidb_generators_generate_random_layout_params_positive_charges_ALLOWED))
+               R"doc(Place SiDBs without checking for positive charges.)doc")
         .value("FORBIDDEN", generate_random_layout_options::positive_charges::FORBIDDEN,
-               DOC(fiction_sidb_generators_generate_random_layout_params_positive_charges_FORBIDDEN))
+               R"doc(Reject each placement that would allow positive charges.)doc")
         .value("MAY_OCCUR", generate_random_layout_options::positive_charges::MAY_OCCUR,
-               DOC(fiction_sidb_generators_generate_random_layout_params_positive_charges_MAY_OCCUR));
+               R"doc(Keep only layouts in which positive charges are possible.)doc");
     m.def(
         "generate_random_sidb_layout",
         [](const std::optional<layout>&                                          skeleton,
@@ -90,21 +89,34 @@ void register_random_layout_generator(nb::module_& m)
         nb::arg("lambda_tf")          = generate_random_layout_options{}.sim_params.lambda_tf,
         nb::arg("maximal_attempts")   = generate_random_layout_options{}.maximal_attempts,
         nb::arg("on_progress").none() = nb::none(),
-        R"doc(Generate a random SiDB layout within coordinate_pair, optionally extending lyt_skeleton.
-The keyword options select physical values, charge restrictions, and attempt limits.
-Returns None when the attempt limit does not produce a layout.
+        R"doc(Place SiDBs at random on unoccupied sites within a rectangle.
 
 Args:
-    coordinate_pair: The area to place SiDBs in, as two opposite corners.
-    number_of_sidbs: Number of SiDBs to place.
-    positive_sidbs: Allow positive charges, forbid positive charges, or require that positive charges may occur.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    maximal_attempts: Maximum number of placement attempts.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-)doc");
+    lyt_skeleton: Starting layout to copy, or None for an empty H-Si(100)-2x1
+        surface. New dots are tagged as logic on a skeleton and normal otherwise.
+        Placement skips existing SiDBs, defects, and sites affected by
+        neutral defects.
+    coordinate_pair: Opposite corners of the inclusive placement rectangle.
+        Both default to the origin.
+    number_of_sidbs: Number of new SiDBs to place.
+    positive_sidbs: Whether positive charges are allowed, forbidden, or required
+        to be possible. Defaults to ``positive_charges.ALLOWED``.
+    base: Use 2 for negative and neutral states or 3 to include positive states.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use ``math.inf``
+        to disable screening.
+    maximal_attempts: Limit on sampled sites, including rejected sites
+        and retries when positive charges are required to be possible.
+    on_progress: Optional callable receiving ``(task, completed, total)`` for
+        dot placement.
+
+Returns:
+    The completed layout, or None if the attempt budget is exhausted
+    without satisfying the placement and charge requirements.
+
+Raises:
+    ValueError: If a physical parameter is outside its allowed range.)doc");
 
     m.def(
         "generate_multiple_random_sidb_layouts",
@@ -149,23 +161,36 @@ Args:
         nb::arg("maximal_attempts_for_multiple_layouts") =
             generate_random_layout_options{}.maximal_attempts_for_multiple_layouts,
         nb::arg("on_progress").none() = nb::none(),
-        R"doc(Generate distinct random SiDB layouts, optionally extending lyt_skeleton.
-The keyword options select the area, physical values, requested count, and attempt limits.
-Returns None if no layout is generated; the attempt limit can yield fewer layouts than requested.
+        R"doc(Generate distinct layouts by repeatedly sampling random SiDB positions.
 
 Args:
-    coordinate_pair: The area to place SiDBs in, as two opposite corners.
-    number_of_sidbs: Number of SiDBs to place.
-    positive_sidbs: Allow positive charges, forbid positive charges, or require that positive charges may occur.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    maximal_attempts: Maximum number of placement attempts.
-    number_of_unique_generated_layouts: Number of unique layouts to generate with `generate_multiple_random_sidb_layouts`.
-    maximal_attempts_for_multiple_layouts: Maximum number of generation attempts for multiple layouts.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-)doc");
+    lyt_skeleton: Starting layout to copy, or None for an empty H-Si(100)-2x1
+        surface. New dots are tagged as logic on a skeleton and normal otherwise.
+        Placement skips existing SiDBs, defects, and sites affected by
+        neutral defects.
+    coordinate_pair: Opposite corners of the inclusive placement rectangle.
+        Both default to the origin.
+    number_of_sidbs: Number of new SiDBs to place.
+    positive_sidbs: Whether positive charges are allowed, forbidden, or required
+        to be possible. Defaults to ``positive_charges.ALLOWED``.
+    base: Use 2 for negative and neutral states or 3 to include positive states.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use ``math.inf``
+        to disable screening.
+    maximal_attempts: Limit on sampled sites per layout, including rejected sites.
+    number_of_unique_generated_layouts: Desired number of distinct layouts.
+    maximal_attempts_for_multiple_layouts: Total limit on failed attempts,
+        including duplicate layouts.
+    on_progress: Optional callable receiving ``(task, completed, total)``
+        for dot placement and layout generation.
+
+Returns:
+    A list of distinct layouts, or None if none were generated. The list
+    can be shorter than requested when the attempt limit is reached.
+
+Raises:
+    ValueError: If a physical parameter is outside its allowed range.)doc");
 }
 
 }  // namespace pyfiction

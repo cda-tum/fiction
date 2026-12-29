@@ -10,7 +10,7 @@
 
 /**
  * @file
- * @brief Decodes UTF-8 characters permitted by XML 1.0.
+ * @brief Decodes XML 1.0 characters and encodes double-quoted attribute values.
  */
 
 #pragma once
@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 
 namespace fiction::utils::io::detail
@@ -92,6 +93,33 @@ namespace fiction::utils::io::detail
         throw std::invalid_argument("XML text requires XML 1.0 characters encoded as UTF-8");
     }
     return character;
+}
+
+/**
+ * @brief Encodes a UTF-8 string for a double-quoted XML attribute.
+ * @param value Attribute value.
+ * @return Encoded text that preserves the value after XML attribute normalization.
+ * @throws std::invalid_argument If the encoding or XML character is invalid.
+ */
+[[nodiscard]] inline std::string xml_attribute_value(std::string_view value)
+{
+    std::string escaped{};
+    escaped.reserve(value.size());
+    while (!value.empty())
+    {
+        const auto remaining = value;
+        const auto character = next_xml_character(value);
+        if (character == '"' || character == '&' || character == '<' || character == '\t' || character == '\r' ||
+            character == '\n')
+        {
+            escaped += "&#" + std::to_string(character) + ';';
+        }
+        else
+        {
+            escaped.append(remaining.substr(0, remaining.size() - value.size()));
+        }
+    }
+    return escaped;
 }
 
 }  // namespace fiction::utils::io::detail

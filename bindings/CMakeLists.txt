@@ -22,6 +22,11 @@ find_package(
   Python 3.11
   REQUIRED
   COMPONENTS Interpreter Development.Module Development.SABIModule)
+
+# Match the extension suffix to the wheel ABI, not the build interpreter.
+if(SKBUILD_SABI_VERSION AND SKBUILD_SOABI AND Python_SOSABI)
+  set(Python_SOSABI "${SKBUILD_SOABI}")
+endif()
 execute_process(
   COMMAND "${Python_EXECUTABLE}" -m nanobind --cmake_dir
   RESULT_VARIABLE nanobind_exec_result
@@ -43,8 +48,7 @@ include(${PROJECT_SOURCE_DIR}/cmake/AddPyfictionPythonBinding.cmake)
 
 # The headers shared by all modules. The verified header set compiles each
 # header on its own, which also gives it an entry in the compilation database
-# that Clang-Tidy reads. The generated docstring header has no include guard and
-# is only included through `documentation.hpp`.
+# that Clang-Tidy reads.
 add_library(pyfiction_headers INTERFACE)
 target_include_directories(
   pyfiction_headers INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -52,8 +56,6 @@ target_include_directories(pyfiction_headers SYSTEM INTERFACE ${NB_DIR}/include)
 target_link_libraries(pyfiction_headers INTERFACE libfiction Python::Module)
 file(GLOB_RECURSE FICTION_PYFICTION_HEADERS CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp)
-list(FILTER FICTION_PYFICTION_HEADERS EXCLUDE REGEX
-     "pybind11_mkdoc_docstrings\\.hpp$")
 target_sources(
   pyfiction_headers
   INTERFACE

@@ -15,7 +15,6 @@
  */
 
 #include "fiction/layouts/layout_base.hpp"
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/types.hpp"  // NOLINT(misc-include-cleaner): preserves coordinate tuple input signatures.
 
 #include <fiction/layouts/gate_layout.hpp>
@@ -84,19 +83,30 @@ void register_color_routing_impl(nb::module_& m)
         nb::arg("crossings")               = color_routing_options{}.crossings,
         nb::arg("path_limit") = color_routing_options{}.path_limit, nb::arg("engine") = color_routing_options{}.engine,
         nb::arg("partial_sat") = color_routing_options{}.partial_sat, nb::call_guard<nb::gil_scoped_release>(),
-        R"doc(Route the supplied connections in place by coloring their path intersections.
-Returns True when all objectives are satisfied or conduct_partial_routing is enabled.
-With path_limit=0, no candidate paths are generated and endpoint bounds are not checked.
-Raises ValueError for an out-of-extent objective endpoint when path_limit is None or nonzero.
-Raises ValueError for TABUCOL, which requires a color bound that this API does not accept.
+        R"doc(Route connections in place by coloring the graph of intersecting paths.
 
 Args:
-    conduct_partial_routing: Do not abort if some objectives cannot be fulfilled, but partially route the layout as much as possible.
-    crossings: Allow wires to cross on separate layers.
-    path_limit: Maximum paths considered per objective; None enumerates all paths.
-    engine: MCS, DSATUR, LMXRLF, or SAT.
-    partial_sat: Allow partial solutions when the SAT coloring engine is selected.
-)doc");
+    layout: Gate layout to update.
+    objectives: Sequence of ``(source, target, input_index)`` tuples, as
+        returned by ``extract_routing_objectives``.
+    conduct_partial_routing: Keep partial routes when a full routing
+        cannot be found. Defaults to False.
+    crossings: Permit crossings on separate layers. Defaults to False.
+    path_limit: Maximum number of shortest paths per objective. None
+        considers every path. Zero skips path generation and endpoint checks.
+    engine: Graph coloring algorithm. Defaults to ``graph_coloring_engine.SAT``.
+    partial_sat: Let the SAT solver consider incomplete solutions.
+
+Returns:
+    True if all connections were routed or partial routing was enabled,
+    otherwise False.
+
+Raises:
+    ValueError: A checked endpoint lies outside the layout, a selected route
+        lacks a source or a free intermediate position, or the engine is
+        ``TABUCOL``, which requires a color bound.
+    IndexError: A selected route names an invalid target input.
+    RuntimeError: A selected route ends at an empty tile.)doc");
 }
 
 }  // namespace detail
@@ -107,18 +117,18 @@ void register_color_routing(nb::module_& m)
     /**
      * Graph coloring engine selector type.
      */
-    nb::enum_<fiction::utils::graph::graph_coloring_engine>(m, "graph_coloring_engine",
-                                                            DOC(fiction_utils_graph_graph_coloring_engine))
+    nb::enum_<fiction::utils::graph::graph_coloring_engine>(
+        m, "graph_coloring_engine", R"doc(Algorithms for coloring the graph of intersecting candidate routes.)doc")
         .value("MCS", fiction::utils::graph::graph_coloring_engine::MCS,
-               DOC(fiction_utils_graph_graph_coloring_engine_MCS))
+               R"doc(Use maximum cardinality search, optimal for chordal graphs.)doc")
         .value("DSATUR", fiction::utils::graph::graph_coloring_engine::DSATUR,
-               DOC(fiction_utils_graph_graph_coloring_engine_DSATUR))
+               R"doc(Choose vertices by saturation degree, optimal for bipartite graphs.)doc")
         .value("LMXRLF", fiction::utils::graph::graph_coloring_engine::LMXRLF,
-               DOC(fiction_utils_graph_graph_coloring_engine_LMXRLF))
+               R"doc(Use the randomized LMXRLF coloring heuristic.)doc")
         .value("TABUCOL", fiction::utils::graph::graph_coloring_engine::TABUCOL,
-               DOC(fiction_utils_graph_graph_coloring_engine_TABUCOL))
+               R"doc(Use bounded tabu search. This engine is unavailable in ``color_routing``.)doc")
         .value("SAT", fiction::utils::graph::graph_coloring_engine::SAT,
-               DOC(fiction_utils_graph_graph_coloring_engine_SAT));
+               R"doc(Use a SAT solver to find an optimal coloring.)doc");
 
     // NOTE be careful with the order of the following calls! Python will resolve the first matching overload!
 

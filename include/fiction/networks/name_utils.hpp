@@ -103,7 +103,7 @@ concept input_name_destination =
  *
  * @tparam NtkOrLyt Network or layout type.
  * @param ntk_or_lyt Network or layout object.
- * @return Name of given network or layout.
+ * @return Name of the network or layout, or an empty string if no name is set.
  */
 template <typename NtkOrLyt>
 std::string get_name(const NtkOrLyt& ntk_or_lyt)

@@ -74,6 +74,10 @@ TEST_CASE("EPG on 2x2 layouts", "[generate-edge-intersection-graph]")
 
             CHECK(graph.size_vertices() == 3);
             CHECK(graph.size_edges() == 2);
+
+            /** @brief The same routes with the one-step objective enumerated first. */
+            const auto reordered = generate_edge_intersection_graph(layout, {objectives.back(), objectives.front()});
+            CHECK(reordered.size_edges() == graph.size_edges());
         }
         SECTION("Unsatisfiable objective")
         {

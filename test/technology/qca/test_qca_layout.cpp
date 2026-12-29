@@ -22,6 +22,7 @@
 #include <fiction/layouts/layout_base.hpp>
 #include <fiction/technology/qca/layout.hpp>
 
+#include <functional>
 #include <stdexcept>
 
 using namespace fiction;
@@ -100,6 +101,7 @@ TEST_CASE("QCA synchronization elements belong to clock zones", "[qca-layout]")
     {
         auto copy = original;
         CHECK(copy == original);
+        CHECK(std::hash<layout>{}(copy) == std::hash<layout>{}(original));
 
         copy.assign_synchronization_element({1, 1}, 0);
         copy.assign_clock_number({1, 1}, 0);

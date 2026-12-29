@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "fiction/utils/stl/hash.hpp"  // NOLINT(misc-include-cleaner): provides std::hash<std::pair<...>> used by variables' unordered_map
+#include "fiction/utils/stl/hash.hpp"
 
 #include <bill/sat/cardinality.hpp>
 #include <bill/sat/interface/common.hpp>
@@ -445,7 +445,7 @@ class sat_coloring_handler
         /**
          * Stores all variables.
          */
-        std::unordered_map<vertex_color, bill::var_type> variables{};
+        std::unordered_map<vertex_color, bill::var_type, stl::hash<vertex_color>> variables{};
     };
 
     void at_least_one_color_per_vertex(const solver_instance_ptr& instance) const

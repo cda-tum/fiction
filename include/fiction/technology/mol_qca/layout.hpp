@@ -20,6 +20,7 @@
 #include "fiction/layouts/cell_grid.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 
@@ -135,9 +136,10 @@ class layout : public layouts::cell_grid<cell_type>
     /**
      * Creates an empty layout.
      *
-     * @param size Half-open cell sizes; a nonzero layer count selects one layer.
+     * @param size Half-open cell sizes. A layer count of one or two selects one layer.
      * @param name Layout name.
      * @throws std::invalid_argument If a size exceeds the coordinate domain.
+     * @throws std::out_of_range If the layer count exceeds two.
      */
     explicit layout(const extent& size = {}, std::string name = "") :
             cell_grid{extent{size.width, size.height, checked(size).layers == 0 ? 0u : 1u}, std::move(name)}
@@ -152,3 +154,17 @@ class layout : public layouts::cell_grid<cell_type>
 };
 
 }  // namespace fiction::mol_qca
+
+namespace std
+{
+
+/**
+ * @brief Provides a hash implementation for `fiction::mol_qca::layout` that is consistent with its equality.
+ *
+ * It hashes the underlying cell grid; see `std::hash<fiction::layouts::cell_grid>`.
+ */
+template <>
+struct hash<fiction::mol_qca::layout> : hash<fiction::layouts::cell_grid<fiction::mol_qca::cell_type>>
+{};
+
+}  // namespace std

@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "fiction/technology/sidb/simulation/domain.hpp"
+#include "fiction/technology/sidb/simulation/logic/critical_temperature_domain.hpp"
 #include "fiction/technology/sidb/simulation/logic/is_operational.hpp"
 #include "fiction/technology/sidb/simulation/logic/operational_domain.hpp"
 #include "fiction/utils/atomic_write.hpp"
@@ -25,7 +27,6 @@
 #include <cstdint>
 #include <ostream>
 #include <stdexcept>
-#include <string>
 #include <string_view>
 
 namespace fiction::sidb::simulation::io
@@ -75,20 +76,19 @@ namespace detail
  * @param param The sweep parameter to be converted.
  * @return The string representation of the sweep parameter.
  */
-[[nodiscard]] static inline std::string
-sweep_parameter_to_string(const sidb::simulation::logic::sweep_parameter& param) noexcept
+[[nodiscard]] constexpr std::string_view sweep_parameter_to_string(const sweep_parameter param) noexcept
 {
     switch (param)
     {
-        case sidb::simulation::logic::sweep_parameter::EPSILON_R:
+        case sweep_parameter::EPSILON_R:
         {
             return "epsilon_r";
         }
-        case sidb::simulation::logic::sweep_parameter::LAMBDA_TF:
+        case sweep_parameter::LAMBDA_TF:
         {
             return "lambda_tf";
         }
-        case sidb::simulation::logic::sweep_parameter::MU_MINUS:
+        case sweep_parameter::MU_MINUS:
         {
             return "mu_minus";
         }
@@ -102,6 +102,9 @@ sweep_parameter_to_string(const sidb::simulation::logic::sweep_parameter& param)
 /**
  * Writes a CSV representation of an operational domain to the specified output stream. The data are written
  * as rows, each corresponding to one set of simulation parameters and their corresponding operational status.
+ *
+ * The sweep columns hold dimensionless relative permittivity, screening length in nm, or transition energy
+ * in eV, in sweep order. Critical temperature domains append a temperature column in K after the status tag.
  *
  * The output CSV format is e.g. as follows:
     \verbatim embed:rst
@@ -125,6 +128,7 @@ sweep_parameter_to_string(const sidb::simulation::logic::sweep_parameter& param)
  * empty `write_operational_domain_params` object, which provides standard tags.
  * @throws std::invalid_argument if the number of dimensions in the operational domain is 0 or greater than 3. Three is
  * the number of enumerators of `sweep_parameter`, so a fourth dimension could only repeat one of them.
+ * @throws std::out_of_range if a selected point has fewer coordinates than the domain has dimensions.
  */
 template <typename OpDomain>
 void write_operational_domain(const OpDomain& opdom, std::ostream& os,
@@ -247,6 +251,9 @@ void write_operational_domain(const OpDomain& opdom, std::ostream& os,
  * Writes a CSV representation of an operational domain to the specified file. The data are written as rows, each
  * corresponding to one set of simulation parameters and their corresponding operational status.
  *
+ * The sweep columns hold dimensionless relative permittivity, screening length in nm, or transition energy
+ * in eV, in sweep order. Critical temperature domains append a temperature column in K after the status tag.
+ *
  * The output CSV format is e.g. as follows:
     \verbatim embed:rst
     .. code-block:: RST
@@ -269,6 +276,7 @@ void write_operational_domain(const OpDomain& opdom, std::ostream& os,
  * empty `write_operational_domain_params` object, which provides standard tags.
  * @throws std::invalid_argument if the number of dimensions in the operational domain is 0 or greater than 3. Three is
  * the number of enumerators of `sweep_parameter`, so a fourth dimension could only repeat one of them.
+ * @throws std::out_of_range if a selected point has fewer coordinates than the domain has dimensions.
  * @throws std::ios_base::failure If creating, writing, closing, or replacing the output file fails.
  */
 template <typename OpDomain>

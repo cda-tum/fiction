@@ -12,9 +12,10 @@ const auto specification = fiction::synthesis::convert_network<fiction::networks
 const auto layout = fiction::physical_design::orthogonal<fiction::layouts::cartesian_layout>(specification);
 ```
 
-`orthogonal` and `exact` normalize fanout for the selected layout and clocking scheme. GOLD removes dangling gates
-while preparing its search networks. `plane` is the exception to the input type: it consumes the ranked technology
-network that `planarization` returns, because the layout follows its rank order.
+Use {ref}`orthogonal <ortho>` to generate layouts quickly, especially for large networks. Choose
+{ref}`exact <exact>` when you need a provably minimum-area layout under your constraints and can allow
+more runtime. {ref}`GOLD <graph_oriented_layout_design>` lets you trade runtime for layout quality.
+Use {ref}`PLANE <plane>` to produce layouts without wire crossings.
 
 ```{toctree}
 :maxdepth: 1

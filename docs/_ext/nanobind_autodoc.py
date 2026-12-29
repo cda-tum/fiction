@@ -6,16 +6,18 @@
 #
 # Licensed under the MIT License
 
-"""Render nanobind methods and generated Markdown docstrings with autodoc."""
+"""Render nanobind methods and Google-style docstrings with autodoc."""
 
 from __future__ import annotations
 
 import re
 import sys
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from sphinx import addnodes
+from sphinx.errors import PycodeError
 from sphinx.ext.autodoc import AttributeDocumenter, ClassDocumenter, MethodDocumenter, ModuleDocumenter
+from sphinx.pycode import ModuleAnalyzer
 from sphinx.util.nodes import find_pending_xref_condition
 
 from mnt import pyfiction
@@ -74,59 +76,23 @@ class NanobindClassDocumenter(ClassDocumenter):
         return super().format_signature(**kwargs)
 
 
-def _inline_markup(match: re.Match[str]) -> str:
-    """Translate inline code while preserving roles and fenced examples.
-
-    Returns:
-        RST markup with inline continuations kept out of block-list parsing.
-    """
-    protected, literal, continuation = cast("tuple[str, str, str]", match.groups(""))
-    if protected:
-        return protected if protected.startswith("```") else re.sub(r"\n\s*", " ", protected)
-    literal = re.sub(r"\n\s*", " ", literal)
-    return f"``{literal}``" + ("\\ " + continuation if continuation else "")
-
-
-def prepare_docstring(_app: Sphinx, _what: str, name: str, _obj: object, _options: Options, lines: list[str]) -> None:
-    """Translate generated code markup before Napoleon parses Google sections."""
-    if not name.startswith("mnt.pyfiction."):
+def format_overloads(_app: Sphinx, _what: str, name: str, obj: object, _options: Options, lines: list[str]) -> None:
+    """Show each distinct description once under its overload numbers."""
+    if not name.startswith("mnt.pyfiction.") or "Overloaded function." not in lines:
         return
-    result = []
-    overloaded = "Overloaded function." in lines
-    callable_name = "__init__" if type(_obj).__name__ == "nb_type" else name.rsplit(".", 1)[-1]
-    in_code = False
-    bullet_indent = None
-    text = re.sub(
-        r"(```[\s\S]*?```|:[\w:]+:`[^`]+`|``[^`]*``)|`([^`]+)`(\w?)",
-        _inline_markup,
-        "\n".join(lines),
-    )
-    for line in text.splitlines():
-        if line.lstrip().startswith("```"):
-            if in_code:
-                result.append("")
-            else:
-                result.extend(["", f".. code-block:: {line.strip()[3:] or 'text'}", ""])
-            in_code = not in_code
-        elif in_code:
-            result.append(f"    {line}")
-        else:
-            formatted = (
-                re.sub(r"^(\d+)\. (?:``)?" + re.escape(callable_name) + r"\(.*$", r"**Overload \1**", line)
-                if overloaded
-                else line
-            )
-            bullet = re.match(r"\s*(?:[-*]|\d+[.)]) ", formatted)
-            if bullet:
-                bullet_indent = len(bullet[0])
-                if result and result[-1]:
-                    result.append("")
-            elif not formatted.strip():
-                bullet_indent = None
-            elif bullet_indent is not None and len(formatted) - len(formatted.lstrip()) < bullet_indent:
-                formatted = " " * bullet_indent + formatted.lstrip()
-            result.append(formatted)
-    lines[:] = result
+    callable_name = "__init__" if type(obj).__name__ == "nb_type" else name.rsplit(".", 1)[-1]
+    start = lines.index("Overloaded function.")
+    signature = rf"(?m)^(\d+)\. (?:``)?{re.escape(callable_name)}\(.*$"
+    parts = re.split(signature, "\n".join(lines[start:]))
+    if len(parts) == 1:
+        return
+    descriptions: dict[str, list[str]] = {}
+    for number, body in zip(parts[1::2], parts[2::2], strict=True):
+        descriptions.setdefault(body.strip(), []).append(number)
+    del lines[start:]
+    for body, numbers in descriptions.items():
+        label = "Overload" if len(numbers) == 1 else "Overloads"
+        lines.extend([f"**{label} {', '.join(numbers)}**", "", *body.splitlines(), ""])
 
 
 def qualify_type_references(_app: Sphinx, doctree: nodes.document) -> None:
@@ -159,6 +125,15 @@ def remove_unavailable_sources(app: Sphinx) -> tuple[()]:
     return ()
 
 
+def release_source_tracebacks(_app: Sphinx, exception: Exception | None) -> None:
+    """Release autodoc frames retaining native defaults after failed source lookups."""
+    if exception is not None:
+        return
+    for entry in ModuleAnalyzer.cache.values():
+        if isinstance(entry, PycodeError):
+            entry.__traceback__ = None
+
+
 def register_documenters(app: Sphinx, _config: Config) -> None:
     """Register nanobind renderers after Sphinx installs its default renderers."""
     app.add_autodocumenter(NanobindMethodDocumenter)
@@ -166,7 +141,7 @@ def register_documenters(app: Sphinx, _config: Config) -> None:
 
 
 def setup(app: Sphinx) -> ExtensionMetadata:
-    """Register the bound-method documenter and generated-docstring adapter.
+    """Register the nanobind documenters and overload formatting.
 
     Returns:
         Parallel-build support for the stateless extension.
@@ -175,7 +150,8 @@ def setup(app: Sphinx) -> ExtensionMetadata:
     for name in pyfiction.__all__:
         getattr(pyfiction, name)
     app.connect("config-inited", register_documenters, priority=800)
-    app.connect("autodoc-process-docstring", prepare_docstring, priority=400)
+    app.connect("autodoc-process-docstring", format_overloads, priority=400)
     app.connect("doctree-read", qualify_type_references)
     app.connect("html-collect-pages", remove_unavailable_sources, priority=400)
+    app.connect("build-finished", release_source_tracebacks)
     return {"parallel_read_safe": True, "parallel_write_safe": True}

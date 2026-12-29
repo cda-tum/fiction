@@ -152,7 +152,7 @@ set(MOCKTURTLE_INSTALL ON)
 FetchContent_Declare(
   mockturtle
   GIT_REPOSITORY https://github.com/marcelwa/mockturtle.git
-  GIT_TAG 7b7c0aed68424468b27400aa2619869757e5bf96 # mnt
+  GIT_TAG 7506a0f2fd58ac535c659c56a56acca4f358ce8d # mnt
 )
 FetchContent_MakeAvailable(mockturtle)
 

@@ -23,6 +23,7 @@
 #include <phmap.h>
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 
@@ -93,8 +94,8 @@ enum class cell_mode : uint8_t
 };
 
 /**
- * A QCA layout: QCA cells on a Cartesian grid with a ground layer (`z = 0`) and crossing layers (`z > 0`). Cells carry
- * a type, a mode, and, for inputs and outputs, a name. Clock zones are tiles of cells, and each clock zone can be a
+ * A Cartesian grid of QCA cells with a ground layer (`z = 0`) and an optional crossing layer (`z = 1`).
+ * Cells carry a type, a mode, and, for inputs and outputs, a name. Clock zones are tiles of cells. Each zone can be a
  * synchronization element that extends its Hold phase. The layout has value semantics; copies are independent.
  */
 class layout : public layouts::cell_grid<cell_type>, public layouts::tile_clocking
@@ -123,11 +124,12 @@ class layout : public layouts::cell_grid<cell_type>, public layouts::tile_clocki
     /**
      * Creates an empty layout with open clocking.
      *
-     * @param size Half-open cell sizes; layers beyond the ground layer hold crossing cells.
+     * @param size Half-open cell sizes. The optional second layer holds crossing cells.
      * @param name Layout name.
      * @param tile_size_x Clock-zone width in cells.
      * @param tile_size_y Clock-zone height in cells.
      * @throws std::invalid_argument If a size exceeds the coordinate domain or a clock-zone size is zero.
+     * @throws std::out_of_range If the layer count exceeds two.
      */
     explicit layout(const extent& size = {}, std::string name = "", const uint16_t tile_size_x = 1u,
                     const uint16_t tile_size_y = 1u) :
@@ -137,12 +139,13 @@ class layout : public layouts::cell_grid<cell_type>, public layouts::tile_clocki
     /**
      * Creates an empty layout clocked by the given scheme.
      *
-     * @param size Half-open cell sizes; layers beyond the ground layer hold crossing cells.
+     * @param size Half-open cell sizes. The optional second layer holds crossing cells.
      * @param scheme Clocking scheme over clock zones.
      * @param name Layout name.
      * @param tile_size_x Clock-zone width in cells.
      * @param tile_size_y Clock-zone height in cells.
      * @throws std::invalid_argument If a size exceeds the coordinate domain or a clock-zone size is zero.
+     * @throws std::out_of_range If the layer count exceeds two.
      */
     layout(const extent& size, const clocking_scheme_t& scheme, std::string name = "", const uint16_t tile_size_x = 1u,
            const uint16_t tile_size_y = 1u) :
@@ -257,3 +260,17 @@ class layout : public layouts::cell_grid<cell_type>, public layouts::tile_clocki
 };
 
 }  // namespace fiction::qca
+
+namespace std
+{
+
+/**
+ * @brief Provides a hash implementation for `fiction::qca::layout` that is consistent with its equality.
+ *
+ * It hashes the underlying cell grid; see `std::hash<fiction::layouts::cell_grid>`.
+ */
+template <>
+struct hash<fiction::qca::layout> : hash<fiction::layouts::cell_grid<fiction::qca::cell_type>>
+{};
+
+}  // namespace std

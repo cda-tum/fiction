@@ -52,11 +52,11 @@ struct gate_level_drv_params
      */
     bool non_adjacent_connections = true;
     /**
-     * Check for nodes without connections.
+     * Flag disconnected input ports. Only primary outputs may have no fanout.
      */
     bool missing_connections = true;
     /**
-     * Check for wires that are crossing gates.
+     * Require each crossing-layer object and the object directly below it to be wires.
      */
     bool crossing_gates = true;
 
@@ -70,11 +70,11 @@ struct gate_level_drv_params
     // I/O
 
     /**
-     * Check if the layout has I/Os.
+     * Require at least one primary input and one primary output in a nonempty layout.
      */
     bool has_io = true;
     /**
-     * Check if the I/Os are located at the layout's border.
+     * Warn about primary inputs or outputs away from the layout border.
      */
     bool border_io = true;
 

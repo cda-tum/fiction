@@ -57,8 +57,8 @@ def test_planar_layout(copy_layout: Callable[[mol_qca_layout], mol_qca_layout]) 
     # the representation colors inputs and outputs with ANSI escapes
     assert re.sub(r"\x1b\[[0-9;]*m", "", repr(layout)) == "iabo\n\n"
 
+    assert copy_layout(layout) == layout
     duplicate = copy_layout(layout)
-    assert duplicate == layout
     duplicate.assign_cell_type((1, 0), mol_qca_cell_type.EMPTY)
     assert layout.get_cell_type((1, 0)) == mol_qca_cell_type.NORMAL1
     assert duplicate != layout

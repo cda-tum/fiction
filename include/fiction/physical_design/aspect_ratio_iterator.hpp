@@ -38,6 +38,13 @@ template <typename AspectRatio>
 class aspect_ratio_iterator
 {
   public:
+    /** @brief Multipass traversal of generated extents. */
+    using iterator_concept = std::forward_iterator_tag;
+    /** @brief Extent produced by dereferencing the iterator. */
+    using value_type = AspectRatio;
+    /** @brief Signed distance between iterator positions. */
+    using difference_type = std::ptrdiff_t;
+
     /**
      * Standard constructor. Takes a starting value and computes an initial factorization.
      * The value `n` represents the amount of faces in the desired aspect ratios. For example, \f$n = 1\f$
@@ -196,16 +203,3 @@ class aspect_ratio_iterator
 };
 
 }  // namespace fiction::physical_design
-// make `aspect_ratio_iterator` compatible with STL iterator categories
-namespace std
-{
-/** @brief Standard iterator traits for the specialized iterator. */
-template <typename AspectRatio>
-struct iterator_traits<fiction::physical_design::aspect_ratio_iterator<AspectRatio>>
-{
-    /** @brief Iterator traversal category. */
-    using iterator_category = std::forward_iterator_tag;
-    /** @brief Value produced by dereferencing the iterator. */
-    using value_type = AspectRatio;
-};
-}  // namespace std

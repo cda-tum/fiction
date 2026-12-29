@@ -95,9 +95,8 @@ place(fiction::layouts::gate_layout<Geometry>& lyt, const fiction::layouts::layo
  * @param n Node in `ntk` to place onto `t` in `lyt`.
  * @param a First incoming signal to the newly placed gate in `lyt`.
  * @param b Second incoming signal to the newly placed gate in `lyt`.
- * @param c Third optional incoming constant value signal to the newly placed gate in `lyt`. Might change the gate
- * function when set, e.g., from a MAJ to an AND if `c == false`. If no network fanin is constant, `c` replaces
- * the third input.
+ * @param c Constant for a three-input function. A majority gate becomes AND for false and OR for true.
+ * For a truth table, replace the last constant fanin, or the third input if no fanin is constant.
  * @return Output port pointing to the placed gate in `lyt`.
  */
 template <typename Geometry>

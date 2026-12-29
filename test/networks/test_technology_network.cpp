@@ -23,6 +23,7 @@
 #include <catch2/matchers/catch_matchers_range_equals.hpp>
 
 #include <fiction/networks/technology_network.hpp>
+#include <fiction/synthesis/truth_tables.hpp>
 #include <fiction/traits.hpp>
 
 #include <kitty/constructors.hpp>
@@ -39,6 +40,7 @@
 
 using namespace fiction;
 using namespace fiction::networks;
+using namespace fiction::synthesis;
 
 TEST_CASE("create and use constants in a technology network", "[technology-network]")
 {
@@ -690,6 +692,10 @@ TEST_CASE("Node functions of a technology network", "[technology-network]")
     CHECK(tec.is_le(tec.get_node(le_signal)));
     CHECK(tec.is_gt(tec.get_node(gt_signal)));
     CHECK(tec.is_ge(tec.get_node(ge_signal)));
+    CHECK(tec.node_function(tec.get_node(lt_signal)) == create_lt_tt());
+    CHECK(tec.node_function(tec.get_node(le_signal)) == create_le_tt());
+    CHECK(tec.node_function(tec.get_node(gt_signal)) == create_gt_tt());
+    CHECK(tec.node_function(tec.get_node(ge_signal)) == create_ge_tt());
     CHECK(tec.is_xnor(tec.get_node(xnor2_signal)));
     CHECK(tec.is_maj(tec.get_node(maj_signal)));
     CHECK(tec.is_dot(tec.get_node(dot_signal)));

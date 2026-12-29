@@ -32,7 +32,10 @@
 
 #include <kitty/constructors.hpp>
 #include <kitty/dynamic_truth_table.hpp>
+#include <kitty/static_truth_table.hpp>
+#include <mockturtle/algorithms/simulation.hpp>
 #include <mockturtle/networks/aig.hpp>
+#include <mockturtle/networks/buffered.hpp>
 #include <mockturtle/utils/node_map.hpp>
 
 #include <cstddef>
@@ -241,6 +244,24 @@ TEST_CASE("Fanout substitution preserves logic when the destination elides buffe
     const fanout_substitution_params params{.strategy = choice, .seed = 42};
     const auto                       substituted = fanout_substitution<mockturtle::aig_network>(original, params);
     check_eq(original, substituted);
+}
+
+TEST_CASE("Fanout substitution preserves complemented gate inputs and outputs", "[fanout-substitution]")
+{
+    mockturtle::aig_network original{};
+    const auto              a = original.create_pi();
+    const auto              b = original.create_pi();
+    const auto              f = original.create_and(a, !b);
+    original.create_po(f);
+    original.create_po(!f);
+    original.create_po(!f);
+    original.create_po(!f);
+
+    const fanout_substitution_params params{.degree = 2, .threshold = 2};
+    const auto substituted = fanout_substitution<mockturtle::buffered_aig_network>(original, params);
+    CHECK(is_fanout_substituted(substituted, params));
+    CHECK(mockturtle::simulate_buffered<2>(substituted) ==
+          mockturtle::simulate<kitty::static_truth_table<2>>(original));
 }
 
 TEST_CASE("Random fanout substitution with fixed vs. varying seeds", "[fanout-substitution]")

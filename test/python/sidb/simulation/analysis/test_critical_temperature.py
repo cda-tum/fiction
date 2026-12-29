@@ -26,6 +26,7 @@ from mnt.pyfiction.sidb.simulation.logic import (
     detect_bdl_pairs,
     detect_bdl_wires,
     generate_bdl_input_pattern_layouts,
+    operational_condition,
 )
 from mnt.pyfiction.synthesis import create_and_tt, create_not_tt, create_xor_tt
 
@@ -58,6 +59,7 @@ def test_perturber_and_sidb_pair(lat: lattice) -> None:
 
     assert stats.algorithm_name == "QuickExact"
     assert stats.num_valid_lyt == 1
+    assert stats.num_simulator_invocations == 1
 
 
 def test_gate_based_simulation(resources_dir: Path) -> None:
@@ -79,6 +81,27 @@ def test_gate_based_simulation(resources_dir: Path) -> None:
     assert critical_temperature_gate_based(layout, spec, stats=stats, **options) <= 200
 
     assert stats.algorithm_name == "QuickExact"
+
+
+def test_gate_requires_input_wires() -> None:
+    """A single SiDB cannot supply the input wire of an inverter."""
+    layout = sidb_layout()
+    layout.assign_sidb(lattice_site(0, 0, 1), sidb_dot_tag.NORMAL)
+    with pytest.raises(ValueError, match="input BDL wire"):
+        critical_temperature_gate_based(layout, [create_not_tt()])
+
+
+def test_kink_rejection_uses_wire_distance(resources_dir: Path) -> None:
+    """Splitting the inverter wires changes kink rejection while the input and output remain valid."""
+    layout = read_sqd_layout(str(resources_dir / "hex_11_inputsdbp_inv_straight_v0_manual.sqd"))
+    options: dict[str, Any] = {"base": 2, "op_condition": operational_condition.REJECT_KINKS}
+    spec = [create_not_tt()]
+    for distance, count in ((2.0, 2), (1.5, 4)):
+        assert len(detect_bdl_wires(layout, threshold_bdl_interdistance=distance)) == count
+        for port in (bdl_wire_selection.INPUT, bdl_wire_selection.OUTPUT):
+            assert len(detect_bdl_wires(layout, threshold_bdl_interdistance=distance, wire_selection=port)) == 1
+    assert critical_temperature_gate_based(layout, spec, threshold_bdl_interdistance=2.0, **options) > 0
+    assert critical_temperature_gate_based(layout, spec, threshold_bdl_interdistance=1.5, **options) == 0
 
 
 def test_bestagon_inv(resources_dir: Path) -> None:
@@ -104,6 +127,7 @@ def test_bestagon_inv(resources_dir: Path) -> None:
 
     assert stats.algorithm_name == "QuickSim"
     assert stats.num_valid_lyt > 1
+    assert 1 <= stats.num_simulator_invocations <= 2
 
 
 def test_bestagon_inv_with_different_mu(resources_dir: Path) -> None:
@@ -226,6 +250,14 @@ def test_invalid_temperature_limits(maximum: float) -> None:
     with pytest.raises(ValueError):  # ruff: ignore[pytest-raises-too-broad] -- error type is the public contract
         critical_temperature_gate_based(sidb_layout(), [create_and_tt()], max_temperature=maximum, stats=stats)
     assert stats.num_valid_lyt == 0
+
+
+def test_unsupported_non_gate_engine() -> None:
+    """An unsupported engine cannot publish a simulation count."""
+    stats = critical_temperature_stats()
+    with pytest.raises(ValueError, match="unsupported simulation engine"):
+        critical_temperature_non_gate_based(sidb_layout(), sim_engine=sidb_simulation_engine.EXGS, stats=stats)
+    assert stats.num_simulator_invocations == 0
 
 
 @pytest.mark.parametrize("maximum", [0.0, 5e-324, 0.005, 400.0])

@@ -49,6 +49,11 @@ void register_is_ground_state(nb::module_& m);
  * @param m Python module.
  */
 void register_check_simulation_results_for_equivalence(nb::module_& m);
+/**
+ * @brief Binds the parameter space of the parameter domains.
+ * @param m Python module.
+ */
+void register_domain(nb::module_& m);
 
 void register_sidb_simulation(nb::module_& m)
 {
@@ -57,6 +62,7 @@ void register_sidb_simulation(nb::module_& m)
     register_result(m);
     register_is_ground_state(m);
     register_check_simulation_results_for_equivalence(m);
+    register_domain(m);
 }
 
 }  // namespace pyfiction

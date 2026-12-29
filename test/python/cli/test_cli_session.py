@@ -24,9 +24,10 @@ from rich.console import Console
 from rich.progress import Progress, SpinnerColumn
 
 from mnt.fiction.cli.errors import CommandError
+from mnt.fiction.cli.output import ignore_progress, ignore_worker_progress
 from mnt.fiction.cli.parsing import tokenize
 from mnt.fiction.cli.registry import REGISTRY, STORE_FLAGS, Category
-from mnt.fiction.cli.session import Session, ignore_progress, ignore_worker_progress
+from mnt.fiction.cli.session import Session
 from mnt.fiction.cli.statistics import stats_to_dict
 from mnt.fiction.cli.stores import Store
 from mnt.pyfiction.networks import set_name
@@ -53,7 +54,7 @@ def progress_display(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Session,
     """
     session = Session(console=Console(file=io.StringIO(), force_terminal=True))
     display = Progress(console=session.console, auto_refresh=False)
-    monkeypatch.setattr("mnt.fiction.cli.session.Progress", lambda *_args, **_kwargs: display)
+    monkeypatch.setattr("mnt.fiction.cli.output.Progress", lambda *_args, **_kwargs: display)
     try:
         yield session, display
     finally:
@@ -220,9 +221,10 @@ def test_attachments_follow_their_element() -> None:
     assert store.attached("input_mapping") is None
 
 
-def test_decoding_failure_reports_file_and_line(shell: Shell, tmp_path: Path) -> None:
+@pytest.mark.parametrize("separator", ["\n", "\r\n", "\r", "\u2028"])
+def test_decoding_failure_reports_file_and_line(shell: Shell, tmp_path: Path, separator: str) -> None:
     path = tmp_path / "bad.fiction"
-    path.write_bytes(b"version\n\xff")
+    path.write_bytes(f"version{separator}".encode() + b"\xff")
     with pytest.raises(CommandError) as failure:
         shell.session.run_script(path)
     output = str(failure.value)
@@ -386,7 +388,7 @@ def test_parallel_progress_has_one_aggregate_row(
     console = Console(file=io.StringIO(), width=100, height=height, force_terminal=True)
     session = Session(console=console)
     display = Progress(console=console, auto_refresh=False)
-    monkeypatch.setattr("mnt.fiction.cli.session.Progress", lambda *_args, **_kwargs: display)
+    monkeypatch.setattr("mnt.fiction.cli.output.Progress", lambda *_args, **_kwargs: display)
     total = 0 if command in {"exact", "gold", "clustercomplete"} else 256
     active, inactive = True, False
     with session.progress(command) as report:
@@ -431,7 +433,7 @@ def test_exact_retains_an_active_candidate(progress_display: tuple[Session, Prog
 
 def test_command_progress_is_explicit() -> None:
     """Only the agreed algorithm and I/O commands enable progress."""
-    disabled = {"gates", "random", "tt", "area"}
+    disabled = {"gates", "random", "tt", "area", "opdom"}  # opdom manages computation and export phases
     for name, cmd in REGISTRY.items():
         assert cmd.progress == (cmd.category is not Category.GENERAL and name not in disabled)
 
@@ -525,7 +527,7 @@ def test_spinner_refreshes_during_progress(monkeypatch: pytest.MonkeyPatch) -> N
 
     session = Session(console=Console(file=io.StringIO(), force_terminal=True))
     monkeypatch.setattr(SpinnerColumn, "render", record_frame)
-    monkeypatch.setattr("mnt.fiction.cli.session.Progress", partial(Progress, get_time=lambda: clock))
+    monkeypatch.setattr("mnt.fiction.cli.output.Progress", partial(Progress, get_time=lambda: clock))
     try:
         with session.progress("read"):
             assert refreshed.wait(timeout=10)

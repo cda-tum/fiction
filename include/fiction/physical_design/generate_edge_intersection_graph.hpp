@@ -191,7 +191,7 @@ class generate_edge_intersection_graph_impl
     /**
      * The routing objectives.
      */
-    const std::vector<routing_objective> objectives;
+    const std::vector<routing_objective>& objectives;
     /**
      * Parameters.
      */
@@ -209,20 +209,24 @@ class generate_edge_intersection_graph_impl
     {
       public:
         /**
-         * @brief Check whether this path shares an interior coordinate of the other path.
+         * @brief Check whether a shared coordinate is interior to either path.
          *
          * @param other The other path.
-         * @return `true` iff this path contains an interior coordinate of the other path.
+         * @return `true` if the paths intersect beyond their shared endpoints.
          */
         [[nodiscard]] bool has_intersection_with(const layout_coordinate_path& other) const noexcept
         {
-            if (other.size() <= 2)
-            {
-                return false;
-            }
             // Pairwise scanning costs O(|p||q|); long-route workloads can use a query-local coordinate index.
-            return std::ranges::find_first_of(std::cbegin(other) + 1, std::cend(other) - 1, std::cbegin(*this),
-                                              std::cend(*this)) != std::cend(other) - 1;
+            return std::ranges::any_of(other,
+                                       [this, &other](const auto& c)
+                                       {
+                                           if ((c == other.front() || c == other.back()) &&
+                                               (c == front() || c == back()))
+                                           {
+                                               return false;
+                                           }
+                                           return std::ranges::find(*this, c) != cend();
+                                       });
         }
         /**
          * @brief Check for a shared segment, allowing single-tile intersections as crossings.
@@ -339,9 +343,9 @@ class generate_edge_intersection_graph_impl
 /**
  * Creates an edge intersection graph of all paths that satisfy a given list of routing objectives. That is, this
  * function generates an undirected graph whose nodes represent paths in the given layout and whose edges represent
- * intersections of these paths. An intersection is understood as the non-disjunction of paths, i.e., they share at
- * least one coordinate. To generate the paths for the routing objectives, all possible paths from source to target in
- * the layout are enumerated while taking obstructions into consideration. The given layout must be clocked.
+ * conflicts between them. Paths for one objective form a clique. With crossings disabled, paths for different
+ * objectives conflict when a shared coordinate is interior to either path. Path enumeration respects the layout's
+ * clocking scheme and obstructions.
  * An explicit zero path limit creates no candidate paths and counts each objective as unroutable without checking
  * endpoint bounds.
  *
@@ -364,12 +368,12 @@ edge_intersection_graph generate_edge_intersection_graph(const layouts::gate_lay
 
     detail::generate_edge_intersection_graph_impl<layouts::gate_layout<Geometry>> p{lyt, objectives, ps, st};
 
-    /** @brief Completed intersection graph retained while statistics are copied. */
+    /** @brief Completed intersection graph retained while statistics are transferred to the caller. */
     auto result = p.run();
 
     if (pst)
     {
-        *pst = st;
+        *pst = std::move(st);
     }
 
     return result;

@@ -55,6 +55,11 @@ void register_assess_operationality(nb::module_& m);
  */
 void register_operational_domain(nb::module_& m);
 /**
+ * @brief Binds the critical temperature domain and its algorithms.
+ * @param m Python module.
+ */
+void register_critical_temperature_domain(nb::module_& m);
+/**
  * @brief Binds operational domain ratio helpers.
  * @param m Python module.
  */
@@ -68,6 +73,7 @@ void register_sidb_simulation_logic(nb::module_& m)
     register_is_operational(m);
     register_assess_operationality(m);
     register_operational_domain(m);
+    register_critical_temperature_domain(m);
     register_operational_domain_ratio(m);
 }
 

@@ -22,7 +22,6 @@
 
 #if (FICTION_ALGLIB_ENABLED)
 
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/simulation_parameters.hpp"
 
 #include <fiction/technology/sidb/layout.hpp>
@@ -56,11 +55,10 @@ void register_clustercomplete(nb::module_& m)
      */
     nb::enum_<clustercomplete_options::ground_state_space_reporting>(
         m, "ground_state_space_reporting",
-        DOC(fiction_sidb_simulation_engines_clustercomplete_params_ground_state_space_reporting))
+        R"doc(Control the output of ClusterComplete ground state space statistics.)doc")
         .value("ON", clustercomplete_options::ground_state_space_reporting::ON,
-               DOC(fiction_sidb_simulation_engines_clustercomplete_params_ground_state_space_reporting_ON))
-        .value("OFF", clustercomplete_options::ground_state_space_reporting::OFF,
-               DOC(fiction_sidb_simulation_engines_clustercomplete_params_ground_state_space_reporting_OFF));
+               R"doc(Print statistics to standard output.)doc")
+        .value("OFF", clustercomplete_options::ground_state_space_reporting::OFF, R"doc(Suppress statistics.)doc");
 
     m.def(
         "clustercomplete",
@@ -107,24 +105,42 @@ void register_clustercomplete(nb::module_& m)
         nb::arg("on_progress").none() = nb::none(), nb::arg("on_worker_progress").none() = nb::none(),
         nb::arg("validity_witness_partitioning_max_cluster_size_gss") =
             clustercomplete_options{}.validity_witness_partitioning_max_cluster_size_gss,
-        R"doc(Simulate the SiDB layout with ClusterComplete.
-The keyword options select physical values, clustering, witness searches, and available threads.
-Raises ValueError when base is neither 2 nor 3.
+        R"doc(Simulate an SiDB layout by partitioning it into clusters with ClusterComplete.
+
+This exact search prunes configurations that cannot satisfy population
+stability before unfolding the remaining clusters. Larger witness limits
+can reduce unfolding work at the cost of more expensive pruning.
 
 Args:
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    local_external_potential: External electrostatic potential per lattice site in V; None uses an empty map.
-    global_potential: External electrostatic potential applied to every SiDB in V.
-    num_overlapping_witnesses_limit_gss: Maximum overlapping witnesses considered by validity witness partitioning.
-    available_threads: Threads available for ClusterComplete unfolding; None uses the native default.
-    report_gss_stats: Print Ground State Space statistics when ON.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    on_worker_progress: Callback receiving (worker, count, description, completed, total, active); None disables worker reports.
-    validity_witness_partitioning_max_cluster_size_gss: Maximum cluster size for validity witness partitioning.
-)doc");
+    lyt: SiDB layout to simulate.
+    base: Number of charge states. Use 2 for negative and neutral, or 3 to include positive charges.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
+    local_external_potential: Map each biased SiDB or charged defect site to its
+        applied potential in V, or pass None for no local bias.
+    global_potential: Additional potential in V at every SiDB.
+    num_overlapping_witnesses_limit_gss: Maximum number of overlapping witnesses to consider
+        when pruning the ground state space. Partitioning can take factorial time
+        in the number of overlapping witnesses.
+    available_threads: Worker count for unfolding. None uses the available hardware threads
+        and zero selects a single worker.
+    report_gss_stats: Set to ground_state_space_reporting.ON to print pruning statistics
+        to standard output. Reporting is off by default.
+    on_progress: Optional callback receiving (task, completed, total).
+        Counts unfolded charge space compositions. A zero total means the total is unknown.
+    on_worker_progress: Optional callback receiving (worker, count, description,
+        completed, total, active). Worker IDs start at zero. A zero total means unknown work.
+    validity_witness_partitioning_max_cluster_size_gss: Largest cluster for which to partition
+        validity witnesses during ground state space construction.
+
+Returns:
+    A simulation result containing all physically valid distributions and their energies in eV.
+
+Raises:
+    ValueError: If base is not 2 or 3, mu_minus is nonfinite, epsilon_r is nonpositive
+        or nonfinite, or lambda_tf is nonpositive or NaN.
+    IndexError: If a site has an invalid lattice basis index.)doc");
 }
 
 }  // namespace pyfiction

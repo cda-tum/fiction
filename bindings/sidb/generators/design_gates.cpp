@@ -15,7 +15,6 @@
  * @author Simon Hofmann (simon1hofmann)
  */
 
-#include "pyfiction/documentation.hpp"
 #include "pyfiction/operational_parameters.hpp"
 
 #include <fiction/technology/sidb/generators/design_gates.hpp>
@@ -77,22 +76,22 @@ void register_design_gates(nb::module_& m)
         .def_ro("sensitivity", &gate_ordering_criterion::sensitivity,
                 "Score resolution, or zero for exact comparisons.");
 
-    nb::class_<design_gates_stats>(m, "design_sidb_gates_stats", DOC(fiction_sidb_generators_design_gates_stats))
-        .def(nb::init<>(), "Default constructor.")
-        .def_ro("time_total", &design_gates_stats::time_total,
-                DOC(fiction_sidb_generators_design_gates_stats_time_total))
-        .def_ro("pruning_total", &design_gates_stats::pruning_total,
-                DOC(fiction_sidb_generators_design_gates_stats_pruning_total))
-        .def_ro("sim_engine", &design_gates_stats::sim_engine,
-                DOC(fiction_sidb_generators_design_gates_stats_sim_engine))
-        .def_ro("number_of_layouts", &design_gates_stats::number_of_layouts,
-                DOC(fiction_sidb_generators_design_gates_stats_number_of_layouts))
+    nb::class_<design_gates_stats>(m, "design_sidb_gates_stats",
+                                   R"doc(Search statistics collected by ``design_sidb_gates``.
+
+The report shows total search time in seconds, including any pruning.
+Random search leaves this time at zero.)doc")
+        .def(nb::init<>(), R"doc(Create an empty gate design report.)doc")
+        .def_ro("time_total", &design_gates_stats::time_total, "Total search time including pruning.")
+        .def_ro("pruning_total", &design_gates_stats::pruning_total, "Time spent on enumeration and pruning.")
+        .def_ro("sim_engine", &design_gates_stats::sim_engine, "Simulation engine used for the search.")
+        .def_ro("number_of_layouts", &design_gates_stats::number_of_layouts, "Number of canvas layouts.")
         .def_ro("number_of_layouts_after_first_pruning", &design_gates_stats::number_of_layouts_after_first_pruning,
-                DOC(fiction_sidb_generators_design_gates_stats_number_of_layouts_after_first_pruning))
+                "Layouts that pass the first filter.")
         .def_ro("number_of_layouts_after_second_pruning", &design_gates_stats::number_of_layouts_after_second_pruning,
-                DOC(fiction_sidb_generators_design_gates_stats_number_of_layouts_after_second_pruning))
+                "Layouts that pass the second filter.")
         .def_ro("number_of_layouts_after_third_pruning", &design_gates_stats::number_of_layouts_after_third_pruning,
-                DOC(fiction_sidb_generators_design_gates_stats_number_of_layouts_after_third_pruning))
+                "Layouts that pass the third filter.")
         .def(
             "__repr__",
             [](const design_gates_stats& stats)
@@ -101,23 +100,23 @@ void register_design_gates(nb::module_& m)
                 stats.report(stream);
                 return stream.str();
             },
-            "Returns a string representation of the statistics.");
+            R"doc(Return the total search time in seconds as a text report.)doc");
 
     /**
      * Design approach selector type.
      */
-    nb::enum_<design_gates_options::design_gates_mode> modes{
-        m, "design_sidb_gates_mode", DOC(fiction_sidb_generators_design_gates_params_design_gates_mode)};
+    nb::enum_<design_gates_options::design_gates_mode> modes(
+        m, "design_sidb_gates_mode", R"doc(Strategy for finding SiDB placements on the gate canvas.)doc");
     modes
         .value("QUICKCELL", design_gates_options::design_gates_mode::QUICKCELL,
-               DOC(fiction_sidb_generators_design_gates_params_design_gates_mode_QUICKCELL))
+               R"doc(Prune candidates with QuickCell and simulate the survivors.)doc")
         .value("AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER",
                design_gates_options::design_gates_mode::AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER,
-               DOC(fiction_sidb_generators_design_gates_params_design_gates_mode_AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER))
+               R"doc(Enumerate placements and check each with the selected operational strategy.)doc")
         .value("RANDOM", design_gates_options::design_gates_mode::RANDOM,
-               DOC(fiction_sidb_generators_design_gates_params_design_gates_mode_RANDOM))
+               R"doc(Sample placements until a gate is found or the attempt limit is reached.)doc")
         .value("PRUNING_ONLY", design_gates_options::design_gates_mode::PRUNING_ONLY,
-               DOC(fiction_sidb_generators_design_gates_params_design_gates_mode_PRUNING_ONLY));
+               R"doc(Return candidates that survive pruning without simulating them.)doc");
     // Nanobind's value() creates a distinct Enum instance for a duplicate value. Keep the existing member's identity.
     const nb::object exhaustive              = modes.attr("AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER");
     modes.attr("EXHAUSTIVE")                 = exhaustive;
@@ -126,10 +125,14 @@ void register_design_gates(nb::module_& m)
     /**
      * Termination condition selector type.
      */
-    nb::enum_<design_gates_options::termination_condition>(m, "termination_condition")
-        .value("AFTER_FIRST_SOLUTION", design_gates_options::termination_condition::AFTER_FIRST_SOLUTION)
-        .value("OBTAINED_N_SOLUTIONS", design_gates_options::termination_condition::OBTAINED_N_SOLUTIONS)
-        .value("ALL_COMBINATIONS_ENUMERATED", design_gates_options::termination_condition::ALL_COMBINATIONS_ENUMERATED);
+    nb::enum_<design_gates_options::termination_condition>(m, "termination_condition",
+                                                           R"doc(When to stop enumerating gate placements.)doc")
+        .value("AFTER_FIRST_SOLUTION", design_gates_options::termination_condition::AFTER_FIRST_SOLUTION,
+               R"doc(Stop searching once a solution is found.)doc")
+        .value("OBTAINED_N_SOLUTIONS", design_gates_options::termination_condition::OBTAINED_N_SOLUTIONS,
+               "Stop once the requested number of solutions is found.")
+        .value("ALL_COMBINATIONS_ENUMERATED", design_gates_options::termination_condition::ALL_COMBINATIONS_ENUMERATED,
+               R"doc(Search every combination of SiDB placements on the canvas.)doc");
     m.def(
         "design_sidb_gates",
         // NOLINTNEXTLINE(performance-unnecessary-value-param): Copy Python inputs before releasing the GIL.
@@ -222,24 +225,47 @@ void register_design_gates(nb::module_& m)
         nb::arg("available_threads")              = design_gates_options{}.available_threads,
         nb::arg("post_design_process")            = design_gates_options{}.post_design_process,
         nb::arg("on_progress").none() = nb::none(), nb::arg("stats") = nullptr,
-        R"doc(Design SiDB gates implementing the supplied truth tables within the canvas.
-The keyword options select physical values, BDL detection, the design mode, and termination.
-Expiration raises TimeoutError; on_progress reports completed search work.
+        R"doc(Add logic SiDBs to a gate skeleton to implement the requested truth tables.
+
+The search places logic dots on empty, defect-free sites of a copy of the
+skeleton. Random search also skips sites affected by neutral defects.
+It samples placements directly. Other modes enumerate the combinations
+before checking them, which can require substantial memory.
+
+Deadline checks are cooperative. Setup and cleanup can exceed the budget.
+Worker exceptions propagate after all workers finish.
 
 Args:
-    timeout: Execution budget in milliseconds.
-    base: Number of charge states: 2 for negative and neutral, or 3 to include positive charges.
-    mu_minus: Negative-charge transition energy in eV.
-    epsilon_r: Relative permittivity (dimensionless).
-    lambda_tf: Thomas-Fermi screening distance in nm.
-    threshold_bdl_interdistance: Maximum separation between BDL pairs in one wire in nm.
-    minimum_distance: Minimum SiDB separation for a BDL pair in nm.
-    maximum_distance: Maximum SiDB separation for a BDL pair in nm.
-    input_bdl_config: Input encoding: perturber absence or perturber distance.
-    design_mode: Gate-design approach: QUICKCELL, EXHAUSTIVE (AUTOMATIC_EXHAUSTIVE_GATE_DESIGNER), RANDOM, or PRUNING_ONLY.
-    canvas: The canvas: the area canvas SiDBs are placed in, as two opposite corners.
-    number_of_canvas_sidbs: Number of canvas SiDBs.
-    maximal_random_design_attempts: Maximum number of layouts evaluated by random gate design across all threads.
+    skeleton: SiDB layout containing the input and output wires.
+    spec: Nonempty sequence of truth tables, one per output wire. Each
+        table must have one variable per input wire.
+    timeout: Budget for setup and search in milliseconds. Zero expires
+        immediately. The default ``2**64 - 1`` means unlimited.
+    base: Use 2 for negative and neutral states or 3 to include positive states.
+    mu_minus: Finite neutral-to-negative transition energy in eV.
+    epsilon_r: Positive, finite relative permittivity (dimensionless).
+    lambda_tf: Positive Thomas-Fermi screening length in nm. Use ``math.inf``
+        to disable screening.
+    sim_engine: Operational simulation engine, defaulting to QuickExact.
+        QuickSim requires base 2 and does not support charged defects.
+        ClusterComplete requires an unlimited deadline.
+    threshold_bdl_interdistance: Adjacent binary-dot logic (BDL) pairs must be
+        closer than this distance in nm to form a wire.
+    minimum_distance: Inclusive lower bound on SiDB separation in a BDL pair, in nm.
+    maximum_distance: Inclusive upper bound in nm, at least ``minimum_distance``.
+    input_bdl_config: Encode inputs by perturber distance (default) or presence.
+    op_condition: Whether to tolerate (default) or reject kinks on I/O wires.
+    op_condition_positive_charges: Select whether to reject possible positive charges.
+    strategy_to_analyze_operational_status: Use simulation alone (default),
+        filtering alone, or filtering followed by simulation. Filtering
+        alone can accept false positives and requires kink rejection
+        and logic dots. Otherwise the check falls back to simulation.
+    design_mode: Gate search algorithm. Defaults to exhaustive simulation.
+    canvas: Opposite corners of the inclusive gate design area. Defaults
+        to ``site_at_row(24, 17)`` and ``site_at_row(34, 28)``.
+    number_of_canvas_sidbs: Number of SiDBs to place in the canvas.
+    maximal_random_design_attempts: Limit on random candidates across all
+        search threads.
     termination_cond: Search termination condition. Random search always uses maximum_number_of_solutions.
     maximum_number_of_solutions: Maximum number of distinct solutions for random search or OBTAINED_N_SOLUTIONS.
         Zero returns an empty list in these modes.
@@ -247,13 +273,20 @@ Args:
     post_design_process: Scoring criteria in order of precedence. Ranking needs physical simulation.
         Ground-state isolation requires an exact engine. The default search returns at most one gate.
         Use ALL_COMBINATIONS_ENUMERATED to rank every exhaustive or QuickCell solution. An empty sequence skips ranking.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    stats: Statistics object filled by the algorithm; None discards statistics.
-    sim_engine: SiDB simulation engine used for operational analysis.
-    op_condition: Require the selected operational condition for every input pattern.
-    op_condition_positive_charges: Select whether possible positive charges are rejected.
-    strategy_to_analyze_operational_status: Operational-status analysis strategy.
-)doc");
+    on_progress: Optional callable receiving ``(task, completed, total)``
+        during gate design. A total of zero means the work count is unknown.
+    stats: Optional ``design_sidb_gates_stats`` object to update on completion.
+
+Returns:
+    A list of gate layouts. With zero canvas SiDBs, the search checks
+    the unmodified skeleton. In ``PRUNING_ONLY`` mode,
+    candidates pass the filters without a final simulation.
+
+Raises:
+    ValueError: If ``spec`` is empty, the input count disagrees with the
+        skeleton, the physical or BDL parameters are invalid, or the
+        engine does not support the base, defects, or deadline.
+    TimeoutError: If the budget expires. Partial results are discarded.)doc");
 }
 
 }  // namespace pyfiction

@@ -6,7 +6,7 @@
 #
 # Licensed under the MIT License
 
-"""Truth tables and logic network transformations."""
+"""Boolean truth tables, network transformations, and technology mapping."""
 
 import datetime as dt
 import enum
@@ -17,315 +17,199 @@ import mnt.pyfiction.networks
 from mnt.pyfiction._types import TechnologyMappingOptions as TechnologyMappingOptions
 
 class dynamic_truth_table:
+    """A mutable Boolean truth table with one bit per input assignment."""
+
     @overload
     def __init__(self) -> None:
-        """Constructs the constant-zero truth table."""
+        """Create the constant-zero table with no input variables."""
 
     @overload
     def __init__(self, num_vars: int) -> None:
-        """Constructs a truth table with fewer than 38 variables."""
+        """
+        Create a zero-filled truth table.
 
-    def num_vars(self) -> int: ...
-    def num_blocks(self) -> int: ...
-    def num_bits(self) -> int: ...
+        Args:
+            num_vars: Number of input variables, from 0 to 37. Each additional
+                variable doubles the number of entries. A table with 37 variables
+                needs 16 GiB just for its bits.
+
+        Raises:
+            ValueError: The table would have 38 or more variables.
+        """
+
+    def num_vars(self) -> int:
+        """Return the number of input variables."""
+
+    def num_blocks(self) -> int:
+        """Return the number of 64-bit blocks used to store the table."""
+
+    def num_bits(self) -> int:
+        """Return the number of entries, equal to ``2 ** num_vars()``."""
+
     def create_from_binary_string(self, binary: str) -> None:
         """
-        Sets the bits from a string of `0` and `1` characters, most significant bit first. The string must hold exactly `num_bits()` characters. Any other character raises a `ValueError`.
+        Replace the table contents with binary digits.
+
+        Args:
+            binary: Exactly ``num_bits()`` zeros and ones, most significant bit first.
+
+        Raises:
+            ValueError: The string has the wrong length or contains another character.
         """
 
     def create_from_hex_string(self, hex: str) -> None:
         """
-        Sets the bits from a hexadecimal string, most significant digit first. The string must hold exactly `num_bits() / 4` digits, or one digit for fewer than two variables. Any non-hexadecimal character raises a `ValueError`.
+        Replace the table contents with hexadecimal digits.
+
+        Args:
+            hex: Most significant digit first, without a prefix. Supply one digit
+                for fewer than two variables and ``num_bits() // 4`` otherwise.
+
+        Raises:
+            ValueError: The length is wrong or a digit is not hexadecimal.
         """
 
     def create_from_expression(self, expression: str) -> None:
         """
-        Sets the bits from a Boolean expression over the variables `a` to `p`: constants `0` and `1`, negation `!E`, conjunction `(E...E)`, disjunction `{E...E}`, exclusive OR `[E...E]`, and majority `<EEE>`. The truth table must have at least as many variables as the largest one the expression uses.
+        Evaluate a Boolean expression and replace the table contents.
+
+        Args:
+            expression: Use variables a through p, constants 0 and 1, and
+                expressions such as ``!a`` (NOT), ``(ab)`` (AND), ``{ab}`` (OR),
+                ``[ab]`` (XOR), and ``<abc>`` (majority). Variables are indexed from
+                ``a`` at zero, so using ``c`` requires at least three variables.
+
+        Raises:
+            ValueError: The expression is invalid or references a variable
+                outside this table. The original contents are preserved.
         """
 
     def create_random(self) -> None:
-        """Sets every bit to a random value."""
+        """Randomize all bits in place."""
 
     def to_binary(self) -> str:
-        """
-        Returns the bits as a string of `0` and `1` characters, most significant bit first.
-        """
+        """Return the binary digits as a string, most significant bit first."""
 
     def to_hex(self) -> str:
         """
-        Returns the bits as a hexadecimal string, most significant digit first.
+        Return the hexadecimal digits as a string, most significant digit first.
         """
 
 def create_id_tt() -> dynamic_truth_table:
-    """
-    Creates and returns a truth table that implements the identity
-    function in one variable.
-
-    Returns:
-        Identity function in one variable.
-    """
+    """Return the one-input identity truth table."""
 
 def create_not_tt() -> dynamic_truth_table:
-    """
-    Creates and returns a truth table that implements the negation in one
-    variable.
-
-    Returns:
-        Negation in one variable.
-    """
+    """Return the one-input inverter truth table."""
 
 def create_and_tt() -> dynamic_truth_table:
-    """
-    Creates and returns a truth table that implements the conjunction in
-    two variables.
-
-    Returns:
-        Conjunction in two variables.
-    """
+    """Return the two-input AND truth table."""
 
 def create_or_tt() -> dynamic_truth_table:
-    """
-    Creates and returns a truth table that implements the disjunction in
-    two variables.
-
-    Returns:
-        Disjunction in two variables.
-    """
+    """Return the two-input OR truth table."""
 
 def create_nand_tt() -> dynamic_truth_table:
-    """
-    Creates and returns a truth table that implements the negated
-    conjunction in two variables.
-
-    Returns:
-        Negated conjunction in two variables.
-    """
+    """Return the two-input NAND truth table."""
 
 def create_nor_tt() -> dynamic_truth_table:
-    """
-    Creates and returns a truth table that implements the negated
-    disjunction in two variables.
-
-    Returns:
-        Negated disjunction in two variables.
-    """
+    """Return the two-input NOR truth table."""
 
 def create_xor_tt() -> dynamic_truth_table:
-    """
-    Creates and returns a truth table that implements the exclusive
-    disjunction in two variables.
-
-    Returns:
-        Exclusive disjunction in two variables.
-    """
+    """Return the two-input XOR truth table."""
 
 def create_xnor_tt() -> dynamic_truth_table:
-    """
-    Creates and returns a truth table that implements the negated
-    exclusive disjunction in two variables.
-
-    Returns:
-        Negated exclusive disjunction in two variables.
-    """
+    """Return the two-input equality (XNOR) truth table."""
 
 def create_lt_tt() -> dynamic_truth_table:
     """
-    Creates and returns a truth table that implements the less-than
-    function in two variables. Variable 0 is a and variable 1 is b; the
-    function is `a & !b`.
-
-    Returns:
-        Less-than function in two variables.
+    Return the less-than table ``b < a`` (0010) for variables 0 (``a``) and 1 (``b``).
     """
 
 def create_gt_tt() -> dynamic_truth_table:
     """
-    Creates and returns a truth table that implements the greater-than
-    function in two variables. Variable 0 is a and variable 1 is b; the
-    function is `!a & b`.
-
-    Returns:
-        Greater-than function in two variables.
+    Return the greater-than table ``b > a`` (0100) for variables 0 (``a``) and 1 (``b``).
     """
 
 def create_le_tt() -> dynamic_truth_table:
     """
-    Creates and returns a truth table that implements the less-than-or-
-    equal function in two variables. Variable 0 is a and variable 1 is b;
-    the function is `a | !b`.
-
-    Returns:
-        Less-than-or-equal function in two variables.
+    Return the less-than-or-equal table ``b <= a`` (1011) for variables 0 (``a``) and 1 (``b``).
     """
 
 def create_ge_tt() -> dynamic_truth_table:
     """
-    Creates and returns a truth table that implements the greater-than-or-
-    equal function in two variables. Variable 0 is a and variable 1 is b;
-    the function is `!a | b`.
-
-    Returns:
-        Greater-than-or-equal function in two variables.
+    Return the greater-than-or-equal table ``b >= a`` (1101) for variables 0 (``a``) and 1 (``b``).
     """
 
 def create_and3_tt() -> dynamic_truth_table:
-    """
-    Creates and returns a truth table that implements the conjunction in
-    three variables.
-
-    Returns:
-        Conjunction in three variables.
-    """
+    """Return the three-input AND truth table."""
 
 def create_xor_and_tt() -> dynamic_truth_table:
     """
-    Creates and returns a truth table that implements the XOR-AND function
-    (a and (b xor c)) in three variables.
-
-    Returns:
-        XOR-AND in three variables.
+    Return the XOR-AND table ``a & (b ^ c)`` (00101000) for variables ``a``, ``b``, ``c`` in that order.
     """
 
 def create_or_and_tt() -> dynamic_truth_table:
     """
-    Creates and returns a truth table that implements the OR-AND function
-    (a and (b or c)) in three variables.
-
-    Returns:
-        OR-AND in three variables.
+    Return the OR-AND table ``a & (b | c)`` (10101000) for variables ``a``, ``b``, ``c`` in that order.
     """
 
 def create_onehot_tt() -> dynamic_truth_table:
     """
-    Creates and returns a truth table that implements the Onehot function
-    (exactly one of a,b,c) in three variables.
-
-    Returns:
-        Onehot in three variables.
+    Return the truth table that accepts exactly one of three inputs being high.
     """
 
 def create_maj_tt() -> dynamic_truth_table:
-    """
-    Creates and returns a truth table that implements the majority
-    function in three variables.
-
-    Returns:
-        Majority function in three variables.
-    """
+    """Return the truth table for a majority vote among three inputs."""
 
 def create_gamble_tt() -> dynamic_truth_table:
-    """
-    Creates and returns a truth table that implements the Gamble function
-    (all or none of a,b,c) in three variables.
-
-    Returns:
-        Gamble in three variables.
-    """
+    """Return the GAMBLE truth table, true when all three inputs agree."""
 
 def create_dot_tt() -> dynamic_truth_table:
     """
-    Creates and returns a truth table that implements the Dot function (a
-    xor (c or a and b)) in three variables.
-
-    Returns:
-        Dot function in three variables.
+    Return the DOT table ``a ^ (c | (a & b))`` (01010010) for variables ``a``, ``b``, ``c`` in that order.
     """
 
 def create_ite_tt() -> dynamic_truth_table:
     """
-    Creates and returns a truth table that implements the ITE (MUX)
-    function (if a then b else c) in three variables.
-
-    Returns:
-        ITE (MUX) in three variables.
+    Return the multiplexer table ``b if a else c`` for variables ``a``, ``b``, ``c`` in that order.
     """
 
 def create_and_xor_tt() -> dynamic_truth_table:
     """
-    Creates and returns a truth table that implements the AND-XOR function
-    (a xor b and c) in three variables.
-
-    Returns:
-        AND-XOR in three variables.
+    Return the AND-XOR table ``a ^ (b & c)`` (01101010) for variables ``a``, ``b``, ``c`` in that order.
     """
 
 def create_xor3_tt() -> dynamic_truth_table:
-    """
-    Creates and returns a truth table that implements the exclusive
-    disjunction in three variables.
-
-    Returns:
-        Exclusive disjunction in three variables.
-    """
+    """Return the odd-parity truth table for three inputs."""
 
 def create_double_wire_tt() -> list[dynamic_truth_table]:
     """
-    Creates and returns a vector of truth tables for a double wire multi-
-    output function.
-
-    This function generates a vector of truth tables, each representing
-    one of the outputs of a double wire multi-output function in two
-    variables. The function returns a vector containing two truth tables.
-
-    Returns:
-        Truth tables for output ports 0 and 1, passing bits 1 and 0 of the
-        input index, respectively.
+    Return parallel wire tables for ports 0 and 1, passing input bits 1 (1100) and 0 (1010).
     """
 
 def create_crossing_wire_tt() -> list[dynamic_truth_table]:
     """
-    Creates and returns a vector of truth tables for a crossing wire
-    multi-output function.
-
-    This function generates a vector of truth tables, each representing
-    one of the outputs of a crossing wire multi-output function in two
-    variables. The function returns a vector containing two truth tables.
-
-    Returns:
-        Truth tables for output ports 0 and 1, passing bits 0 and 1 of the
-        input index, respectively.
+    Return crossing wire tables for ports 0 and 1, passing input bits 0 (1010) and 1 (1100).
     """
 
 def create_fan_out_tt() -> list[dynamic_truth_table]:
-    """
-    Creates and returns a vector of truth tables for a multi-output
-    function with two variables.
-
-    This function generates a vector of truth tables, each representing
-    one of the outputs of a multi-output function in two variables.
-
-    Returns:
-        Vector of truth tables, each representing an output of the
-        identity function.
-    """
+    """Return a list of two identical one-input truth tables for a fanout."""
 
 def create_half_adder_tt() -> list[dynamic_truth_table]:
     """
-    Creates and returns a vector of truth tables for a half adder multi-
-    output function.
-
-    This function generates a vector of truth tables, each representing
-    one of the outputs of a half adder multi-output function in two
-    variables. The function returns a vector containing two truth tables.
-
-    Returns:
-        Truth tables for output ports 0 (sum, XOR) and 1 (carry, AND).
+    Return a list containing the sum (XOR) and carry (AND) truth tables, in that order.
     """
 
 class substitution_strategy(enum.Enum):
-    """Breadth-first vs. depth-first fanout-tree substitution strategies."""
+    """How to distribute loads across a tree of buffers."""
 
     BREADTH = 0
-    """Breadth-first substitution. Creates balanced fanout trees."""
+    """Fill each level before adding the next."""
 
     DEPTH = 1
-    """Depth-first substitution. Creates fanout trees with one deep branch."""
+    """Build a chain of buffers."""
 
     RANDOM = 2
-    """
-    Random substitution. Inserts fanout buffers at random positions in the
-    fanout tree.
-    """
+    """Choose buffer positions randomly."""
 
 def fanout_substitution(
     network: mnt.pyfiction.networks.technology_network,
@@ -337,15 +221,21 @@ def fanout_substitution(
     seed: int | None = None,
 ) -> mnt.pyfiction.networks.technology_network:
     """
-    Insert identity nodes so the network respects the keyword fanout limits.
-    Returns a fresh technology network that is logically equivalent to the input.
+    Insert buffers to limit the number of loads driven by each node.
 
     Args:
-        on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-        strategy: Substitution strategy of high-degree fanout networks (depth-first vs. breadth-first).
-        degree: Maximum output degree of each fan-out node. Must be at least two.
-        threshold: Maximum number of outputs any gate is allowed to have before substitution applies. Must be at least one.
-        seed: Random seed; None selects a fresh random seed.
+        network: Technology network to transform.
+        on_progress: Optional callback receiving (task, completed, total).
+        strategy: How to build each buffer tree. Defaults to breadth-first.
+        degree: Maximum loads per fanout buffer. Must be at least two.
+        threshold: Maximum loads before substitution. Must be at least one.
+        seed: Seed for the random strategy. None selects a fresh seed.
+
+    Returns:
+        A new, logically equivalent technology network.
+
+    Raises:
+        ValueError: The degree is below two or the threshold is zero.
     """
 
 def is_fanout_substituted(
@@ -358,14 +248,18 @@ def is_fanout_substituted(
     seed: int | None = None,
 ) -> bool:
     """
-    Check whether nonconstant network nodes respect the keyword fanout limits.
+    Check fanout limits on nonconstant nodes.
 
     Args:
-        on_progress: Accepted without emitting progress reports.
-        strategy: Accepted without affecting this check.
-        degree: Maximum output degree of each fanout node.
-        threshold: Maximum output degree of each non-fanout node.
-        seed: Accepted without affecting this check.
+        network: Technology network to inspect.
+        on_progress: Accepted for compatibility. No progress events are sent.
+        strategy: Tree construction strategy, ignored by this check.
+        degree: Maximum number of loads per fanout buffer.
+        threshold: Maximum number of loads per other nonconstant node.
+        seed: Random seed, ignored by this check.
+
+    Returns:
+        True if all checked nodes stay within their limits.
     """
 
 def network_balancing(
@@ -376,15 +270,19 @@ def network_balancing(
     buffer_constant_outputs: bool = True,
 ) -> mnt.pyfiction.networks.technology_network:
     """
-    Insert identity nodes to balance network paths.
-    Returns a fresh technology network that is logically equivalent to the input.
-    Set unify_outputs to place every output at the same logic depth.
+    Insert buffers to align the input paths at each gate.
 
     Args:
-        on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-        unify_outputs: Flag to indicate that all output nodes should be in the same rank.
-        buffer_constant_outputs: Whether outputs driven by a constant receive a buffer chain when unifying outputs;
-            set to False for flows that do not place constants, which then also ignore them in the check.
+        network: Technology network to balance.
+        on_progress: Optional callback receiving (task, completed, total).
+        unify_outputs: Also bring primary outputs to the same depth.
+            Defaults to False.
+        buffer_constant_outputs: Add buffer chains to constant-driven outputs
+            when unifying output depths. Set this to False for flows that
+            ignore constant outputs, and use the same setting in ``is_balanced``.
+
+    Returns:
+        A new, logically equivalent technology network.
     """
 
 def is_balanced(
@@ -395,69 +293,99 @@ def is_balanced(
     buffer_constant_outputs: bool = True,
 ) -> bool:
     """
-    Check whether network paths are balanced.
-    Set unify_outputs to compare output depths.
+    Check path lengths at each gate.
 
     Args:
-        on_progress: Accepted without emitting progress reports.
-        unify_outputs: Require the selected outputs to have equal logic depth.
-        buffer_constant_outputs: Include constant-driven outputs when unify_outputs is True.
+        network: Technology network to inspect.
+        on_progress: Accepted for compatibility. No progress events are sent.
+        unify_outputs: Also check that all selected outputs have equal depth.
+        buffer_constant_outputs: Include constant-driven outputs in that check.
+
+    Returns:
+        True if all nonconstant inputs arrive at the correct level and
+        the requested output depths agree.
 
     Raises:
-        MemoryError: If allocating depth information or output levels fails.
+        MemoryError: The depth or output data could not be allocated.
     """
 
-class missing_required_gates_exception(RuntimeError): ...
+class missing_required_gates_exception(RuntimeError):
+    """The selected gate set lacks gates required for technology mapping."""
 
 class mapper_stats:
-    """Technology mapper results, including failure status."""
+    """Quality estimates, timing, and status of a mapping run."""
 
     @property
-    def mapping_error(self) -> bool: ...
+    def mapping_error(self) -> bool:
+        """True if mapping failed."""
+
     @property
-    def area(self) -> float: ...
+    def area(self) -> float:
+        """Estimated area of the mapped network."""
+
     @property
-    def delay(self) -> float: ...
+    def delay(self) -> float:
+        """Estimated delay of the critical path."""
+
     @property
-    def power(self) -> float: ...
+    def power(self) -> float:
+        """Estimated switching activity of the mapped network."""
+
     @property
-    def inverters(self) -> int: ...
+    def inverters(self) -> int:
+        """Number of inverters in the result."""
+
     @property
-    def multioutput_gates(self) -> int: ...
+    def multioutput_gates(self) -> int:
+        """Number of gates with multiple outputs."""
+
     @property
-    def time_multioutput(self) -> dt.timedelta: ...
+    def time_multioutput(self) -> dt.timedelta:
+        """Time spent on multi-output mapping as a timedelta."""
+
     @property
-    def time_total(self) -> dt.timedelta: ...
+    def time_total(self) -> dt.timedelta:
+        """Total mapper runtime as a timedelta."""
+
     @property
-    def round_stats(self) -> list[str]: ...
+    def round_stats(self) -> list[str]:
+        """List of text reports for the mapping rounds."""
 
 class technology_mapping_stats:
-    """Statistics for technology mapping."""
+    """Statistics collected by technology mapping."""
 
     def __init__(self) -> None:
-        """Default constructor."""
+        """Create an empty mapping report."""
 
     def report(self) -> None:
-        """Report statistics."""
+        """Print the mapping report to standard output."""
 
     @property
     def mapper_stats(self) -> mnt.pyfiction.synthesis.mapper_stats:
-        """Statistics for mockturtle's mapper."""
+        """Mapper results, including the mapping error flag."""
 
 def and_or_not() -> TechnologyMappingOptions:
-    """Return boolean mapping keywords for AND, OR, and NOT gates."""
+    """Return a dictionary of mapping options for AND, OR, and NOT gates."""
 
 def and_or_not_maj() -> TechnologyMappingOptions:
-    """Return boolean mapping keywords for AND, OR, NOT, and MAJ gates."""
+    """
+    Return a dictionary of mapping options for AND, OR, NOT, and MAJ gates.
+    """
 
 def all_standard_2_input_functions() -> TechnologyMappingOptions:
-    """Return boolean mapping keywords for standard two-input functions."""
+    """
+    Return a dictionary of mapping options for standard two-input functions.
+    """
 
 def all_standard_3_input_functions() -> TechnologyMappingOptions:
-    """Return boolean mapping keywords for standard three-input functions."""
+    """
+    Return a dictionary of mapping options for standard three-input functions.
+    """
 
 def all_supported_standard_functions() -> TechnologyMappingOptions:
-    """Return boolean mapping keywords for all supported standard functions."""
+    """
+    Return a dictionary of mapping options for all supported standard functions.
+    """
 
 @overload
 def technology_mapping(
@@ -568,39 +496,50 @@ def technology_mapping(
     stats: technology_mapping_stats | None = None,
 ) -> mnt.pyfiction.networks.technology_network:
     """
-    Map a combinational input network to the gates enabled by the boolean keyword options.
-    No gates are enabled by default; missing required gates raise missing_required_gates_exception.
-    Returns an empty network on mapping failure; stats.mapper_stats.mapping_error reports the failure.
-    Each source gate needs a library match, even if the overall function is representable.
-    Gate-set factory dictionaries can be expanded into these keywords.
+    Map a combinational network to a set of gates.
+
+    All gates start disabled. Pass a gate-set dictionary as keyword arguments,
+    for example ``technology_mapping(network, **and_or_not())``. Each source
+    gate must have a library match, even if the library can express the
+    network's overall function. Enable at least one non-affine gate such as
+    AND or majority. AIGs require AND and INV, XAGs require AND, XOR, and
+    INV, and MIGs require majority and INV.
 
     Args:
-        decay: Enforce the application of at least one constant input to three-input gates.
-        inv: 1-input NOT gate (inverter).
-        and2: 2-input AND gate.
-        nand2: 2-input NAND gate.
-        or2: 2-input OR gate.
-        nor2: 2-input NOR gate.
-        xor2: 2-input XOR gate.
-        xnor2: 2-input XNOR gate.
-        lt2: 2-input less-than gate.
-        gt2: 2-input greater-than gate.
-        le2: 2-input less-or-equal gate.
-        ge2: 2-input greater-or-equal gate.
-        and3: 3-input AND gate.
-        xor_and: 3-input XOR-AND gate.
-        or_and: 3-input OR-AND gate.
-        onehot: 3-input ONEHOT gate.
-        maj3: 3-input MAJ gate.
-        gamble: 3-input GAMBLE gate.
-        dot: 3-input DOT gate.
-        mux: 3-input MUX gate (ITE).
-        and_xor: 3-input AND-XOR gate.
-        stats: Statistics object filled by the algorithm; None discards statistics.
+        network: Logic network to map.
+        decay: Require at least one constant input on three-input gates.
+        inv: Enable inverters.
+        and2: Enable two-input AND.
+        nand2: Enable two-input NAND.
+        or2: Enable two-input OR.
+        nor2: Enable two-input NOR.
+        xor2: Enable two-input XOR.
+        xnor2: Enable two-input XNOR.
+        lt2: Enable less-than comparison.
+        gt2: Enable greater-than comparison.
+        le2: Enable less-than-or-equal comparison.
+        ge2: Enable greater-than-or-equal comparison.
+        and3: Enable three-input AND.
+        xor_and: Enable XOR-AND.
+        or_and: Enable OR-AND.
+        onehot: Enable three-input ONEHOT.
+        maj3: Enable three-input majority.
+        gamble: Enable three-input GAMBLE.
+        dot: Enable three-input DOT.
+        mux: Enable two-way multiplexers.
+        and_xor: Enable AND-XOR.
+        stats: Optional technology_mapping_stats object to populate in place.
+
+    Returns:
+        A technology network. Mapping failure produces an empty network and
+        sets ``stats.mapper_stats.mapping_error`` when statistics are requested.
+
+    Raises:
+        missing_required_gates_exception: The gate set lacks a required gate.
     """
 
 class network_target(enum.Enum):
-    """The network types `convert_network` produces."""
+    """Output representations for network conversion."""
 
     TEC = 0
     """A technology network."""
@@ -621,20 +560,7 @@ def convert_network(
     | mnt.pyfiction.networks.xag_network
     | mnt.pyfiction.networks.mig_network,
     target: Literal[network_target.TEC] = ...,
-) -> mnt.pyfiction.networks.technology_network:
-    """
-    Convert a logic network to the selected network type.
-    Real buffer nodes used for fanouts and path balancing are supported. Converting
-    to the input network's type returns a copy with dangling nodes removed.
-
-    Args:
-        network: Input logic network.
-        target: Network type to produce: TEC, AIG, XAG, or MIG. Defaults to network_target.TEC.
-
-    Returns:
-        A logically equivalent network of the selected type.
-    """
-
+) -> mnt.pyfiction.networks.technology_network: ...
 @overload
 def convert_network(
     network: mnt.pyfiction.networks.technology_network
@@ -671,92 +597,71 @@ def convert_network(
     | mnt.pyfiction.networks.aig_network
     | mnt.pyfiction.networks.xag_network
     | mnt.pyfiction.networks.mig_network
-): ...
+):
+    """
+    Convert a logic network to a different representation.
+
+    Args:
+        network: Source network, which may contain fanout and balancing buffers.
+        target: Member of ``network_target``. Defaults to ``network_target.TEC``.
+
+    Returns:
+        An equivalent network of the selected type. Selecting the original
+        type makes a copy without dangling nodes.
+    """
 
 class planarization_strategy(enum.Enum):
-    """How a level is made crossing-free."""
+    """How to remove crossings between adjacent levels."""
 
     DUPLICATION = 0
-    """
-    Duplicate nodes on every level.
-
-    The result is planar.
-    """
+    """Resolve crossings by duplicating nodes."""
 
     HYBRID = 1
-    """
-    Decide per level whether duplicating nodes or keeping the crossings
-    for `crossing_gate_planarization` is cheaper.
-
-    The result contains crossings on the levels where crossing gates are
-    cheaper.
-    """
+    """Choose between duplication and crossing gates at each level."""
 
 class decision_criterion(enum.Enum):
-    """How the hybrid strategy estimates the cost of duplicating a level."""
+    """How the hybrid strategy estimates duplication cost."""
 
     WEIGHTED_CONE = 0
-    """
-    The weighted size of the duplicated cones, see
-    `duplication_cost_model`.
-    """
+    """Estimate cost from weighted nodes in the input cone."""
 
     LOOKAHEAD = 1
-    """
-    The number of nodes that duplicating actually creates.
-
-    The copies on the level plus those that running the duplication
-    strategy on the levels below creates.
-
-    Both options are run, and the second run stops once it exceeds the
-    first. Levels whose runs exceed `lookahead_budget` fall back to
-    `WEIGHTED_CONE`.
-    """
+    """Try a bounded duplication before deciding."""
 
 class output_order(enum.Enum):
-    """
-    Order in which the primary outputs are placed in the first level
-    before the algorithm starts.
-    """
+    """Order of primary outputs used to start planarization."""
 
     KEEP_PO_ORDER = 0
-    """Keep the primary output order of the input network."""
+    """Start with the original output order."""
 
     RANDOM_PO_ORDER = 1
-    """
-    Shuffle the primary outputs randomly.
-
-    Different orders can yield different numbers of duplications.
-    """
+    """Shuffle the outputs before planarization."""
 
 class planarization_stats:
-    """Statistics of the planarization pipeline."""
+    """Timing and node counts recorded by planarization."""
 
     def __init__(self) -> None:
-        """Default constructor."""
+        """Create an empty planarization report."""
 
     @property
     def time_total(self) -> dt.timedelta:
-        """Runtime of the whole pipeline."""
+        """Elapsed time for all stages as a timedelta."""
 
     @property
     def num_duplications(self) -> int:
-        """
-        Number of nodes in the planarized network minus the number of nodes in
-        the input network.
-        """
+        """Net increase in node count during duplication."""
 
     @property
     def num_crossing_levels(self) -> int:
-        """Number of levels on which the hybrid strategy kept the crossings."""
+        """Number of levels left for crossing gates by the hybrid strategy."""
 
     @property
     def num_crossings(self) -> int:
-        """Number of crossings replaced by crossing gates."""
+        """Number of crossings replaced by gates."""
 
     @property
     def num_nodes(self) -> int:
-        """Number of nodes of the result."""
+        """Number of nodes in the final network."""
 
 def planarization(
     network: mnt.pyfiction.networks.technology_network,
@@ -778,41 +683,44 @@ def planarization(
     statistics: planarization_stats | None = None,
 ) -> tuple[mnt.pyfiction.networks.technology_network, list[int]]:
     """
-    Planarizes a balanced technology network with unified outputs: node duplication with the chosen
-    strategy, crossing gates for the levels the hybrid strategy left crossed, planar fanout substitution, and planar
-    rebalancing. See `network_balancing` for the precondition. Gates that no output reaches are dropped. The function
-    checks the result for crossings and for balance with unified outputs; `is_fanout_substituted` checks its fanout degree.
+    Remove crossings and rebalance a technology network.
+
+    Start with a balanced network whose nonconstant outputs have equal depth.
+    Gates that cannot reach an output are discarded. Duplication can grow
+    exponentially with network depth. After resolving crossings, the algorithm
+    inserts fanout buffers and rebalances the network. It checks planarity
+    and balance. Use ``is_fanout_substituted`` to check the fanout limit.
 
     Args:
-        network: Balanced technology network with unified outputs.
-        on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-        strategy: Planarization strategy: duplicate every level, or decide per level (hybrid).
-        criterion: How the hybrid strategy estimates the cost of duplicating a level.
-        xor_gates: Whether the crossing gates consist of XOR gates, which are smaller and shallower than the
-            AND-OR-NOT crossing gates.
-        max_swaps: Maximum number of adjacent swaps per level that the hybrid strategy tries to reduce crossings.
-        max_crossings_per_level: Levels with more crossings are always duplicated; the crossing gates reject such levels.
-        node_weight: Weight of a gate in the duplication cost model of the hybrid strategy.
-        buffer_weight: Weight of a buffer or inverter chain node in the duplication cost model.
-        depth_growth: Growth of the duplication cost per level in the duplication cost model.
-        lookahead_budget: Nodes a lookahead may create before it is cut off; must be positive.
-        max_duplications: Abort once more than this many nodes are duplicated at once; 0 lifts the limit.
-        po_order: Primary output order used to seed the first level.
-        seed: Seed of the random primary output order; None draws a random seed.
-        fanout_degree: Maximum output degree of the fanout nodes in the result; at least 2.
-        statistics: Statistics object filled by the pipeline; None discards statistics.
+        network: Technology network prepared with ``network_balancing`` using
+            ``unify_outputs=True`` and ``buffer_constant_outputs=False``.
+        on_progress: Optional callback receiving (task, completed, total).
+        strategy: Duplicate nodes everywhere or choose per level.
+        criterion: Cost estimate to use with the hybrid strategy.
+        xor_gates: Use XOR gates for crossings instead of AND, OR, and NOT.
+        max_swaps: Maximum adjacent swaps per level in the hybrid strategy.
+        max_crossings_per_level: Crossing limit above which duplication is required.
+        node_weight: Finite, nonnegative cost per duplicated gate.
+        buffer_weight: Finite, nonnegative cost per buffer or inverter in a chain.
+        depth_growth: Finite, positive growth factor per level.
+        lookahead_budget: Positive node budget for trial duplication.
+        max_duplications: Maximum nodes duplicated at once. Zero removes the limit.
+        po_order: Initial order of primary outputs.
+        seed: Seed for shuffled outputs. None selects a fresh seed.
+        fanout_degree: Maximum loads per fanout, at least two.
+        statistics: Optional planarization_stats object to populate in place.
 
     Returns:
-        A pair of the planar, balanced, fanout-substituted network in rank order and, for every input of that
-        network, the index of the input of `network` it stands for. A duplicated input appears several times, each
-        copy named after the input it stands for; tie those inputs together when simulating or checking equivalence.
+        A tuple containing the planar network in rank order and a list mapping
+        each new input to its original zero-based index. Duplicated inputs
+        keep the original name. Drive them together in simulation or pass
+        the list as ``input_mapping`` to ``equivalence_checking``.
 
     Raises:
-        ValueError: If `network` is not balanced with unified outputs, if a gate has only constant fanins, if
-            `fanout_degree` is below 2, or if the duplication options are invalid (a lookahead budget of zero, a
-            negative or non-finite cost weight).
-        RuntimeError: If more than `max_duplications` nodes were duplicated, if two adjacent
-            levels have more than `max_crossings_per_level` crossings, or if a stage cannot keep its contract.
-            `max_duplications = 0` lifts the limit, and node duplication can grow exponentially with the depth of the
-            network.
+        ValueError: The network lacks balance or unified outputs, a gate has
+            only constant inputs, the fanout degree is too small, the budget
+            is zero, a weight is negative, depth growth is not positive, or
+            a cost parameter is not finite.
+        RuntimeError: A duplication or crossing limit is exceeded, or the
+            result still has crossings or unequal path lengths.
     """

@@ -26,6 +26,8 @@
 #include <fiction/layouts/layout_base.hpp>
 
 #include <cstdint>
+#include <functional>
+#include <unordered_set>
 #include <vector>
 
 using namespace fiction;
@@ -118,6 +120,26 @@ TEST_CASE("Cell type and name assignment", "[cell-grid]")
         CHECK(g.get_cell_name({2, 4}).empty());
         CHECK(g.get_cell_type({2, 4}) == test_cell::INPUT);
     }
+}
+
+TEST_CASE("Equal cell grids share a hash", "[cell-grid]")
+{
+    grid forward{{4, 4}, "g"};
+    grid backward{{4, 4}, "g"};
+    for (auto i = 0; i < 16; ++i)
+    {
+        forward.assign_cell_type({i % 4, i / 4}, i % 4 == 0 ? test_cell::INPUT : test_cell::NORMAL);
+        const auto j = 15 - i;
+        backward.assign_cell_type({j % 4, j / 4}, j % 4 == 0 ? test_cell::INPUT : test_cell::NORMAL);
+    }
+    REQUIRE(forward == backward);
+    CHECK(std::hash<grid>{}(forward) == std::hash<grid>{}(backward));
+
+    const std::unordered_set<grid> grids{forward, backward};
+    CHECK(grids.size() == 1);
+
+    backward.assign_cell_type({3, 3}, test_cell::INPUT);
+    CHECK_FALSE(grids.contains(backward));
 }
 
 TEST_CASE("Cell traversal stops early and positions enumerate in order", "[cell-grid]")

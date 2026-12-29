@@ -49,7 +49,7 @@ void register_equivalence_checking(nb::module_& m);
 
 NB_MODULE(verification, m)
 {
-    m.doc() = "Design rule, equivalence, and performance checks of gate-level layouts.";
+    m.doc() = R"doc(Check logic equivalence, count gates, and analyze layout timing and design rules.)doc";
 
     // Registers the types this module names in signatures and default arguments.
     nb::module_::import_("mnt.pyfiction.layouts");

@@ -17,6 +17,7 @@ import pytest
 
 from mnt.pyfiction.sidb import charge_distribution
 from mnt.pyfiction.sidb.io import read_sqd_layout
+from mnt.pyfiction.sidb.simulation import parameter_point
 from mnt.pyfiction.sidb.simulation.analysis import (
     critical_temperature_gate_based,
     critical_temperature_non_gate_based,
@@ -26,11 +27,13 @@ from mnt.pyfiction.sidb.simulation.analysis import (
 )
 from mnt.pyfiction.sidb.simulation.defects import determine_displacement_robustness_domain
 from mnt.pyfiction.sidb.simulation.logic import (
+    critical_temperature_domain_adaptive_sampling,
     critical_temperature_domain_contour_tracing,
     critical_temperature_domain_flood_fill,
     critical_temperature_domain_grid_search,
     critical_temperature_domain_random_sampling,
     is_operational,
+    operational_domain_adaptive_sampling,
     operational_domain_contour_tracing,
     operational_domain_flood_fill,
     operational_domain_grid_search,
@@ -38,7 +41,6 @@ from mnt.pyfiction.sidb.simulation.logic import (
     operational_domain_ratio,
     operational_domain_stats,
     operational_input_patterns,
-    parameter_point,
 )
 from mnt.pyfiction.synthesis import create_and_tt
 
@@ -68,10 +70,12 @@ def test_zero_budgets(resources_dir: Path) -> None:
         lambda: operational_input_patterns(layout, spec, timeout=0),
         lambda: operational_domain_grid_search(layout, spec, timeout=0),
         lambda: operational_domain_random_sampling(layout, spec, 0, timeout=0),
+        lambda: operational_domain_adaptive_sampling(layout, spec, 0, timeout=0),
         lambda: operational_domain_flood_fill(layout, spec, 0, timeout=0),
         lambda: operational_domain_contour_tracing(layout, spec, 0, timeout=0),
         lambda: critical_temperature_domain_grid_search(layout, spec, timeout=0),
         lambda: critical_temperature_domain_random_sampling(layout, spec, 0, timeout=0),
+        lambda: critical_temperature_domain_adaptive_sampling(layout, spec, 0, timeout=0),
         lambda: critical_temperature_domain_flood_fill(layout, spec, 0, timeout=0),
         lambda: critical_temperature_domain_contour_tracing(layout, spec, 0, timeout=0),
         lambda: critical_temperature_gate_based(layout, spec, timeout=0),

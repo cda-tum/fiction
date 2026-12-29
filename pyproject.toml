@@ -1,6 +1,6 @@
 [build-system]
 build-backend = "scikit_build_core.build"
-requires = [ "nanobind~=3.1.0", "scikit-build-core~=1.1.0", "vcs-versioning~=2.6.0" ]
+requires = [ "nanobind~=3.1.0", "scikit-build-core~=1.2.0", "vcs-versioning~=2.6.0" ]
 
 [project]
 name = "mnt-pyfiction"
@@ -82,6 +82,18 @@ email = "benjamin.hien@tum.de"
 name = "Willem Lambooy"
 email = "willem.lambooy@tum.de"
 
+[project.optional-dependencies]
+plot = [
+    # PDF font subsetting needs a free-threading-compatible fontTools wheel on CPython 3.15t.
+    "fonttools>=4.69.1; python_version>='3.15'",
+    # Windows ARM64 wheels start at matplotlib 3.10.5 and NumPy 2.3.0.
+    "matplotlib>=3.10.0",
+    "matplotlib>=3.10.5; sys_platform=='win32' and platform_machine=='ARM64'",
+    "numpy>=1.23.5",
+    "numpy>=2.3.0; sys_platform=='win32' and platform_machine=='ARM64'",
+    "plotly>=6.0.0",
+]
+
 [project.urls]
 Source = "https://github.com/cda-tum/fiction"
 Tracker = "https://github.com/cda-tum/fiction/issues"
@@ -106,7 +118,7 @@ test = [
 docs = [
     "breathe>=4.36.0",
     "furo>=2025.12.19",
-    "myst-parser>=5.1.0",
+    "myst-nb>=1.4.0",
     "sphinx>=8.2.3",
     "sphinx-autobuild>=2025.8.25",
     "sphinx-copybutton>=0.5.2",
@@ -117,7 +129,7 @@ docs = [
 ]
 build = [
     "nanobind~=3.1.0",
-    "scikit-build-core~=1.1.0",
+    "scikit-build-core~=1.2.0",
     "vcs-versioning~=2.6.0",
 ]
 
@@ -170,6 +182,12 @@ py-api = "cp311"
 # Only install the Python package component
 components = [ "fiction_Python" ]
 
+# Python 3.15 editable wheels use a startup hook older interpreters ignore.
+[[tool.scikit-build.overrides]]
+if.python-version = ">=3.15"
+if.state = "editable$"
+wheel.py-api = "cp315"
+
 [[tool.scikit-build.overrides]]
 if.python-version = ">=3.15"
 if.abi-flags = "t"
@@ -180,7 +198,7 @@ if.env.READTHEDOCS = "True"
 cmake.args = [
     "-DCMAKE_MODULE_LINKER_FLAGS=-fuse-ld=mold",
     "-DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=mold",
-    "-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=mold"
+    "-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=mold",
 ]
 
 [tool.uv]
@@ -208,20 +226,16 @@ build = "cp31[1-5]-* cp315t-*"
 skip = "*-musllinux*"
 archs = "auto64"
 build-frontend = "uv"
-test-command = """\
-    python -c \"from mnt.pyfiction import physical_design as p; from mnt.pyfiction.sidb.simulation import engines as \
-    e; assert hasattr(p, 'exact') and hasattr(e, 'clustercomplete')\" && pytest\
-    """
-# The wheel does not ship its own tests, so the suite is copied in next to the installed
-# wheel. `test-sources` keeps the relative path, and copying `pyproject.toml` along with it
-# gives pytest its configuration file, so the wheel runs the same suite under the same
-# settings as `nox -s tests` without repeating any of them here.
+test-command = "pytest"
+test-extras = [ "plot" ]
+# Run against the installed wheel in isolation with the project pytest settings.
 test-groups = [ "test" ]
 test-sources = [ "test/python", "pyproject.toml" ]
 # every `z3-solver` aarch64 wheel on PyPI is tagged `manylinux_2_34` or newer, so the default
 # `manylinux_2_28` image finds none of them, falls back to the sdist, and spends ~19 minutes
 # compiling Z3 from source. `manylinux_2_34` is the oldest image that can install one
 manylinux-aarch64-image = "manylinux_2_34"
+test-environment = { FICTION_REQUIRE_Z3 = "1", FICTION_REQUIRE_ALGLIB = "1" }
 
 [tool.cibuildwheel.linux]
 environment = { Z3_ROOT = "/opt/python/cp311-cp311/lib/python3.11/site-packages/z3" }
@@ -243,15 +257,17 @@ environment = { MACOSX_DEPLOYMENT_TARGET = "13.0" }
 before-build = 'uv pip install "delvewheel>=1.12.1"'
 repair-wheel-command = "delvewheel repair -w {dest_dir} {wheel} --namespace-pkg mnt --ignore-existing"
 # Test the bundled Z3 DLL without registering the runner's installation directory.
+inherit.test-environment = "append"
 test-environment = { Z3_ROOT = "${VIRTUAL_ENV}/no-external-z3" }
 
 [[tool.cibuildwheel.overrides]]
-select = "*-macosx_arm64"
-environment = { MACOSX_DEPLOYMENT_TARGET = "13.0" }
+select = "*-manylinux_aarch64"
+# Each isolated test environment needs its own Z3. A newer sdist can trigger a ten-minute source build.
+before-test = "uv pip install --only-binary z3-solver z3-solver"
 
 [tool.ruff]
 line-length = 120
-namespace-packages = [ "mnt" ]
+namespace-packages = [ "python/mnt" ]
 src = [ "python" ]
 # `rule-codes-in-selectors` requires preview mode to allow rule names in selectors.
 preview = true
@@ -266,7 +282,7 @@ docstring-code-format = true
 [tool.ruff.lint.per-file-ignores]
 # a command's docstring is the help text `fiction` shows for it, so it describes the command for a
 # user; every command returns the log entry and raises `CommandError`, which `registry.py` documents
-"python/mnt/fiction/cli/commands/*.py" = [ "docstring-missing-exception", "docstring-missing-returns" ]
+"python/mnt/fiction/cli/commands/*.py" = [ "missing-docstring-returns-section", "undocumented-raised-exception" ]
 # E501: the expected SVG output is compared verbatim, so its lines cannot be wrapped
 "test/python/sidb/io/test_write_sidb_layout_svg.py" = [ "line-too-long" ]
 # RUF069: a test that stores a float through a binding and reads it back asserts that it
@@ -297,23 +313,20 @@ docstring-code-format = true
     "implicit-namespace-package",
     "subprocess-without-shell-equals-true",
 ]
-# `nox -s stubs` generates the stubs: their docstrings come from the Doxygen comments in
-# `include/fiction/`, and their names and signatures from the C++ API
+# `nox -s stubs` copies signatures and docstrings from the compiled Python modules.
 "*.pyi" = [
     "ambiguous-unicode-character-docstring",
-    "builtin-argument-shadowing",
     "builtin-attribute-shadowing",
+    "builtin-parameter-shadowing",
     "D",
     "docstring-in-stub",
-    "error-suffix-on-exception-name",
+    "exception-class-without-error-suffix",
     "forward-annotation-syntax-error",       # C++ type names of types without a binding
-    "invalid-class-name",
     "line-too-long",
+    "non-camel-case-class-name",
     "overload-with-docstring",
 ]
-# `mnt/__init__.py` registers the Windows DLL search path before any extension is imported, and
-# `mnt/pyfiction/__init__.py` loads the submodules lazily. A re-export-only `__init__` cannot do either
-"python/mnt/__init__.py" = [ "non-empty-init-module" ]
+# The package registers the Windows DLL search path and loads the submodules lazily
 "python/mnt/pyfiction/__init__.py" = [ "non-empty-init-module" ]
 # standalone scripts run by path, not modules anything imports, so an `__init__.py` would be wrong
 ".github/scripts/**" = [ "implicit-namespace-package" ]
@@ -389,25 +402,6 @@ sub_table_spacing = "\n"
 [tool.ty.rules]
 all = "error"
 
-# nanobind generates comparison operands narrower than object.__eq__/__ne__.
-[[tool.ty.overrides]]
-include = [
-    "python/mnt/pyfiction/inml/__init__.pyi",
-    "python/mnt/pyfiction/layouts/__init__.pyi",
-    "python/mnt/pyfiction/mol_qca/__init__.pyi",
-    "python/mnt/pyfiction/qca/__init__.pyi",
-    "python/mnt/pyfiction/sidb/__init__.pyi",
-    "python/mnt/pyfiction/sidb/model.pyi",
-    "python/mnt/pyfiction/sidb/simulation/logic.pyi",
-]
-rules = { incompatible-method-override = "ignore" }
-
-# Nanobind's generated stubs omit @override and emit bare container annotations
-# for native Python containers. Keep both rules enabled for handwritten Python.
-[[tool.ty.overrides]]
-include = [ "python/mnt/pyfiction/**/*.pyi" ]
-rules = { missing-override-decorator = "ignore", missing-type-argument = "ignore" }
-
 [tool.ty.analysis]
 strict-equality-semantics = true
 strict-generic-narrowing = true
@@ -416,9 +410,16 @@ strict-generic-narrowing = true
 addopts = [
     "-ra",
     "--durations=10",
-    "--numprocesses=auto", # Automatically use all available CPU cores for parallel testing
+    "--numprocesses=auto",
+    "--dist=worksteal",    # Let idle workers take tests queued behind long simulations.
 ]
-filterwarnings = [ "error" ]
+# matplotlib 3.10 calls pyparsing's deprecated camelCase APIs. The filters match the warning's origin
+# module, not its wording, so a rephrased message cannot turn them into failures.
+filterwarnings = [
+    "error",
+    "ignore::DeprecationWarning:matplotlib\\._(fontconfig_pattern|mathtext)$",
+    "ignore::DeprecationWarning:pyparsing\\.util$",
+]
 log_level = "INFO"
 markers = [
     "layouts: layout data structures and layout I/O",

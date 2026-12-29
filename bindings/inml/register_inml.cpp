@@ -43,12 +43,12 @@ void register_inml_io(nb::module_& m);
 
 NB_MODULE(inml, m)
 {
-    m.doc() = "In-plane Nanomagnet Logic (iNML) cell-level layouts.";
+    m.doc() = R"doc(In-plane nanomagnet logic (iNML) layouts and magnet types.)doc";
 
     // Registers the types this module names in signatures and default arguments.
     nb::module_::import_("mnt.pyfiction.layouts");
 
     pyfiction::register_inml_layout(m);
-    auto io = pyfiction::def_submodule(m, "io", "Readers and writers of iNML cell-level layouts.");
+    auto io = pyfiction::def_submodule(m, "io", R"doc(Export iNML components in QCC format.)doc");
     pyfiction::register_inml_io(io);
 }

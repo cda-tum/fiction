@@ -57,7 +57,7 @@ void register_write_dot_network(nb::module_& m)
             }
         },
         nb::arg("network"), nb::arg("filename"), nb::arg("indexes") = true,
-        R"doc(Write a logic network to a DOT file with gate-type colors.
+        R"doc(Write a Graphviz DOT file with nodes colored by gate type.
 
 Args:
     network: Logic network to write.

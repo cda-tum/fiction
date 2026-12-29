@@ -24,7 +24,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
-#include <type_traits>
 
 using namespace fiction;
 using namespace fiction::layouts;
@@ -32,11 +31,11 @@ using namespace fiction::physical_design;
 
 TEST_CASE("Aspect Ratio Iterator Traits", "[aspect-ratio-iterator]")
 {
-    STATIC_REQUIRE(std::is_same_v<std::iterator_traits<aspect_ratio_iterator<layout_base::extent>>::iterator_category,
-                                  std::forward_iterator_tag>);
-
-    STATIC_REQUIRE(std::is_same_v<std::iterator_traits<aspect_ratio_iterator<layout_base::extent>>::value_type,
-                                  layout_base::extent>);
+    /** @brief Multipass iterator over generated extents. */
+    using iterator = aspect_ratio_iterator<layout_base::extent>;
+    STATIC_REQUIRE(std::forward_iterator<iterator>);
+    CHECK(std::distance(iterator{1}, iterator{4}) == 5);
+    CHECK(*std::ranges::next(iterator{1}, 5) == layout_base::extent{1, 4});
 }
 
 TEST_CASE("Aspect ratio iteration", "[aspect-ratio-iterator]")

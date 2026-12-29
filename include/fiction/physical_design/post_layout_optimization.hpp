@@ -62,8 +62,9 @@ namespace fiction::physical_design
 struct post_layout_optimization_params
 {
     /**
-     * Maximum number of relocations to try for each gate. Defaults to the number of tiles in the given layout if not
-     * specified.
+     * Attempt budget per non-output gate, checked after each diagonal. Defaults to the layout area. Zero skips
+     * the gate search but still allows wire reduction and final output placement, which can move outputs and
+     * insert wires.
      */
     std::optional<uint64_t> max_gate_relocations = std::nullopt;
     /**
@@ -113,7 +114,7 @@ struct post_layout_optimization_stats
      */
     uint64_t y_size_after{0ull};
     /**
-     * Area reduction (in %) after the post-layout optimization process.
+     * Area reduction in percent, rounded to two decimals. Zero if the original area was zero.
      */
     double_t area_improvement{0ull};
     /**
@@ -538,7 +539,7 @@ class post_layout_optimization_impl
      */
     std::chrono::time_point<std::chrono::high_resolution_clock> start;
     /**
-     * Maximum number of relocations to try for each gate.
+     * Attempt budget per non-output gate.
      */
     uint64_t max_gate_relocations{};
     /**
@@ -871,7 +872,8 @@ class post_layout_optimization_impl
  * @param lyt 2DDWave-clocked Cartesian gate-level layout to optimize.
  * @param ps Parameters.
  * @param pst Statistics.
- * @throws std::invalid_argument If clocking or occupied geometry is invalid.
+ * @throws std::invalid_argument If clocking or occupied geometry is invalid, a routing chain is disconnected or
+ * cyclic, or a wiring cut selects an object that must be retained.
  * @throws std::overflow_error If the extent leaves no room for signed routing coordinates.
  */
 inline void post_layout_optimization(fiction::layouts::gate_layout<fiction::layouts::cartesian_layout>& lyt,

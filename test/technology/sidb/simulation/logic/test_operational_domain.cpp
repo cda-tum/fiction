@@ -18,8 +18,6 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
-#include <catch2/matchers/catch_matchers.hpp>
-#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include "utils/blueprints/layout_blueprints.hpp"
 #include "utils/progress_recorder.hpp"
@@ -44,8 +42,8 @@
 #include <array>
 #include <barrier>
 #include <chrono>
-#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <future>
 #include <limits>
@@ -55,7 +53,6 @@
 #include <string_view>
 #include <thread>
 #include <tuple>
-#include <type_traits>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -68,22 +65,106 @@ using namespace fiction::sidb::simulation::logic;
 using namespace fiction::synthesis;
 using namespace fiction::utils::math;
 
-/** @brief Tests whether mapped values can form a simulation domain. @tparam Mapped Value types. */
-template <typename... Mapped>
-concept domain_values = requires { typename domain<int, Mapped...>; };
+TEST_CASE("Nearest sampled non-operational point", "[operational-domain]")
+{
+    operational_domain    domain{{sweep_parameter::LAMBDA_TF, sweep_parameter::MU_MINUS, sweep_parameter::EPSILON_R}};
+    const parameter_point target{{1.0, -0.5, 5.0}};
+    CHECK_FALSE(domain.nearest_non_operational(target).has_value());
+    domain.add_value(target, {operational_status::OPERATIONAL});
+    CHECK_FALSE(domain.nearest_non_operational(target).has_value());
 
-static_assert(domain_values<double>);
-static_assert(!domain_values<>);
+    const auto nearest_to = [&domain](const parameter_point& point)
+    {
+        if (const auto sample = domain.nearest_non_operational(point); sample.has_value())
+        {
+            return *sample;
+        }
+        throw std::runtime_error{"Expected a sampled non-operational point"};
+    };
+
+    SECTION("All coordinates affect distance and lexicographic ties")
+    {
+        const parameter_point expected{{0.0, -2.5, 7.0}};
+        domain.add_value(parameter_point{{1.0, -0.5, 10.0}}, {operational_status::NON_OPERATIONAL});
+        domain.add_value(parameter_point{{0.0, 1.5, 3.0}}, {operational_status::NON_OPERATIONAL});
+        domain.add_value(expected, {operational_status::NON_OPERATIONAL});
+
+        const auto nearest = nearest_to(target);
+        CHECK(nearest.point.get_parameters() == expected.get_parameters());
+        CHECK(nearest.displacement == std::vector<double>{-1.0, -2.0, 2.0});
+        CHECK(nearest.distance == 3.0);
+        const auto exact = nearest_to(expected);
+        CHECK(exact.distance == 0.0);
+    }
+
+    SECTION("Permuting equal-length displacements preserves the lexicographic tie")
+    {
+        const auto            offset = GENERATE(5.0, 1e8);
+        const parameter_point expected{{2.0, 0.5, 5.0 + offset}};
+        domain.add_value(expected, {operational_status::NON_OPERATIONAL});
+        domain.add_value(parameter_point{{1.0 + offset, 0.5, 6.0}}, {operational_status::NON_OPERATIONAL});
+        const auto nearest = nearest_to(target);
+        CHECK(nearest.point.get_parameters() == expected.get_parameters());
+    }
+
+    SECTION("One ULP of distance takes precedence over coordinate ordering")
+    {
+        const parameter_point expected{{2.0, -0.5, 5.0}};
+        domain.add_value(expected, {operational_status::NON_OPERATIONAL});
+        domain.add_value(parameter_point{{-std::numeric_limits<double>::epsilon(), -0.5, 5.0}},
+                         {operational_status::NON_OPERATIONAL});
+        CHECK(nearest_to(target).point.get_parameters() == expected.get_parameters());
+    }
+
+    SECTION("Targets and stored samples must supply a finite coordinate on each axis")
+    {
+        const auto invalid =
+            GENERATE(parameter_point{{1.0, 2.0}}, parameter_point{{1.0, std::numeric_limits<double>::infinity(), 2.0}});
+        CHECK_THROWS_AS(domain.nearest_non_operational(invalid), std::invalid_argument);
+        domain.add_value(invalid, {operational_status::OPERATIONAL});
+        CHECK_THROWS_AS(domain.nearest_non_operational(target), std::invalid_argument);
+    }
+
+    SECTION("Large distances retain their ordering")
+    {
+        domain.add_value(parameter_point{{-2e200, -0.5, 5.0}}, {operational_status::NON_OPERATIONAL});
+        domain.add_value(parameter_point{{1e200, -0.5, 5.0}}, {operational_status::NON_OPERATIONAL});
+        const auto nearest = nearest_to(target);
+        CHECK(nearest.distance == 1e200);
+    }
+
+    SECTION("Unrepresentable nearest distance raises an error")
+    {
+        const auto maximum = std::numeric_limits<double>::max();
+        domain.add_value(parameter_point{{maximum, maximum, 0.0}}, {operational_status::NON_OPERATIONAL});
+        CHECK_THROWS_AS(domain.nearest_non_operational(target), std::overflow_error);
+        domain.add_value(parameter_point{{1.0, -0.5, 6.0}}, {operational_status::NON_OPERATIONAL});
+        const auto nearest = nearest_to(target);
+        CHECK(nearest.distance == 1.0);
+    }
+}
+
+TEST_CASE("Sample an operational domain slice in axis order", "[operational-domain]")
+{
+    operational_domain domain{{sweep_parameter::EPSILON_R, sweep_parameter::LAMBDA_TF, sweep_parameter::MU_MINUS}};
+    domain.add_value(parameter_point{{1.0, 3.0, -0.3}}, {operational_status::OPERATIONAL});
+    domain.add_value(parameter_point{{2.0, 4.0, -0.3}}, {operational_status::NON_OPERATIONAL});
+    domain.add_value(parameter_point{{1.0, 4.0, -0.2}}, {operational_status::OPERATIONAL});
+
+    const std::vector<std::vector<std::optional<operational_status>>> expected{
+        {std::nullopt, operational_status::NON_OPERATIONAL, std::nullopt},
+        {operational_status::OPERATIONAL, std::nullopt, operational_status::OPERATIONAL}};
+    CHECK(domain.sample_status_grid({1.0, 2.0, 1.0}, {4.0, 3.0}, {-0.3}) == expected);
+    CHECK_THROWS_AS(domain.sample_status_grid({1.0}, {3.0}, {}), std::invalid_argument);
+}
 
 /**
  * @brief Checks domain dimensions, sweep bounds, and the requested operational status.
- * @tparam OpDomain Operational or critical-temperature domain type.
  * @param op_domain Domain to inspect.
  * @param params Sweep parameters to verify.
  * @param status Optional expected operational status.
  */
-template <typename OpDomain>
-static void check_op_domain_params_and_operational_status(const OpDomain&                          op_domain,
+static void check_op_domain_params_and_operational_status(const operational_domain&                op_domain,
                                                           const operational_domain_params&         params,
                                                           const std::optional<operational_status>& status)
 {
@@ -113,127 +194,8 @@ static void check_op_domain_params_and_operational_status(const OpDomain&       
             if (status.has_value())
             {
                 CHECK(std::get<0>(op_value) == *status);
-                if constexpr (std::is_same_v<OpDomain, critical_temperature_domain>)
-                {
-                    /** @brief Classification and temperature retrieved at the visited point. */
-                    const auto value = op_domain.contains(coord);
-                    REQUIRE(value.has_value());
-                    if (*status == operational_status::OPERATIONAL)
-                    {
-                        CHECK(std::get<1>(value.value()) > 0.0);
-                    }
-                    else
-                    {
-                        CHECK_THAT(std::get<1>(value.value()), Catch::Matchers::WithinAbs(0.0, 0.00001));
-                    }
-                }
             }
         });
-}
-
-TEST_CASE("Test parameter point", "[operational-domain]")
-{
-    // Test default constructor
-    const parameter_point p_default;
-    REQUIRE(p_default.get_parameters().empty());
-
-    // Test parameterized constructor
-    const std::vector<double> values = {1.0, 2.0, 3.0};
-    const parameter_point     p_param(values);
-    REQUIRE(p_param.get_parameters() == values);
-
-    // Test equality operator
-    const parameter_point p1({1.0, 2.0, 3.0});
-    const parameter_point p2({1.0, 2.0, 3.0});
-    const parameter_point p3({1.0, 2.0, 3.0000001});
-
-    SECTION("Equality operator - exact equality")
-    {
-        REQUIRE(p1 == p2);
-    }
-
-    SECTION("Equality operator - within tolerance")
-    {
-        REQUIRE(p1 == p3);
-    }
-
-    // Test inequality operator
-    const parameter_point p4({1.0, 2.0, 3.1});
-    REQUIRE(p1 != p4);
-
-    SECTION("Parameter values - valid index")
-    {
-        REQUIRE(p1.get_parameters().size() == 3);
-        REQUIRE(p1.get_parameters()[0] == 1.0);
-        REQUIRE(p1.get_parameters()[1] == 2.0);
-        REQUIRE(p1.get_parameters()[2] == 3.0);
-    }
-
-    SECTION("Parameter values - invalid index")
-    {
-        REQUIRE_THROWS_AS(static_cast<void>(p1.get_parameters().at(3)), std::out_of_range);
-    }
-
-    SECTION("Equal parameter points hash equally")
-    {
-        // every hash-based container relies on this invariant. Comparing with a tolerance does not establish it on
-        // its own, since two values within the tolerance can still fall either side of a cell boundary
-        const std::hash<parameter_point> hash{};
-
-        REQUIRE(p1 == p3);
-        CHECK(hash(p1) == hash(p3));
-        CHECK(hash(p1) == hash(p2));
-    }
-
-    SECTION("Negative parameter values are hashable")
-    {
-        // a `MU_MINUS` sweep produces negative values throughout. Casting them straight to an unsigned type is
-        // undefined behavior
-        const parameter_point negative({-0.32, -0.5, -1.0});
-
-        const std::hash<parameter_point> hash{};
-
-        CHECK(hash(negative) == hash(parameter_point{{-0.32, -0.5, -1.0}}));
-        CHECK(negative != parameter_point{{0.32, 0.5, 1.0}});
-
-        // and they must survive a round trip through a hash-based container
-        const std::unordered_set<parameter_point> points{negative, parameter_point{{-0.28, -0.5, -1.0}}};
-
-        CHECK(points.size() == 2);
-        CHECK(points.count(negative) == 1);
-    }
-}
-
-TEST_CASE("Parameter point identity covers extreme values", "[operational-domain]")
-{
-    const auto                       nan = std::numeric_limits<double>::quiet_NaN();
-    const auto                       inf = std::numeric_limits<double>::infinity();
-    const parameter_point            large{{1e300}};
-    const parameter_point            larger{{2e300}};
-    const parameter_point            not_a_number{{nan}};
-    const std::hash<parameter_point> hash{};
-
-    CHECK(large != larger);
-    CHECK(not_a_number == not_a_number);
-    CHECK(hash(not_a_number) == hash(parameter_point{{nan}}));
-    const std::unordered_set<parameter_point> points{
-        large, larger, parameter_point{{-1e300}}, parameter_point{{inf}}, parameter_point{{-inf}}, not_a_number};
-    CHECK(points.size() == 6);
-    CHECK(points.contains(not_a_number));
-    CHECK(parameter_point{{0.0}} == parameter_point{{-0.0}});
-    CHECK(hash(parameter_point{{0.0}}) == hash(parameter_point{{-0.0}}));
-    const auto boundary = 0x1p63 * ERROR_MARGIN;
-    const auto inside   = std::nextafter(boundary, 0.0);
-    const auto outside  = std::nextafter(boundary, inf);
-    CHECK_NOTHROW(parameter_point::quantize(inside));
-    CHECK_THROWS_AS(parameter_point::quantize(outside), std::out_of_range);
-    CHECK(parameter_point{{inside}} != parameter_point{{outside}});
-    CHECK_NOTHROW(parameter_point::quantize(-inside));
-    CHECK_THROWS_AS(parameter_point::quantize(-outside), std::out_of_range);
-    CHECK(parameter_point::quantize(0.0) == 0);
-    CHECK_THROWS_AS(parameter_point::quantize(1e300), std::out_of_range);
-    CHECK_THROWS_AS(parameter_point::quantize(inf), std::out_of_range);
-    CHECK_THROWS_AS(parameter_point::quantize(nan), std::out_of_range);
 }
 
 TEST_CASE("operational_domain class member functions", "[operational-domain]")
@@ -256,33 +218,6 @@ TEST_CASE("operational_domain class member functions", "[operational-domain]")
     CHECK(opdom.get_dimension(1) == sweep_parameter::MU_MINUS);
 }
 
-TEST_CASE("critical_temperature_domain class member functions", "[operational-domain]")
-{
-    critical_temperature_domain ctdom{};
-
-    CHECK(ctdom.empty());
-    CHECK(ctdom.get_number_of_dimensions() == 0);
-    REQUIRE_THROWS_AS(ctdom.get_dimension(0), std::out_of_range);
-    REQUIRE_THROWS_AS(ctdom.get_dimension(1), std::out_of_range);
-
-    ctdom.add_dimension(sweep_parameter::EPSILON_R);
-    CHECK(ctdom.get_number_of_dimensions() == 1);
-    CHECK(ctdom.get_dimension(0) == sweep_parameter::EPSILON_R);
-    REQUIRE_THROWS_AS(ctdom.get_dimension(1), std::out_of_range);
-
-    ctdom = critical_temperature_domain({sweep_parameter::LAMBDA_TF, sweep_parameter::MU_MINUS});
-    CHECK(ctdom.get_number_of_dimensions() == 2);
-    CHECK(ctdom.get_dimension(0) == sweep_parameter::LAMBDA_TF);
-    CHECK(ctdom.get_dimension(1) == sweep_parameter::MU_MINUS);
-
-    ctdom = critical_temperature_domain(
-        {sweep_parameter::LAMBDA_TF, sweep_parameter::EPSILON_R, sweep_parameter::MU_MINUS});
-    CHECK(ctdom.get_number_of_dimensions() == 3);
-    CHECK(ctdom.get_dimension(0) == sweep_parameter::LAMBDA_TF);
-    CHECK(ctdom.get_dimension(1) == sweep_parameter::EPSILON_R);
-    CHECK(ctdom.get_dimension(2) == sweep_parameter::MU_MINUS);
-}
-
 TEST_CASE("Error handling of operational domain algorithms", "[operational-domain]")
 {
     const layout lat{};  // empty layout
@@ -303,12 +238,6 @@ TEST_CASE("Error handling of operational domain algorithms", "[operational-domai
             CHECK_THROWS_AS(
                 operational_domain_random_sampling(lat, std::vector{create_id_tt()}, 0, zero_dimensional_params),
                 std::invalid_argument);
-            CHECK_THROWS_AS(
-                critical_temperature_domain_grid_search(lat, std::vector{create_id_tt()}, zero_dimensional_params),
-                std::invalid_argument);
-            CHECK_THROWS_AS(critical_temperature_domain_random_sampling(lat, std::vector{create_id_tt()}, 0,
-                                                                        zero_dimensional_params),
-                            std::invalid_argument);
         }
 
         SECTION("flood_fill")
@@ -1236,12 +1165,9 @@ TEST_CASE("Domain algorithms share one budget across parameter points", "[operat
 
     CHECK_THROWS_AS(operational_domain_grid_search(lyt, spec, params, &stats), utils::timeout_error);
     CHECK_THROWS_AS(operational_domain_random_sampling(lyt, spec, 0, params, &stats), utils::timeout_error);
+    CHECK_THROWS_AS(operational_domain_adaptive_sampling(lyt, spec, 0, params, &stats), utils::timeout_error);
     CHECK_THROWS_AS(operational_domain_flood_fill(lyt, spec, 0, params, &stats), utils::timeout_error);
     CHECK_THROWS_AS(operational_domain_contour_tracing(lyt, spec, 0, params, &stats), utils::timeout_error);
-    CHECK_THROWS_AS(critical_temperature_domain_grid_search(lyt, spec, params, &stats), utils::timeout_error);
-    CHECK_THROWS_AS(critical_temperature_domain_random_sampling(lyt, spec, 0, params, &stats), utils::timeout_error);
-    CHECK_THROWS_AS(critical_temperature_domain_flood_fill(lyt, spec, 0, params, &stats), utils::timeout_error);
-    CHECK_THROWS_AS(critical_temperature_domain_contour_tracing(lyt, spec, 0, params, &stats), utils::timeout_error);
 
     params.operational_params.timeout  = 1000;
     params.operational_params.deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{20};
@@ -1249,6 +1175,16 @@ TEST_CASE("Domain algorithms share one budget across parameter points", "[operat
     params.on_worker_progress          = [&](auto, auto, auto, auto, auto, auto)
     { std::this_thread::sleep_until(params.operational_params.deadline); };
     CHECK_THROWS_AS(operational_domain_grid_search(lyt, spec, params, &stats), utils::timeout_error);
+
+    params.operational_params.deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{50};
+    params.on_worker_progress          = [&](auto, auto, auto, const auto done, const auto total, const bool active)
+    {
+        if (active && done != 0 && done == total)
+        {
+            std::this_thread::sleep_until(params.operational_params.deadline);
+        }
+    };
+    CHECK_THROWS_AS(operational_domain_adaptive_sampling(lyt, spec, 1, params, &stats), utils::timeout_error);
     CHECK(stats.num_evaluated_parameter_combinations == 42);
     CHECK(stats.num_total_parameter_points == 43);
 }
@@ -1773,24 +1709,6 @@ TEST_CASE("SiQAD's AND gate operational domain computation", "[operational-domai
             check_op_domain_params_and_operational_status(op_domain, one_dimensional_params,
                                                           operational_status::OPERATIONAL);
         }
-        SECTION("critical temperature grid search")
-        {
-            /** @brief Computed one-dimensional critical temperature domain. */
-            const auto op_domain =
-                critical_temperature_domain_grid_search(lat, std::vector{create_and_tt()}, one_dimensional_params);
-            CHECK(op_domain.size() == 1);
-            check_op_domain_params_and_operational_status(op_domain, one_dimensional_params,
-                                                          operational_status::OPERATIONAL);
-        }
-        SECTION("critical temperature random sampling")
-        {
-            /** @brief Sampled one-dimensional critical temperature domain. */
-            const auto op_domain = critical_temperature_domain_random_sampling(lat, std::vector{create_and_tt()}, 1,
-                                                                               one_dimensional_params);
-            CHECK(op_domain.size() == 1);
-            check_op_domain_params_and_operational_status(op_domain, one_dimensional_params,
-                                                          operational_status::OPERATIONAL);
-        }
     }
 
     SECTION("grid_search")
@@ -2053,84 +1971,6 @@ TEST_CASE("Grid search to determine the operational domain. The operational stat
     }
 }
 
-TEST_CASE("Bestagon AND gate operational domain and temperature computation", "[operational-domain]")
-{
-    const auto lyt = blueprints::bestagon_and();
-
-    simulation_parameters sim_params{};
-    sim_params.base     = 2;
-    sim_params.mu_minus = -0.32;
-
-    operational_domain_params op_domain_params{
-        .operational_params = {.sim_params = sim_params},
-        .sweep_dimensions   = {{.dimension = sweep_parameter::EPSILON_R, .min = 5.6, .max = 5.8, .step = 0.1},
-                               {.dimension = sweep_parameter::LAMBDA_TF, .min = 4.9, .max = 5.1, .step = 0.1}}};
-
-    operational_domain_stats op_domain_stats{};
-
-    SECTION("grid_search")
-    {
-        const auto op_domain = critical_temperature_domain_grid_search(lyt, std::vector{create_and_tt()},
-                                                                       op_domain_params, &op_domain_stats);
-
-        // check if the operational domain has the correct size (10 steps in each dimension)
-        CHECK(op_domain.size() == 9);
-
-        // for the selected range, all samples should be within the parameters and operational
-        check_op_domain_params_and_operational_status(op_domain, op_domain_params, operational_status::OPERATIONAL);
-
-        CHECK(mockturtle::to_seconds(op_domain_stats.time_total) > 0.0);
-        CHECK(op_domain_stats.num_simulator_invocations == 36);
-        CHECK(op_domain_stats.num_evaluated_parameter_combinations == 9);
-        CHECK(op_domain_stats.num_operational_parameter_combinations == 9);
-        CHECK(op_domain_stats.num_non_operational_parameter_combinations == 0);
-        CHECK_THAT(op_domain.minimum_ct(), Catch::Matchers::WithinAbs(54.40, 0.01));
-        CHECK_THAT(op_domain.maximum_ct(), Catch::Matchers::WithinAbs(60.21, 0.01));
-    }
-    SECTION("random_sampling in non-operational regime")
-    {
-        op_domain_params.sweep_dimensions = {
-            {.dimension = sweep_parameter::EPSILON_R, .min = 5.0, .max = 5.2, .step = 0.1},
-            {.dimension = sweep_parameter::LAMBDA_TF, .min = 4.9, .max = 5.1, .step = 0.1}};
-
-        const auto op_domain = critical_temperature_domain_random_sampling(lyt, std::vector{create_and_tt()}, 10,
-                                                                           op_domain_params, &op_domain_stats);
-
-        // check if the operational domain has the correct size (max 10 steps in each dimension)
-        CHECK(op_domain.size() <= 9);
-
-        // for the selected range, all samples should be within the parameters and operational
-        check_op_domain_params_and_operational_status(op_domain, op_domain_params, operational_status::NON_OPERATIONAL);
-
-        CHECK(mockturtle::to_seconds(op_domain_stats.time_total) > 0.0);
-        CHECK(op_domain_stats.num_simulator_invocations <= 36);
-        CHECK(op_domain_stats.num_evaluated_parameter_combinations <= 9);
-        CHECK(op_domain_stats.num_operational_parameter_combinations == 0);
-        CHECK(op_domain_stats.num_non_operational_parameter_combinations <= 9);
-    }
-    SECTION("flood_fill")
-    {
-        op_domain_params.sweep_dimensions = {
-            {.dimension = sweep_parameter::EPSILON_R, .min = 5.6, .max = 5.8, .step = 0.1},
-            {.dimension = sweep_parameter::LAMBDA_TF, .min = 4.9, .max = 5.1, .step = 0.1}};
-
-        const auto op_domain = critical_temperature_domain_flood_fill(lyt, std::vector{create_and_tt()}, 1,
-                                                                      op_domain_params, &op_domain_stats);
-
-        // check if the operational domain has the correct size (10 steps in each dimension)
-        CHECK(op_domain.size() == 9);
-
-        // for the selected range, all samples should be within the parameters and operational
-        check_op_domain_params_and_operational_status(op_domain, op_domain_params, operational_status::OPERATIONAL);
-
-        CHECK(mockturtle::to_seconds(op_domain_stats.time_total) > 0.0);
-        CHECK(op_domain_stats.num_simulator_invocations <= 36);
-        CHECK(op_domain_stats.num_evaluated_parameter_combinations <= 9);
-        CHECK(op_domain_stats.num_operational_parameter_combinations <= 9);
-        CHECK(op_domain_stats.num_non_operational_parameter_combinations == 0);
-    }
-}
-
 TEST_CASE("Two BDL pair wire with degeneracy for input 1", "[operational-domain]")
 {
     layout lyt{};
@@ -2260,12 +2100,9 @@ TEST_CASE("Operational-domain sweeps preserve distinct parameter identities", "[
     {
         CHECK_THROWS_AS(operational_domain_grid_search(lyt, spec, params), std::invalid_argument);
         CHECK_THROWS_AS(operational_domain_random_sampling(lyt, spec, 0, params), std::invalid_argument);
+        CHECK_THROWS_AS(operational_domain_adaptive_sampling(lyt, spec, 0, params), std::invalid_argument);
         CHECK_THROWS_AS(operational_domain_flood_fill(lyt, spec, 0, params), std::invalid_argument);
         CHECK_THROWS_AS(operational_domain_contour_tracing(lyt, spec, 0, params), std::invalid_argument);
-        CHECK_THROWS_AS(critical_temperature_domain_grid_search(lyt, spec, params), std::invalid_argument);
-        CHECK_THROWS_AS(critical_temperature_domain_random_sampling(lyt, spec, 0, params), std::invalid_argument);
-        CHECK_THROWS_AS(critical_temperature_domain_flood_fill(lyt, spec, 0, params), std::invalid_argument);
-        CHECK_THROWS_AS(critical_temperature_domain_contour_tracing(lyt, spec, 0, params), std::invalid_argument);
     }
     SECTION("reject fine ranges before allocating the grid")
     {
@@ -2325,18 +2162,9 @@ TEST_CASE("Contour tracing finishes isolated operational points", "[operational-
 
     /** @brief Statistics of the parameter sweep. */
     operational_domain_stats stats{};
-    SECTION("operational domain")
-    {
-        /** @brief Domain returned by the sampling algorithm. */
-        const auto domain = operational_domain_contour_tracing(lyt, spec, 1024, params, &stats);
-        CHECK(domain.contains(parameter_point{{-0.32, 5.6}}).has_value());
-    }
-    SECTION("critical temperature domain")
-    {
-        /** @brief Domain returned by the sampling algorithm. */
-        const auto domain = critical_temperature_domain_contour_tracing(lyt, spec, 1024, params, &stats);
-        CHECK(domain.contains(parameter_point{{-0.32, 5.6}}).has_value());
-    }
+    /** @brief Domain returned by the sampling algorithm. */
+    const auto domain = operational_domain_contour_tracing(lyt, spec, 1024, params, &stats);
+    CHECK(domain.contains(parameter_point{{-0.32, 5.6}}).has_value());
     CHECK(stats.num_operational_parameter_combinations == 1);
     CHECK(stats.num_evaluated_parameter_combinations == 3);
 }
@@ -2495,24 +2323,6 @@ TEST_CASE("Operational domain reports progress", "[operational-domain]")
         CHECK(rec.final_count("parameter points") == stats.num_evaluated_parameter_combinations);
         CHECK(rec.reports_of("parameter points").back().total == 0);
     }
-}
-
-TEST_CASE("Parameter hashes distribute regular sweeps across partitions", "[operational-domain]")
-{
-    std::unordered_set<std::size_t> partitions{};
-    for (auto x = 0u; x < 8; ++x)
-    {
-        for (auto y = 0u; y < 8; ++y)
-        {
-            for (auto z = 0u; z < 8; ++z)
-            {
-                const parameter_point point{{5.6 + (x * 0.1024), 5.0 + (y * 0.1024), -0.32 + (z * 0.004096)}};
-                partitions.insert(std::hash<parameter_point>{}(point) % 256);
-            }
-        }
-    }
-    // Partitioned processing must not serialize this regular grid onto one lock.
-    CHECK(partitions.size() > 1);
 }
 
 TEST_CASE("Parallel contour surfaces preserve classifications and avoid duplicate simulations", "[operational-domain]")
@@ -2789,5 +2599,174 @@ TEST_CASE("Contour surface tracing propagates a worker's storage failure", "[ope
         sidb::simulation::logic::detail::operational_domain_impl<failing_surface_domain> impl{
             lyt, std::vector{create_and_tt()}, params, stats};
         CHECK_THROWS_AS(impl.contour_tracing(1), std::bad_alloc);
+    }
+}
+
+TEST_CASE("Adaptive sampling of the BDL wire operational domain", "[operational-domain]")
+{
+    const auto lat  = blueprints::bdl_wire();
+    const auto spec = std::vector{create_id_tt()};
+
+    simulation_parameters sim_params{};
+    sim_params.base = 2;
+
+    // 16 x 16 grid with 80 operational points
+    operational_domain_params params{
+        .operational_params = {.sim_params = sim_params},
+        .sweep_dimensions   = {{.dimension = sweep_parameter::EPSILON_R, .min = 0.5, .max = 4.25, .step = 0.25},
+                               {.dimension = sweep_parameter::LAMBDA_TF, .min = 0.5, .max = 4.25, .step = 0.25}}};
+
+    const auto reference = operational_domain_grid_search(lat, spec, params);
+    REQUIRE(reference.size() == 256);
+
+    operational_domain_stats stats{};
+
+    const auto sample = [&](const std::size_t threads, const std::uint64_t seed)
+    {
+        params.number_of_threads = threads;
+        params.seed              = seed;
+        return operational_domain_adaptive_sampling(lat, spec, 100, params, &stats);
+    };
+
+    SECTION("samples exactly the budget of distinct grid points with correct statuses")
+    {
+        const auto op_domain = operational_domain_adaptive_sampling(lat, spec, 100, params, &stats);
+
+        CHECK(op_domain.size() == 100);
+        CHECK(stats.num_evaluated_parameter_combinations == 100);
+        CHECK(stats.num_total_parameter_points == 256);
+        CHECK(stats.num_operational_parameter_combinations + stats.num_non_operational_parameter_combinations == 100);
+
+        op_domain.for_each([&reference](const auto& pp, const auto& status)
+                           { CHECK(reference.contains(pp) == status); });
+    }
+    SECTION("adaptive rounds select the same points with one or several workers")
+    {
+        // Eight workers exceed the five or six points per adaptive round on this grid.
+        const auto serial   = sample(1, 0);
+        const auto parallel = sample(8, 0);
+        REQUIRE(serial.size() == parallel.size());
+        serial.for_each([&parallel](const auto& pp, const auto& status) { CHECK(parallel.contains(pp) == status); });
+    }
+    SECTION("samples denser in the operational domain than uniform sampling")
+    {
+        // Five independent uniform draws of 100 distinct points each would yield 156.25 hits on average
+        // (standard deviation 8.11). Keep a margin above that baseline on this wire.
+        std::size_t operational{};
+        for (std::uint64_t seed = 0; seed < 5; ++seed)
+        {
+            static_cast<void>(sample(1, seed));
+            operational += stats.num_operational_parameter_combinations;
+        }
+        CHECK(operational > 185);
+    }
+    SECTION("a near-full budget visits distinct points even with a fixed axis")
+    {
+        params.seed      = 0;
+        const auto fixed = GENERATE(false, true);
+        if (fixed)
+        {
+            params.sweep_dimensions.front().max = params.sweep_dimensions.front().min;
+        }
+        const auto budget = fixed ? 15u : 255u;
+        const auto domain = operational_domain_adaptive_sampling(lat, spec, budget, params, &stats);
+        CHECK(domain.size() == budget);
+        CHECK(stats.num_evaluated_parameter_combinations == budget);
+        domain.for_each([&reference](const auto& point, const auto& value)
+                        { CHECK(reference.contains(point) == value); });
+    }
+    SECTION("a budget covering the grid reproduces grid search")
+    {
+        const auto op_domain =
+            operational_domain_adaptive_sampling(lat, spec, std::numeric_limits<std::size_t>::max(), params, &stats);
+
+        CHECK(op_domain.size() == 256);
+        CHECK(stats.num_operational_parameter_combinations == 80);
+        op_domain.for_each([&reference](const auto& pp, const auto& status)
+                           { CHECK(reference.contains(pp) == status); });
+    }
+    SECTION("zero samples")
+    {
+        CHECK(operational_domain_adaptive_sampling(lat, spec, 0, params, &stats).empty());
+        CHECK(stats.num_evaluated_parameter_combinations == 0);
+    }
+    SECTION("one and three dimensions")
+    {
+        params.sweep_dimensions.resize(1);
+        CHECK(operational_domain_adaptive_sampling(lat, spec, 10, params).size() == 10);
+
+        params.sweep_dimensions = {{.dimension = sweep_parameter::EPSILON_R, .min = 0.5, .max = 4.25, .step = 0.25},
+                                   {.dimension = sweep_parameter::LAMBDA_TF, .min = 0.5, .max = 4.25, .step = 0.25},
+                                   {.dimension = sweep_parameter::MU_MINUS, .min = -0.35, .max = -0.29, .step = 0.01}};
+        CHECK(operational_domain_adaptive_sampling(lat, spec, 50, params).size() == 50);
+    }
+    SECTION("invalid parameters")
+    {
+        params.sweep_dimensions.clear();
+        CHECK_THROWS_AS(operational_domain_adaptive_sampling(lat, spec, 10, params), std::invalid_argument);
+    }
+}
+
+TEST_CASE("Seeded operational domain sampling is reproducible", "[operational-domain]")
+{
+    const auto lat  = blueprints::bdl_wire();
+    const auto spec = std::vector{create_id_tt()};
+
+    simulation_parameters sim_params{};
+    sim_params.base = 2;
+
+    // 16 x 16 grid with 80 operational points
+    operational_domain_params params{
+        .operational_params = {.sim_params = sim_params},
+        .sweep_dimensions   = {{.dimension = sweep_parameter::EPSILON_R, .min = 0.5, .max = 4.25, .step = 0.25},
+                               {.dimension = sweep_parameter::LAMBDA_TF, .min = 0.5, .max = 4.25, .step = 0.25}},
+        .number_of_threads  = 4,
+        .seed               = 42};
+
+    const auto check_reproducible = [&params](const auto& compute)
+    {
+        operational_domain_stats first_stats{};
+        operational_domain_stats second_stats{};
+        const auto               first  = compute(params, &first_stats);
+        auto                     serial = params;
+        serial.number_of_threads        = 1;
+        const auto second               = compute(serial, &second_stats);
+
+        REQUIRE(first.size() > 0);
+        CHECK(first.size() == second.size());
+        CHECK(first_stats.num_evaluated_parameter_combinations == second_stats.num_evaluated_parameter_combinations);
+        CHECK(first_stats.num_simulator_invocations == second_stats.num_simulator_invocations);
+        first.for_each([&second](const auto& pp, const auto& value) { CHECK(second.contains(pp) == value); });
+    };
+
+    SECTION("random sampling")
+    {
+        check_reproducible([&](const auto& ps, auto* st)
+                           { return operational_domain_random_sampling(lat, spec, 50, ps, st); });
+    }
+    SECTION("adaptive sampling")
+    {
+        check_reproducible([&](const auto& ps, auto* st)
+                           { return operational_domain_adaptive_sampling(lat, spec, 50, ps, st); });
+    }
+    SECTION("flood fill")
+    {
+        check_reproducible([&](const auto& ps, auto* st)
+                           { return operational_domain_flood_fill(lat, spec, 10, ps, st); });
+    }
+    SECTION("contour tracing")
+    {
+        check_reproducible([&](const auto& ps, auto* st)
+                           { return operational_domain_contour_tracing(lat, spec, 10, ps, st); });
+    }
+    SECTION("different seeds select different samples")
+    {
+        const auto first = operational_domain_random_sampling(lat, spec, 50, params);
+        params.seed      = (std::uint64_t{1} << 32U) + 42;
+        const auto other = operational_domain_random_sampling(lat, spec, 50, params);
+
+        std::size_t shared{};
+        first.for_each([&other, &shared](const auto& pp, const auto&) { shared += other.contains(pp).has_value(); });
+        CHECK(shared < first.size());
     }
 }

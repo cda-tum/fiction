@@ -63,7 +63,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -107,7 +106,7 @@ struct graph_oriented_layout_design_params
          * MAXIMUM_EFFORT mode builds upon HIGHEST_EFFORT by duplicating the 48 (60) search space graphs using
          * randomized fanout substitution strategies and topological orderings. If the cost objective involves layout
          * area, number of crossings, number of wire segments, or a combination of area and crossings, a total of 96
-         * search space graphs are generated. For a custom cost objective, an additional 12 graphs are created,
+         * search space graphs are generated. For a custom cost objective, an additional 24 graphs are created,
          * resulting in 120 graphs in total. This mode has a higher chance of finding optimal solutions but
          * significantly increases runtime.
          */
@@ -869,9 +868,9 @@ class graph_oriented_layout_design_impl
             });
     }
     /**
-     * Executes the graph-oriented layout design algorithm and returns the best found layout.
+     * Executes the graph-oriented layout design algorithm.
      *
-     * @return The best layout found by the algorithm.
+     * @return A complete layout, or `std::nullopt` if the search finds no solution.
      */
     std::optional<layouts::cartesian_gate_layout> run()
     {
@@ -981,37 +980,15 @@ class graph_oriented_layout_design_impl
                                    }));
                 }
 
-                // check the futures for the result - poll for readiness to support return_first
-                while (true)
+                // every exit path waits for all workers of the round anyway, so collect their results in order
+                // instead of polling for the first one; a timed sleep lasts a full scheduler tick on Windows, and
+                // each round only expands one vertex per search space graph
+                for (auto& f : futures_pool)
                 {
-                    bool all_done = true;
-                    for (auto& f : futures_pool)
+                    if (auto r = f.get())
                     {
-                        if (f.valid())
-                        {
-                            if (f.wait_for(std::chrono::milliseconds{0}) == std::future_status::ready)
-                            {
-                                if (auto r = f.get())
-                                {
-                                    return r;
-                                }
-                            }
-                            else
-                            {
-                                all_done = false;
-                            }
-                        }
+                        return r;
                     }
-                    if (all_done)
-                    {
-                        break;
-                    }
-                    // adaptive sleep: shorter sleep when more futures are active
-                    const auto active_futures = std::count_if(futures_pool.cbegin(), futures_pool.cend(),
-                                                              [](const auto& f) { return f.valid(); });
-                    const auto sleep_duration =
-                        active_futures > 4 ? std::chrono::microseconds(100) : std::chrono::milliseconds(1);
-                    std::this_thread::sleep_for(sleep_duration);
                 }
             }
             else
@@ -2715,10 +2692,11 @@ class graph_oriented_layout_design_impl
  * @param custom_cost_objective A custom cost objective that is evaluated at every expansion of the search space graph.
  * Should be a function that can be calculated based on the current partial layout and returns an uint64_t that should
  * be minimized.
- * @return The smallest layout yielded by the graph-oriented layout design algorithm under the given parameters.
- * @throws networks::high_degree_fanin_exception If `ntk` has a node with more than two fanins.
- * @throws std::invalid_argument If the cost objective is `CUSTOM` and no custom cost objective is provided, or if
- * `ps.tiles_to_skip_between_pis` does not lie in \f$[0, 2^{20}]\f$.
+ * @return A complete layout, or `std::nullopt` if the search finds no solution. Parallel search may return a layout
+ * whose cost exceeds that of another layout found by a worker.
+ * @throws networks::high_degree_fanin_exception If a node has more than two nonconstant fanins.
+ * @throws std::invalid_argument If `CUSTOM` lacks a cost function, `ps.tiles_to_skip_between_pis` is outside
+ * \f$[0, 2^{20}]\f$, or a zero-input node is neither a primary input nor a constant output.
  */
 inline std::optional<layouts::cartesian_gate_layout> graph_oriented_layout_design(
     const fiction::networks::named_technology_network& ntk, graph_oriented_layout_design_params ps = {},

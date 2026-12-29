@@ -56,19 +56,20 @@ void register_write_qca_layout(nb::module_& m)
         },
         nb::arg("layout"), nb::arg("filename"), nb::kw_only(), nb::arg("on_progress").none() = nb::none(),
         nb::arg("create_inter_layer_via_cells") = write_qca_layout_options{}.create_inter_layer_via_cells,
-        R"doc(Write the QCA layout to the supplied QCADesigner filename.
-create_inter_layer_via_cells controls via cells; on_progress reports writing progress.
+        R"doc(Export a QCA layout for QCADesigner.
+
+Cells outside the layout bounds are skipped. Within each layer, cells are
+written in row order, then by column.
 
 Args:
-    layout: Layout to write.
-    filename: Output file path.
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    create_inter_layer_via_cells: Create via cells in between each layer.
+    layout: QCA layout to save.
+    filename: Output path, conventionally ending in .qca.
+    on_progress: Optional callback receiving (task, completed, total). None disables progress reports.
+    create_inter_layer_via_cells: Insert via cells between layers. Defaults to True.
 
 Raises:
     ValueError: The layout name or a serialized cell name contains a line break or null byte.
-    RuntimeError: The file cannot be created, written, closed, or replaced.
-)doc");
+    RuntimeError: The output file cannot be created, written, closed, or replaced.)doc");
 }
 
 }  // namespace pyfiction

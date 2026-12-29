@@ -57,16 +57,19 @@ void register_network_balancing(nb::module_& m)
         nb::arg("network"), nb::kw_only(), nb::arg("on_progress").none() = nb::none(),
         nb::arg("unify_outputs")           = fiction::synthesis::network_balancing_params{}.unify_outputs,
         nb::arg("buffer_constant_outputs") = fiction::synthesis::network_balancing_params{}.buffer_constant_outputs,
-        R"doc(Insert identity nodes to balance network paths.
-Returns a fresh technology network that is logically equivalent to the input.
-Set unify_outputs to place every output at the same logic depth.
+        R"doc(Insert buffers to align the input paths at each gate.
 
 Args:
-    on_progress: Callback receiving (task, completed, total); None disables progress reporting.
-    unify_outputs: Flag to indicate that all output nodes should be in the same rank.
-    buffer_constant_outputs: Whether outputs driven by a constant receive a buffer chain when unifying outputs;
-        set to False for flows that do not place constants, which then also ignore them in the check.
-)doc");
+    network: Technology network to balance.
+    on_progress: Optional callback receiving (task, completed, total).
+    unify_outputs: Also bring primary outputs to the same depth.
+        Defaults to False.
+    buffer_constant_outputs: Add buffer chains to constant-driven outputs
+        when unifying output depths. Set this to False for flows that
+        ignore constant outputs, and use the same setting in ``is_balanced``.
+
+Returns:
+    A new, logically equivalent technology network.)doc");
 
     m.def(
         "is_balanced",
@@ -86,17 +89,20 @@ Args:
         nb::arg("network"), nb::kw_only(), nb::arg("on_progress").none() = nb::none(),
         nb::arg("unify_outputs")           = fiction::synthesis::network_balancing_params{}.unify_outputs,
         nb::arg("buffer_constant_outputs") = fiction::synthesis::network_balancing_params{}.buffer_constant_outputs,
-        R"doc(Check whether network paths are balanced.
-Set unify_outputs to compare output depths.
+        R"doc(Check path lengths at each gate.
 
 Args:
-    on_progress: Accepted without emitting progress reports.
-    unify_outputs: Require the selected outputs to have equal logic depth.
-    buffer_constant_outputs: Include constant-driven outputs when unify_outputs is True.
+    network: Technology network to inspect.
+    on_progress: Accepted for compatibility. No progress events are sent.
+    unify_outputs: Also check that all selected outputs have equal depth.
+    buffer_constant_outputs: Include constant-driven outputs in that check.
+
+Returns:
+    True if all nonconstant inputs arrive at the correct level and
+    the requested output depths agree.
 
 Raises:
-    MemoryError: If allocating depth information or output levels fails.
-)doc");
+    MemoryError: The depth or output data could not be allocated.)doc");
 }
 
 }  // namespace pyfiction

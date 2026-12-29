@@ -66,7 +66,7 @@ void register_planarization(nb::module_& m);
 
 NB_MODULE(synthesis, m)
 {
-    m.doc() = "Truth tables and logic network transformations.";
+    m.doc() = R"doc(Boolean truth tables, network transformations, and technology mapping.)doc";
 
     // Registers the types this module names in signatures and default arguments.
     nb::module_::import_("mnt.pyfiction.networks");

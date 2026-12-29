@@ -348,8 +348,9 @@ class sqd_writer
 }  // namespace detail
 
 /**
- * Writes an `sidb::layout` as an SQD file to a stream. The layout's lattice becomes the file's lattice layer, SiDBs
- * are written at their `(n, m, l)` lattice coordinates, and surface defects, if any, in a defect layer.
+ * Writes an SiDB layout to an SQD stream. Lattice vectors and basis offsets are in ångströms. SiDBs and surface
+ * defects use `(n, m, l)` lattice coordinates. Only defects classified as charged by `model::is_charged_defect_type`
+ * include Coulomb parameters.
  *
  * @param lyt Layout to write.
  * @param os Output stream to write into.
@@ -365,7 +366,7 @@ inline void write_sqd_layout(const layout& lyt, std::ostream& os, utils::progres
     p.run();
 }
 /**
- * Writes an `sidb::layout` as an SQD file. See the stream overload for the file's content.
+ * Writes an SiDB layout to an SQD file. See the stream overload for the file's content.
  *
  * @param lyt Layout to write.
  * @param filename File to write into.

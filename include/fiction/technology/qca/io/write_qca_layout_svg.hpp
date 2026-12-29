@@ -23,7 +23,6 @@
 #include "fiction/technology/qca/layout.hpp"
 #include "fiction/utils/atomic_write.hpp"
 #include "fiction/utils/progress.hpp"
-#include "fiction/utils/version_info.hpp"
 
 #include <fmt/format.h>
 
@@ -304,6 +303,14 @@ inline constexpr const char* SIMPLE_CELL = "<g\n"
                                            "style=\"fill:#{0};stroke:#000000;\" />\n"
                                            "</g>";
 
+/** @brief SVG templates and colors for ports and constant cells. */
+inline constexpr fcn::io::detail::svg::cell_templates CELL_TEMPLATES{.simple       = SIMPLE_CELL,
+                                                                     .regular      = CELL,
+                                                                     .zero         = CONST0,
+                                                                     .one          = CONST1,
+                                                                     .input_color  = PI_CELL,
+                                                                     .output_color = PO_CELL};
+
 }  // namespace svg
 
 /** @brief Draws a QCA layout as SVG. */
@@ -365,78 +372,40 @@ class write_qca_layout_svg_impl
     using coord_to_latch_mapping = std::unordered_map<qca::layout::cell, svg_latch>;
 
     /**
-     * Selects the static SVG description and color of the given cell.
-     *
-     * @param c The cell for which to generate the description and color.
-     * @return Views of the static description and color of the given cell `c`.
+     * @brief Selects the SVG template and fill for an occupied cell.
+     * @param c Cell position.
+     * @return Views of the static template and fill color.
+     * @throws fcn::io::unsupported_cell_type_exception If the cell type has no SVG representation.
      */
-    std::pair<std::string_view, std::string_view> generate_description_color(const qca::layout::cell& c)
+    [[nodiscard]] std::pair<std::string_view, std::string_view>
+    generate_description_color(const qca::layout::cell& c) const
     {
-        std::string_view cell_description{};
-        std::string_view cell_color{};
-
-        static constexpr const std::array<const char*, 4> cell_colors{
+        static constexpr std::array<const char*, 4> cell_colors{
             {svg::CLOCK_ZONE_1_CELL, svg::CLOCK_ZONE_2_CELL, svg::CLOCK_ZONE_3_CELL, svg::CLOCK_ZONE_4_CELL}};
 
-        if (lyt.is_empty_cell(c))
+        const auto ct = lyt.get_cell_type(c);
+        if (ct == qca::cell_type::NORMAL)
         {
-            // skip empty cells
-        }
-        else if (const auto ct = lyt.get_cell_type(c); ct == qca::cell_type::NORMAL)
-        {
-            cell_color = lyt.is_synchronization_element(c) ? svg::CLOCK_ZONE_LATCH_CELL :
-                                                             cell_colors.at(lyt.get_clock_number(c));
-
+            const auto* const color = lyt.is_synchronization_element(c) ? svg::CLOCK_ZONE_LATCH_CELL :
+                                                                          cell_colors.at(lyt.get_clock_number(c));
             if (ps.simple)
             {
-                cell_description = svg::SIMPLE_CELL;
+                return {svg::SIMPLE_CELL, color};
             }
-            else if (c.z != 0 && (lyt.get_cell_mode(c) == qca::cell_mode::VERTICAL))
+            if (c.z != 0 && lyt.get_cell_mode(c) == qca::cell_mode::VERTICAL)
             {
-                cell_description = svg::VIA;
+                return {svg::VIA, color};
             }
-            // a ground cell below a crossing-layer cell draws the crossing; a crossing-layer cell draws it only where
-            // the ground below is empty, since nothing else would show it
-            else if (const auto ac = lyt.above(c), bc = lyt.below(c);
-                     (ac && !lyt.is_empty_cell(*ac)) || (bc && lyt.is_empty_cell(*bc)))
+            // Draw a crossing once, on the ground cell or on the upper cell if the ground is empty.
+            if (const auto ac = lyt.above(c), bc = lyt.below(c);
+                (ac && !lyt.is_empty_cell(*ac)) || (bc && lyt.is_empty_cell(*bc)))
             {
-                cell_description = svg::CROSS;
+                return {svg::CROSS, color};
             }
-            else if (c.z != 0)
-            {
-                // skip non-ground layer cells
-            }
-            else
-            {
-                cell_description = svg::CELL;
-            }
-        }
-        else if (ct == qca::cell_type::INPUT)
-        {
-            cell_color       = svg::PI_CELL;
-            cell_description = ps.simple ? svg::SIMPLE_CELL : svg::CELL;
-        }
-        else if (ct == qca::cell_type::OUTPUT)
-        {
-            cell_color       = svg::PO_CELL;
-            cell_description = ps.simple ? svg::SIMPLE_CELL : svg::CELL;
-        }
-        else if (ct == qca::cell_type::CONST_0)
-        {
-            cell_color       = fcn::io::detail::svg::CONST_CELL;
-            cell_description = ps.simple ? svg::SIMPLE_CELL : svg::CONST0;
-        }
-        else if (ct == qca::cell_type::CONST_1)
-        {
-            cell_color       = fcn::io::detail::svg::CONST_CELL;
-            cell_description = ps.simple ? svg::SIMPLE_CELL : svg::CONST1;
-        }
-        else
-        {
-            throw fcn::io::unsupported_cell_type_exception(c);
+            return {c.z == 0 ? svg::CELL : "", color};
         }
 
-        return std::make_pair(cell_description, cell_color);
+        return svg::CELL_TEMPLATES.port_or_constant(ct, c, ps.simple);
     }
 
     /**
@@ -470,13 +439,8 @@ class write_qca_layout_svg_impl
             progress.advance();
         }
 
-        const double viewbox_x =
-            (2 * fcn::io::detail::svg::VIEWBOX_DISTANCE) + (static_cast<double>(lyt.width()) * svg::CELL_DISTANCE);
-        const double viewbox_y =
-            (2 * fcn::io::detail::svg::VIEWBOX_DISTANCE) + (static_cast<double>(lyt.height()) * svg::CELL_DISTANCE);
-
-        os << fmt::format(fcn::io::detail::svg::HEADER, FICTION_VERSION, FICTION_REPO, viewbox_x, viewbox_y,
-                          std::move(cell_descriptions).str());
+        fcn::io::detail::svg::write_document(os, lyt.width(), lyt.height(), svg::CELL_DISTANCE,
+                                             std::move(cell_descriptions).str());
     }
 
     /**
@@ -582,15 +546,9 @@ class write_qca_layout_svg_impl
             latch_assembly.advance();
         }
 
-        const auto   width  = (static_cast<uint64_t>(lyt.width()) + lyt.get_tile_size_x() - 1) / lyt.get_tile_size_x();
-        const auto   height = (static_cast<uint64_t>(lyt.height()) + lyt.get_tile_size_y() - 1) / lyt.get_tile_size_y();
-        const double viewbox_x =
-            (2 * fcn::io::detail::svg::VIEWBOX_DISTANCE) + (static_cast<double>(width) * svg::TILE_DISTANCE);
-        const double viewbox_y =
-            (2 * fcn::io::detail::svg::VIEWBOX_DISTANCE) + (static_cast<double>(height) * svg::TILE_DISTANCE);
-
-        os << fmt::format(fcn::io::detail::svg::HEADER, FICTION_VERSION, FICTION_REPO, viewbox_x, viewbox_y,
-                          std::move(tile_descriptions).str());
+        const auto width  = (static_cast<uint64_t>(lyt.width()) + lyt.get_tile_size_x() - 1) / lyt.get_tile_size_x();
+        const auto height = (static_cast<uint64_t>(lyt.height()) + lyt.get_tile_size_y() - 1) / lyt.get_tile_size_y();
+        fcn::io::detail::svg::write_document(os, width, height, svg::TILE_DISTANCE, std::move(tile_descriptions).str());
     }
 };
 

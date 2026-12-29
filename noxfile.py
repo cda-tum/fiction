@@ -47,8 +47,6 @@ CPP_LINT_IGNORED_PATHS = (
     "vendors/*",
     "docs/*",
     "benchmarks/*",
-    "bindings/include/pyfiction/pybind11_mkdoc_docstrings.hpp",
-    "bindings/include/pyfiction/documentation.hpp",
 )
 
 
@@ -126,6 +124,8 @@ def _run_tests(
         "sync",
         "--inexact",
         "--no-dev",  # do not auto-install dev dependencies
+        "--extra",
+        "plot",
         "--no-build-isolation-package",
         "mnt-pyfiction",  # build the project without isolation
         *install_args,
@@ -185,9 +185,8 @@ def minimums(session: nox.Session) -> None:
 def check_sdist(session: nox.Session) -> None:
     """Diff the built source distribution against the files git tracks.
 
-    Not a prek hook: it builds an sdist, which needs a build environment that the pre-commit
-    sandbox does not have. The packaging workflow's sdist job runs `check-sdist` directly, so this
-    session is the local entry point.
+    Building an sdist needs a build environment outside the pre-commit sandbox.
+    The Linux x64 wheel job runs `check-sdist` directly. This session runs it locally.
     """
     session.install("check-sdist")
     session.run("check-sdist", "--inject-junk", *session.posargs)
@@ -208,12 +207,10 @@ def cpp_lint(session: nox.Session) -> None:
 
     _install_build_tools(session)
     session.install(
-        "clang-tools==1.2.0",
-        "cpp-linter==1.13.0",
+        "cpp-linter==2.0.1",
         "nanobind~=3.1.0",
         "z3-solver==5.1.0",
     )
-    session.run("clang-tools", "install", "clang-tidy", "--version", "21")
     installed_z3_output = session.run(
         "python",
         "-c",
@@ -248,8 +245,8 @@ def cpp_lint(session: nox.Session) -> None:
             "--lines-changed-only=false",
             f"--files-changed-only={'false' if args.all_files else 'true'}",
             f"--ignore={'|'.join(CPP_LINT_IGNORED_PATHS)}",
-            "--file-annotations=false",
-            "--jobs=0",
+            "--file-annotations=true",
+            "--strict=true",
         ]
         if args.diff_base:
             linter_args.append(f"--diff-base={args.diff_base}")

@@ -14,6 +14,7 @@ import io
 import json
 from pathlib import Path
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 from rich.console import Console
 
@@ -118,6 +119,17 @@ def test_logging_disabled_retains_no_history() -> None:
         assert session.log == []
     finally:
         session.close()
+
+
+def test_failed_log_write_preserves_previous_log(tmp_path: Path) -> None:
+    """A failed JSON write leaves a previous statistics log intact."""
+    log = tmp_path / "session.json"
+    log.write_text("[]", encoding="utf-8")
+    session = Session(log_path=log, errors=Console(file=io.StringIO()))
+    with patch.object(json, "dump", side_effect=OSError("disk full")):
+        session.close()
+    assert session.close_failed
+    assert log.read_text(encoding="utf-8") == "[]"
 
 
 def test_log_failure_still_cleans_temporary_files(tmp_path: Path) -> None:

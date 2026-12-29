@@ -71,10 +71,11 @@ inline void check_alphabet(const std::string& text, const std::string_view alpha
 void register_dynamic_truth_table(nb::module_& m)
 {
     // Keep the GIL for the constant constructor and size queries; each does bounded work.
-    nb::class_<kitty::dynamic_truth_table>(m, "dynamic_truth_table")
+    nb::class_<kitty::dynamic_truth_table>(m, "dynamic_truth_table",
+                                           R"doc(A mutable Boolean truth table with one bit per input assignment.)doc")
         .def(
             "__init__", [](kitty::dynamic_truth_table* tt) { std::construct_at(tt, 0u); },
-            "Constructs the constant-zero truth table.")
+            R"doc(Create the constant-zero table with no input variables.)doc")
         .def(
             "__init__",
             [](kitty::dynamic_truth_table* tt, const uint32_t num_vars)
@@ -86,11 +87,21 @@ void register_dynamic_truth_table(nb::module_& m)
                 std::construct_at(tt, num_vars);
             },
             nb::arg("num_vars"), nb::call_guard<nb::gil_scoped_release>(),
-            "Constructs a truth table with fewer than 38 variables.")
+            R"doc(Create a zero-filled truth table.
 
-        .def("num_vars", &kitty::dynamic_truth_table::num_vars)
-        .def("num_blocks", &kitty::dynamic_truth_table::num_blocks)
-        .def("num_bits", &kitty::dynamic_truth_table::num_bits)
+Args:
+    num_vars: Number of input variables, from 0 to 37. Each additional
+        variable doubles the number of entries. A table with 37 variables
+        needs 16 GiB just for its bits.
+
+Raises:
+    ValueError: The table would have 38 or more variables.)doc")
+
+        .def("num_vars", &kitty::dynamic_truth_table::num_vars, R"doc(Return the number of input variables.)doc")
+        .def("num_blocks", &kitty::dynamic_truth_table::num_blocks,
+             R"doc(Return the number of 64-bit blocks used to store the table.)doc")
+        .def("num_bits", &kitty::dynamic_truth_table::num_bits,
+             R"doc(Return the number of entries, equal to ``2 ** num_vars()``.)doc")
 
         .def(
             "create_from_binary_string",
@@ -107,8 +118,13 @@ void register_dynamic_truth_table(nb::module_& m)
                 kitty::create_from_binary_string(tt, binary);
             },
             nb::arg("binary"), nb::call_guard<nb::gil_scoped_release>(),
-            "Sets the bits from a string of `0` and `1` characters, most significant bit first. The string must "
-            "hold exactly `num_bits()` characters. Any other character raises a `ValueError`.")
+            R"doc(Replace the table contents with binary digits.
+
+Args:
+    binary: Exactly ``num_bits()`` zeros and ones, most significant bit first.
+
+Raises:
+    ValueError: The string has the wrong length or contains another character.)doc")
         .def(
             "create_from_hex_string",
             [](kitty::dynamic_truth_table& tt, const std::string& hex)
@@ -127,9 +143,14 @@ void register_dynamic_truth_table(nb::module_& m)
                 kitty::create_from_hex_string(tt, hex);
             },
             nb::arg("hex"), nb::call_guard<nb::gil_scoped_release>(),
-            "Sets the bits from a hexadecimal string, most significant digit first. The string must hold exactly "
-            "`num_bits() / 4` digits, or one digit for fewer than two variables. Any non-hexadecimal character "
-            "raises a `ValueError`.")
+            R"doc(Replace the table contents with hexadecimal digits.
+
+Args:
+    hex: Most significant digit first, without a prefix. Supply one digit
+        for fewer than two variables and ``num_bits() // 4`` otherwise.
+
+Raises:
+    ValueError: The length is wrong or a digit is not hexadecimal.)doc")
         .def(
             "create_from_expression",
             [](kitty::dynamic_truth_table& tt, const std::string& expression)
@@ -150,21 +171,29 @@ void register_dynamic_truth_table(nb::module_& m)
                 tt = std::move(parsed);
             },
             nb::arg("expression"), nb::call_guard<nb::gil_scoped_release>(),
-            "Sets the bits from a Boolean expression over the variables `a` to `p`: constants `0` and `1`, negation "
-            "`!E`, conjunction `(E...E)`, disjunction `{E...E}`, exclusive OR `[E...E]`, and majority `<EEE>`. The "
-            "truth table must have at least as many variables as the largest one the expression uses.")
+            R"doc(Evaluate a Boolean expression and replace the table contents.
+
+Args:
+    expression: Use variables a through p, constants 0 and 1, and
+        expressions such as ``!a`` (NOT), ``(ab)`` (AND), ``{ab}`` (OR),
+        ``[ab]`` (XOR), and ``<abc>`` (majority). Variables are indexed from
+        ``a`` at zero, so using ``c`` requires at least three variables.
+
+Raises:
+    ValueError: The expression is invalid or references a variable
+        outside this table. The original contents are preserved.)doc")
         .def(
             "create_random", [](kitty::dynamic_truth_table& tt) { kitty::create_random(tt); },
-            nb::call_guard<nb::gil_scoped_release>(), "Sets every bit to a random value.")
+            nb::call_guard<nb::gil_scoped_release>(), R"doc(Randomize all bits in place.)doc")
 
         .def(
             "to_binary", [](const kitty::dynamic_truth_table& tt) { return kitty::to_binary(tt); },
             nb::call_guard<nb::gil_scoped_release>(),
-            "Returns the bits as a string of `0` and `1` characters, most significant bit first.")
+            R"doc(Return the binary digits as a string, most significant bit first.)doc")
         .def(
             "to_hex", [](const kitty::dynamic_truth_table& tt) { return kitty::to_hex(tt); },
             nb::call_guard<nb::gil_scoped_release>(),
-            "Returns the bits as a hexadecimal string, most significant digit first.")
+            R"doc(Return the hexadecimal digits as a string, most significant digit first.)doc")
 
         ;
 }

@@ -500,6 +500,7 @@ class is_operational_impl
      *
      * @param input_pattern The input pattern.
      * @return The reason the layout is invalid, or `std::nullopt` if the filters accept it.
+     * @throws std::invalid_argument If the filter cannot enumerate the output or canvas patterns.
      */
     [[nodiscard]] std::optional<layout_invalidity_reason> is_layout_invalid(const uint64_t input_pattern)
     {
@@ -511,6 +512,13 @@ class is_operational_impl
         if (canvas_lyt.is_empty())
         {
             return std::nullopt;
+        }
+
+        // Each pattern count must fit in uint64_t. One canvas SiDB is dependent.
+        if (output_bdl_wires.size() >= std::numeric_limits<uint64_t>::digits ||
+            canvas_lyt.num_dots() > std::numeric_limits<uint64_t>::digits)
+        {
+            throw std::invalid_argument("SiDB filtering supports at most 63 output wires and 64 canvas SiDBs");
         }
 
         const auto& lyt_with_input_pattern = layout_with_input_pattern(input_pattern);
@@ -1468,17 +1476,18 @@ assess_operationality(const std::vector<layout>&                     input_patte
     return p.run().first;
 }
 /**
- * Determines whether an SiDB layout implements the given Boolean function(s). Every input pattern is applied to the
- * input BDL pairs, the ground states are simulated with the configured engine, and the charge states of the output
- * BDL pairs are compared with the expected truth-table entries. If the layout carries logic dots, they form the
- * canvas of the pruning filters that run before any simulation whenever the parameters ask for filtering and reject
- * kinks. Charged defects with QuickSim are rejected before topology and filtering checks; a QuickSim simulation
- * requires base 2.
+ * Checks whether an SiDB layout implements the given Boolean functions. Simulation compares ground-state output
+ * charges with the truth tables for each input pattern. Filtering requires kink rejection and a nonempty canvas,
+ * which defaults to the logic dots. When filtering applies, `FILTER_ONLY` accepts layouts that pass the filters
+ * without simulation and can yield false positives. Otherwise it falls back to simulation.
+ * Filtering supports at most 63 output wires and 64 canvas SiDBs.
+ * QuickSim rejects charged defects before topology and filtering checks and requires base 2 for simulation.
  *
  * @param lyt The layout to check.
  * @param spec The Boolean function(s) it has to implement.
  * @param params Parameters.
  * @return The operational status and the number of simulator invocations.
+ * @throws std::invalid_argument If filtering requires more than 63 output wires or 64 canvas SiDBs.
  * @throws std::invalid_argument if `spec` is empty, truth-table variable counts differ, QuickSim encounters charged
  * defects, or a QuickSim simulation requests base 3.
  */
@@ -1499,6 +1508,7 @@ is_operational(const layout& lyt, const std::vector<kitty::dynamic_truth_table>&
  * @param output_bdl_wire The output BDL wires of `lyt`.
  * @param canvas_lyt The canvas; defaults to the logic dots of `lyt`.
  * @return The operational status and the number of simulator invocations.
+ * @throws std::invalid_argument If filtering requires more than 63 output wires or 64 canvas SiDBs.
  * @throws std::invalid_argument if filtering with rejected kinks encounters a canvas site absent from the layout,
  * `spec` is empty, truth-table variable counts differ, QuickSim encounters charged
  * defects, or a QuickSim simulation requests base 3.
@@ -1522,6 +1532,7 @@ is_operational(const layout& lyt, const std::vector<kitty::dynamic_truth_table>&
  * @param output_bdl_wire The output BDL wires.
  * @param canvas_lyt The canvas; defaults to the logic dots of the first layout.
  * @return The operational status and the number of simulator invocations.
+ * @throws std::invalid_argument If filtering requires more than 63 output wires or 64 canvas SiDBs.
  * @throws std::invalid_argument if filtering with rejected kinks encounters a canvas site absent from the layout,
  * `spec` is empty, truth-table variable counts differ, the layout count does not
  * match the number of patterns, QuickSim encounters charged defects, or a QuickSim simulation requests base 3.
