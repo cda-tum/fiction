@@ -19,7 +19,7 @@ from statistics import geometric_mean
 from typing import TYPE_CHECKING, cast
 
 from mnt.fiction.cli.errors import CommandError
-from mnt.fiction.cli.output import atomic_output
+from mnt.fiction.cli.output import atomic_output, same_destination
 from mnt.fiction.cli.parsing import finite_float, positive_float, positive_int
 from mnt.fiction.cli.simulation import DEFAULT_SWEEP_STEPS
 from mnt.pyfiction.sidb.simulation import parameter_point, sweep_parameter
@@ -132,7 +132,7 @@ def validate_outputs(args: argparse.Namespace, output: CommandOutput) -> None:
     paths = ([args.file] if args.file is not None else []) + args.plot
     log_path = getattr(args, "log", output.log_path)
     if log_path is not None:
-        if any(_same_destination(log_path, path) for path in paths):
+        if any(same_destination(log_path, path) for path in paths):
             output.log_path = None
             msg = "output paths must be distinct. The log will not be written"
             raise CommandError(msg)
@@ -142,10 +142,10 @@ def validate_outputs(args: argparse.Namespace, output: CommandOutput) -> None:
         raise CommandError(msg)
     for index, path in enumerate(paths):
         _validate_path(path, regular_file=path != log_path)
-        if path != log_path and any(_same_destination(path, other) for other in paths[:index]):
+        if path != log_path and any(same_destination(path, other) for other in paths[:index]):
             msg = "output paths must be distinct"
             raise CommandError(msg)
-        if getattr(args, "input", None) is not None and _same_destination(path, args.input):
+        if getattr(args, "input", None) is not None and same_destination(path, args.input):
             msg = "an output path would overwrite the input SQD file"
             raise CommandError(msg)
     for path in args.plot:
@@ -162,19 +162,6 @@ def validate_outputs(args: argparse.Namespace, output: CommandOutput) -> None:
         except ValueError as error:
             msg = f"invalid plot color: {error}"
             raise CommandError(msg) from error
-
-
-def _same_destination(left: Path, right: Path) -> bool:
-    """Compare paths, including symbolic links and existing hard links.
-
-    Args:
-        left: The first path.
-        right: The second path.
-
-    Returns:
-        Whether the paths name the same destination.
-    """
-    return left.resolve() == right.resolve() or (left.exists() and right.exists() and left.samefile(right))
 
 
 def _validate_path(path: Path, *, regular_file: bool = True) -> None:

@@ -37,6 +37,6 @@ def write_blif_command(session: Session, args: argparse.Namespace) -> Result:
     Without a filename, use the active element's name and ``.blif``.
     """
     element = session.networks.current()
-    path = output_path(element, args.file, ".blif")
+    path = output_path(session, element, args.file, ".blif")
     write_blif(element, str(path))
     return written(session, path)

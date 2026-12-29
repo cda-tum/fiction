@@ -51,7 +51,7 @@ def write_dot_command(session: Session, args: argparse.Namespace) -> Result:
         raise CommandError(msg)
     validate_drawing_options(args, dot=True, gate_layout=not args.network, qca_svg=False)
     element = session.networks.current() if args.network else session.gate_layouts.current()
-    path = output_path(element, args.file, ".dot")
+    path = output_path(session, element, args.file, ".dot")
     write_dot(
         element,
         path,

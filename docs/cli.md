@@ -527,6 +527,8 @@ done
 ### Statistics log
 
 Pass `-l LOG.json` to write the statistics of every command to a JSON file at the end of the session.
+Choose a log path separate from your script and the files you read, write or draw with `show`.
+If a path conflicts, the shell reports an error and disables logging for the session.
 The file holds a list with one object per command:
 
 ```json

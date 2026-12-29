@@ -85,6 +85,7 @@ def show(session: Session, args: argparse.Namespace) -> Result:
         qca_svg=entry is not None and isinstance(entry.layout, qca_layout | mol_qca_layout),
     )
     path = args.output if args.output is not None else session.viewer_file(suffix, delete=args.delete)
+    session.check_log_path(path)
     if entry is not None:
         write_svg(entry, path, simple=args.simple)
     else:
@@ -94,6 +95,7 @@ def show(session: Session, args: argparse.Namespace) -> Result:
             dot_path = (
                 session.viewer_file(".dot", delete=args.delete) if args.output is None else path.with_suffix(".dot")
             )
+            session.check_log_path(dot_path)
         write_dot(element, dot_path, indexes=args.indexes, clock_colors=args.clock_colors)
         if suffix == ".svg":
             render_dot(dot_path, path)

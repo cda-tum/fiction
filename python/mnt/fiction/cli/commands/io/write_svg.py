@@ -52,6 +52,6 @@ def write_svg_command(session: Session, args: argparse.Namespace) -> Result:
     validate_drawing_options(
         args, dot=False, gate_layout=False, qca_svg=isinstance(element, qca_layout | mol_qca_layout)
     )
-    path = output_path(element, args.file, ".svg")
+    path = output_path(session, element, args.file, ".svg")
     write_svg(entry, path, simple=args.simple, on_progress=session.report_progress)
     return written(session, path)

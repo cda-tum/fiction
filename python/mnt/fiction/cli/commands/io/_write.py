@@ -36,10 +36,11 @@ def output_argument(parser: Parser) -> None:
     )
 
 
-def output_path(element: object, file: Path | None, suffix: str) -> Path:
+def output_path(session: Session, element: object, file: Path | None, suffix: str) -> Path:
     """Choose a filename without changing the destination.
 
     Args:
+        session: The shell session whose log must be kept separate.
         element: The element to write.
         file: An explicit filename, or None to use the element's name.
         suffix: The format's canonical suffix.
@@ -48,7 +49,7 @@ def output_path(element: object, file: Path | None, suffix: str) -> Path:
         The output path.
 
     Raises:
-        CommandError: The element has no usable name or the path is a directory.
+        CommandError: The element has no usable name or the path is a directory or conflicts with the log.
     """
     if file is None:
         name = element_name(element)
@@ -59,6 +60,7 @@ def output_path(element: object, file: Path | None, suffix: str) -> Path:
             msg = "the element name contains path components; give an explicit output path"
             raise CommandError(msg)
         file = Path(f"{name}{suffix}")
+    session.check_log_path(file)
     if file.is_dir():
         msg = f"'{file}' is a directory; give a file to write to"
         raise CommandError(msg)

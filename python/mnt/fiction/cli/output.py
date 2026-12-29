@@ -46,6 +46,19 @@ else:
     from typing_extensions import override
 
 
+def same_destination(left: Path, right: Path) -> bool:
+    """Compare paths, including symbolic links and existing hard links.
+
+    Args:
+        left: The first path.
+        right: The second path.
+
+    Returns:
+        Whether the paths name the same destination.
+    """
+    return left.resolve() == right.resolve() or (left.exists() and right.exists() and left.samefile(right))
+
+
 @contextmanager
 def atomic_output(path: Path) -> Generator[Path, None, None]:
     """Stage an output in a sibling temporary file, then replace the destination.
