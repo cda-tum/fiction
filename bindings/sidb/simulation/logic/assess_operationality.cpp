@@ -23,6 +23,8 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <type_traits>
 #include <vector>
 
 #include <nanobind/nanobind.h>
@@ -51,6 +53,66 @@ template <typename Input, typename... WireArgs, typename... Annotations>
 void register_assessment_overload(nb::module_& m, const char* input_name, const Annotations&... annotations)
 {
     const operational_options defaults{};
+    std::string doc = R"doc(Assess the operational status of a gate with the physical and BDL options of is_operational.
+
+The default assessment stops on the first failure and returns the status and invocation count.
+ALL_INPUT_COMBINATIONS_ASSESSED records each input's status in binary input order.
+KEEP_SIMULATION_RESULTS retains available simulation results for the evaluated inputs.
+A filtered input can have a status without a simulation result.
+TOLERATE_POSITIVE_CHARGES skips the charge precheck. Use base 3 with a compatible engine to simulate positive charges.
+
+Args:
+)doc";
+    if constexpr (std::is_same_v<Input, fiction::sidb::layout>)
+    {
+        doc += R"doc(    lyt: SiDB gate layout to check.
+)doc";
+    }
+    else
+    {
+        doc += R"doc(    input_pattern_layouts: One layout per input pattern in binary order.
+)doc";
+    }
+    doc += R"doc(    spec: One truth table per output, all with the same number of inputs.
+)doc";
+    if constexpr (sizeof...(WireArgs) != 0)
+    {
+        doc += R"doc(    input_bdl_wire: Input wires in truth-table variable order.
+    output_bdl_wire: Output wires in specification order.
+    canvas_lyt: Optional filtering canvas. Defaults to the logic dots of the
+        first supplied layout.
+)doc";
+    }
+    doc += R"doc(    timeout: Time budget in milliseconds. The default is unlimited.
+    base: Use 2 for negative and neutral charges or 3 to include positive charges.
+    mu_minus: Neutral-to-negative transition energy in eV.
+    epsilon_r: Relative permittivity.
+    lambda_tf: Screening length in nm. Use math.inf to disable screening.
+    sim_engine: Simulation engine for the input patterns.
+    threshold_bdl_interdistance: Maximum separation in nm for adjacent BDL
+        pairs during wire detection. Supplying wires skips detection.
+    minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+    maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+    input_bdl_config: Encoding of input bits. Per-pattern layouts already
+        encode the inputs and ignore this setting.
+    op_condition: Whether to tolerate or reject kinks on BDL wires.
+    op_condition_positive_charges: Policy for possible positive charges.
+    strategy_to_analyze_operational_status: How to combine filtering and simulation.
+    termination_cond: Stop at the first failure or assess every input.
+    simulation_results_retention: Whether to retain simulation results.
+
+Returns:
+    The overall status, simulator invocation count, and any requested per-input assessments.
+
+Raises:
+    ValueError: If spec is empty, the truth tables have different variable counts, or the number of supplied
+        input-pattern layouts differs from the number of input patterns. Invalid physical parameters, invalid BDL
+        distance bounds, and a canvas site missing from the layout during kink-rejecting filtering also raise
+        ValueError. QuickSim rejects charged defects and base-3 simulation. ClusterComplete rejects finite deadlines.
+    TimeoutError: If the millisecond budget expires. A timeout of zero expires immediately.
+        No partial assessment or per-input rows are returned.
+)doc";
+
     m.def(
         "assess_operationality",
         // NOLINTNEXTLINE(performance-unnecessary-value-param): Copy the layout before releasing the GIL.
@@ -90,25 +152,7 @@ void register_assessment_overload(nb::module_& m, const char* input_name, const 
         nb::arg("op_condition_positive_charges")          = defaults.op_condition_positive_charges,
         nb::arg("strategy_to_analyze_operational_status") = defaults.strategy_to_analyze_operational_status,
         nb::arg("termination_cond")                       = defaults.termination_cond,
-        nb::arg("simulation_results_retention")           = defaults.simulation_results_retention,
-        R"doc(Assess the operational status of a gate with the physical and BDL options of is_operational.
-
-The default assessment stops on the first failure and returns the status and invocation count.
-ALL_INPUT_COMBINATIONS_ASSESSED records each input's status in binary input order.
-KEEP_SIMULATION_RESULTS retains available simulation results for the evaluated inputs.
-A filtered input can have a status without a simulation result.
-Supplying wires bypasses wire detection, so threshold_bdl_interdistance has no effect.
-Supplying a layout per input pattern also bypasses input_bdl_config.
-TOLERATE_POSITIVE_CHARGES skips the charge precheck. Use base 3 with a compatible engine to simulate positive charges.
-
-Raises:
-    ValueError: If spec is empty, the truth tables have different variable counts, or the number of supplied
-        input-pattern layouts differs from the number of input patterns. Invalid physical parameters, invalid BDL
-        distance bounds, and a canvas site missing from the layout during kink-rejecting filtering also raise
-        ValueError. QuickSim rejects charged defects and base-3 simulation. ClusterComplete rejects finite deadlines.
-    TimeoutError: If the millisecond budget expires. A timeout of zero expires immediately.
-        No partial assessment or per-input rows are returned.
-)doc");
+        nb::arg("simulation_results_retention")           = defaults.simulation_results_retention, doc.c_str());
 }
 
 }  // namespace detail
@@ -135,11 +179,19 @@ void register_assess_operationality(nb::module_& m)
         .value("DISCARD_SIMULATION_RESULTS", retention::DISCARD_SIMULATION_RESULTS);
 
     nb::class_<row>(m, "operational_assessment_for_input", "Operational assessment for one input pattern.")
-        .def(nb::init<operational_status>(), nb::arg("op_status"))
+        .def(nb::init<operational_status>(), nb::arg("op_status"),
+             R"doc(Create an assessment for an input pattern.
+
+Args:
+    op_status: Initial operational status.)doc")
         .def_ro("status", &row::status, "Operational status of this input.")
         .def_ro("simulation_results", &row::simulation_results, "Retained simulation result, if available.");
     nb::class_<operational_assessment>(m, "operational_assessment", "Operational assessment of a SiDB gate.")
-        .def(nb::init<operational_status>(), nb::arg("op_status"))
+        .def(nb::init<operational_status>(), nb::arg("op_status"),
+             R"doc(Create an assessment for a gate.
+
+Args:
+    op_status: Initial operational status.)doc")
         .def_ro("status", &operational_assessment::status, "Overall operational status.")
         .def_ro("simulator_invocations", &operational_assessment::simulator_invocations,
                 "Number of simulator invocations.")

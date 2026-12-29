@@ -144,7 +144,16 @@ class gate_ordering_criterion:
         | None = None,
     ) -> None:
         """
-        Rank higher scores first. A custom score receives independent copies of the layout and its simulation results in input order. The callback may keep or modify these copies. A NaN score raises ValueError, and callback exceptions propagate to the caller.
+        Rank gates by descending score.
+
+        Args:
+            metric: Built-in measure or CUSTOM for a user-defined score.
+            sensitivity: Finite, nonnegative score resolution. Zero compares exact
+                scores. The last criterion always compares exact scores.
+            custom_score: Required for CUSTOM. The callback receives independent
+                copies of the layout and its simulation results in input order.
+                It may retain or modify these copies. Callback exceptions propagate
+                to the caller. A NaN score raises ValueError during ranking.
         """
 
     @property

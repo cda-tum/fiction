@@ -1201,7 +1201,14 @@ class simulation_results_mode(enum.Enum):
 class operational_assessment_for_input:
     """Operational assessment for one input pattern."""
 
-    def __init__(self, op_status: operational_status) -> None: ...
+    def __init__(self, op_status: operational_status) -> None:
+        """
+        Create an assessment for an input pattern.
+
+        Args:
+            op_status: Initial operational status.
+        """
+
     @property
     def status(self) -> operational_status:
         """Operational status of this input."""
@@ -1213,7 +1220,14 @@ class operational_assessment_for_input:
 class operational_assessment:
     """Operational assessment of a SiDB gate."""
 
-    def __init__(self, op_status: operational_status) -> None: ...
+    def __init__(self, op_status: operational_status) -> None:
+        """
+        Create an assessment for a gate.
+
+        Args:
+            op_status: Initial operational status.
+        """
+
     @property
     def status(self) -> operational_status:
         """Overall operational status."""
@@ -1246,7 +1260,49 @@ def assess_operationality(
     strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
     termination_cond: is_operational_params_termination_condition = ...,
     simulation_results_retention: simulation_results_mode = ...,
-) -> operational_assessment: ...
+) -> operational_assessment:
+    """
+    Assess the operational status of a gate with the physical and BDL options of is_operational.
+
+    The default assessment stops on the first failure and returns the status and invocation count.
+    ALL_INPUT_COMBINATIONS_ASSESSED records each input's status in binary input order.
+    KEEP_SIMULATION_RESULTS retains available simulation results for the evaluated inputs.
+    A filtered input can have a status without a simulation result.
+    TOLERATE_POSITIVE_CHARGES skips the charge precheck. Use base 3 with a compatible engine to simulate positive charges.
+
+    Args:
+        lyt: SiDB gate layout to check.
+        spec: One truth table per output, all with the same number of inputs.
+        timeout: Time budget in milliseconds. The default is unlimited.
+        base: Use 2 for negative and neutral charges or 3 to include positive charges.
+        mu_minus: Neutral-to-negative transition energy in eV.
+        epsilon_r: Relative permittivity.
+        lambda_tf: Screening length in nm. Use math.inf to disable screening.
+        sim_engine: Simulation engine for the input patterns.
+        threshold_bdl_interdistance: Maximum separation in nm for adjacent BDL
+            pairs during wire detection. Supplying wires skips detection.
+        minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+        maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+        input_bdl_config: Encoding of input bits. Per-pattern layouts already
+            encode the inputs and ignore this setting.
+        op_condition: Whether to tolerate or reject kinks on BDL wires.
+        op_condition_positive_charges: Policy for possible positive charges.
+        strategy_to_analyze_operational_status: How to combine filtering and simulation.
+        termination_cond: Stop at the first failure or assess every input.
+        simulation_results_retention: Whether to retain simulation results.
+
+    Returns:
+        The overall status, simulator invocation count, and any requested per-input assessments.
+
+    Raises:
+        ValueError: If spec is empty, the truth tables have different variable counts, or the number of supplied
+            input-pattern layouts differs from the number of input patterns. Invalid physical parameters, invalid BDL
+            distance bounds, and a canvas site missing from the layout during kink-rejecting filtering also raise
+            ValueError. QuickSim rejects charged defects and base-3 simulation. ClusterComplete rejects finite deadlines.
+        TimeoutError: If the millisecond budget expires. A timeout of zero expires immediately.
+            No partial assessment or per-input rows are returned.
+    """
+
 @overload
 def assess_operationality(
     lyt: mnt.pyfiction.sidb.sidb_layout,
@@ -1270,7 +1326,53 @@ def assess_operationality(
     strategy_to_analyze_operational_status: operational_analysis_strategy = ...,
     termination_cond: is_operational_params_termination_condition = ...,
     simulation_results_retention: simulation_results_mode = ...,
-) -> operational_assessment: ...
+) -> operational_assessment:
+    """
+    Assess the operational status of a gate with the physical and BDL options of is_operational.
+
+    The default assessment stops on the first failure and returns the status and invocation count.
+    ALL_INPUT_COMBINATIONS_ASSESSED records each input's status in binary input order.
+    KEEP_SIMULATION_RESULTS retains available simulation results for the evaluated inputs.
+    A filtered input can have a status without a simulation result.
+    TOLERATE_POSITIVE_CHARGES skips the charge precheck. Use base 3 with a compatible engine to simulate positive charges.
+
+    Args:
+        lyt: SiDB gate layout to check.
+        spec: One truth table per output, all with the same number of inputs.
+        input_bdl_wire: Input wires in truth-table variable order.
+        output_bdl_wire: Output wires in specification order.
+        canvas_lyt: Optional filtering canvas. Defaults to the logic dots of the
+            first supplied layout.
+        timeout: Time budget in milliseconds. The default is unlimited.
+        base: Use 2 for negative and neutral charges or 3 to include positive charges.
+        mu_minus: Neutral-to-negative transition energy in eV.
+        epsilon_r: Relative permittivity.
+        lambda_tf: Screening length in nm. Use math.inf to disable screening.
+        sim_engine: Simulation engine for the input patterns.
+        threshold_bdl_interdistance: Maximum separation in nm for adjacent BDL
+            pairs during wire detection. Supplying wires skips detection.
+        minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+        maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+        input_bdl_config: Encoding of input bits. Per-pattern layouts already
+            encode the inputs and ignore this setting.
+        op_condition: Whether to tolerate or reject kinks on BDL wires.
+        op_condition_positive_charges: Policy for possible positive charges.
+        strategy_to_analyze_operational_status: How to combine filtering and simulation.
+        termination_cond: Stop at the first failure or assess every input.
+        simulation_results_retention: Whether to retain simulation results.
+
+    Returns:
+        The overall status, simulator invocation count, and any requested per-input assessments.
+
+    Raises:
+        ValueError: If spec is empty, the truth tables have different variable counts, or the number of supplied
+            input-pattern layouts differs from the number of input patterns. Invalid physical parameters, invalid BDL
+            distance bounds, and a canvas site missing from the layout during kink-rejecting filtering also raise
+            ValueError. QuickSim rejects charged defects and base-3 simulation. ClusterComplete rejects finite deadlines.
+        TimeoutError: If the millisecond budget expires. A timeout of zero expires immediately.
+            No partial assessment or per-input rows are returned.
+    """
+
 @overload
 def assess_operationality(
     input_pattern_layouts: Sequence[mnt.pyfiction.sidb.sidb_layout],
@@ -1302,9 +1404,35 @@ def assess_operationality(
     ALL_INPUT_COMBINATIONS_ASSESSED records each input's status in binary input order.
     KEEP_SIMULATION_RESULTS retains available simulation results for the evaluated inputs.
     A filtered input can have a status without a simulation result.
-    Supplying wires bypasses wire detection, so threshold_bdl_interdistance has no effect.
-    Supplying a layout per input pattern also bypasses input_bdl_config.
     TOLERATE_POSITIVE_CHARGES skips the charge precheck. Use base 3 with a compatible engine to simulate positive charges.
+
+    Args:
+        input_pattern_layouts: One layout per input pattern in binary order.
+        spec: One truth table per output, all with the same number of inputs.
+        input_bdl_wire: Input wires in truth-table variable order.
+        output_bdl_wire: Output wires in specification order.
+        canvas_lyt: Optional filtering canvas. Defaults to the logic dots of the
+            first supplied layout.
+        timeout: Time budget in milliseconds. The default is unlimited.
+        base: Use 2 for negative and neutral charges or 3 to include positive charges.
+        mu_minus: Neutral-to-negative transition energy in eV.
+        epsilon_r: Relative permittivity.
+        lambda_tf: Screening length in nm. Use math.inf to disable screening.
+        sim_engine: Simulation engine for the input patterns.
+        threshold_bdl_interdistance: Maximum separation in nm for adjacent BDL
+            pairs during wire detection. Supplying wires skips detection.
+        minimum_distance: Lower bound in nm on the SiDB separation within a BDL pair.
+        maximum_distance: Upper bound in nm on the SiDB separation within a BDL pair.
+        input_bdl_config: Encoding of input bits. Per-pattern layouts already
+            encode the inputs and ignore this setting.
+        op_condition: Whether to tolerate or reject kinks on BDL wires.
+        op_condition_positive_charges: Policy for possible positive charges.
+        strategy_to_analyze_operational_status: How to combine filtering and simulation.
+        termination_cond: Stop at the first failure or assess every input.
+        simulation_results_retention: Whether to retain simulation results.
+
+    Returns:
+        The overall status, simulator invocation count, and any requested per-input assessments.
 
     Raises:
         ValueError: If spec is empty, the truth tables have different variable counts, or the number of supplied
