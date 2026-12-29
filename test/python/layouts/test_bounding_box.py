@@ -20,11 +20,13 @@ from mnt.pyfiction.layouts import (
     layout_input_port,
     shifted_cartesian_gate_layout,
 )
+from mnt.pyfiction.mol_qca import mol_qca_layout
 from mnt.pyfiction.networks.io import read_network
 from mnt.pyfiction.physical_design import orthogonal
 from mnt.pyfiction.qca import qca_cell_type, qca_layout
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from .conftest import GateFactory
@@ -42,13 +44,24 @@ if TYPE_CHECKING:
             lambda: hexagonal_gate_layout(arrangement.EVEN_ROW, (3, 3, 1), "2DDWave", "Layout"),
             id="hexagonal_gate_layout",
         ),
+        pytest.param(lambda: qca_layout((3, 3, 1), "2DDWave", "Layout"), id="qca_layout"),
+        pytest.param(lambda: inml_layout((3, 3, 1), "2DDWave", "Layout"), id="inml_layout"),
+        pytest.param(lambda: mol_qca_layout((3, 3, 1), "Layout"), id="mol_qca_layout"),
     ],
 )
-def test_bounding_box_around_an_empty_gate_layout(make_layout):
-    layout = make_layout()
-    min_coord, max_coord = layout.bounding_box()
-    assert min_coord is None
-    assert max_coord is None
+def test_empty_layout_has_no_occupied_bounds(
+    make_layout: Callable[
+        [],
+        cartesian_gate_layout
+        | shifted_cartesian_gate_layout
+        | hexagonal_gate_layout
+        | qca_layout
+        | inml_layout
+        | mol_qca_layout,
+    ],
+) -> None:
+    """A nonzero extent alone does not contribute occupied positions."""
+    assert make_layout().bounding_box() == (None, None)
 
 
 @pytest.mark.parametrize("verilog", ["mux21.v", "xnor2.v", "xor2.v", "FA.v"])
@@ -84,20 +97,6 @@ def test_update_gate_level_bounding_box() -> None:
     min_coord, max_coord = layout.bounding_box()
     assert min_coord == layout.coord(0, 0)
     assert max_coord == layout.coord(4, 7)
-
-
-@pytest.mark.parametrize(
-    "make_layout",
-    [
-        pytest.param(lambda: qca_layout((3, 3, 1), "2DDWave", "Layout"), id="qca_layout"),
-        pytest.param(lambda: inml_layout((3, 3, 1), "2DDWave", "Layout"), id="inml_layout"),
-    ],
-)
-def test_bounding_box_around_cell_level_layout(make_layout):
-    layout = make_layout()
-    min_coord, max_coord = layout.bounding_box()
-    assert min_coord is None
-    assert max_coord is None
 
 
 def test_occupied_bounds_include_objects_outside_frame(gate_factory: GateFactory) -> None:
