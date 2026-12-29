@@ -7,6 +7,13 @@ original commits.
 
 ## [Unreleased]
 
+### Changed
+
+- 👷 Run C++ tests in Release on current toolchains, trim repeated Python tests, and
+  run CodeQL on pull requests without recompiling C++. ([#1684]) ([**@marcelwa**])
+- ⚡ Avoid clearing and rebuilding cell grids that already start at the origin during
+  normalization. ([#1663]) ([**@marcelwa**])
+
 ## [0.9.0] - 2026-12-26
 
 _See the [upgrade guide](UPGRADING.md#090) for migration steps._
@@ -2780,6 +2787,8 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1601]: https://github.com/cda-tum/fiction/pull/1601
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
+[#1663]: https://github.com/cda-tum/fiction/pull/1663
+[#1684]: https://github.com/cda-tum/fiction/pull/1684
 
 <!-- Commit links -->
 
