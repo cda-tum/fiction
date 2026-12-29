@@ -423,8 +423,8 @@ struct hash<fiction::layouts::layout_base::coordinate>
     /** @param c Coordinate. @return Hash value. */
     std::size_t operator()(const fiction::layouts::layout_base::coordinate& c) const noexcept
     {
-        // Keep x and y in disjoint halves so adjacent columns cannot overlap on tall grids.
-        const auto xy = (static_cast<uint64_t>(static_cast<uint32_t>(c.x)) << 32u) | static_cast<uint32_t>(c.y);
+        // Each column spans 2^32 consecutive values. Adding a negative y borrows from x without masking it.
+        const auto xy = (static_cast<uint64_t>(c.x) << 32u) + static_cast<uint64_t>(c.y);
         /** @brief Odd multiplier that permutes 64-bit values under unsigned multiplication. */
         constexpr uint64_t multiplier = 0x9e3779b97f4a7c15ULL;
         const auto         mixed = (xy ^ (static_cast<uint64_t>(static_cast<uint32_t>(c.z)) * multiplier)) * multiplier;
