@@ -226,21 +226,16 @@ build = "cp31[1-5]-* cp315t-*"
 skip = "*-musllinux*"
 archs = "auto64"
 build-frontend = "uv"
-test-command = """\
-    python -c \"from mnt.pyfiction import physical_design as p; from mnt.pyfiction.sidb.simulation import engines as \
-    e; assert hasattr(p, 'exact') and hasattr(e, 'clustercomplete')\" && pytest\
-    """
+test-command = "pytest"
 test-extras = [ "plot" ]
-# The wheel does not ship its own tests, so the suite is copied in next to the installed
-# wheel. `test-sources` keeps the relative path, and copying `pyproject.toml` along with it
-# gives pytest its configuration file, so the wheel runs the same suite under the same
-# settings as `nox -s tests` without repeating any of them here.
+# Run against the installed wheel in isolation with the project pytest settings.
 test-groups = [ "test" ]
 test-sources = [ "test/python", "pyproject.toml" ]
 # every `z3-solver` aarch64 wheel on PyPI is tagged `manylinux_2_34` or newer, so the default
 # `manylinux_2_28` image finds none of them, falls back to the sdist, and spends ~19 minutes
 # compiling Z3 from source. `manylinux_2_34` is the oldest image that can install one
 manylinux-aarch64-image = "manylinux_2_34"
+test-environment = { FICTION_REQUIRE_Z3 = "1", FICTION_REQUIRE_ALGLIB = "1" }
 
 [tool.cibuildwheel.linux]
 environment = { Z3_ROOT = "/opt/python/cp311-cp311/lib/python3.11/site-packages/z3" }
@@ -262,11 +257,13 @@ environment = { MACOSX_DEPLOYMENT_TARGET = "13.0" }
 before-build = 'uv pip install "delvewheel>=1.12.1"'
 repair-wheel-command = "delvewheel repair -w {dest_dir} {wheel} --namespace-pkg mnt --ignore-existing"
 # Test the bundled Z3 DLL without registering the runner's installation directory.
+inherit.test-environment = "append"
 test-environment = { Z3_ROOT = "${VIRTUAL_ENV}/no-external-z3" }
 
 [[tool.cibuildwheel.overrides]]
-select = "*-macosx_arm64"
-environment = { MACOSX_DEPLOYMENT_TARGET = "13.0" }
+select = "*-manylinux_aarch64"
+# Each isolated test environment needs its own Z3. A newer sdist can trigger a ten-minute source build.
+before-test = "uv pip install --only-binary z3-solver z3-solver"
 
 [tool.ruff]
 line-length = 120
@@ -413,7 +410,8 @@ strict-generic-narrowing = true
 addopts = [
     "-ra",
     "--durations=10",
-    "--numprocesses=auto", # Automatically use all available CPU cores for parallel testing
+    "--numprocesses=auto",
+    "--dist=worksteal",    # Let idle workers take tests queued behind long simulations.
 ]
 # matplotlib 3.10 calls pyparsing's deprecated camelCase APIs. The filters match the warning's origin
 # module, not its wording, so a rephrased message cannot turn them into failures.
