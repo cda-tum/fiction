@@ -7,6 +7,12 @@ on:
         description: The runner to execute on
         required: true
         type: string
+      run-tests:
+        type: boolean
+        default: true
+      run-linter:
+        type: boolean
+        default: false
 
 concurrency:
   group: >-
@@ -46,12 +52,11 @@ jobs:
         name: Setup ccache
         uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
         with:
-          # A key of this job's own: two workflows sharing one while producing disjoint objects
-          # overwrite caches neither can use.
           key: "${{ inputs.runs-on }}-python-tests"
+          restore-keys: ${{ inputs.runs-on }}-python-linter
           save: ${{ github.ref == 'refs/heads/main' }}
           evict-old-files: job
-          max-size: 10G
+          max-size: 512M
 
       # MSBuild ignores CMAKE_<LANG>_COMPILER_LAUNCHER, so scikit-build-core's default Visual
       # Studio generator never invokes the cache. Ninja honours it, but needs MSVC on PATH.
@@ -116,7 +121,15 @@ jobs:
         # uvx uses this for its own interpreter. Nox clears it for each test environment.
         run: echo "UV_PYTHON=cpython-3.11-windows-aarch64-none" >> "$GITHUB_ENV"
 
-      - if: runner.os == 'Linux'
+      - name: Test documentation tabs
+        if: inputs.run-linter
+        run: node --test test/docs/test_tabs.mjs
+
+      - name: Run ty
+        if: inputs.run-linter
+        run: uvx prek run ty --all-files
+
+      - if: inputs.run-tests && runner.os == 'Linux'
         name: Install external ABC for CLI integration tests
         run: |
           sudo apt-get update
@@ -126,6 +139,7 @@ jobs:
 
       # Collect both sides of the CLI's version checks in one report per platform.
       - name: Test minimum and current dependencies
+        if: inputs.run-tests
         env:
           COVERAGE_CORE: sysmon
           RUNS_ON: ${{ inputs.runs-on }}
@@ -134,11 +148,23 @@ jobs:
           --cov --cov-config=pyproject.toml --cov-append --cov-report="xml:coverage-$RUNS_ON.xml"
 
       - name: Upload Python coverage report
+        if: inputs.run-tests
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-coverage-${{ inputs.runs-on }}
           path: coverage-${{ inputs.runs-on }}.xml
           if-no-files-found: error
+
+      # Use the same interpreter and uv cache as tests-3.15. On lint-only runs Nox builds the extension.
+      - name: Check if stub files are up to date
+        if: inputs.run-linter
+        run: |
+          uvx --python 3.15 nox -s stubs
+          if [[ -n "$(git status --porcelain python)" ]]; then
+            echo "Stub files are not up to date. Please run 'nox -s stubs' and commit the changes."
+            git --no-pager diff python
+            exit 1
+          fi
 
       # A hit rate is a fact; a step duration is a guess about one. `--show-stats` gates the job,
       # since it fails only when sccache is broken, which is what this step exists to catch;

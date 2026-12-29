@@ -51,17 +51,16 @@ jobs:
         with:
           version: ${{ env.Z3_VERSION }}
 
-      - if: runner.os == 'Linux'
-        name: Setup mold
-        uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
-        with:
-          mold-version: 2.42.0
-
-      - name: Select the weekly manylinux wheel cache
-        if: runner.os == 'Linux' && runner.arch == 'ARM64' && github.event_name != 'release'
+      - name: Set up manylinux caches
+        if: runner.os == 'Linux' && github.event_name != 'release'
         id: wheel-cache
-        # Test dependencies resolve from PyPI, so refresh the immutable cache weekly.
-        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+        run: |
+          # Keep compiler objects outside the source tree that cibuildwheel copies into the container.
+          echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
+          if [[ "$RUNNER_ARCH" == ARM64 ]]; then
+            # Refresh the test dependencies from PyPI weekly.
+            echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Install the latest version of uv
         id: uv
@@ -73,6 +72,22 @@ jobs:
           prune-cache: true
           cache-dependency-glob: ""
           cache-suffix: manylinux-wheel-tests-${{ steps.wheel-cache.outputs.week }}
+
+      - name: Build and check the source distribution
+        if: runner.os == 'Linux' && runner.arch == 'X64'
+        run: |
+          uv build --sdist
+          uvx twine check dist/*
+          uvx check-sdist --inject-junk
+
+      - name: Upload sdist as an artifact
+        if: runner.os == 'Linux' && runner.arch == 'X64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cibw-sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          overwrite: true
 
       - name: Share the runner's uv and cache with manylinux wheel tests
         if: steps.wheel-cache.outputs.week != ''
@@ -87,24 +102,36 @@ jobs:
           uv tool install sccache
           echo "CMAKE_ARGS=-DCACHE_OPTION=sccache" >> "$GITHUB_ENV"
 
-      # Linux builds inside manylinux. Native jobs cache compiler objects across runs on the same runner image.
       - name: Cache wheel compilation
-        if: runner.os != 'Linux' && github.event_name != 'release'
+        if: github.event_name != 'release'
         uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
         with:
+          # The static Linux binary also runs inside the manylinux images.
+          install: ${{ runner.os == 'Linux' && 'binary' || 'detect' }}
           variant: ${{ runner.os == 'Windows' && 'sccache' || 'ccache' }}
           key: ${{ inputs.runs-on }}-wheels
           max-size: 512M
           save: ${{ github.ref == 'refs/heads/main' }}
           evict-old-files: job
 
+      - name: Share ccache with manylinux
+        if: runner.os == 'Linux' && github.event_name != 'release'
+        run: |
+          install -D "$(command -v ccache)" "$RUNNER_TEMP/ccache-bin/ccache"
+          echo "CIBW_ENVIRONMENT_LINUX=CCACHE_DIR=/host$CCACHE_DIR CCACHE_MAXSIZE=512M \
+            CCACHE_COMPILERCHECK=content PATH=/host$RUNNER_TEMP/ccache-bin:\$PATH" >> "$GITHUB_ENV"
+
       - name: Build wheels
         env:
-          # Keep the required exports in test-environment when Linux ARM adds cache paths.
-          CIBW_INHERIT: test-environment-linux
+          # Preserve the Z3 location and required feature checks from pyproject.toml.
+          CIBW_INHERIT: "environment-linux; test-environment-linux"
           # Exercise intermediate abi3 interpreters once per PR and on every platform for releases.
           CIBW_TEST_SKIP: ${{ github.event_name == 'pull_request' && inputs.runs-on != 'ubuntu-26.04' && 'cp31[2-4]-*' || '' }}
         uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
+
+      - name: Return manylinux compiler objects to the runner before cache cleanup
+        if: runner.os == 'Linux' && github.ref == 'refs/heads/main' && github.event_name != 'release'
+        run: sudo chown -hR "$(id -u):$(id -g)" -- "$CCACHE_DIR"
 
       - name: Check the stable ABI wheel tags
         shell: bash

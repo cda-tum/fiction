@@ -16,12 +16,6 @@ concurrency:
 permissions: {}
 
 jobs:
-  build-sdist:
-    name: 🐍 Packaging
-    permissions:
-      contents: read # required to check out the repository
-    uses: $/.github/workflows/packaging-sdist.yml
-
   build-wheels:
     name: 🐍 Packaging
     permissions:
@@ -43,7 +37,7 @@ jobs:
 
   publish-to-pypi:
     name: 🚀 Publish to PyPI
-    needs: [build-sdist, build-wheels]
+    needs: build-wheels
     runs-on: ubuntu-26.04
     if: github.event_name == 'release' && github.event.action == 'published'
     # the one place in the repository that can reach PyPI. Naming a deployment environment
