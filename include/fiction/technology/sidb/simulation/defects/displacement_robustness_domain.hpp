@@ -196,8 +196,9 @@ class displacement_robustness_domain_impl
                "The given layout is not a valid SiDB layout for the given Boolean function");
 
         if (params.analysis_mode == displacement_robustness_domain_params::displacement_analysis_mode::RANDOM &&
-            !(params.percentage_of_analyzed_displaced_layouts >= 0.0 &&
-              params.percentage_of_analyzed_displaced_layouts <= 1.0))
+            (!std::isfinite(params.percentage_of_analyzed_displaced_layouts) ||
+             params.percentage_of_analyzed_displaced_layouts < 0.0 ||
+             params.percentage_of_analyzed_displaced_layouts > 1.0))
         {
             throw std::invalid_argument{"percentage_of_analyzed_displaced_layouts must be between 0 and 1"};
         }
