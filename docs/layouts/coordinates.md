@@ -1,3 +1,9 @@
+---
+file_format: mystnb
+kernelspec:
+  name: python3
+---
+
 # Coordinates
 
 **Header:** `fiction/layouts/layout_base.hpp`
@@ -22,6 +28,18 @@ Gate-level layouts store object identity separately from placement coordinates. 
 may lie outside the frame; physical design-rule checks validate frame membership.
 
 ## Coordinate Types
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+:name: coordinate-keys
+from mnt.pyfiction.layouts import coordinate
+
+ground = coordinate(1, 2)
+names = {ground: "input", coordinate(1, 2, 1): "crossing"}
+assert names[1, 2] == names[coordinate((1, 2, 0))] == "input"
+assert names[1, 2, 1] == "crossing"
+assert (1, 2, 0) not in names
+```
 
 ::::{tab-set}
 :sync-group: language
@@ -54,14 +72,10 @@ An explicit `(x, y, 0)` is a distinct tuple key. Layout methods and ordering com
 interpret both tuple forms as positions. Convert triples to `coordinate` to compare positions
 consistently. Keep the axes fixed while a coordinate is a dictionary key or set member.
 
-```{code-cell} ipython3
-from mnt.pyfiction.layouts import coordinate
-
-ground = coordinate(1, 2)
-names = {ground: "input", coordinate(1, 2, 1): "crossing"}
-assert names[1, 2] == names[coordinate((1, 2, 0))] == "input"
-assert names[1, 2, 1] == "crossing"
-assert (1, 2, 0) not in names
+```{literalinclude} coordinates.md
+:language: python
+:start-after: :name: coordinate-keys
+:end-before: ```
 ```
 
 ```{eval-rst}
