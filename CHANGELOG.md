@@ -16,6 +16,8 @@ original commits.
 
 - 🐛 Reject FGL input with embedded NULs, multiple roots or text outside the root.
   ([#1633]) ([**@marcelwa**])
+- 🐛 Reject embedded NULs in FGL, SQD, surface defect and truth-table input filenames.
+  ([#1652]) ([**@marcelwa**])
 
 ## [0.9.0] - 2026-12-26
 
@@ -2791,6 +2793,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
 [#1633]: https://github.com/cda-tum/fiction/pull/1633
+[#1652]: https://github.com/cda-tum/fiction/pull/1652
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
 
 <!-- Commit links -->

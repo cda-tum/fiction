@@ -102,6 +102,26 @@ TEST_CASE("FGL requires a single complete document", "[read-fgl-layout]")
     }
 }
 
+TEST_CASE("FGL readers reject embedded NULs in filenames", "[read-fgl-layout]")
+{
+    /** @brief Valid layout file named by the prefix of an invalid path. */
+    const fiction::test::scoped_temp_directory directory{std::filesystem::temp_directory_path(), "fiction-fgl-path"};
+    const auto                                 filename = directory.path() / "input.fgl";
+    {
+        std::ofstream output{filename, std::ios::binary};
+        output << fgl_with_topology("cartesian");
+        output.close();
+        REQUIRE(output.good());
+    }
+
+    /** @brief A file open failure must preserve the target layout. */
+    cartesian_gate_layout target{{2, 1, 1}, clocking::twoddwave(), "kept"};
+    const auto            invalid = filename.string() + '\0' + ".backup";
+    CHECK_THROWS_AS(read_fgl_layout<cartesian_layout>(invalid), std::ifstream::failure);
+    CHECK_THROWS_AS(read_fgl_layout(target, invalid), std::ifstream::failure);
+    CHECK_THAT(target.get_layout_name(), Catch::Matchers::Equals("kept"));
+}
+
 TEST_CASE("FGL file readers do not stop at control bytes", "[read-fgl-layout]")
 {
     /** @brief Directory for a file with a valid prefix and a malformed suffix. */

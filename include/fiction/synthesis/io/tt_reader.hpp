@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "fiction/utils/open_input_file.hpp"
+
 #include <kitty/constructors.hpp>
 #include <kitty/dynamic_truth_table.hpp>
 
@@ -23,7 +25,6 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
-#include <fstream>
 #include <ios>
 #include <istream>
 #include <iterator>
@@ -60,15 +61,12 @@ class tt_reader
      * Standard constructor. Reads the given file into a vector of tokens.
      *
      * @param filename File to parse.
-     * @throws std::ios_base::failure If the file cannot be opened or read.
+     * @throws std::ios_base::failure If the filename contains a NUL byte or the file cannot be opened or read.
      */
     explicit tt_reader(const std::string& filename)
     {
-        std::ifstream file{filename, std::ios::in};
-        if (!file.is_open())
-        {
-            throw std::ifstream::failure("could not open file");
-        }
+        /** @brief Truth tables and expressions are whitespace-delimited text. */
+        auto file = fiction::detail::open_input_file(filename);
         read(file);
     }
     /**

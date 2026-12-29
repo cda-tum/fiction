@@ -94,7 +94,11 @@ TEST_CASE("Unreadable truth-table file", "[tt-reader]")
 
 TEST_CASE("Read truth table from a file", "[tt-reader]")
 {
-    tt_reader<> reader{std::string{TEST_PATH} + "resources/truth_tables/valid.tt"};
+    /** @brief The prefix names a valid truth-table file. */
+    const auto filename = std::string{TEST_PATH} + "resources/truth_tables/valid.tt";
+    CHECK_THROWS_AS(tt_reader<>{filename + '\0' + ".tt"}, std::ifstream::failure);
+
+    tt_reader<> reader{filename};
 
     const auto result = reader.next();
     REQUIRE(result.has_value());

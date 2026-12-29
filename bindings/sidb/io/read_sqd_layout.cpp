@@ -65,7 +65,8 @@ Returns:
 Raises:
     sqd_parsing_error: If the SQD data is malformed or a lattice specified
         only by name is unknown.
-    RuntimeError: If the file cannot be opened.)doc",
+    RuntimeError: If the filename contains a NUL byte or the file cannot
+        be opened.)doc",
           nb::call_guard<nb::gil_scoped_release>());
 }
 

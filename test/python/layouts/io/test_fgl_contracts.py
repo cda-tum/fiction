@@ -415,6 +415,14 @@ def test_legacy_placement_can_extend_beyond_frame(fgl_path: Path) -> None:
     assert layout.find_object((2, 1)) is not None
 
 
+def test_fgl_rejects_embedded_nul_in_filename(tmp_path: Path) -> None:
+    """An invalid filename must not select a valid layout by its prefix."""
+    path = str(tmp_path / "layout.fgl")
+    write_fgl_layout(cartesian_gate_layout((1, 1)), path)
+    with pytest.raises(RuntimeError):
+        read_fgl_layout(path + "\0.backup")
+
+
 def test_fgl_reports_missing_files_and_invalid_output_directory(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError):
         read_fgl_layout(str(tmp_path / "missing.fgl"))

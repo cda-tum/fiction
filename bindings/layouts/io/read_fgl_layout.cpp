@@ -53,7 +53,7 @@ Returns:
 Raises:
     fgl_parsing_error: The file is malformed, the topology does not match layout_type,
         or the version 2 layout fails validation.
-    RuntimeError: The file cannot be opened.
+    RuntimeError: The filename contains a NUL byte or the file cannot be opened.
     TypeError: The requested layout type is not a registered gate layout class.)doc";
 
 /**

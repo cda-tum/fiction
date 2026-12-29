@@ -1199,6 +1199,14 @@ TEST_CASE("SQD parsing error into an sidb::layout", "[sqd]")
     }
 }
 
+TEST_CASE("SQD filenames cannot contain a NUL byte", "[sqd]")
+{
+    /** @brief The prefix names a valid SQD file. */
+    const auto filename = std::string{TEST_PATH} + "resources/bestagon_library/multi_tile_layout/INV.sqd";
+    REQUIRE_NOTHROW(read_sqd_layout(filename));
+    CHECK_THROWS_AS(read_sqd_layout(filename + '\0' + ".sqd"), std::ifstream::failure);
+}
+
 TEST_CASE("SQD coordinates consume complete numeric attributes", "[sqd]")
 {
     for (const auto* attributes : {R"(n="1junk" m="2" l="1")", R"(n="1" m="2.7" l="1")", R"(n="1" m="2" l="1tail")"})

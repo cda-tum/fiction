@@ -68,7 +68,8 @@ def read_sqd_layout(filename: str, layout_name: str = "") -> mnt.pyfiction.sidb.
     Raises:
         sqd_parsing_error: If the SQD data is malformed or a lattice specified
             only by name is unknown.
-        RuntimeError: If the file cannot be opened.
+        RuntimeError: If the filename contains a NUL byte or the file cannot
+            be opened.
     """
 
 class unsupported_defect_index_exception(ValueError):
@@ -101,7 +102,8 @@ def read_surface_defects(filename: str, layout_name: str = "") -> mnt.pyfiction.
     Raises:
         unsupported_defect_index_exception: If an index exceeds 10.
         missing_position_exception: If a row is shorter than an earlier row.
-        RuntimeError: If the file cannot be opened.
+        RuntimeError: If the filename contains a NUL byte or the file cannot
+            be opened.
     """
 
 class color_mode(enum.Enum):
