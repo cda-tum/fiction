@@ -1,23 +1,6 @@
 include(cmake/SystemLink.cmake)
 include(CMakeDependentOption)
-include(CheckCXXCompilerFlag)
 include(FetchContent)
-
-macro(fiction_supports_sanitizers)
-  if((CMAKE_CXX_COMPILER_ID MATCHES ".*Clang.*" OR CMAKE_CXX_COMPILER_ID MATCHES
-                                                   ".*GNU.*") AND NOT WIN32)
-    set(SUPPORTS_UBSAN ON)
-  else()
-    set(SUPPORTS_UBSAN OFF)
-  endif()
-
-  if((CMAKE_CXX_COMPILER_ID MATCHES ".*Clang.*" OR CMAKE_CXX_COMPILER_ID MATCHES
-                                                   ".*GNU.*") AND WIN32)
-    set(SUPPORTS_ASAN OFF)
-  else()
-    set(SUPPORTS_ASAN ON)
-  endif()
-endmacro()
 
 macro(fiction_setup_options)
   option(FICTION_ENABLE_COVERAGE "Enable coverage reporting" OFF)
@@ -58,8 +41,6 @@ macro(fiction_global_options)
     include(cmake/InterproceduralOptimization.cmake)
     fiction_enable_ipo()
   endif()
-
-  fiction_supports_sanitizers()
 endmacro()
 
 macro(fiction_local_options)
@@ -96,14 +77,6 @@ macro(fiction_local_options)
   if(FICTION_ENABLE_COVERAGE)
     include(cmake/Coverage.cmake)
     fiction_enable_coverage(fiction_options)
-  endif()
-
-  if(FICTION_WARNINGS_AS_ERRORS)
-    check_cxx_compiler_flag("-Wl,--fatal-warnings" LINKER_FATAL_WARNINGS)
-    if(LINKER_FATAL_WARNINGS)
-      # This is not working consistently, so disabling for now
-      # target_link_options(fiction_options INTERFACE -Wl,--fatal-warnings)
-    endif()
   endif()
 
   # Emit one JSON profile next to every object file, recording where the

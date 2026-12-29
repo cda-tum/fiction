@@ -11,6 +11,7 @@ original commits.
 
 - 👷 Run C++ tests in Release on current toolchains, trim repeated Python tests, and
   run CodeQL on pull requests without recompiling C++. ([#1684]) ([**@marcelwa**])
+- 🔥 Remove unused CMake helpers and compiler flag checks. ([#1645]) ([**@marcelwa**])
 
 ## [0.9.0] - 2026-12-26
 
@@ -2785,6 +2786,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1601]: https://github.com/cda-tum/fiction/pull/1601
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
+[#1645]: https://github.com/cda-tum/fiction/pull/1645
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
 
 <!-- Commit links -->
