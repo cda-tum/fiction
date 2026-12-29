@@ -267,3 +267,41 @@ TEST_CASE("Inverter substitution preserves all three inverted fanout branches", 
     REQUIRE(miter.has_value());
     CHECK(mockturtle::equivalence_checking(*miter).value_or(false));
 }
+
+TEST_CASE("Inverter substitution preserves overlapping rewrites and repeated outputs", "[inverter-substitution]")
+{
+    technology_network ntk{};
+    const auto         a        = ntk.create_pi();
+    const auto         b        = ntk.create_pi();
+    const auto         splitter = ntk.create_buf(a);
+    const auto         left     = ntk.create_not(splitter);
+    const auto         right    = ntk.create_not(splitter);
+
+    SECTION("A fanout and an AND share an inverter")
+    {
+        ntk.create_po(ntk.create_and(left, ntk.create_not(b)));
+        ntk.create_po(right);
+    }
+    SECTION("The same inverter drives two primary outputs")
+    {
+        ntk.create_po(left);
+        ntk.create_po(right);
+        ntk.create_po(right);
+    }
+    SECTION("Primary outputs interleave two fanouts")
+    {
+        const auto other  = ntk.create_buf(b);
+        const auto first  = ntk.create_not(other);
+        const auto second = ntk.create_not(other);
+        ntk.create_po(left);
+        ntk.create_po(ntk.create_xor(right, b));
+        ntk.create_po(first);
+        ntk.create_po(second);
+        ntk.create_po(right);
+    }
+
+    const auto result = inverter_substitution(ntk);
+    const auto miter  = virtual_miter<technology_network>(result, ntk);
+    REQUIRE(miter.has_value());
+    CHECK(mockturtle::equivalence_checking(*miter).value_or(false));
+}

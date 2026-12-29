@@ -32,6 +32,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -283,35 +284,11 @@ class inverter_substitution_impl
   public:
     explicit inverter_substitution_impl(const Ntk& ntk_src, const inverter_substitution_params& p) : ntk{ntk_src}, ps{p}
     {
-        // compute maximum sizes for vectors
         verification::count_gate_types_stats st{};
         verification::count_gate_types(fo_ntk, &st);
-        x_inv_fo.reserve(st.num_fanout);
-        m_inv_fo.reserve(st.num_fanout);
-        fo_nodes.reserve(st.num_fanout);
-
-        // enable premature termination, when no optimizations are possible
-        if (ps.mode == inverter_substitution_params::operation_mode::FO_ONLY)
-        {
-            if (st.num_fanout == 0 || st.num_inv < 2)
-            {
-                rerun = false;
-            }
-        }
-        if (ps.mode == inverter_substitution_params::operation_mode::AND_OR_ONLY)
-        {
-            if ((st.num_and2 == 0 && st.num_or2 == 0) || st.num_inv < 2)
-            {
-                rerun = false;
-            }
-        }
-        if (ps.mode == inverter_substitution_params::operation_mode::ALL_NODES)
-        {
-            if ((st.num_fanout == 0 || st.num_inv < 2) && ((st.num_and2 == 0 && st.num_or2 == 0) || st.num_inv < 2))
-            {
-                rerun = false;
-            }
-        }
+        rerun =
+            st.num_inv >= 2 && (ps.mode == inverter_substitution_params::FO_ONLY ? st.num_fanout != 0 :
+                                                                                   st.num_and2 != 0 || st.num_or2 != 0);
     }
 
     // check if optimizations were made
@@ -351,47 +328,17 @@ class inverter_substitution_impl
                 return true;  // keep looping
             });
 
-        // create the POs of the network, POs of deleted inverters need to be preserved
         ntk.foreach_po(
             [this, &ntk_dest, &old2new](const auto& po)
             {
-                auto tgt_signal = old2new[ntk.get_node(po)];
-                auto tgt_po     = ntk.is_complemented(po) ? ntk_dest.create_not(tgt_signal) : tgt_signal;
-                if (tgt_po == mockturtle::signal<Ntk>{} && !ntk.is_constant(po))
-                {
-                    tgt_signal = old2new[ntk.get_node(preserved_po[0])];
-                    preserved_po.erase(preserved_po.cbegin());
-                    tgt_po = ntk.is_complemented(po) ? ntk_dest.create_not(tgt_signal) : tgt_signal;
-                }
-                ntk_dest.create_po(tgt_po);
+                const auto signal = old2new[ntk.get_node(po)];
+                ntk_dest.create_po(ntk.is_complemented(po) ? ntk_dest.create_not(signal) : signal);
             });
 
         // restore signal names if applicable
         networks::restore_names(ntk, ntk_dest, old2new);
 
-        // check if any optimizations were made
-        if (ps.mode == inverter_substitution_params::operation_mode::FO_ONLY)
-        {
-            if (fo_nodes.empty())
-            {
-                rerun = false;
-            }
-        }
-        else if (ps.mode == inverter_substitution_params::operation_mode::AND_OR_ONLY)
-        {
-            if (and_or_nodes.empty())
-            {
-                rerun = false;
-            }
-        }
-        else if (ps.mode == inverter_substitution_params::operation_mode::ALL_NODES)
-        {
-            if (and_or_nodes.empty() && fo_nodes.empty())
-            {
-                rerun = false;
-            }
-        }
-
+        rerun = !fanout_outputs.empty() || !and_or_nodes.empty();
         return ntk_dest;
     }
 
@@ -408,18 +355,8 @@ class inverter_substitution_impl
      * This is a fan-out view of the network 'ntk'.
      */
     mockturtle::fanout_view<TopoNtkSrc> fo_ntk{ntk};
-    /**
-     * A collection of inverter nodes that are set to be deleted.
-     */
-    std::vector<mockturtle::node<Ntk>> x_inv_fo{};
-    /**
-     * A collection of inverter nodes that are set to be moved to fan-in position.
-     */
-    std::vector<mockturtle::node<Ntk>> m_inv_fo{};
-    /**
-     * These are fan-out nodes where balancing is applied.
-     */
-    std::vector<mockturtle::node<Ntk>> fo_nodes{};
+    /** @brief Inverters already mapped to a shared buffer at their splitter. */
+    std::unordered_set<mockturtle::node<Ntk>> fanout_outputs{};
     /**
      * A collection of inverter nodes that are set to be deleted.
      */
@@ -436,10 +373,6 @@ class inverter_substitution_impl
      * Collection of nodes where the children have not been placed yet.
      */
     std::unordered_map<mockturtle::node<Ntk>, std::array<mockturtle::node<Ntk>, 3>> unplaced_nodes{};
-    /**
-     * Collection of nodes where primary outputs need to be preserved.
-     */
-    std::vector<mockturtle::node<Ntk>> preserved_po{};
     /**
      * An indicator to check if optimizations can be applied or not.
      */
@@ -474,25 +407,7 @@ class inverter_substitution_impl
     {
         std::vector<typename Ntk::signal> children{};
 
-        // store affected nodes fo
-        if (fo_ntk.is_fanout(n) && (ps.mode == inverter_substitution_params::operation_mode::FO_ONLY ||
-                                    ps.mode == inverter_substitution_params::operation_mode::ALL_NODES))
-        {
-            const auto fanout_inv    = networks::fanouts(fo_ntk, n);
-            const auto do_substitute = std::all_of(fanout_inv.cbegin(), fanout_inv.cend(),
-                                                   [this](const auto& fo_node) { return fo_ntk.is_inv(fo_node); });
-
-            if (do_substitute && fanout_inv.size() == 2 && fo_ntk.fanout_size(n) == 2)
-            {
-                x_inv_fo.emplace_back(fanout_inv[1]);
-                fo_nodes.emplace_back(n);
-                m_inv_fo.emplace_back(fanout_inv[0]);
-            }
-        }
-        // store affected nodes and/or
-        if (fo_ntk.is_inv(n) && !fo_ntk.is_po(n) &&
-            (ps.mode == inverter_substitution_params::operation_mode::AND_OR_ONLY ||
-             ps.mode == inverter_substitution_params::operation_mode::ALL_NODES))
+        if (ps.mode == inverter_substitution_params::AND_OR_ONLY && fo_ntk.is_inv(n) && !fo_ntk.is_po(n))
         {
             const auto inv_fanout = networks::fanouts(fo_ntk, n);
             if ((inv_fanout.size() == 1) && (fo_ntk.is_and(inv_fanout[0]) || fo_ntk.is_or(inv_fanout[0])) &&
@@ -513,8 +428,7 @@ class inverter_substitution_impl
             }
         }
 
-        if (ps.mode == inverter_substitution_params::operation_mode::AND_OR_ONLY ||
-            ps.mode == inverter_substitution_params::operation_mode::ALL_NODES)
+        if (ps.mode == inverter_substitution_params::AND_OR_ONLY)
         {
             /*
              * If n = m_inv_ao: use children of and_or_nodes
@@ -563,28 +477,8 @@ class inverter_substitution_impl
             }
         }
 
-        // compute children of affected nodes
-        ntk.foreach_fanin(n,
-                          [this, &old2new, &children](const auto& f)
-                          {
-                              auto fn = ntk.get_node(f);
-
-                              if (ps.mode == inverter_substitution_params::operation_mode::FO_ONLY ||
-                                  ps.mode == inverter_substitution_params::operation_mode::ALL_NODES)
-                              {
-                                  for (std::size_t i = 0; i < fo_nodes.size(); ++i)
-                                  {
-                                      if (x_inv_fo[i] == fn)
-                                      {
-                                          fn = m_inv_fo[i];
-                                          break;
-                                      }
-                                  }
-                              }
-
-                              const auto tgt_signal = old2new[fn];
-                              children.emplace_back(tgt_signal);
-                          });
+        ntk.foreach_fanin(n, [this, &old2new, &children](const auto& f)
+                          { children.emplace_back(old2new[ntk.get_node(f)]); });
 
         return children;
     }
@@ -593,34 +487,29 @@ class inverter_substitution_impl
     void connect_children_to_gates(Ntk& ntk_dest, mockturtle::node_map<mockturtle::signal<Ntk>, NtkSrc>& old2new,
                                    const mockturtle::node<Ntk>& g, const std::vector<typename Ntk::signal>& children)
     {
-        // map all affected nodes for fo
-        if constexpr (fiction::has_is_inv_v<TopoNtkSrc> && mockturtle::has_create_buf_v<Ntk>)
+        if constexpr (mockturtle::has_create_buf_v<Ntk> && mockturtle::has_create_not_v<Ntk>)
         {
-            if (ntk.is_inv(g) && std::find(m_inv_fo.cbegin(), m_inv_fo.cend(), g) != m_inv_fo.cend())
+            if (ps.mode == inverter_substitution_params::FO_ONLY)
             {
-                old2new[g] = ntk_dest.create_buf(children[0]);
-                set_level_and_rank(ntk_dest, old2new, g);
-                return;  // keep looping
-            }
-            if (const auto po_it = std::find(x_inv_fo.cbegin(), x_inv_fo.cend(), g);
-                ntk.is_inv(g) && po_it != x_inv_fo.cend())
-            {
-                if (ntk.is_po(g))
+                if (fanout_outputs.contains(g))
                 {
-                    // Preserve Outputs
-                    const auto index = po_it - x_inv_fo.cbegin();
-                    preserved_po.push_back(m_inv_fo[static_cast<std::vector<uint64_t>::size_type>(index)]);
+                    return;
                 }
-                return;  // keep looping
-            }
-        }
-        if constexpr (fiction::has_is_buf_v<TopoNtkSrc> && mockturtle::has_create_not_v<Ntk>)
-        {
-            if (ntk.is_buf(g) && std::find(fo_nodes.cbegin(), fo_nodes.cend(), g) != fo_nodes.cend())
-            {
-                old2new[g] = ntk_dest.create_not(children[0]);
-                set_level_and_rank(ntk_dest, old2new, g);
-                return;  // keep looping
+                if (fo_ntk.is_fanout(g) && fo_ntk.fanout_size(g) == 2)
+                {
+                    const auto outputs = networks::fanouts(fo_ntk, g);
+                    if (outputs.size() == 2 && ntk.is_inv(outputs[0]) && ntk.is_inv(outputs[1]))
+                    {
+                        old2new[g] = ntk_dest.create_not(children.front());
+                        set_level_and_rank(ntk_dest, old2new, g);
+                        const auto buffer   = ntk_dest.create_buf(old2new[g]);
+                        old2new[outputs[0]] = buffer;
+                        old2new[outputs[1]] = buffer;
+                        set_level_and_rank(ntk_dest, old2new, outputs[0]);
+                        fanout_outputs.insert(outputs.begin(), outputs.end());
+                        return;
+                    }
+                }
             }
         }
 
@@ -683,7 +572,7 @@ class inverter_substitution_impl
  *
  * @tparam Ntk Logic network type.
  * @param ntk Input logic network.
- * @param mode Substitution mode specifying the types of structures to target (fanout only, AND/OR only, or all).
+ * @param ps Selects fanout substitution, AND/OR substitution, or both.
  * @return A logically equivalent network with a reduced number of inverters.
  */
 
@@ -706,18 +595,25 @@ Ntk inverter_substitution(const Ntk& ntk, inverter_substitution_params ps = {})
 
     assert(ntk.is_combinational() && "Network has to be combinational");
 
-    bool run    = true;
     auto result = ntk;
-    while (run)
+    bool changed{};
+    do
     {
-        detail::inverter_substitution_impl<Ntk> p{result, ps};
-        if (!p.is_rerun())
+        changed = false;
+        // A splitter and an AND/OR gate can share an inverter. Finish each rewrite before matching the next kind.
+        for (const auto mode : {inverter_substitution_params::FO_ONLY, inverter_substitution_params::AND_OR_ONLY})
         {
-            break;  // premature termination
+            if (ps.mode == inverter_substitution_params::ALL_NODES || ps.mode == mode)
+            {
+                detail::inverter_substitution_impl<Ntk> pass{result, {.mode = mode}};
+                if (pass.is_rerun())
+                {
+                    result  = pass.run();
+                    changed = changed || pass.is_rerun();
+                }
+            }
         }
-        result = p.run();
-        run    = p.is_rerun();
-    }
+    } while (changed);
 
     return result;
 }
