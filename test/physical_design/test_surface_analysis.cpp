@@ -19,6 +19,7 @@
 
 // Test dependencies follow the defining header to expose missing direct includes.
 #include <catch2/catch_message.hpp>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
@@ -36,6 +37,7 @@
 #include <fiction/technology/sidb/lattice.hpp>
 #include <fiction/technology/sidb/layout.hpp>
 #include <fiction/technology/sidb/model/defect.hpp>
+#include <fiction/technology/sidb/skeleton_bestagon_library.hpp>
 
 #include <kitty/dynamic_truth_table.hpp>
 
@@ -401,6 +403,44 @@ TEST_CASE("Surface analysis propagates allocation failure and recovers", "[sidb-
     CHECK(surface.get_defect(site_at_row(1, 1)).type == defect_type::SILOXANE);
     CHECK(gates.is_empty());
     CHECK(gates.get_extent() == layout_base::extent{1, 1, 1});
+}
+
+TEMPLATE_TEST_CASE("Bestagon map lookups propagate allocation failures and recover", "[sidb-surface-analysis]",
+                   bestagon_library, skeleton_bestagon_library)
+{
+    require_allocation_failure_support();
+    /** @brief Fail the first allocation when copying an initialized map, then verify the next lookup. */
+    const auto check_lookup = [](const auto lookup)
+    {
+        REQUIRE_FALSE(noexcept(lookup()));
+        /** @brief Complete map returned before allocation failure. */
+        const auto expected = lookup();
+        try
+        {
+            allocation_budget = 0;
+            static_cast<void>(lookup());
+            allocation_budget.reset();
+            FAIL("Map copy did not report the allocation failure");
+        }
+        catch (const std::bad_alloc&)
+        {
+            allocation_budget.reset();
+        }
+        catch (...)
+        {
+            allocation_budget.reset();
+            throw;
+        }
+        CHECK(lookup() == expected);
+    };
+    SECTION("Functional implementations")
+    {
+        check_lookup(TestType::get_functional_implementations);
+    }
+    SECTION("Gate ports")
+    {
+        check_lookup(TestType::get_gate_ports);
+    }
 }
 
 TEST_CASE("Surface analysis handles maximum defect spacing", "[sidb-surface-analysis]")
