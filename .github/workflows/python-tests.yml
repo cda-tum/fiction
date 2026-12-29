@@ -52,8 +52,8 @@ jobs:
         name: Setup ccache
         uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
         with:
+          install: ${{ runner.os == 'Linux' && 'binary' || 'detect' }}
           key: "${{ inputs.runs-on }}-python-tests"
-          restore-keys: ${{ inputs.runs-on }}-python-linter
           save: ${{ github.ref == 'refs/heads/main' }}
           evict-old-files: job
           max-size: 512M
