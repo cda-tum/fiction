@@ -25,6 +25,7 @@
 #include <mockturtle/views/topo_view.hpp>
 
 #include <cassert>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -119,9 +120,15 @@ class delete_virtual_pis_impl
                 if constexpr (mockturtle::has_node_function_v<Ntk> && mockturtle::has_create_node_v<Ntk>)
                 {
                     old2new[g] = ntk_dest.create_node(children, ntk.node_function(g));
-                    return true;
                 }
-
+                else if constexpr (mockturtle::has_clone_node_v<Ntk>)
+                {
+                    old2new[g] = ntk_dest.clone_node(ntk, g, children);
+                }
+                else
+                {
+                    throw std::invalid_argument{"cannot copy gate when removing virtual primary inputs"};
+                }
                 return true;
             });
 
@@ -221,11 +228,14 @@ class delete_virtual_pis_impl
  * corresponding real PIs. This ensures compatibility for equivalence checking between networks with and without virtual
  * inputs, as the miter requires networks to have an identical number of primary inputs. If the network does not contain
  * any virtual PIs, it is returned unchanged.
+ * Gates without a dedicated reconstruction step are copied by their truth table or by `clone_node`, which
+ * preserves three-input XOR gates in XOR-majority graphs.
  * If virtual PIs are removed from a ranked network, call `update_ranks` on the result before querying its ranks.
  *
  * @tparam Ntk The type of network.
  * @param ntk The input network.
  * @return The resulting network after virtual primary inputs are deleted.
+ * @throws std::invalid_argument If a reachable gate cannot be reconstructed or cloned.
  * @throws std::bad_alloc If copying or rebuilding network storage fails.
  */
 template <typename Ntk>

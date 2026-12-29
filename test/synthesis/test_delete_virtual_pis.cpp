@@ -36,6 +36,8 @@
 #include <mockturtle/networks/xag.hpp>
 #include <mockturtle/networks/xmg.hpp>
 
+#include <stdexcept>
+
 using namespace fiction;
 using namespace fiction::networks;
 using namespace fiction::networks::views;
@@ -57,6 +59,44 @@ TEST_CASE("Delete virtual PIs from a ranked AIG", "[delete-virtual-pis]")
     mockturtle::aig_network expected{};
     expected.create_po(expected.create_pi());
     check_virtual_eq(expected, result);
+}
+
+TEST_CASE("Deleting virtual inputs preserves three-input XOR gates in an XMG", "[delete-virtual-pis]")
+{
+    /** @brief XMG with a virtual copy of the third input driving a parity gate. */
+    virtual_pi_network<mockturtle::xmg_network> source{};
+    const auto                                  a = source.create_pi();
+    const auto                                  b = source.create_pi();
+    const auto                                  c = source.create_pi();
+    source.create_po(source.create_xor3(a, b, source.create_virtual_pi(c)));
+
+    /** @brief Independent parity implementation using only two-input gates. */
+    technology_network expected{};
+    const auto         x = expected.create_pi();
+    const auto         y = expected.create_pi();
+    const auto         z = expected.create_pi();
+    expected.create_po(expected.create_xor(expected.create_xor(x, y), z));
+
+    const auto result = delete_virtual_pis(source);
+    CHECK(result.num_virtual_pis() == 0);
+    check_virtual_eq(expected, result);
+}
+
+TEST_CASE("Deleting virtual inputs rejects gates that cannot be copied", "[delete-virtual-pis]")
+{
+    /** @brief XMG view without the operations needed to recognize or clone a parity gate. */
+    class limited_xmg : public virtual_pi_network<mockturtle::xmg_network>
+    {
+        using mockturtle::xmg_network::clone_node;
+        using mockturtle::xmg_network::is_xor3;
+    };
+
+    limited_xmg source;
+    const auto  a = source.create_pi();
+    const auto  b = source.create_pi();
+    source.create_po(source.create_xor(a, source.create_virtual_pi(b)));
+
+    CHECK_THROWS_AS(delete_virtual_pis(source), std::invalid_argument);
 }
 
 TEST_CASE("Check name conservation", "[delete-virtual-pis]")
