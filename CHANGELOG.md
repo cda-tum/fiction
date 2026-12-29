@@ -12,6 +12,11 @@ original commits.
 - 👷 Run C++ tests in Release on current toolchains, trim repeated Python tests, and
   run CodeQL on pull requests without recompiling C++. ([#1684]) ([**@marcelwa**])
 
+### Fixed
+
+- 🐛 Avoid NaN occupation probabilities at tiny positive temperatures. ([#1637])
+  ([**@marcelwa**])
+
 ## [0.9.0] - 2026-12-26
 
 _See the [upgrade guide](UPGRADING.md#090) for migration steps._
@@ -2785,6 +2790,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1601]: https://github.com/cda-tum/fiction/pull/1601
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
+[#1637]: https://github.com/cda-tum/fiction/pull/1637
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
 
 <!-- Commit links -->
