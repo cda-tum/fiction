@@ -889,6 +889,41 @@ TEMPLATE_TEST_CASE("Large-arity objects preserve disconnected ports through copy
     CHECK(moved.source({wire, 0}) == a);
 }
 
+TEST_CASE("Gate layout visitors honor the stop result of the selected overload", "[gate-layout]")
+{
+    /** @brief Two primary inputs in a known interface order. */
+    const gate_layout_fixture<cartesian_layout> fixture{};
+    /** @brief Inputs reached before the callback stopped traversal. */
+    std::vector<layout_object_id> visited{};
+
+    SECTION("Object argument")
+    {
+        fixture.lyt.foreach_pi(
+            [&](auto&& id)
+            {
+                if constexpr (std::is_lvalue_reference_v<decltype(id)>)
+                {
+                    visited.push_back(id);
+                    return false;
+                }
+            });
+    }
+    SECTION("Index argument")
+    {
+        fixture.lyt.foreach_pi(
+            [&](const layout_object_id id, auto&& index)
+            {
+                if constexpr (std::is_lvalue_reference_v<decltype(index)>)
+                {
+                    CHECK(index == 0);
+                    visited.push_back(id);
+                    return false;
+                }
+            });
+    }
+    CHECK(visited == std::vector<layout_object_id>{fixture.a});
+}
+
 TEMPLATE_TEST_CASE("Object visitors accept move-only lvalues and temporaries", "[gate-layout]", cartesian_layout,
                    shifted_cartesian_layout, hexagonal_layout)
 {

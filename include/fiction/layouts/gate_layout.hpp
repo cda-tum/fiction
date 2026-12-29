@@ -107,6 +107,8 @@ namespace fiction::layouts
  * `contains` tests whether an identity identifies a live object without throwing.
  * A sink is a destination input port driven by a source object's output. One destination object may
  * receive the same source at several input indices; each connected input port is a distinct sink.
+ * Object, terminal, and connection visitors receive an object ID or input port and, if accepted, its index.
+ * Each call uses the visitor as an lvalue and passes read-only lvalue arguments. Returning `false` stops traversal.
  * Visitors may edit coordinates, names, and capabilities. Object and terminal visitors must not create
  * or remove objects, change terminal order, or replace the layout during traversal. Connection visitors
  * must also preserve the traversed input or sink connections, as specified on each visitor.
@@ -2107,9 +2109,9 @@ class gate_layout : public CoordinateLayout
     template <typename Fn, typename Value>
     static bool visit(Fn& fn, const Value value, const uint32_t index)
     {
-        if constexpr (std::is_invocable_v<Fn&, Value, uint32_t>)
+        if constexpr (requires { std::invoke(fn, value, index); })
         {
-            if constexpr (std::is_same_v<std::invoke_result_t<Fn&, Value, uint32_t>, bool>)
+            if constexpr (std::is_same_v<decltype(std::invoke(fn, value, index)), bool>)
             {
                 return std::invoke(fn, value, index);
             }
@@ -2121,7 +2123,7 @@ class gate_layout : public CoordinateLayout
         }
         else
         {
-            if constexpr (std::is_same_v<std::invoke_result_t<Fn&, Value>, bool>)
+            if constexpr (std::is_same_v<decltype(std::invoke(fn, value)), bool>)
             {
                 return std::invoke(fn, value);
             }
