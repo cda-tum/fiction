@@ -131,6 +131,22 @@ TEST_CASE("Potential landscape with a charged defect", "[potential-landscape]")
     CHECK(land.energy(charge_distribution{lyt, charge_state::NEGATIVE}) > land.energy(neutral));
 }
 
+TEST_CASE("Charged defects require positive permittivity for electrostatics", "[potential-landscape]")
+{
+    layout lyt{};
+    lyt.assign_sidb({0, 0, 0}, dot_tag::NORMAL);
+    const potential_landscape land{lyt};
+    const defect              vacancy{defect_type::SI_VACANCY, -1, 0.0, 5.0};
+    CHECK_THROWS_AS(land.chargeless_potential_of_defect_at_distance(1.0, vacancy), std::invalid_argument);
+    CHECK(land.chargeless_potential_of_defect_at_distance(0.0, vacancy) == 0.0);
+
+    lyt.assign_defect({1, 1, 0}, vacancy);
+    CHECK_THROWS_AS(potential_landscape{lyt}, std::invalid_argument);
+
+    lyt.assign_defect({1, 1, 0}, defect{defect_type::DB, 1});
+    CHECK_THROWS_AS(potential_landscape{lyt}, std::invalid_argument);
+}
+
 TEST_CASE("Zero-charge defects preserve electrostatic potentials and energy", "[potential-landscape]")
 {
     layout lyt{};

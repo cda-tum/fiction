@@ -82,6 +82,8 @@ class potential_landscape
      * @param local_external_potential External potential per site (unit: V). A site holding a defect shifts the
      * potential at that defect; a site holding an SiDB shifts the potential at that SiDB.
      * @param global_external_potential External potential applied to every SiDB (unit: V).
+     * @throws std::invalid_argument if a defect with nonzero charge on a site without an SiDB lacks positive
+     * relative permittivity. Zero-charge defects need no material parameters.
      * @throws std::out_of_range if a SiDB or defect site has an invalid lattice basis index.
      */
     explicit potential_landscape(const layout&                       lyt,
@@ -120,6 +122,10 @@ class potential_landscape
             static_cast<void>(lyt.get_lattice().nm_position(s));
             if (model::is_charged_defect_type(d) && !lyt.index_of(s).has_value())
             {
+                if (d.charge != 0)
+                {
+                    validate_defect_permittivity(d);
+                }
                 charged_defects.emplace_back(s, d);
             }
         }
@@ -328,15 +334,17 @@ class potential_landscape
      * @param distance Distance (unit: nm).
      * @param defect Defect.
      * @return Chargeless potential (unit: V); 0 at distance 0.
+     * @throws std::invalid_argument if the distance is nonzero and the defect lacks positive relative permittivity.
      */
     [[nodiscard]] double chargeless_potential_of_defect_at_distance(const double         distance,
-                                                                    const model::defect& defect) const noexcept
+                                                                    const model::defect& defect) const
     {
         if (distance == 0.0)
         {
             return 0.0;
         }
 
+        validate_defect_permittivity(defect);
         return simulation_parameters_data.k() * simulation_parameters_data.epsilon_r / defect.epsilon_r /
                (distance * 1e-9) * std::exp(-distance / defect.lambda_tf) * model::ELEMENTARY_CHARGE;
     }
@@ -570,6 +578,21 @@ class potential_landscape
     }
 
   private:
+    /**
+     * @brief Check the denominator of the screened Coulomb potential.
+     *
+     * @param defect Defect whose unit-charge potential will be evaluated.
+     * @throws std::invalid_argument if the relative permittivity is nonpositive or NaN.
+     */
+    static void validate_defect_permittivity(const model::defect& defect)
+    {
+        if (!(defect.epsilon_r > 0.0))
+        {
+            throw std::invalid_argument{
+                "A defect contributing to the potential requires positive relative permittivity"};
+        }
+    }
+
     /**
      * @brief Validates an SiDB index before matrix indexing.
      *

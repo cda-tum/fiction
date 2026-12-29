@@ -16,6 +16,9 @@ original commits.
 
 - 🐛 Keep zero-charge SiDB defects from introducing NaN potentials and energies. ([#1649])
   ([**@marcelwa**])
+- 🐛 Reject missing or nonpositive relative permittivity for charged defects in a SiDB
+  potential landscape. Set the defect's own permittivity before simulation. ([#1660])
+  ([**@marcelwa**])
 
 ## [0.9.0] - 2026-12-26
 
@@ -2791,6 +2794,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
 [#1649]: https://github.com/cda-tum/fiction/pull/1649
+[#1660]: https://github.com/cda-tum/fiction/pull/1660
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
 
 <!-- Commit links -->
