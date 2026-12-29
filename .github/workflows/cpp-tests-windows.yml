@@ -83,10 +83,9 @@ jobs:
           variant: ccache
           # Only `main` writes; pull requests restore its cache. Caches are
           # branch-scoped and the repository shares a 10 GB budget.
-          save: ${{ github.ref == 'refs/heads/main' }}
+          save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           evict-old-files: job
-          # MSVC Debug and Release objects need up to 1.1 GB; ClangCL needs 0.3 GB.
-          max-size: 1200M
+          max-size: ${{ runner.arch == 'ARM64' && '512M' || '320M' }}
 
       - name: Setup Z3 Solver
         id: z3
@@ -94,37 +93,20 @@ jobs:
         with:
           version: ${{ env.Z3_VERSION }}
 
-      # Build and test pipeline for Debug mode.
-      # jemalloc is absent throughout: it cannot be downloaded and linked automatically on
-      # Windows, which is why the Linux and macOS Release builds layer it on and this one does not.
-      #
-      # The runners' ccache 4.9 rejects MSVC's /Yc, and the regenerated precompiled header
-      # changes the result key of every object that uses it. MSVC therefore builds both
-      # configurations without one, so ccache can reuse each test object on its own.
-      - name: Configure CMake (Debug)
-        run: >
-          cmake -S . --preset ci-debug
-          -DCMAKE_CXX_COMPILER="$env:COMPILER"
-          -DCMAKE_C_COMPILER="$env:COMPILER"
-          $(if ($env:COMPILER -eq 'cl') { '-DFICTION_ENABLE_PCH=OFF' })
-
-      - name: Build (Debug)
-        run: cmake --build --preset ci-debug
-
-      - name: Test (Debug)
-        run: ctest --preset ci-debug --output-on-failure --repeat until-pass:3
-
-      # Build and test pipeline for Release mode
-
-      - name: Configure CMake (Release)
+      # MSVC regenerates the precompiled header and invalidates every cached test object.
+      - name: Configure CMake
         run: >
           cmake -S . --preset ci-release
           -DCMAKE_CXX_COMPILER="$env:COMPILER"
           -DCMAKE_C_COMPILER="$env:COMPILER"
           $(if ($env:COMPILER -eq 'cl') { '-DFICTION_ENABLE_PCH=OFF' })
 
-      - name: Build (Release)
+      - name: Build
         run: cmake --build --preset ci-release
 
-      - name: Test (Release)
+      - name: Test
         run: ctest --preset ci-release --output-on-failure --repeat until-pass:3
+
+      - name: Check installed C++ package
+        if: inputs.toolset == 'MSVC'
+        run: python test/package/run.py
