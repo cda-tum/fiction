@@ -52,6 +52,9 @@ def write_operational_domain(
     """
     Write sweep values and operational status to a CSV file.
 
+    Supply literal tags. The writer quotes tags containing commas, double
+    quotes, or line breaks and doubles embedded double quotes.
+
     The sweep columns precede the status tag. Relative permittivity is
     dimensionless, screening length is in nm, and transition energy is in eV.
 
@@ -77,6 +80,9 @@ def write_operational_domain_to_string(
 ) -> str:
     """
     Format sampled parameter values and operational status as CSV.
+
+    Supply literal tags. The writer quotes tags containing commas, double
+    quotes, or line breaks and doubles embedded double quotes.
 
     The sweep columns precede the status tag. Relative permittivity is
     dimensionless, screening length is in nm, and transition energy is in eV.
@@ -108,6 +114,9 @@ def write_critical_temperature_domain(
     """
     Write sweep values, operational status, and critical temperatures in K to a CSV file.
 
+    Supply literal tags. The writer quotes tags containing commas, double
+    quotes, or line breaks and doubles embedded double quotes.
+
     The sweep columns precede the status tag. Relative permittivity is
     dimensionless, screening length is in nm, and transition energy is in eV.
 
@@ -133,6 +142,9 @@ def write_critical_temperature_domain_to_string(
 ) -> str:
     """
     Format sampled parameter values and operational status as CSV.
+
+    Supply literal tags. The writer quotes tags containing commas, double
+    quotes, or line breaks and doubles embedded double quotes.
 
     The sweep columns precede the status tag. Relative permittivity is
     dimensionless, screening length is in nm, and transition energy is in eV.

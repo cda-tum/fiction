@@ -147,6 +147,15 @@ TEST_CASE("Write simple operational domain", "[write-operational-domain]")
         check_csv_output(os.str(), expected);
     }
 
+    SECTION("tags with CSV delimiters or double quotes")
+    {
+        const write_operational_domain_params params{.operational_tag     = "yes, stable",
+                                                     .non_operational_tag = "say \"no\""};
+        write_operational_domain(opdom, os, params);
+        check_csv_output(os.str(),
+                         {"epsilon_r,lambda_tf,operational status", R"(0,0,"yes, stable")", R"(0,1,"say ""no""")"});
+    }
+
     SECTION("skip non-operational samples")
     {
         write_operational_domain_params const params{

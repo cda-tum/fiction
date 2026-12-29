@@ -97,6 +97,9 @@ void register_domain_writer(nb::module_& m, const char* file_name, const char* s
         nb::arg("writing_mode")        = write_operational_domain_options{}.writing_mode,
         R"doc(Format sampled parameter values and operational status as CSV.
 
+Supply literal tags. The writer quotes tags containing commas, double
+quotes, or line breaks and doubles embedded double quotes.
+
 The sweep columns precede the status tag. Relative permittivity is
 dimensionless, screening length is in nm, and transition energy is in eV.
 
@@ -135,6 +138,9 @@ void register_write_operational_domain(nb::module_& m)
         m, "write_operational_domain", "write_operational_domain_to_string",
         R"doc(Write sweep values and operational status to a CSV file.
 
+Supply literal tags. The writer quotes tags containing commas, double
+quotes, or line breaks and doubles embedded double quotes.
+
 The sweep columns precede the status tag. Relative permittivity is
 dimensionless, screening length is in nm, and transition energy is in eV.
 
@@ -152,6 +158,9 @@ Raises:
     detail::register_domain_writer<fiction::sidb::simulation::logic::critical_temperature_domain>(
         m, "write_critical_temperature_domain", "write_critical_temperature_domain_to_string",
         R"doc(Write sweep values, operational status, and critical temperatures in K to a CSV file.
+
+Supply literal tags. The writer quotes tags containing commas, double
+quotes, or line breaks and doubles embedded double quotes.
 
 The sweep columns precede the status tag. Relative permittivity is
 dimensionless, screening length is in nm, and transition energy is in eV.
