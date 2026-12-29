@@ -19,6 +19,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 
 #include <nanobind/nanobind.h>
 #include <nanobind/operators.h>
@@ -70,10 +71,25 @@ void register_defect(nb::module_& m)
 
 The charge, relative permittivity, and screening length follow the
 SiQAD model described by Ng et al. in IEEE Transactions on Nanotechnology.)doc")
-        .def(nb::init<const fiction::sidb::model::defect_type, const int64_t, const double, const double>(),
-             nb::arg("defect_type") = fiction::sidb::model::defect_type::UNKNOWN, nb::arg("electric_charge") = 0,
-             nb::arg("relative_permittivity") = 0.0, nb::arg("screening_distance") = 0.0,
-             R"doc(Describe a defect independently of its location on the surface.
+        .def(
+            "__init__",
+            [](nb::pointer_and_handle<fiction::sidb::model::defect> self,
+               const fiction::sidb::model::defect_type defect_type, const int64_t electric_charge,
+               const double relative_permittivity, const double screening_distance)
+            {
+                if (!(relative_permittivity >= 0.0))
+                {
+                    throw nb::value_error("relative_permittivity must be nonnegative");
+                }
+                if (!(screening_distance >= 0.0))
+                {
+                    throw nb::value_error("screening_distance must be nonnegative");
+                }
+                std::construct_at(self.p, defect_type, electric_charge, relative_permittivity, screening_distance);
+            },
+            nb::arg("defect_type") = fiction::sidb::model::defect_type::UNKNOWN, nb::arg("electric_charge") = 0,
+            nb::arg("relative_permittivity") = 0.0, nb::arg("screening_distance") = 0.0,
+            R"doc(Describe a defect independently of its location on the surface.
 
 Args:
     defect_type: Kind of defect, defaulting to ``sidb_defect_type.UNKNOWN``.
@@ -81,7 +97,10 @@ Args:
     relative_permittivity: Nonnegative relative permittivity (dimensionless).
         Defaults to zero.
     screening_distance: Nonnegative Thomas-Fermi screening length in nm.
-        Defaults to zero.)doc")
+        Defaults to zero.
+
+Raises:
+    ValueError: The relative permittivity or screening distance is negative or NaN.)doc")
 
         .def_ro("type", &fiction::sidb::model::defect::type, R"doc(Kind of surface defect.)doc")
         .def_ro("charge", &fiction::sidb::model::defect::charge,

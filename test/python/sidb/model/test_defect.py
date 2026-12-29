@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from mnt.pyfiction.sidb.model import (
@@ -29,6 +31,28 @@ def test_default_arguments() -> None:
     assert defect.charge == 0
     assert defect.epsilon_r == 0.0
     assert defect.lambda_tf == 0.0
+
+
+@pytest.mark.parametrize("value", [-1.0, -math.inf, math.nan])
+def test_defect_rejects_invalid_permittivity(value: float) -> None:
+    """Relative permittivity must be nonnegative."""
+    with pytest.raises(ValueError, match="relative_permittivity"):
+        sidb_defect(relative_permittivity=value)
+
+
+@pytest.mark.parametrize("value", [-1.0, -math.inf, math.nan])
+def test_defect_rejects_invalid_screening_distance(value: float) -> None:
+    """The screening distance must be nonnegative."""
+    with pytest.raises(ValueError, match="screening_distance"):
+        sidb_defect(screening_distance=value)
+
+
+@pytest.mark.parametrize("value", [-0.0, 0.0, math.inf])
+def test_defect_accepts_nonnegative_parameters(value: float) -> None:
+    """Zero and positive infinity are valid at the model boundary."""
+    defect = sidb_defect(relative_permittivity=value, screening_distance=value)
+    assert defect.epsilon_r == value
+    assert defect.lambda_tf == value
 
 
 @pytest.mark.parametrize("kind", list(sidb_defect_type))

@@ -110,7 +110,13 @@ enum class defect_type : uint8_t
 struct defect
 {
     /**
-     * Standard constructor.
+     * Creates a defect independently of its location on the surface.
+     *
+     * @param defect_type Kind of defect, defaulting to `defect_type::UNKNOWN`.
+     * @param electric_charge Signed number of elementary charges, defaulting to zero.
+     * @param relative_permittivity Dimensionless relative permittivity, defaulting to zero.
+     * @param screening_distance Thomas-Fermi screening length in nm, defaulting to zero.
+     * @pre Both the relative permittivity and screening distance must be nonnegative. NaN violates this precondition.
      */
     constexpr explicit defect(const defect_type defect_type = defect_type::UNKNOWN, const int64_t electric_charge = 0,
                               const double relative_permittivity = 0.0, const double screening_distance = 0.0) noexcept

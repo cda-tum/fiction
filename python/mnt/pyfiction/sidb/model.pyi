@@ -89,6 +89,9 @@ class sidb_defect:
                 Defaults to zero.
             screening_distance: Nonnegative Thomas-Fermi screening length in nm.
                 Defaults to zero.
+
+        Raises:
+            ValueError: The relative permittivity or screening distance is negative or NaN.
         """
 
     @property
