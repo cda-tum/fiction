@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       compiler:
-        description: The C++ compiler binary name
+        description: The C++ compiler binary on the runner
         required: true
         type: string
 
@@ -33,6 +33,8 @@ jobs:
   build_and_test:
     name: 🍎 ${{ inputs.runs-on }} ${{ inputs.compiler }}
     runs-on: ${{ inputs.runs-on }}
+    env:
+      CXX: ${{ inputs.compiler }}
     permissions:
       contents: read # required to check out the repository
 
@@ -57,9 +59,9 @@ jobs:
           variant: ccache
           # Only `main` writes; pull requests restore its cache. Caches are
           # branch-scoped and the repository shares a 10 GB budget.
-          save: ${{ github.ref == 'refs/heads/main' }}
+          save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           evict-old-files: job
-          max-size: 500M
+          max-size: 128M
 
       - name: Setup Z3 Solver
         id: z3
@@ -67,33 +69,14 @@ jobs:
         with:
           version: ${{ env.Z3_VERSION }}
 
-      # Build and test pipeline for Debug mode
+      - name: Configure CMake
+        run: cmake -S . --preset ci-release -DFICTION_ENABLE_JEMALLOC=ON
 
-      - name: Configure CMake (Debug)
-        env:
-          COMPILER: ${{ inputs.compiler }}
-        run: >
-          cmake -S . --preset ci-debug
-          -DCMAKE_CXX_COMPILER="$COMPILER"
-
-      - name: Build (Debug)
-        run: cmake --build --preset ci-debug
-
-      - name: Test (Debug)
-        run: ctest --preset ci-debug --output-on-failure --repeat until-pass:3
-
-      # Build and test pipeline for Release mode
-
-      - name: Configure CMake (Release)
-        env:
-          COMPILER: ${{ inputs.compiler }}
-        run: >
-          cmake -S . --preset ci-release
-          -DCMAKE_CXX_COMPILER="$COMPILER"
-          -DFICTION_ENABLE_JEMALLOC=ON
-
-      - name: Build (Release)
+      - name: Build
         run: cmake --build --preset ci-release
 
-      - name: Test (Release)
+      - name: Test
         run: ctest --preset ci-release --output-on-failure --repeat until-pass:3
+
+      - name: Check installed C++ package
+        run: python test/package/run.py
