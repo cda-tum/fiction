@@ -1,14 +1,29 @@
-//
-// Created by marcel on 16.11.21.
-//
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
 
-#ifndef FICTION_FICTION_EXPERIMENTS_HPP
-#define FICTION_FICTION_EXPERIMENTS_HPP
+/**
+ * @file
+ * @brief Benchmark selectors and paths shared by every experiment.
+ * @author Marcel Walter (marcelwa)
+ * @author Simon Hofmann (simon1hofmann)
+ * @author Benjamin Hien (hibenj)
+ */
+
+#pragma once
 
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -177,11 +192,42 @@ inline std::vector<std::string> all_benchmarks(uint64_t selection = all)
     return result;
 }
 
-std::string benchmark_path(const std::string& benchmark_name, const std::string& benchmark_folder = "../benchmarks")
+inline std::string benchmark_path(const std::string& benchmark_name,
+                                  const std::string& benchmark_folder = "../benchmarks")
 {
     return fmt::format("{}{}/{}.v", EXPERIMENTS_PATH, benchmark_folder, benchmark_name);
 }
 
-}  // namespace fiction_experiments
+/**
+ * Lists the IWLS93 benchmarks shipped in `benchmarks/IWLS93`, sorted by name.
+ *
+ * @return Benchmark names in the form `IWLS93/<name>`, empty if the directory is missing.
+ */
+inline std::vector<std::string> iwls93_benchmarks()
+{
+    namespace fs = std::filesystem;
 
-#endif  // FICTION_FICTION_EXPERIMENTS_HPP
+    std::vector<std::string> result{};
+
+    const auto dir = fs::path{EXPERIMENTS_PATH} / "../benchmarks/IWLS93";
+
+    if (!fs::is_directory(dir))
+    {
+        fmt::print("[w] IWLS93 directory not found: {}\n", dir.string());
+        return result;
+    }
+
+    for (const auto& entry : fs::directory_iterator{dir})
+    {
+        if (entry.is_regular_file() && entry.path().extension() == ".v")
+        {
+            result.push_back(fmt::format("IWLS93/{}", entry.path().stem().string()));
+        }
+    }
+
+    std::ranges::sort(result);
+
+    return result;
+}
+
+}  // namespace fiction_experiments

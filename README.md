@@ -1,123 +1,193 @@
 # _fiction_ &ndash; Design Automation for Field-coupled Nanotechnologies
 
-[![Ubuntu CI](https://img.shields.io/github/actions/workflow/status/cda-tum/fiction/ubuntu.yml?label=Ubuntu&logo=ubuntu&style=flat-square)](https://github.com/cda-tum/fiction/actions/workflows/ubuntu.yml)
-[![macOS CI](https://img.shields.io/github/actions/workflow/status/cda-tum/fiction/macos.yml?label=macOS&logo=apple&style=flat-square)](https://github.com/cda-tum/fiction/actions/workflows/macos.yml)
-[![Windows CI](https://img.shields.io/github/actions/workflow/status/cda-tum/fiction/windows.yml?label=Windows&logo=data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCAyMyAyMyIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KIDxwYXRoIGQ9Ik0xIDFoMTB2MTBIMXoiIGZpbGw9IiNmMzUzMjUiLz4KIDxwYXRoIGQ9Ik0xMiAxaDEwdjEwSDEyeiIgZmlsbD0iIzgxYmMwNiIvPgogPHBhdGggZD0iTTEgMTJoMTB2MTBIMXoiIGZpbGw9IiMwNWE2ZjAiLz4KIDxwYXRoIGQ9Ik0xMiAxMmgxMHYxMEgxMnoiIGZpbGw9IiNmZmJhMDgiLz4KPC9zdmc+Cg==&style=flat-square)](https://github.com/cda-tum/fiction/actions/workflows/windows.yml)
-[![Python Bindings](https://img.shields.io/github/actions/workflow/status/cda-tum/fiction/python-bindings.yml?label=Bindings&logo=python&style=flat-square)](https://github.com/cda-tum/fiction/actions/workflows/python-bindings.yml)
-[![Docker Image](https://img.shields.io/github/actions/workflow/status/cda-tum/fiction/docker-image.yml?label=Docker&logo=docker&style=flat-square)](https://github.com/cda-tum/fiction/actions/workflows/docker-image.yml)
-[![CodeQL](https://img.shields.io/github/actions/workflow/status/cda-tum/fiction/codeql-analysis.yml?label=CodeQL&logo=github&style=flat-square)](https://github.com/cda-tum/fiction/actions/workflows/codeql-analysis.yml)
-[![Documentation Status](https://img.shields.io/readthedocs/fiction?label=Docs&logo=readthedocs&style=flat-square)](https://fiction.readthedocs.io/)
-[![codecov](https://img.shields.io/codecov/c/github/cda-tum/fiction?label=Coverage&logo=codecov&style=flat-square)](https://codecov.io/gh/cda-tum/fiction)
-[![License](https://img.shields.io/github/license/cda-tum/fiction?label=License&style=flat-square)](https://github.com/cda-tum/fiction/blob/main/LICENSE.txt)
-[![PyPI](https://img.shields.io/static/v1?label=PyPI&message=mnt.pyfiction&logo=pypi&color=informational&style=flat-square)](https://pypi.org/project/mnt.pyfiction/)
-[![Release](https://img.shields.io/github/v/release/cda-tum/fiction?label=fiction&style=flat-square)](https://github.com/cda-tum/fiction/releases)
-[![arXiv](https://img.shields.io/static/v1?label=arXiv&message=1905.02477&color=informational&style=flat-square)](https://arxiv.org/abs/1905.02477)
-
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/mnt_light.svg" width="60%">
-    <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/mnt_dark.svg" width="60%">
+    <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/mnt_dark.svg" width="60%" alt="Munich Nanotech Toolkit logo">
   </picture>
 </p>
 
-This code base provides a C++17 framework for **fi**eld-**c**oupled **t**echnology-**i**ndependent **o**pen
-**n**anocomputing developed as part of the _Munich Nanotech Toolkit_ (_MNT_) by the
-[Chair for Design Automation](https://www.cda.cit.tum.de/) at the [Technical University of Munich](https://www.tum.de/).
-Within _fiction_, algorithms for logic synthesis, placement, routing, clocking, verification, and simulation for
-[Field-coupled Nanocomputing (FCN)](https://www.springer.com/de/book/9783662437216) technologies are implemented.
+<p align="center">
+  <a href="https://github.com/cda-tum/fiction/releases"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/github/v/release/cda-tum/fiction?label=Release&amp;color=0071b8&amp;style=flat-square&amp;logo=github&amp;logoColor=f0f6fc&amp;labelColor=212830"><img
+    src="https://img.shields.io/github/v/release/cda-tum/fiction?label=Release&amp;color=0071b8&amp;style=flat-square&amp;logo=github&amp;logoColor=181717&amp;labelColor=e9eef4" alt="Latest fiction release"></picture></a>
+  <a href="https://fiction.readthedocs.io/"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/readthedocs/fiction?label=Docs&amp;style=flat-square&amp;logo=readthedocs&amp;logoColor=f0f6fc&amp;labelColor=212830"><img
+    src="https://img.shields.io/readthedocs/fiction?label=Docs&amp;style=flat-square&amp;logo=readthedocs&amp;logoColor=000000&amp;labelColor=e9eef4" alt="Documentation build status"></picture></a>
+  <a href="https://github.com/cda-tum/fiction/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/github/actions/workflow/status/cda-tum/fiction/ci.yml?branch=main&amp;event=push&amp;label=CI&amp;style=flat-square&amp;logo=githubactions&amp;labelColor=212830"><img
+    src="https://img.shields.io/github/actions/workflow/status/cda-tum/fiction/ci.yml?branch=main&amp;event=push&amp;label=CI&amp;style=flat-square&amp;logo=githubactions&amp;labelColor=e9eef4" alt="CI status on main"></picture></a>
+  <a href="https://codecov.io/gh/cda-tum/fiction"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/codecov/c/github/cda-tum/fiction?label=Coverage&amp;style=flat-square&amp;logo=codecov&amp;labelColor=212830"><img
+    src="https://img.shields.io/codecov/c/github/cda-tum/fiction?label=Coverage&amp;style=flat-square&amp;logo=codecov&amp;labelColor=e9eef4" alt="Code coverage"></picture></a>
+  <a href="https://github.com/cda-tum/fiction/blob/main/LICENSE.txt"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/github/license/cda-tum/fiction?label=License&amp;color=0071b8&amp;style=flat-square&amp;logo=opensourceinitiative&amp;labelColor=212830"><img
+    src="https://img.shields.io/github/license/cda-tum/fiction?label=License&amp;color=0071b8&amp;style=flat-square&amp;logo=opensourceinitiative&amp;labelColor=e9eef4" alt="MIT license"></picture></a>
+  <a href="https://doi.org/10.48550/arXiv.1905.02477"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/static/v1?label=arXiv&amp;message=1905.02477&amp;color=0071b8&amp;style=flat-square&amp;logo=arxiv&amp;logoColor=ff7b72&amp;labelColor=212830"><img
+    src="https://img.shields.io/static/v1?label=arXiv&amp;message=1905.02477&amp;color=0071b8&amp;style=flat-square&amp;logo=arxiv&amp;logoColor=b31b1b&amp;labelColor=e9eef4" alt="fiction paper on arXiv"></picture></a>
+</p>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/badge/Ubuntu-212830?style=flat-square&amp;logo=ubuntu"><img
+    src="https://img.shields.io/badge/Ubuntu-e9eef4?style=flat-square&amp;logo=ubuntu" alt="Ubuntu"></picture>
+  <picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/badge/macOS-212830?style=flat-square&amp;logo=apple&amp;logoColor=f0f6fc"><img
+    src="https://img.shields.io/badge/macOS-e9eef4?style=flat-square&amp;logo=apple&amp;logoColor=000000" alt="macOS"></picture>
+  <picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/badge/Windows-212830?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCAyMyAyMyIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KIDxwYXRoIGQ9Ik0xIDFoMTB2MTBIMXoiIGZpbGw9IiNmMzUzMjUiLz4KIDxwYXRoIGQ9Ik0xMiAxaDEwdjEwSDEyeiIgZmlsbD0iIzgxYmMwNiIvPgogPHBhdGggZD0iTTEgMTJoMTB2MTBIMXoiIGZpbGw9IiMwNWE2ZjAiLz4KIDxwYXRoIGQ9Ik0xMiAxMmgxMHYxMEgxMnoiIGZpbGw9IiNmZmJhMDgiLz4KPC9zdmc%2BCg%3D%3D&amp;style=flat-square"><img
+    src="https://img.shields.io/badge/Windows-e9eef4?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCAyMyAyMyIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KIDxwYXRoIGQ9Ik0xIDFoMTB2MTBIMXoiIGZpbGw9IiNmMzUzMjUiLz4KIDxwYXRoIGQ9Ik0xMiAxaDEwdjEwSDEyeiIgZmlsbD0iIzgxYmMwNiIvPgogPHBhdGggZD0iTTEgMTJoMTB2MTBIMXoiIGZpbGw9IiMwNWE2ZjAiLz4KIDxwYXRoIGQ9Ik0xMiAxMmgxMHYxMEgxMnoiIGZpbGw9IiNmZmJhMDgiLz4KPC9zdmc%2BCg%3D%3D&amp;style=flat-square" alt="Windows"></picture>
+  <a href="https://hub.docker.com/r/mawalter/fiction"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/badge/Docker-212830?style=flat-square&amp;logo=docker"><img
+    src="https://img.shields.io/badge/Docker-e9eef4?style=flat-square&amp;logo=docker" alt="Docker image"></picture></a>
+  <a href="https://pypi.org/project/mnt.pyfiction/"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/static/v1?label=PyPI&amp;message=mnt.pyfiction&amp;color=0071b8&amp;style=flat-square&amp;logo=pypi&amp;labelColor=212830"><img
+    src="https://img.shields.io/static/v1?label=PyPI&amp;message=mnt.pyfiction&amp;color=0071b8&amp;style=flat-square&amp;logo=pypi&amp;labelColor=e9eef4" alt="mnt.pyfiction on PyPI"></picture></a>
+  <a href="https://fiction.readthedocs.io/en/latest/getting_started.html#python-bindings"><picture><source media="(prefers-color-scheme: dark)"
+    srcset="https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fcda-tum%2Ffiction%2Fmain%2Fpyproject.toml&amp;label=Python&amp;style=flat-square&amp;logo=python&amp;labelColor=212830"><img
+    src="https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fcda-tum%2Ffiction%2Fmain%2Fpyproject.toml&amp;label=Python&amp;style=flat-square&amp;logo=python&amp;labelColor=e9eef4" alt="Supported Python versions"></picture></a>
+</p>
+
+_fiction_ is a C++20 design automation framework for
+[field-coupled nanocomputing (FCN)](https://www.springer.com/de/book/9783662437216).
+The [Chair for Design Automation](https://www.cda.cit.tum.de/) at the
+[Technical University of Munich](https://www.tum.de/) develops _fiction_ as part of the _Munich Nanotech Toolkit_ (_MNT_).
+_fiction_ supports logic synthesis, placement, routing, clocking, verification, and physical simulation.
 
 To this end, most physical design tasks can be performed on generic data structures that abstract from particular
 technology or cell design. Using an extensible set of gate libraries, technologies, and cell types, these can easily
 be compiled down to any desired FCN technology for physical simulation.
 
 For these use cases, _fiction_ provides
-a [C++ header-only library](https://fiction.readthedocs.io/en/latest/getting_started.html#using-fiction-as-a-header-only-library)
+a [C++ header-only library](https://fiction.readthedocs.io/en/latest/getting_started.html#header-only)
 as well as [Python bindings](https://fiction.readthedocs.io/en/latest/getting_started.html#python-bindings)
 that provide data types and algorithms for recurring tasks, e.g., logic network and layout types on different
 abstraction levels, clocking schemes, gate libraries, design automation algorithms, etc. Additionally, _fiction_ comes
 with an ABC-like
-[CLI tool](https://fiction.readthedocs.io/en/latest/getting_started.html#using-fiction-as-a-stand-alone-cli-tool)
+[CLI tool](https://fiction.readthedocs.io/en/latest/cli.html)
 that allows quick access to its core functionality.
 
 <p align="center">
-  <a href="https://fiction.readthedocs.io/en/latest/">
-  <img width=30% src="https://img.shields.io/badge/documentation-blue?style=for-the-badge&logo=read%20the%20docs" alt="Documentation" />
-  </a>
+  <a href="https://fiction.readthedocs.io/en/latest/"><img width="30%"
+    src="https://img.shields.io/badge/documentation-0071b8?style=for-the-badge&amp;logo=readthedocs&amp;logoColor=white" alt="Documentation"></a>
 </p>
 
-If you have any questions, feel free to contact us via [nanotech.cda@xcit.tum.de](mailto:nanotech.cda@xcit.tum.de) or by
-creating an [issue on GitHub](https://github.com/cda-tum/fiction/issues).
+<a id="-getting-started"></a>
 
-## Quick Start (C++)
+## Start with your task
 
-> Clone the repository and its submodules:
+| Task                                    | Start here                                                              |
+| --------------------------------------- | ----------------------------------------------------------------------- |
+| 📐 **Run the CLI**                      | Install it from PyPI [with uv](#-cli-uv) or use [Docker](#-cli-docker). |
+| 🐍 **Use Python scripts and notebooks** | Install the [Python bindings](#-python-bindings).                       |
+| 💻 **Develop the C++ library**          | [Build and run the tests](#-building-from-source).                      |
+| 📚 **Integrate into a C++ project**     | Link the [header-only library](#-c-library).                            |
+
+See the [command-line guide](https://fiction.readthedocs.io/en/latest/cli.html)
+for installation paths and command options.
+
+<a id="-cli-pip"></a>
+<a id="-development-cli"></a>
+
+### 🐍 CLI (uv)
+
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, start the CLI from
+[PyPI](https://pypi.org/project/mnt.pyfiction/):
 
 ```bash
-git clone --recursive https://github.com/cda-tum/fiction.git
+uvx --from mnt.pyfiction fiction
 ```
 
-### The CLI
-
-> Inside the newly cloned `fiction` folder, trigger the build process:
+To keep `fiction` available as a command, install it:
 
 ```bash
-cmake . -B build
-cd build
-cmake --build . -j4
+uv tool install mnt.pyfiction
+fiction
 ```
 
-> Run the CLI tool:
+Type `help` inside the shell to list the commands. To try unreleased changes, see the
+[development CLI](https://fiction.readthedocs.io/en/latest/getting_started.html#development-cli).
+
+Use the [operational domain CLI guide](https://fiction.readthedocs.io/en/latest/cli.html#opdom-plots)
+to preview an SiDB gate's operational domain and export plots.
+
+### 🐳 CLI (Docker)
+
+Run the Docker image tagged `latest`. To run a specific release, choose a [version tag](https://hub.docker.com/r/mawalter/fiction/tags).
 
 ```bash
-cli/fiction
+docker run --rm -it mawalter/fiction:latest
 ```
 
-> Here is an example of running _fiction_ to perform a full physical design flow on a QCA circuit layout that can
-> afterward be simulated in QCADesigner:
+### 💻 Building from source
 
-![CLI example](https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/fiction_cli_example.gif)
+When you want to add your own algorithms or contribute to the project, you should build _fiction_ from source.
 
-### The Header-only Library
+Clone the project:
 
-> Add `fiction` as a sub-directory to your CMake project and link against `libfiction` (assuming your project is
-> called `fanfiction`):
+```bash
+git clone https://github.com/cda-tum/fiction.git
+cd fiction
+```
+
+With CMake 3.26 or later, Ninja, and a C++20 toolchain that supports link-time optimization,
+configure, build, and run the C++ tests:
+
+```bash
+cmake -S . --preset release
+cmake --build --preset release --parallel
+ctest --preset release
+```
+
+On Windows with MSVC, run these commands in a Visual Studio developer shell.
+
+See the
+[contribution guide](https://fiction.readthedocs.io/en/latest/contributing.html)
+for development setup and checks. For questions and suggestions, open a
+[discussion](https://github.com/cda-tum/fiction/discussions) or an
+[issue](https://github.com/cda-tum/fiction/issues).
+
+### 📚 C++ Library
+
+If you want to use _fiction_ as a dependency in your project, use its header-only library.
+
+Add `fiction` as a subdirectory to your CMake project and link against `libfiction` (assuming your project is
+called `fanfiction`):
 
 ```CMake
-add_subdirectory(fiction/)
-target_link_libraries(fanfiction libfiction)
+add_subdirectory(fiction)
+target_link_libraries(fanfiction PRIVATE libfiction)
 ```
 
-> Include the headers you need:
+Then include what you need:
 
-```C++
-#include <fiction/layouts/cell_level_layout.hpp>
+```c++
 #include <fiction/layouts/clocking_scheme.hpp>
-#include <fiction/technology/qca_one_library.hpp>
-#include <fiction/io/write_qca_layout.hpp>
-#include <fiction/...>
+#include <fiction/technology/qca/layout.hpp>
+#include <fiction/technology/qca/qca_one_library.hpp>
+#include <fiction/technology/qca/io/write_qca_layout.hpp>
 ```
 
-## Quick Start (Python)
+### 🐍 Python Bindings
 
-> Install the Python bindings from [PyPI](https://pypi.org/project/mnt.pyfiction/):
+In an empty directory, create a [uv](https://docs.astral.sh/uv/) project and install the released bindings:
 
 ```bash
-pip install mnt.pyfiction
+uv init --bare
+uv add mnt.pyfiction
 ```
 
-> Import the bindings:
+In an existing project, run only `uv add mnt.pyfiction`.
+The [published package guide](https://pypi.org/project/mnt.pyfiction/#description) covers the release.
+See the [bindings guide](https://github.com/cda-tum/fiction/blob/main/bindings/README.md#installation) for development and source builds.
 
-```python
-from mnt import pyfiction
-```
+---
 
-For a full getting started guide, please refer to
-the [documentation](https://fiction.readthedocs.io/en/latest/getting_started.html).
+## 🧪 Supported Technologies
 
-## Supported Technologies
-
-Physical design in _fiction_ can be performed technology-independent. Only if resulted layouts are to be physically,
-simulated, a specific technology implementation is required. To this end, _fiction_ supports various potential FCN
+Physical design in _fiction_ can be performed technology-independently. Only if the resulting layouts are to be
+physically simulated is a specific technology implementation required. To this end, _fiction_ supports various FCN
 implementations together with gate libraries to compile gate-level layout abstractions down to the cell level.
 Additionally, output formats for external physical simulator engines are also supported.
 
@@ -127,17 +197,15 @@ Additionally, output formats for external physical simulator engines are also su
 
 Gate libraries:
 
-- [QCA ONE](https://ieeexplore.ieee.org/document/7538997/)
+- [QCA ONE](https://doi.org/10.1109/ISCAS.2016.7538997)
 
 File formats:
 
 - `*.qca` for [QCADesigner](https://waluslab.ece.ubc.ca/qcadesigner/)
-- `*.qll` for [MagCAD](https://topolinano.polito.it/) and [SCERPA](https://ieeexplore.ieee.org/document/8935211)
-- `*.fqca` for [QCA-STACK](https://github.com/wlambooy/QCA-STACK)
+- `*.qll` for [MagCAD](https://topolinano.polito.it/) and [SCERPA](https://doi.org/10.1109/TCAD.2019.2960360)
 - `*.svg` for visual representation
 
-Many thanks to Frank Sill Torres for his support with the QCADesigner format, to Willem Lambooy for his support with the
-QCA-STACK format, and to Sophia Kuhn for implementing the SVG writer!
+Many thanks to Frank Sill Torres for his support with the QCADesigner format and to Sophia Kuhn for implementing the SVG writer!
 
 ### in-plane Nanomagnet Logic (iNML)
 
@@ -160,7 +228,7 @@ Many thanks to Umberto Garlando, Fabrizio Riente, and Giuliana Beretta for their
 
 Gate libraries:
 
-- [Bestagon](https://dl.acm.org/doi/10.1145/3489517.3530525)
+- [Bestagon](https://doi.org/10.1145/3489517.3530525)
 
 File formats:
 
@@ -168,7 +236,7 @@ File formats:
 
 Many thanks to Samuel Sze Hang Ng for his support!
 
-## Implemented Design Automation Algorithms
+## ⚙️ Implemented Design Automation Algorithms
 
 The _fiction_ framework provides implementations of state-of-the-art design automation algorithms for FCN technologies.
 These algorithms can be used in evaluation scripts to perform logic synthesis, physical design, layout verification, and
@@ -176,7 +244,8 @@ physical simulation.
 
 ### Logic Synthesis
 
-For logic synthesis, _fiction_ utilizes [ABC](https://github.com/berkeley-abc/abc) and the [mockturtle library](https://github.com/lsils/mockturtle) that
+For logic synthesis, _fiction_ utilizes [ABC](https://github.com/berkeley-abc/abc) and
+the [mockturtle library](https://github.com/lsils/mockturtle) that
 offer a multitude of logic network types and optimization algorithms. Logic synthesis can be performed in external tools
 and resulting Verilog/AIGER/BLIF/... files can be parsed by _fiction_. Alternatively, since _mockturtle_ is included in
 _fiction_, synthesis can be applied in the same evaluation script.
@@ -191,32 +260,32 @@ specification and output placed, routed, and clocked generic FCN circuits.
 
 Among these algorithms are
 
-- SMT-based [exact placement and routing](https://ieeexplore.ieee.org/document/8342060)
-- OGD-based [scalable placement and routing](https://dl.acm.org/citation.cfm?id=3287705)
-- SAT-based [one-pass synthesis](https://ieeexplore.ieee.org/document/9371573)
-- SAT-based [multi-path routing](https://dl.acm.org/doi/10.1145/3565478.3572539)
-- Graph-oriented [layout design](https://www.cda.cit.tum.de/files/eda/2024_ieee_nano_a_star_is_born.pdf)
+- SMT-based [exact placement and routing](https://doi.org/10.23919/DATE.2018.8342060)
+- OGD-based [scalable placement and routing](https://doi.org/10.1145/3287624.3287705)
+- SAT-based [one-pass synthesis](https://doi.org/10.1145/3394885.3431607)
+- SAT-based [multi-path routing](https://doi.org/10.1145/3565478.3572539)
+- Graph-oriented [layout design](https://doi.org/10.1109/NANO61778.2024.10628808)
 
 plus several path-finding algorithms that work on generic layouts:
 
-- shortest path via the [A\* algorithm](https://ieeexplore.ieee.org/document/4082128)
-- _k_ shortest paths via [Yen's algorithm](https://www.ams.org/journals/qam/1970-27-04/S0033-569X-1970-0253822-7/)
+- shortest path via the [A\* algorithm](https://doi.org/10.1109/TSSC.1968.300136)
+- _k_ shortest paths via [Yen's algorithm](https://doi.org/10.1287/mnsc.17.11.712)
 
-On top, there is a [hexagonalization algorithm](https://ieeexplore.ieee.org/document/10231278) to transform Cartesian
+On top, there is a [hexagonalization algorithm](https://doi.org/10.1109/NANO58406.2023.10231278) to transform Cartesian
 layouts suitable for QCA into hexagonal layouts suitable for SiDBs,
 and multiple algorithms to optimize gate-level layouts post-placement:
 
-- [post-layout optimzation](https://dl.acm.org/doi/10.1145/3611315.3633247)
-- [wiring reduction](https://www.cda.cit.tum.de/files/eda/2024_dac_wiring_reduction_for_field-coupled_nanotechnologies.pdf)
+- [post-layout optimization](https://doi.org/10.1145/3611315.3633247)
+- [wiring reduction](https://doi.org/10.1145/3649329.3663491)
 
 ### Verification
 
-Layout correctness can be [validated](https://fiction.readthedocs.io/en/latest/algorithms/algorithms.html#verification)
+Layout correctness can be [validated](https://fiction.readthedocs.io/en/latest/verification/verification.html)
 using
 
-- [Design Rule Violation (DRV)](https://fiction.readthedocs.io/en/latest/algorithms/verification.html#design-rule-violations-drvs)
+- [Design Rule Violation (DRV)](https://fiction.readthedocs.io/en/latest/verification/verification.html#design-rule-violations-drvs)
   checking
-- SAT-based [formal verification](https://ieeexplore.ieee.org/document/9218641) (equivalence checking)
+- SAT-based [formal verification](https://doi.org/10.1109/DAC18072.2020.9218641) (equivalence checking)
 
 ### Physical Simulation
 
@@ -227,42 +296,41 @@ simulated using a physical model. Currently, the following simulation algorithms
 
 - Silicon Dangling Bonds (SiDBs)
   - Electrostatic Ground State Simulation
-    - [_ClusterComplete_](https://fiction.readthedocs.io/en/latest/algorithms/sidb_simulation.html#_CPPv4I0EN7fiction15clustercompleteE22sidb_simulation_resultI3LytERK3LytRK22clustercomplete_paramsI4cellI3LytEE)
-    - [_QuickExact_](https://arxiv.org/abs/2308.04487)
-    - [_QuickSim_](https://ieeexplore.ieee.org/document/10231266)
-    - [Exhaustive _(ExGS)_](https://open.library.ubc.ca/soa/cIRcle/collections/ubctheses/24/items/1.0392909)
-  - [Critical Temperature Simulation](https://ieeexplore.ieee.org/document/10231259)
-  - [Operational Domain Computation](https://www.cda.cit.tum.de/files/eda/2023_nanoarch_reducing_the_complexity_of_operational_domain_computation_in_silicon_dangling_bond_logic.pdf)
+    - [_ClusterComplete_](https://fiction.readthedocs.io/en/latest/technology/sidb/simulation/engines/engines.html#clustercomplete)
+    - [_QuickExact_](https://doi.org/10.1109/ASP-DAC58780.2024.10473946)
+    - [_QuickSim_](https://doi.org/10.1109/NANO58406.2023.10231266)
+    - [Exhaustive _(ExGS)_](https://doi.org/10.14288/1.0392909)
+  - [Critical Temperature Simulation](https://doi.org/10.1109/NANO58406.2023.10231259)
+  - [Operational Domain Computation](https://doi.org/10.1145/3611315.3633246)
 
-## Clocking Schemes
+## ⏰ Clocking Schemes
 
-Regular clocking schemes have been proposed in the FCN literature, which can be used as a floor plans for physical
-design. However, sometimes it can make sense to have more freedom and assign clock numbers on the fly. That is
-why _fiction_ supports both
+Regular clocking schemes have been proposed in the FCN literature and can be used as floor plans for physical
+design. However, sometimes it makes sense to assign clock numbers on the fly. Therefore, _fiction_ supports both
 [regular and irregular clocking schemes](https://fiction.readthedocs.io/en/latest/layouts/clocking_scheme.html)
-with variable amounts of clock numbers as QCA for instance uses four clock phases but iNML needs only three.
+with variable numbers of clock phases: for instance, QCA uses four phases, whereas iNML needs only three.
 
 Built-in schemes are
 
-|                                  [Columnar](https://ieeexplore.ieee.org/document/573740)                                  |                               [Row](https://ieeexplore.ieee.org/document/573740)                                |                                 [2DDWave](https://ieeexplore.ieee.org/document/1717097)                                 |
+|                                       [Columnar](https://doi.org/10.1109/5.573740)                                        |                                     [Row](https://doi.org/10.1109/5.573740)                                     |                                  [2DDWave](https://doi.org/10.1109/NANO.2006.1717097)                                   |
 | :-----------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------: |
 | <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/columnar.png" alt="Columnar" height="200"/> | <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/row.png" alt="Row" height="200"/> | <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/2ddwave.png" alt="2DDWave" height="200"/> |
 
-|                               [USE](https://ieeexplore.ieee.org/document/7219390)                               |                    [RES](https://www.tandfonline.com/doi/abs/10.1080/21681724.2019.1570551)                     |                   [ESR](https://link.springer.com/content/pdf/10.1007/s10470-020-01760-4.pdf)                   |
+|                                [USE](https://doi.org/10.1109/TCAD.2015.2471996)                                 |                              [RES](https://doi.org/10.1080/21681724.2019.1570551)                               |                                [ESR](https://doi.org/10.1007/s10470-020-01760-4)                                |
 | :-------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------: |
 | <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/use.png" alt="USE" height="200"/> | <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/res.png" alt="RES" height="200"/> | <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/esr.png" alt="ESR" height="200"/> |
 
-|                [CFE](https://ietresearch.onlinelibrary.wiley.com/doi/10.1049/iet-cds.2019.0096)                 |     [Ripple](https://scholarworks.rit.edu/cgi/viewcontent.cgi?referer=&httpsredir=1&article=8266&context=theses)      |                    [SRS](https://www.tandfonline.com/doi/abs/10.1080/21681724.2025.2453910)                     |
+|                                [CFE](https://doi.org/10.1049/iet-cds.2019.0096)                                 |     [Ripple](https://scholarworks.rit.edu/cgi/viewcontent.cgi?referer=&httpsredir=1&article=8266&context=theses)      |                              [SRS](https://doi.org/10.1080/21681724.2025.2453910)                               |
 | :-------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------: |
 | <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/cfe.png" alt="CFE" height="200"/> | <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/ripple.png" alt="Ripple" height="200"/> | <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/srs.png" alt="SRS" height="200"/> |
 
-|                                [BANCS](https://ieeexplore.ieee.org/document/8533251)                                |
+|                                 [BANCS](https://doi.org/10.1109/SBCCI.2018.8533251)                                 |
 | :-----------------------------------------------------------------------------------------------------------------: |
 | <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/bancs.png" alt="BANCS" height="300"/> |
 
 plus the mentioned irregular open clocking that works via a clock map instead of a regular extrapolated cutout.
 
-## Wire Crossings
+## ❎ Wire Crossings
 
 <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/cross.png" alt="Second layer crossing" align="left" width="200"/>
 
@@ -275,34 +343,17 @@ co-planar.
 
 Wires are only allowed to cross other wires! Wires crossing gates is considered to lead to unstable signals.
 
-## Gate Pins vs. Designated I/Os
-
-<img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/io.png" alt="Input pin and cell output" align="right" width="200"/>
-
-In the literature, both are seen: having input cells (pins) directly located in the gate structure or using designated
-I/O elements that are located outside of gates. This distinction only makes sense on the gate level and _fiction_
-supports both approaches and offers usage in the implemented physical design algorithms.
-
-## Multi Wires
-
-<img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/multi.png" alt="Multi wires" align="left" width="200"/>
-
-Gate-level abstraction has its limits. Often, chip area is wasted when only using a single wire per tile. In _fiction_,
-cell-level layouts allow for precise control over cell placement and can, thus, also create multiple wire segments per
-clock zone. Physical simulation can give an indication of whether the built structures are implementing the intended
-functionality.
-
-## Synchronization Elements
+## ⏳ Synchronization Elements
 
 <img src="https://raw.githubusercontent.com/cda-tum/fiction/main/docs/_static/se.png" alt="Synchronization element" align="right" width="150"/>
 
 A technology extension proposes to utilize the external clock signal generator in an unconventional way: by creating
 further asymmetric clock signals with extended _Hold_ phases that are assigned to specific wire
-tiles, [synchronization elements](https://ieeexplore.ieee.org/document/8626294) can be created that stall signals over
+tiles, [synchronization elements](https://doi.org/10.1109/NANO.2018.8626294) can be created that stall signals over
 multiple clock cycles. These artificial latches are able to feed information to any other clock number, but their usage
 reduces the overall throughput of the layout. In return, long wire detours for signal synchronization can be prevented.
 
-## Cost Metrics
+## 💰 Cost Metrics
 
 Designed layouts can be evaluated with regard to several cost functions. The following metrics are currently
 implemented:
@@ -313,11 +364,11 @@ Gate-level layouts:
 - Number of gate tiles
 - Number of wire tiles
 - Number of wire crossings
-- Number of [synchronization elements](#synchronization-elements)
+- Number of [synchronization elements](#-synchronization-elements)
 - Critical path
 - Throughput
 - Bounding box
-- Energy dissipation based on a [physical model](https://ieeexplore.ieee.org/document/8246526) (QCA only)
+- Energy dissipation based on a [physical model](https://doi.org/10.1109/TCAD.2018.2789782) (QCA only)
 
 Cell-level layouts:
 
@@ -326,7 +377,7 @@ Cell-level layouts:
 - Bounding box
 - Area usage in nm²
 
-## Benchmark Library
+## 📊 Benchmark Library
 
 To objectively evaluate and compare software and design automation
 tools, [MNT Bench](https://www.cda.cit.tum.de/mntbench/) provides gate-level
@@ -338,9 +389,15 @@ Additionally, the [benchmarks](https://github.com/cda-tum/fiction/tree/main/benc
 descriptions of frequently used benchmark sets in Verilog format (`.v`) provided
 by [MNT Bench](https://www.cda.cit.tum.de/mntbench/).
 
-## Reference
+<a id="-reference"></a>
 
-Since _fiction_ is academic software, we would be thankful if you referred to it by citing the following publications:
+## Cite This
+
+Please cite the work that best fits your use case.
+
+### _fiction_ (the tool)
+
+When citing the software itself or results produced with it, cite the _fiction_ paper:
 
 ```bibtex
 @misc{fiction,
@@ -354,7 +411,9 @@ Since _fiction_ is academic software, we would be thankful if you referred to it
 }
 ```
 
-and
+### The Munich Nanotech Toolkit (the project)
+
+When discussing the overall MNT project or its ecosystem, cite the MNT paper:
 
 ```bibtex
 @inproceedings{mnt,
@@ -369,7 +428,7 @@ and
 Additionally, many algorithms implemented in _fiction_ have been published individually. For a full list of
 publications, please refer to the [documentation](https://fiction.readthedocs.io/en/latest/publications.html).
 
-## Acknowledgements
+## 🙏 Acknowledgements
 
 The Munich Nanotech Toolkit has been supported by the Bavarian State Ministry for Science and Arts through the
 Distinguished Professorship Program.

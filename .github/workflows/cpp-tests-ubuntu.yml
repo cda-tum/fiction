@@ -1,0 +1,87 @@
+name: 🐧 • C++ Tests
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: The runner to execute on
+        required: true
+        type: string
+      compiler:
+        description: The C++ compiler binary on the runner
+        required: true
+        type: string
+
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.head_ref || github.run_id }}-cpp-tests-${{
+    inputs.runs-on }}-${{ inputs.compiler }}
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  Z3_VERSION: 5.1.0
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
+  CTEST_PARALLEL_LEVEL: 4
+
+jobs:
+  build_and_test:
+    name: 🐧 ${{ inputs.runs-on }} ${{ inputs.compiler }}
+    runs-on: ${{ inputs.runs-on }}
+    permissions:
+      contents: read # required to check out the repository
+
+    steps:
+      - name: Clone Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup ccache
+        uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
+        with:
+          key: "${{ inputs.runs-on }}-${{ inputs.compiler }}"
+          variant: ccache
+          # Only `main` writes; pull requests restore its cache. Caches are
+          # branch-scoped and the repository shares a 10 GB budget.
+          save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          evict-old-files: job
+          max-size: ${{ startsWith(inputs.compiler, 'g++') && '288M' || '192M' }}
+
+      - name: Setup mold
+        uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
+        with:
+          mold-version: 2.42.0
+
+      # `platform` and `architecture` are left at their `host` default so that the
+      # Ubuntu ARM64 runners pick up the `arm64-glibc` archive
+      - name: Setup Z3 Solver
+        id: z3
+        uses: cda-tum/setup-z3@0401375ea1e34d77ef35bbeb634f6203f3bcde60 # v1.7.3
+        with:
+          version: ${{ env.Z3_VERSION }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure CMake
+        env:
+          COMPILER: ${{ inputs.compiler }}
+        run: >
+          cmake -S . --preset ci-release
+          -DCMAKE_CXX_COMPILER="$COMPILER"
+          -DFICTION_ENABLE_JEMALLOC=ON
+
+      - name: Build
+        run: cmake --build --preset ci-release
+
+      - name: Test
+        run: ctest --preset ci-release --output-on-failure --repeat until-pass:3
+
+      - name: Check installed C++ package
+        if: startsWith(inputs.compiler, 'g++')
+        run: python3 test/package/run.py

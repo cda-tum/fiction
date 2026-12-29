@@ -1,25 +1,41 @@
-//
-// Created by Jan Drewniok on 04.05.23.
-//
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
 
-#include "fiction/algorithms/simulation/sidb/quickexact.hpp"
-#include "fiction/algorithms/simulation/sidb/sidb_simulation_parameters.hpp"
-#include "fiction/io/read_sqd_layout.hpp"
-#include "fiction/io/write_location_and_ground_state.hpp"
-#include "fiction/technology/sidb_lattice.hpp"
-#include "fiction/technology/sidb_lattice_orientations.hpp"
-#include "fiction/types.hpp"
+/**
+ * @file
+ * @brief Simulates generated SiDB layouts and records their ground state charges.
+ * @author Jan Drewniok (Drewniok)
+ * @author Marcel Walter (marcelwa)
+ */
+
+#include "fiction/technology/sidb/io/read_sqd_layout.hpp"
+#include "fiction/technology/sidb/model/simulation_parameters.hpp"
+#include "fiction/technology/sidb/simulation/engines/quickexact.hpp"
+#include "fiction/technology/sidb/simulation/io/write_location_and_ground_state.hpp"
 
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
-#include <iomanip>
 #include <iostream>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 using namespace fiction;
+using namespace fiction::sidb::io;
+using namespace fiction::sidb::model;
+using namespace fiction::sidb::simulation::engines;
+using namespace fiction::sidb::simulation::io;
 
 /**
  * This program reads randomly generated SiDB layouts from a specified folder, simulates them, and collects the
@@ -39,20 +55,25 @@ using namespace fiction;
  *   To simulate layouts from the "random_sidb_layouts/" folder with a µ (mu) value of -0.32:
  *   ./sidb_location_and_ground_state_state_simulation --folder_name random_sidb_layouts/ --mu_minus -0.32
  */
-int main(int argc, const char* argv[])  // NOLINT
+int main(int argc, const char* argv[])
+try
 {
 
-    std::unordered_map<std::string, std::string> options{{"--folder_name", "layout_random/"},
-                                                         {"--mu_minus", "-0.32"},
-                                                         {"--orientation", "100"}};
+    std::unordered_map<std::string, std::string> options{{"--folder_name", "layout_random/"}, {"--mu_minus", "-0.32"}};
 
-    std::vector<std::string> arguments(argv + 1, argv + argc);  // Convert argv to a vector of strings
+    const std::span<const char* const> command_line{argv, static_cast<std::size_t>(argc)};
+    std::vector<std::string>           arguments{};
+    arguments.reserve(command_line.size() - 1);
+    for (const char* argument : command_line.subspan(1))
+    {
+        arguments.emplace_back(argument);
+    }
 
     // Parse command-line arguments
     for (size_t i = 0; i < arguments.size(); ++i)
     {
         const std::string& arg = arguments[i];
-        if (options.count(arg) > 0)
+        if (options.contains(arg))
         {
             if (i + 1 < arguments.size())
             {
@@ -71,8 +92,6 @@ int main(int argc, const char* argv[])  // NOLINT
     const std::string folder_name = options["--folder_name"];
     // µ-value used for the simulation.
     const double mu = std::stod(options["--mu_minus"]);
-    // Lattice orientation of H-Si.
-    const std::string orientation = options["--orientation"];
 
     // Print the parsed values
     std::cout << fmt::format("Folder name: {}\n", folder_name);
@@ -103,46 +122,23 @@ int main(int argc, const char* argv[])  // NOLINT
 
                         std::cout << benchmark << '\n';
 
-                        const sidb_simulation_parameters phys_params{2, mu};
+                        const simulation_parameters phys_params{2, mu};
 
                         const std::string file_path = fmt::format("{}/loc/{}_sim_µ_minus_{:.3f}.txt",
                                                                   folder.path().string(), name, -phys_params.mu_minus);
 
-                        if (orientation == "100")
+                        const auto lyt = read_sqd_layout(benchmark.string());
+
+                        const quickexact_params params{.sim_params = phys_params};
+
+                        const auto simulation_results = quickexact(lyt, params);
+
+                        // Some SiDB layouts where positively charged SiDBs may occur cannot be simulated (i.e., no
+                        // physically valid charge distribution is found) because the physical model currently works
+                        // reliably only for layouts with neutrally and negatively charged SiDBs.
+                        if (!simulation_results.charge_distributions.empty())
                         {
-                            auto lyt = read_sqd_layout<sidb_100_cell_clk_lyt_siqad>(benchmark.string());
-
-                            const quickexact_params<cell<sidb_100_cell_clk_lyt_siqad>> params{phys_params};
-
-                            const auto simulation_results = quickexact<sidb_100_cell_clk_lyt_siqad>(lyt, params);
-
-                            // Some SiDB layouts where positively charged SiDBs may occur cannot be simulated (i.e., no
-                            // physically valid charge distribution is found) because the physical model currently works
-                            // reliably only for layouts with neutrally and negatively charged SiDBs.
-                            if (!simulation_results.charge_distributions.empty())
-                            {
-                                write_location_and_ground_state(simulation_results, file_path);
-                            }
-                        }
-                        else if (orientation == "111")
-                        {
-                            auto lyt = read_sqd_layout<sidb_111_cell_clk_lyt_siqad>(benchmark.string());
-
-                            const quickexact_params<cell<sidb_111_cell_clk_lyt_siqad>> params{phys_params};
-
-                            const auto simulation_results = quickexact<sidb_111_cell_clk_lyt_siqad>(lyt, params);
-
-                            // Some SiDB layouts where positively charged SiDBs may occur cannot be simulated (i.e., no
-                            // physically valid charge distribution is found) because the physical model currently works
-                            // reliably only for layouts with neutrally and negatively charged SiDBs.
-                            if (!simulation_results.charge_distributions.empty())
-                            {
-                                write_location_and_ground_state(simulation_results, file_path);
-                            }
-                        }
-                        else
-                        {
-                            std::cout << "unsupported lattice orientation.\n";
+                            write_location_and_ground_state(simulation_results, file_path);
                         }
                     }
                 }
@@ -163,4 +159,11 @@ int main(int argc, const char* argv[])  // NOLINT
     }
 
     return EXIT_SUCCESS;
+}
+catch (const std::exception& exception)
+{
+    static_cast<void>(std::fputs("[e] Experiment failed: ", stderr));
+    static_cast<void>(std::fputs(exception.what(), stderr));
+    static_cast<void>(std::fputc('\n', stderr));
+    return EXIT_FAILURE;
 }

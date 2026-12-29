@@ -1,9 +1,21 @@
-//
-// Created by marcel on 24.05.21.
-//
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
 
-#ifndef FICTION_NETWORK_BLUEPRINTS_HPP
-#define FICTION_NETWORK_BLUEPRINTS_HPP
+/**
+ * @file
+ * @brief Hand-built logic networks the test suite reuses as fixtures.
+ * @author Marcel Walter (marcelwa)
+ * @author Simon Hofmann (simon1hofmann)
+ */
+
+#pragma once
 
 #include <mockturtle/views/names_view.hpp>
 
@@ -140,6 +152,11 @@ mockturtle::names_view<Ntk> constant_gate_input_maj_network()
     return ntk;
 }
 
+/**
+ * @brief Creates a half-adder network with carry as output 0 and sum as output 1.
+ * @tparam Ntk Network type.
+ * @return The named half-adder network.
+ */
 template <typename Ntk>
 mockturtle::names_view<Ntk> half_adder_network()
 {
@@ -148,11 +165,11 @@ mockturtle::names_view<Ntk> half_adder_network()
     const auto x1 = ntk.create_pi("a");
     const auto x2 = ntk.create_pi("b");
 
-    const auto sum = ntk.create_and(x1, x2);
-    const auto c   = ntk.create_xor(x1, x2);
+    const auto c   = ntk.create_and(x1, x2);
+    const auto sum = ntk.create_xor(x1, x2);
 
-    ntk.create_po(sum, "sum");
     ntk.create_po(c, "carry");
+    ntk.create_po(sum, "sum");
 
     return ntk;
 }
@@ -274,29 +291,14 @@ mockturtle::names_view<Ntk> clpl()
     const auto x3 = ntk.create_pi("x3");
     const auto x4 = ntk.create_pi("x4");
     const auto x5 = ntk.create_pi("x5");
-    //    const auto x6 = ntk.create_pi("x6");
-    //    const auto x7 = ntk.create_pi("x7");
-    //    const auto x8 = ntk.create_pi("x8");
-    //    const auto x9 = ntk.create_pi("x9");
-    //    const auto x10 = ntk.create_pi("x10");
-    //    const auto x11 = ntk.create_pi("x11");
 
     const auto a1 = ntk.create_and(x1, x2);
     const auto o1 = ntk.create_or(a1, x3);
     const auto a2 = ntk.create_and(o1, x4);
     const auto o2 = ntk.create_or(a2, x5);
-    //    const auto a3 = ntk.create_and(o2, x6);
-    //    const auto o3 = ntk.create_or(a3, x7);
-    //    const auto a4 = ntk.create_and(o3, x8);
-    //    const auto o4 = ntk.create_or(a4, x9);
-    //    const auto a5 = ntk.create_and(o4, x10);
-    //    const auto o5 = ntk.create_or(a5, x11);
 
     ntk.create_po(o1, "f1");
     ntk.create_po(o2, "f2");
-    //    ntk.create_po(o3, "f3");
-    //    ntk.create_po(o4, "f4");
-    //    ntk.create_po(o5, "f5");
 
     return ntk;
 }
@@ -445,5 +447,3 @@ mockturtle::names_view<Ntk> parity_network()
     return ntk;
 }
 }  // namespace blueprints
-
-#endif  // FICTION_NETWORK_BLUEPRINTS_HPP

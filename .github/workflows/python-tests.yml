@@ -1,0 +1,184 @@
+name: 🐍 • Tests
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: The runner to execute on
+        required: true
+        type: string
+      run-tests:
+        type: boolean
+        default: true
+      run-linter:
+        type: boolean
+        default: false
+
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.head_ref || github.run_id }}-python-tests-${{ inputs.runs-on }}
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  Z3_VERSION: 5.1.0
+  FICTION_REQUIRE_Z3: "1"
+  FICTION_REQUIRE_ALGLIB: "1"
+
+jobs:
+  python-tests:
+    name: 🐍 ${{ inputs.runs-on }}
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: 90
+    permissions:
+      contents: read # required to check out the repository
+
+    # The source build no other job covers: the wheel jobs exercise the installed artifact inside
+    # `cibuildwheel`'s own CPythons.
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # `vcs-versioning` derives the version from the tag history
+          persist-credentials: false
+
+      # Windows is on sccache instead, see below.
+      - if: runner.os != 'Windows'
+        name: Setup ccache
+        uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
+        with:
+          install: ${{ runner.os == 'Linux' && 'binary' || 'detect' }}
+          key: "${{ inputs.runs-on }}-python-tests"
+          save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          evict-old-files: job
+          max-size: ${{ runner.os == 'macOS' && '64M' || '192M' }}
+
+      # MSBuild ignores CMAKE_<LANG>_COMPILER_LAUNCHER, so scikit-build-core's default Visual
+      # Studio generator never invokes the cache. Ninja honours it, but needs MSVC on PATH.
+      - if: runner.os == 'Windows'
+        name: Set up the MSVC development environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+
+      - if: runner.os == 'Windows'
+        name: Build with Ninja so that the compiler cache is used
+        env:
+          SCCACHE_CACHE_SIZE: ${{ runner.arch == 'ARM64' && '1536M' || '1152M' }}
+        run: |
+          {
+            echo "CMAKE_GENERATOR=Ninja"
+            echo "SCCACHE_DIR=$GITHUB_WORKSPACE/.sccache"
+            echo "SCCACHE_CACHE_SIZE=$SCCACHE_CACHE_SIZE"
+            # One server for the whole job; a restart would reset the counters
+            echo "SCCACHE_IDLE_TIMEOUT=0"
+            # `cmake/Cache.cmake` defaults to ccache, and the runner image ships one at
+            # C:/Strawberry/c/bin/ccache.exe. Unnamed, that one wins and MSVC goes uncached
+            echo "CMAKE_ARGS=-DCACHE_OPTION=sccache"
+          } >> "$GITHUB_ENV"
+
+      # Fresh key per run with a prefix restore, since cache entries are immutable.
+      - if: runner.os == 'Windows'
+        name: Restore sccache objects
+        id: sccache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .sccache
+          key: sccache-${{ inputs.runs-on }}-python-tests-${{ github.run_id }}
+          restore-keys: sccache-${{ inputs.runs-on }}-python-tests-
+
+      - if: runner.os == 'Linux'
+        name: Setup mold
+        uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
+        with:
+          mold-version: 2.42.0
+
+      # `[tool.scikit-build.cmake.define]` sets `FICTION_Z3 = "ON"`, so every platform needs it.
+      # On Windows `Z3_ROOT` is also what `mnt.pyfiction` reads to register the DLL
+      # search path.
+      - name: Install Z3
+        uses: cda-tum/setup-z3@0401375ea1e34d77ef35bbeb634f6203f3bcde60 # v1.7.3
+        with:
+          version: ${{ env.Z3_VERSION }}
+
+      - name: Install the latest version of uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "latest"
+          enable-cache: true
+          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+      - if: runner.os == 'Windows'
+        name: Install sccache
+        run: uv tool install sccache
+
+      - if: runner.os == 'Windows' && runner.arch == 'ARM64'
+        name: Select native Python for Nox
+        # uvx uses this for its own interpreter. Nox clears it for each test environment.
+        run: echo "UV_PYTHON=cpython-3.11-windows-aarch64-none" >> "$GITHUB_ENV"
+
+      - name: Test documentation tabs
+        if: inputs.run-linter
+        run: node --test test/docs/test_tabs.mjs
+
+      - name: Run ty
+        if: inputs.run-linter
+        run: uvx prek run ty --all-files
+
+      - if: inputs.run-tests && runner.os == 'Linux'
+        name: Install external ABC for CLI integration tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes yosys-abc graphviz
+          echo "AIGVERSE_ABC=/usr/bin/yosys-abc" >> "$GITHUB_ENV"
+          echo "FICTION_REQUIRE_ABC=1" >> "$GITHUB_ENV"
+
+      # Collect both sides of the CLI's version checks in one report per platform.
+      - name: Test minimum and current dependencies
+        if: inputs.run-tests
+        env:
+          COVERAGE_CORE: sysmon
+          RUNS_ON: ${{ inputs.runs-on }}
+        run: >
+          uvx nox -s minimums tests-3.15 --verbose --
+          --cov --cov-config=pyproject.toml --cov-append --cov-report="xml:coverage-$RUNS_ON.xml"
+
+      - name: Upload Python coverage report
+        if: inputs.run-tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-coverage-${{ inputs.runs-on }}
+          path: coverage-${{ inputs.runs-on }}.xml
+          if-no-files-found: error
+
+      # Use the same interpreter and uv cache as tests-3.15. On lint-only runs Nox builds the extension.
+      - name: Check if stub files are up to date
+        if: inputs.run-linter
+        run: |
+          uvx --python 3.15 nox -s stubs
+          if [[ -n "$(git status --porcelain python)" ]]; then
+            echo "Stub files are not up to date. Please run 'nox -s stubs' and commit the changes."
+            git --no-pager diff python
+            exit 1
+          fi
+
+      # A hit rate is a fact; a step duration is a guess about one. `--show-stats` gates the job,
+      # since it fails only when sccache is broken, which is what this step exists to catch;
+      # `--stop-server` exits non-zero with no server running, which is fine.
+      - if: always() && runner.os == 'Windows'
+        name: sccache statistics
+        run: |
+          sccache --show-stats
+          sccache --stop-server || true
+
+      - if: runner.os == 'Windows' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.sccache.outputs.cache-hit != 'true'
+        name: Save sccache objects
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .sccache
+          key: ${{ steps.sccache.outputs.cache-primary-key }}

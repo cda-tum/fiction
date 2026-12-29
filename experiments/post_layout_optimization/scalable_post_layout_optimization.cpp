@@ -1,45 +1,52 @@
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
+
+/**
+ * @file
+ * @brief Scalability of post-layout optimization on larger benchmarks.
+ * @author Simon Hofmann (simon1hofmann)
+ * @author Marcel Walter (marcelwa)
+ */
+
 #include "fiction_experiments.hpp"
 
-#include <fiction/algorithms/physical_design/orthogonal.hpp>                // scalable heuristic for physical design
-#include <fiction/algorithms/physical_design/post_layout_optimization.hpp>  // post-layout optimization
-#include <fiction/algorithms/verification/equivalence_checking.hpp>         // SAT-based equivalence checking
-#include <fiction/io/network_reader.hpp>                                    // read networks from files
 #include <fiction/layouts/bounding_box.hpp>
 #include <fiction/layouts/cartesian_layout.hpp>
-#include <fiction/layouts/clocked_layout.hpp>
-#include <fiction/layouts/gate_level_layout.hpp>
-#include <fiction/layouts/tile_based_layout.hpp>
-#include <fiction/networks/technology_network.hpp>
+#include <fiction/layouts/gate_layout.hpp>
+#include <fiction/networks/io/network_reader.hpp>                // read networks from files
+#include <fiction/physical_design/orthogonal.hpp>                // scalable heuristic for physical design
+#include <fiction/physical_design/post_layout_optimization.hpp>  // post-layout optimization
 #include <fiction/types.hpp>
+#include <fiction/verification/equivalence_checking.hpp>  // SAT-based equivalence checking
 
 #include <fmt/core.h>
 #include <fmt/format.h>  // output formatting
 #include <mockturtle/utils/stopwatch.hpp>
 
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
-#include <sstream>
+#include <exception>
 #include <string>
 
-template <typename Ntk>
-Ntk read_ntk(const std::string& name)
+using namespace fiction;
+using namespace fiction::layouts;
+using namespace fiction::networks;
+using namespace fiction::networks::io;
+using namespace fiction::physical_design;
+using namespace fiction::verification;
+
+/** @brief Run the experiment. @return EXIT_SUCCESS on success, EXIT_FAILURE on error. */
+int main()
+try
 {
-    fmt::print("[i] processing {}\n", name);
-
-    std::ostringstream os{};
-
-    fiction::network_reader<fiction::tec_ptr> reader{fiction_experiments::benchmark_path(name), os};
-
-    const auto nets = reader.get_networks();
-
-    return *nets.front();
-}
-
-int main()  // NOLINT
-{
-    using gate_lyt =
-        fiction::gate_level_layout<fiction::clocked_layout<fiction::tile_based_layout<fiction::cartesian_layout<>>>>;
-
     experiments::experiment<std::string, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, double, uint64_t,
                             double, float, std::string>
         optimization_exp{"optimization",
@@ -57,9 +64,9 @@ int main()  // NOLINT
                          "equivalent"};
 
     // stats
-    fiction::orthogonal_physical_design_stats orthogonal_stats{};
-    fiction::post_layout_optimization_stats   post_layout_optimization_stats{};
-    const uint64_t                            max_gate_relocations = 10;
+    orthogonal_physical_design_stats orthogonal_stats{};
+    post_layout_optimization_stats   post_layout_optimization_stats{};
+    const uint64_t                   max_gate_relocations = 10;
 
     static constexpr const uint64_t bench_select = fiction_experiments::trindade16 | fiction_experiments::fontes18;
 
@@ -67,19 +74,21 @@ int main()  // NOLINT
     {
         for (uint64_t max_relocations = 0; max_relocations <= (max_gate_relocations + 1); max_relocations++)
         {
-            fiction::post_layout_optimization_params post_layout_optimization_params{};
+            post_layout_optimization_params post_layout_optimization_params{};
 
-            const auto benchmark_network = read_ntk<fiction::tec_nt>(benchmark);
+            fmt::print("[i] processing {}\n", benchmark);
+            const auto benchmark_network =
+                read_network<named_technology_network>(fiction_experiments::benchmark_path(benchmark));
 
             // perform layout generation with an OGD-based heuristic algorithm
-            auto       gate_level_layout = fiction::orthogonal<gate_lyt>(benchmark_network, {}, &orthogonal_stats);
-            const auto layout_copy       = gate_level_layout.clone();
+            auto       gate_layout = orthogonal<cartesian_layout>(benchmark_network, {}, &orthogonal_stats);
+            const auto layout_copy = gate_layout.clone();
 
             // calculate bounding box
-            const auto bounding_box_before_optimization = fiction::bounding_box_2d(gate_level_layout);
+            const auto bounding_box_before_optimization = bounding_box(gate_layout);
 
-            const auto width_before_optimization  = bounding_box_before_optimization.get_x_size() + 1;
-            const auto height_before_optimization = bounding_box_before_optimization.get_y_size() + 1;
+            const auto width_before_optimization  = bounding_box_before_optimization.get_x_size();
+            const auto height_before_optimization = bounding_box_before_optimization.get_y_size();
             const auto area_before_optimization   = width_before_optimization * height_before_optimization;
 
             if (max_relocations <= max_gate_relocations)
@@ -88,24 +97,30 @@ int main()  // NOLINT
             }
             else
             {
-                max_relocations = (gate_level_layout.x() + 1) * (gate_level_layout.y() + 1);
+                max_relocations = gate_layout.area();
             }
             // perform post-layout optimization
-            fiction::post_layout_optimization<gate_lyt>(gate_level_layout, post_layout_optimization_params,
-                                                        &post_layout_optimization_stats);
+            post_layout_optimization(gate_layout, post_layout_optimization_params, &post_layout_optimization_stats);
 
             // check equivalence
-            const auto eq_stats = fiction::equivalence_checking<gate_lyt, gate_lyt>(layout_copy, gate_level_layout);
+            const auto eq_stats =
+                equivalence_checking<cartesian_gate_layout, cartesian_gate_layout>(layout_copy, gate_layout);
 
-            const std::string eq_result = eq_stats == fiction::eq_type::STRONG ? "STRONG" :
-                                          eq_stats == fiction::eq_type::WEAK   ? "WEAK" :
-                                                                                 "NO";
+            std::string eq_result{"NO"};
+            if (eq_stats == eq_type::STRONG)
+            {
+                eq_result = "STRONG";
+            }
+            else if (eq_stats == eq_type::WEAK)
+            {
+                eq_result = "WEAK";
+            }
 
             // calculate bounding box
-            const auto bounding_box_after_optimization = fiction::bounding_box_2d(gate_level_layout);
+            const auto bounding_box_after_optimization = bounding_box(gate_layout);
 
-            const auto width_after_optimization  = bounding_box_after_optimization.get_x_size() + 1;
-            const auto height_after_optimization = bounding_box_after_optimization.get_y_size() + 1;
+            const auto width_after_optimization  = bounding_box_after_optimization.get_x_size();
+            const auto height_after_optimization = bounding_box_after_optimization.get_y_size();
             const auto area_after_optimization   = width_after_optimization * height_after_optimization;
 
             const float improv = 100 * static_cast<float>((area_before_optimization - area_after_optimization)) /
@@ -122,4 +137,11 @@ int main()  // NOLINT
     }
 
     return EXIT_SUCCESS;
+}
+catch (const std::exception& exception)
+{
+    static_cast<void>(std::fputs("[e] Experiment failed: ", stderr));
+    static_cast<void>(std::fputs(exception.what(), stderr));
+    static_cast<void>(std::fputc('\n', stderr));
+    return EXIT_FAILURE;
 }

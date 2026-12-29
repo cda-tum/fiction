@@ -2,51 +2,171 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: [
     "config:recommended",
-    ":gitSignOff"
+    ":gitSignOff",
+    "helpers:pinGitHubActionDigestsToSemver",
+    ":automergeDigest",
+    ":automergeStableNonMajor",
+    ":combinePatchMinorReleases",
+    ":configMigration",
+    ":enablePreCommit",
+    ":prConcurrentLimitNone",
+    ":prHourlyLimitNone"
   ],
-  prHourlyLimit: 10,
   enabledManagers: [
-    "git-submodules",
     "github-actions",
     "pre-commit",
     "pep621",
+    "pep723",
     "dockerfile",
+    "custom.regex",
   ],
-  "git-submodules": {
-    "enabled": true
+  pep723: {
+    managerFilePatterns: ["/\\.py$/"],
   },
-  "pre-commit": {
-    enabled: true
-  },
+  customManagers: [
+    {
+      customType: "regex",
+      description: "Update nanobind requirements in C++ lint entry points",
+      managerFilePatterns: [
+        "/^noxfile\\.py$/",
+        "/^\\.github/workflows/cpp-linter\\.yml$/"
+      ],
+      matchStrings: [
+        "\"nanobind(?<currentValue>~=[0-9.]+)\""
+      ],
+      depNameTemplate: "nanobind",
+      datasourceTemplate: "pypi",
+      versioningTemplate: "pep440",
+    },
+    {
+      // Renovate has no native manager for CMake FetchContent, so the pinned
+      // versions in cmake/Dependencies.cmake are tracked via regex managers
+      // instead, one per dependency, matching the `set(<DEP>_VERSION ...)`
+      // block that feeds the download URL. The version variables hold a bare
+      // version, so extractVersionTemplate strips the leading "v" from tags
+      // that carry one.
+      customType: "regex",
+      description: "Update the nlohmann_json revision pinned for CMake FetchContent",
+      managerFilePatterns: [
+        "cmake/Dependencies.cmake"
+      ],
+      matchStrings: [
+        "set\\(JSON_VERSION\\s+(?<currentValue>[0-9.]+)"
+      ],
+      depNameTemplate: "nlohmann/json",
+      packageNameTemplate: "nlohmann/json",
+      datasourceTemplate: "github-tags",
+      extractVersionTemplate: "^v(?<version>.+)$",
+    },
+    {
+      customType: "regex",
+      description: "Update the Catch2 revision pinned for CMake FetchContent",
+      managerFilePatterns: [
+        "cmake/Dependencies.cmake"
+      ],
+      matchStrings: [
+        "set\\(CATCH2_VERSION\\s+(?<currentValue>[0-9.]+)"
+      ],
+      depNameTemplate: "catchorg/Catch2",
+      packageNameTemplate: "catchorg/Catch2",
+      datasourceTemplate: "github-tags",
+      extractVersionTemplate: "^v(?<version>.+)$",
+    },
+    {
+      customType: "regex",
+      description: "Update the parallel-hashmap revision pinned for CMake FetchContent",
+      managerFilePatterns: [
+        "cmake/Dependencies.cmake"
+      ],
+      matchStrings: [
+        "set\\(PARALLEL_HASHMAP_VERSION\\s+(?<currentValue>[0-9.]+)"
+      ],
+      depNameTemplate: "greg7mdp/parallel-hashmap",
+      packageNameTemplate: "greg7mdp/parallel-hashmap",
+      datasourceTemplate: "github-tags",
+      extractVersionTemplate: "^v(?<version>.+)$",
+    },
+    {
+      customType: "regex",
+      description: "Update the fmt revision pinned for CMake FetchContent",
+      managerFilePatterns: [
+        "cmake/Dependencies.cmake"
+      ],
+      matchStrings: [
+        "set\\(FMT_VERSION\\s+(?<currentValue>[0-9.]+)"
+      ],
+      depNameTemplate: "fmtlib/fmt",
+      packageNameTemplate: "fmtlib/fmt",
+      datasourceTemplate: "github-tags",
+    },
+    {
+      customType: "regex",
+      description: "Update the tinyxml2 revision pinned for CMake FetchContent",
+      managerFilePatterns: [
+        "cmake/Dependencies.cmake"
+      ],
+      matchStrings: [
+        "set\\(TINYXML2_VERSION\\s+(?<currentValue>[0-9.]+)"
+      ],
+      depNameTemplate: "leethomason/tinyxml2",
+      packageNameTemplate: "leethomason/tinyxml2",
+      datasourceTemplate: "github-tags",
+    },
+    {
+      // mockturtle is pinned to a commit SHA that tracks the head of a branch
+      // (rather than a release tag), so this uses the git-refs datasource
+      // against that branch instead of github-tags. It is fetched as a clone,
+      // so its manager matches GIT_TAG.
+      customType: "regex",
+      description: "Update the mockturtle revision pinned for CMake FetchContent",
+      managerFilePatterns: [
+        "cmake/Dependencies.cmake"
+      ],
+      matchStrings: [
+        "GIT_REPOSITORY https://github\\.com/marcelwa/mockturtle\\.git\\s+GIT_TAG (?<currentDigest>[0-9a-f]{40})"
+      ],
+      depNameTemplate: "marcelwa/mockturtle",
+      packageNameTemplate: "https://github.com/marcelwa/mockturtle",
+      currentValueTemplate: "mnt",
+      datasourceTemplate: "git-refs",
+    }
+  ],
   lockFileMaintenance: {
-    "enabled": true
-    // "automerge": true, disabled due to endless update loops caused by setuptools_scm
+    enabled: true,
+    automerge: true,
+    addLabels: ["dependencies"],
+    // Lock file maintenance bypasses packageRules, so the emoji prefix must be set here.
+    commitMessagePrefix: "⬆️🐍",
   },
-  configMigration: true,
-  schedule: [
-    "every weekend"
+  minimumReleaseAge: "3 days",
+  logLevelRemap: [
+    {
+      // The package rules allow updates without timestamps for selected datasources.
+      matchMessage: "/^Some release\\(s\\) did not have a releaseTimestamp, but as we're running with minimumReleaseAgeBehaviour=timestamp-optional, proceeding\\. See debug logs for more information$/",
+      newLogLevel: "info",
+    },
   ],
+  // Permit updates on Saturday and Sunday.
+  schedule: ["* * * * 0,6"],
   packageRules: [
     {
-      matchManagers: [
-        "git-submodules"
+      // These datasources provide no release timestamps, so requiring one
+      // would prevent their updates indefinitely.
+      matchDatasources: [
+        "git-refs",
+        "github-runners"
       ],
-      addLabels: [
-        "dependencies",
-        "submodules"
-      ],
-      commitMessagePrefix: "⬆\uFE0F\uD83D\uDC68\u200D\uD83D\uDCBB",
-      "groupName": "Submodules",
+      minimumReleaseAgeBehaviour: "timestamp-optional"
     },
     {
       matchManagers: [
         "github-actions"
       ],
       addLabels: [
-        "github_actions"
+        "github_actions",
+        "dependencies"
       ],
       commitMessagePrefix: "⬆\uFE0F\uD83D\uDC68\u200D\uD83D\uDCBB",
-      "groupName": "GitHub Actions",
     },
     {
       matchManagers: [
@@ -56,18 +176,22 @@
         "pre-commit"
       ],
       commitMessagePrefix: "⬆\uFE0F\uD83E\uDE9D",
-      "groupName": "Pre-Commit Hooks",
+      versioning: "pep440"
     },
     {
       matchManagers: [
-        "pep621"
+        "pep621",
+        "pep723",
+        "custom.regex"
+      ],
+      matchDatasources: [
+        "pypi"
       ],
       addLabels: [
         "dependencies",
         "python"
       ],
       commitMessagePrefix: "⬆\uFE0F\uD83D\uDC0D",
-      "groupName": "Python Dependencies",
     },
     {
       matchManagers: [
@@ -77,14 +201,43 @@
         "docker"
       ],
       commitMessagePrefix: "⬆\uD83D\uDC0B",
-      "groupName": "Dockerfile",
     },
     {
-      "description": "Automerge patch updates",
-      "matchUpdateTypes": [
+      description: "Group and automerge all patch updates",
+      groupName: "patch versions",
+      groupSlug: "all-patch",
+      matchUpdateTypes: [
         "patch"
       ],
-      "automerge": true
+      automerge: true
+    },
+    {
+      // Keep this rule after "patch versions" so CMake updates require review.
+      matchManagers: [
+        "custom.regex"
+      ],
+      matchFileNames: [
+        "cmake/Dependencies.cmake"
+      ],
+      addLabels: [
+        "dependencies",
+        "C++",
+        "build_system"
+      ],
+      commitMessagePrefix: "⬆️📦",
+      automerge: false,
+      // The archive-based dependencies pin a SHA-256 in cmake/Dependencies.cmake
+      // that Renovate cannot compute, so a version bump lands with a stale hash
+      // and fails the configure step until someone regenerates it.
+      prBodyNotes: [
+        "⚠️ If this bump touches a `*_VERSION` variable in `cmake/Dependencies.cmake`, the matching `*_SHA256` is now stale and CMake will fail with `Hash mismatch`. Run `python3 scripts/update_dependency_hashes.py` and commit the result."
+      ],
+    },
+    {
+      matchDepNames: [
+        "marcelwa/mockturtle"
+      ],
+      commitMessagePrefix: "⬆️🐢",
     }
   ]
 }

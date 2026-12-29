@@ -1,30 +1,47 @@
-//
-// Created by marcel on 31.08.22.
-//
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
+
+/**
+ * @file
+ * @brief Physical design on defective SiDB surfaces with on-the-fly gate design.
+ * @author Marcel Walter (marcelwa)
+ * @author Simon Hofmann (simon1hofmann)
+ * @author Jan Drewniok (Drewniok)
+ */
 
 #if (FICTION_Z3_SOLVER)
 
 #include "fiction_experiments.hpp"
 
-#include <fiction/algorithms/physical_design/apply_gate_library.hpp>  // layout conversion to cell-level
-#include <fiction/algorithms/physical_design/exact.hpp>               // SMT-based physical design of FCN layouts
-#include <fiction/algorithms/properties/critical_path_length_and_throughput.hpp>  // critical path and throughput calculations
-#include <fiction/io/read_sidb_surface_defects.hpp>                               // reader for simulated SiDB surfaces
-#include <fiction/io/read_sqd_layout.hpp>                     // reader for SiDB layouts including surface scan data
-#include <fiction/io/write_sqd_layout.hpp>                    // writer for SiQAD files (physical simulation)
-#include <fiction/layouts/bounding_box.hpp>                   // bounding box
-#include <fiction/technology/area.hpp>                        // area requirement calculations
-#include <fiction/technology/cell_technologies.hpp>           // cell implementations
-#include <fiction/technology/sidb_bestagon_library.hpp>       // a pre-defined SiDB gate library
-#include <fiction/technology/sidb_defect_surface.hpp>         // H-Si(100) 2x1 surface model
-#include <fiction/technology/sidb_defects.hpp>                // SiDB defect classes
-#include <fiction/technology/sidb_surface_analysis.hpp>       // SiDB surface analysis
-#include <fiction/technology/technology_mapping_library.hpp>  // pre-defined gate types for technology mapping
-#include <fiction/types.hpp>                                  // pre-defined types suitable for the FCN domain
+#include <fiction/layouts/arrangement.hpp>
+#include <fiction/layouts/gate_layout.hpp>
+#include <fiction/layouts/hexagonal_layout.hpp>
+#include <fiction/layouts/layout_base.hpp>
+#include <fiction/networks/extract_layout_network.hpp>
+#include <fiction/physical_design/apply_gate_library.hpp>  // layout conversion to cell-level
+#include <fiction/physical_design/exact.hpp>               // SMT-based physical design of FCN layouts
+#include <fiction/physical_design/surface_analysis.hpp>    // SiDB surface analysis
+#include <fiction/synthesis/network_conversion.hpp>
+#include <fiction/synthesis/technology_mapping_library.hpp>     // pre-defined gate types for technology mapping
+#include <fiction/technology/fcn/area.hpp>                      // area requirement calculations
+#include <fiction/technology/sidb/bestagon_library.hpp>         // a pre-defined SiDB gate library
+#include <fiction/technology/sidb/io/read_surface_defects.hpp>  // reader for simulated SiDB surfaces
+#include <fiction/technology/sidb/io/write_sqd_layout.hpp>      // writer for SiQAD files (physical simulation)
+#include <fiction/technology/sidb/layout.hpp>                   // SiDB layouts over a crystal lattice
+#include <fiction/types.hpp>                                    // pre-defined types suitable for the FCN domain
+#include <fiction/verification/critical_path_length_and_throughput.hpp>  // critical path and throughput calculations
 
-#include <fmt/format.h>                                        // output formatting
+#include <fmt/format.h>  // output formatting
+#include <lorina/common.hpp>
 #include <lorina/genlib.hpp>                                   // Genlib file parsing
-#include <lorina/lorina.hpp>                                   // Verilog/BLIF/AIGER/... file parsing
+#include <lorina/verilog.hpp>                                  // Verilog file parsing
 #include <mockturtle/algorithms/cut_rewriting.hpp>             // logic optimization with cut rewriting
 #include <mockturtle/algorithms/equivalence_checking.hpp>      // equivalence checking
 #include <mockturtle/algorithms/mapper.hpp>                    // Technology mapping on the logic level
@@ -34,33 +51,40 @@
 #include <mockturtle/io/verilog_reader.hpp>                    // call-backs to read Verilog files into networks
 #include <mockturtle/networks/klut.hpp>                        // kLUT network
 #include <mockturtle/networks/xag.hpp>                         // XOR-AND-inverter graphs
+#include <mockturtle/utils/stopwatch.hpp>                      // runtime conversion
 #include <mockturtle/utils/tech_library.hpp>                   // technology library utils
 #include <mockturtle/views/depth_view.hpp>                     // to determine network levels
 
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
-#include <iostream>
+#include <exception>
 #include <sstream>
+#include <stdexcept>
 #include <string>
-#include <unordered_set>
 #include <vector>
+
+#include <experiments.hpp>
+
+using namespace fiction;
+using namespace fiction::fcn;
+using namespace fiction::layouts;
+using namespace fiction::networks;
+using namespace fiction::physical_design;
+using namespace fiction::sidb;
+using namespace fiction::sidb::io;
+using namespace fiction::sidb::model;
+using namespace fiction::synthesis;
+using namespace fiction::verification;
 
 // NOTE: You can find the surface data in the following repository:
 // https://github.com/cda-tum/sidb-defect-aware-physical-design
 
-int main()  // NOLINT
+/** @brief Run the published circuit-design experiment. @return EXIT_SUCCESS on success, EXIT_FAILURE on error. */
+int main()
+try
 {
-    using gate_lyt = fiction::hex_even_row_gate_clk_lyt;
-    using cell_lyt = fiction::sidb_cell_clk_lyt;
-
     static const std::string layouts_folder = fmt::format("{}/defect_aware_physical_design/layouts", EXPERIMENTS_PATH);
-
-    // Fabricated surface 1: 740 x 545 dimers = 740 x 1090 DB positions = 12 x 31 Bestagon tiles
-    // static const std::string surface_data_path =
-    // fmt::format("{}/defect_aware_physical_design/full_scan_area/defects_full70.sqd", EXPERIMENTS_PATH);
-    // Fabricated surface 2: 830 x 326 dimers = 830 x 652 DB positions = 13 x 18 Bestagon tiles
-    //    static const std::string surface_data_path =
-    //        fmt::format("{}/defect_aware_physical_design/full_scan_area/defects_full56_Oct.sqd", EXPERIMENTS_PATH);
 
     experiments::experiment<std::string, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
                             uint64_t, uint64_t, uint64_t, uint32_t, uint32_t, uint64_t, uint64_t, double, bool,
@@ -99,48 +123,40 @@ int main()  // NOLINT
 
     // instantiate a technology mapping library
     std::stringstream library_stream{};
-    library_stream << fiction::GATE_ZERO << fiction::GATE_ONE << fiction::GATE_BUF << fiction::GATE_INV
-                   << fiction::GATE_AND2 << fiction::GATE_NAND2 << fiction::GATE_OR2 << fiction::GATE_NOR2
-                   << fiction::GATE_XOR2 << fiction::GATE_XNOR2;
+    library_stream << GATE_ZERO << GATE_ONE << GATE_BUF << GATE_INV << GATE_AND2 << GATE_NAND2 << GATE_OR2 << GATE_NOR2
+                   << GATE_XOR2 << GATE_XNOR2;
 
     std::vector<mockturtle::gate> gates{};
 
     // parameters for technology mapping
     const mockturtle::map_params map_params{};
 
-    [[maybe_unused]] const auto read_genlib_result =
-        lorina::read_genlib(library_stream, mockturtle::genlib_reader{gates});
-    assert(read_genlib_result == lorina::return_code::success);
+    const auto read_genlib_result = lorina::read_genlib(library_stream, mockturtle::genlib_reader{gates});
+    if (read_genlib_result != lorina::return_code::success)
+    {
+        throw std::runtime_error{"Failed to read GENLIB library."};
+    }
     const mockturtle::tech_library<2> gate_lib{gates};
 
-    // parameterize the H-Si(100) 2x1 surface to ignore certain defect types
-    const fiction::sidb_defect_surface_params surface_params{
-        std::unordered_set<fiction::sidb_defect_type>{fiction::sidb_defect_type::DB}};
-
-    // fiction::sidb_defect_surface<cell_lyt> surface_lattice{surface_params};
-
     // read surface scan lattice data
-    const auto surface_lattice = fiction::read_sidb_surface_defects<cell_lyt>(
-        "../../experiments/defect_aware_physical_design/py_test_surface.txt", "py_test_surface");
-    // fiction::read_sqd_layout(surface_lattice, surface_data_path);
+    const auto surface_lattice =
+        read_surface_defects("../../experiments/defect_aware_physical_design/py_test_surface.txt", "py_test_surface");
 
-    const auto lattice_tiling = gate_lyt{{11, 30}};  // our surface data is 12 x 31 Bestagon tiles
-    //    const auto lattice_tiling = gate_lyt{{12, 17}};  // our surface data is 13 x 18 Bestagon tiles
-    const auto black_list =
-        fiction::sidb_surface_analysis<fiction::sidb_bestagon_library>(lattice_tiling, surface_lattice);
+    const auto lattice_tiling =
+        hexagonal_gate_layout{arrangement::EVEN_ROW, {12, 31}};  // our surface data is 12 x 31 Bestagon tiles
+    const auto black_list = surface_analysis<bestagon_library>(lattice_tiling, surface_lattice);
 
     // parameters for SMT-based physical design
-    fiction::exact_physical_design_params exact_params{};
-    exact_params.scheme        = "ROW4";
-    exact_params.crossings     = true;
-    exact_params.border_io     = false;
-    exact_params.desynchronize = true;
-    exact_params.upper_bound_x = 11;  // 12 x 31 tiles
-    exact_params.upper_bound_y = 30;  // 12 x 31 tiles
-    // exact_params.upper_bound_x = 12;    // 13 x 18 tiles
-    // exact_params.upper_bound_y = 17;    // 13 x 18 tiles
-    exact_params.timeout = 3'600'000;  // 1h in ms
-    fiction::exact_physical_design_stats exact_stats{};
+    // Bound the layout to 12 x 31 tiles.
+    const exact_physical_design_params exact_params{.scheme             = "ROW4",
+                                                    .layout_arrangement = arrangement::EVEN_ROW,
+                                                    .upper_bound_x      = 11,
+                                                    .upper_bound_y      = 30,
+                                                    .crossings          = true,
+                                                    .border_io          = false,
+                                                    .desynchronize      = true,
+                                                    .timeout            = 3'600'000};  // 1h in ms
+    exact_physical_design_stats        exact_stats{};
 
     constexpr const uint64_t bench_select = fiction_experiments::all & ~fiction_experiments::parity &
                                             ~fiction_experiments::two_bit_add_maj & ~fiction_experiments::b1_r2 &
@@ -152,9 +168,12 @@ int main()  // NOLINT
         fmt::print("[i] processing {}\n", benchmark);
         mockturtle::xag_network xag{};
 
-        [[maybe_unused]] const auto read_verilog_result =
+        const auto read_verilog_result =
             lorina::read_verilog(fiction_experiments::benchmark_path(benchmark), mockturtle::verilog_reader(xag));
-        assert(read_verilog_result == lorina::return_code::success);
+        if (read_verilog_result != lorina::return_code::success)
+        {
+            throw std::runtime_error{"Failed to read Verilog benchmark."};
+        }
 
         // compute depth
         const mockturtle::depth_view depth_xag{xag};
@@ -170,44 +189,46 @@ int main()  // NOLINT
         const mockturtle::depth_view depth_mapped_network{mapped_network};
 
         // perform layout generation with an SMT-based exact algorithm
-        const auto gate_level_layout =
-            fiction::exact_with_blacklist<gate_lyt>(mapped_network, black_list, exact_params, &exact_stats);
+        const auto gate_layout = exact_with_blacklist<hexagonal_layout>(
+            convert_network<named_technology_network>(mapped_network), black_list, exact_params, &exact_stats);
 
-        if (gate_level_layout.has_value())
+        if (gate_layout.has_value())
         {
             // check equivalence
-            const auto miter = mockturtle::miter<mockturtle::klut_network>(mapped_network, *gate_level_layout);
-            const auto eq    = mockturtle::equivalence_checking(*miter);
-            assert(eq.has_value());
+            const auto miter =
+                mockturtle::miter<mockturtle::klut_network>(mapped_network, extract_layout_network(*gate_layout));
+            if (!miter.has_value())
+            {
+                continue;
+            }
+
+            const auto eq = mockturtle::equivalence_checking(*miter);
+            if (!eq.has_value())
+            {
+                continue;
+            }
 
             // compute critical path and throughput
-            const auto cp_tp = fiction::critical_path_length_and_throughput(*gate_level_layout);
+            const auto cp_tp = critical_path_length_and_throughput(*gate_layout);
 
             // apply gate library
             const auto dot_accurate_layout =
-                fiction::apply_gate_library_to_defective_surface<fiction::sidb_defect_surface<cell_lyt>,
-                                                                 fiction::sidb_bestagon_library>(*gate_level_layout,
-                                                                                                 surface_lattice);
+                apply_gate_library_to_defective_surface<bestagon_library>(*gate_layout, surface_lattice);
 
-            // determine bounding box
-            const auto bb = fiction::bounding_box_2d<cell_lyt>(dot_accurate_layout);
-
-            // compute area
-            fiction::area_stats                            area_stats{};
-            fiction::area_params<fiction::sidb_technology> area_ps{};
-            fiction::area(bb, area_ps, &area_stats);
+            // compute area (the bounding box covers SiDBs and defects)
+            const auto layout_area = area(dot_accurate_layout);
 
             // write a SiQAD simulation file
-            fiction::write_sqd_layout(dot_accurate_layout, fmt::format("{}/{}.sqd", layouts_folder, benchmark));
+            write_sqd_layout(dot_accurate_layout, fmt::format("{}/{}.sqd", layouts_folder, benchmark));
 
             // log results
             defect_exp(benchmark, xag.num_pis(), xag.num_pos(), xag.num_gates(), depth_xag.depth(), cut_xag.num_gates(),
                        depth_cut_xag.depth(), mapped_network.num_gates(), depth_mapped_network.depth(),
-                       gate_level_layout->x() + 1, gate_level_layout->y() + 1,
-                       (gate_level_layout->x() + 1) * (gate_level_layout->y() + 1), gate_level_layout->num_gates(),
-                       gate_level_layout->num_wires(), cp_tp.critical_path_length, cp_tp.throughput,
-                       mockturtle::to_seconds(exact_stats.time_total), *eq, dot_accurate_layout.num_cells(),
-                       area_stats.area);
+                       gate_layout->width(), gate_layout->height(), area_of(gate_layout->get_extent()),
+                       gate_layout->num_gates(),
+                       gate_layout->num_wires() + gate_layout->num_pis() + gate_layout->num_pos(),
+                       cp_tp.critical_path_length, cp_tp.throughput, mockturtle::to_seconds(exact_stats.time_total),
+                       *eq, dot_accurate_layout.num_dots(), layout_area);
         }
         else  // no layout was obtained
         {
@@ -223,13 +244,21 @@ int main()  // NOLINT
 
     return EXIT_SUCCESS;
 }
+catch (const std::exception& exception)
+{
+    static_cast<void>(std::fputs("[e] Experiment failed: ", stderr));
+    static_cast<void>(std::fputs(exception.what(), stderr));
+    static_cast<void>(std::fputc('\n', stderr));
+    return EXIT_FAILURE;
+}
 
 #else  // FICTION_Z3_SOLVER
 
 #include <cstdlib>
 #include <iostream>
 
-int main()  // NOLINT
+/** @brief Report the unavailable Z3 solver. */
+int main()
 {
     std::cerr << "[e] Z3 solver is not available, please install Z3 and recompile the code" << std::endl;
 

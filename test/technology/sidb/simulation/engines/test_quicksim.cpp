@@ -1,0 +1,883 @@
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
+
+/**
+ * @file
+ * @brief Tests for `fiction/technology/sidb/simulation/engines/quicksim.hpp`.
+ * @author Jan Drewniok (Drewniok)
+ * @author Marcel Walter (marcelwa)
+ */
+
+#include <catch2/catch_message.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include "utils/blueprints/layout_blueprints.hpp"
+#include "utils/progress_recorder.hpp"
+
+#include <fiction/technology/sidb/lattice.hpp>
+#include <fiction/technology/sidb/layout.hpp>
+#include <fiction/technology/sidb/model/charge_state.hpp>
+#include <fiction/technology/sidb/simulation/analysis/energy_distribution.hpp>
+#include <fiction/technology/sidb/simulation/engines/quicksim.hpp>
+#include <fiction/technology/sidb/simulation/result.hpp>
+#include <fiction/utils/execution_timeout.hpp>
+#include <fiction/utils/math/math_utils.hpp>
+
+#include <chrono>
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
+#include <string_view>
+#include <thread>
+
+using namespace fiction;
+using namespace fiction::sidb;
+using namespace fiction::sidb::model;
+using namespace fiction::sidb::simulation;
+using namespace fiction::sidb::simulation::analysis;
+using namespace fiction::sidb::simulation::engines;
+using namespace fiction::utils::math;
+
+TEST_CASE("QuickSim joins its workers before reporting the caller deadline", "[quicksim]")
+{
+    layout lyt{};
+    lyt.assign_sidb({0, 0, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({1, 0, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({2, 0, 0}, dot_tag::NORMAL);
+    quicksim_params params{.iteration_steps = 1'000'000, .number_threads = 2, .timeout = 1000};
+
+    SECTION("Already expired")
+    {
+        params.deadline = std::chrono::steady_clock::now();
+        CHECK_THROWS_AS(quicksim(lyt, params), utils::timeout_error);
+    }
+    SECTION("Expires while workers search")
+    {
+        params.deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{1};
+        CHECK_THROWS_AS(quicksim(lyt, params), utils::timeout_error);
+    }
+}
+
+/**
+ * @brief Returns the result contained in a successful QuickSim invocation.
+ * @param simulation_result Optional QuickSim result.
+ * @return Contained simulation result.
+ * @throws std::logic_error If QuickSim did not produce a result.
+ */
+static const result& checked_result(const std::optional<result>& simulation_result)
+{
+    if (!simulation_result.has_value())
+    {
+        throw std::logic_error{"QuickSim did not produce a result"};
+    }
+    return *simulation_result;
+}
+
+TEST_CASE("Zero iteration steps", "[quicksim]")
+{
+    const auto nonempty = GENERATE(false, true);
+    CAPTURE(nonempty);
+    layout lyt{};
+    if (nonempty)
+    {
+        lyt.assign_sidb({0, 0, 0}, dot_tag::NORMAL);
+    }
+
+    const quicksim_params qs_params{.sim_params = simulation_parameters{2, -0.30}, .iteration_steps = 0};
+
+    const auto simulation_results = quicksim(lyt, qs_params);
+
+    CHECK_FALSE(simulation_results.has_value());
+}
+
+TEST_CASE("Empty layout QuickSim simulation", "[quicksim]")
+{
+    const layout lyt{};
+
+    const quicksim_params qs_params{.sim_params = simulation_parameters{2, -0.30}};
+
+    const auto simulation_results = quicksim(lyt, qs_params);
+
+    REQUIRE_FALSE(simulation_results.has_value());
+}
+
+TEST_CASE("Single SiDB QuickSim simulation", "[quicksim]")
+{
+    layout lyt{};
+
+    lyt.assign_sidb({1, 3, 0}, dot_tag::NORMAL);
+
+    const quicksim_params qs_params{.sim_params = simulation_parameters{2, -0.30}};
+
+    const auto simulation_results = quicksim(lyt, qs_params);
+
+    REQUIRE(simulation_results.has_value());
+    CHECK_FALSE(checked_result(simulation_results).charge_distributions.empty());
+}
+
+/**
+ * @brief Checks that the result is nonempty and contains no positive charges.
+ * @param simulation_results Simulation result.
+ */
+static void check_for_absence_of_positive_charges(const result& simulation_results)
+{
+    REQUIRE_FALSE(simulation_results.charge_distributions.empty());
+
+    for (const auto& lyt : simulation_results.charge_distributions)
+    {
+        CHECK_FALSE(lyt.charge_exists(charge_state::POSITIVE));
+    }
+}
+
+/**
+ * @brief Checks that QuickSim records a nonnegative simulation runtime.
+ * @param simulation_results Simulation result.
+ */
+static void check_for_runtime_measurement(const result& simulation_results) noexcept
+{
+    CHECK(simulation_results.simulation_runtime.count() >= 0);
+}
+
+TEST_CASE("QuickSim simulation of several SiDBs with varying thread counts", "[quicksim]")
+{
+    layout lyt{};
+
+    lyt.assign_sidb({1, 3, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({3, 3, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({4, 3, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({6, 3, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({7, 3, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({6, 10, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({7, 10, 0}, dot_tag::NORMAL);
+
+    const simulation_parameters params{2, -0.30};
+
+    const auto [thread_case, number_threads] =
+        GENERATE(table<const char*, uint64_t>({{"Default settings", quicksim_params{}.number_threads},
+                                               {"0 threads", 0},
+                                               {"1 thread", 1},
+                                               {"2 threads", 2},
+                                               {"100 threads", 100}}));
+    CAPTURE(thread_case, number_threads);
+
+    const auto simulation_results =
+        quicksim(lyt, quicksim_params{.sim_params = params, .number_threads = number_threads});
+    REQUIRE(simulation_results.has_value());
+
+    check_for_absence_of_positive_charges(checked_result(simulation_results));
+    check_for_runtime_measurement(checked_result(simulation_results));
+}
+
+TEST_CASE("QuickSim simulation of an SiDB layout comprising of 10 SiDBs with varying thread counts", "[quicksim]")
+{
+    layout lyt{};
+
+    lyt.assign_sidb({-13, -1, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({-9, -1, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({-7, -1, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({-3, -1, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({-1, -1, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({3, -1, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({5, -1, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({9, -1, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({11, -1, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({15, -1, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({17, -1, 1}, dot_tag::NORMAL);
+
+    const simulation_parameters params{2, -0.32};
+
+    const auto check_charge_configuration = [](const result& simulation_results)
+    {
+        REQUIRE_FALSE(simulation_results.charge_distributions.empty());
+
+        const auto& charge_lyt_first = simulation_results.charge_distributions.front();
+
+        CHECK(charge_lyt_first.get_charge_state({-13, -1, 1}) == charge_state::NEGATIVE);
+
+        CHECK(charge_lyt_first.get_charge_state({-9, -1, 1}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({-7, -1, 1}) == charge_state::NEGATIVE);
+
+        CHECK(charge_lyt_first.get_charge_state({-3, -1, 1}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({-1, -1, 1}) == charge_state::NEGATIVE);
+
+        CHECK(charge_lyt_first.get_charge_state({3, -1, 1}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({5, -1, 1}) == charge_state::NEGATIVE);
+
+        CHECK(charge_lyt_first.get_charge_state({9, -1, 1}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({11, -1, 1}) == charge_state::NEGATIVE);
+
+        CHECK(charge_lyt_first.get_charge_state({15, -1, 1}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({17, -1, 1}) == charge_state::NEGATIVE);
+
+        CHECK_THAT(charge_lyt_first.energy(), Catch::Matchers::WithinAbs(0.4798721334, ERROR_MARGIN));
+    };
+
+    const auto [thread_case, number_threads] =
+        GENERATE(table<const char*, uint64_t>({{"Default settings", quicksim_params{}.number_threads},
+                                               {"0 threads", 0},
+                                               {"1 thread", 1},
+                                               {"2 threads", 2},
+                                               {"100 threads", 100}}));
+    CAPTURE(thread_case, number_threads);
+
+    const auto simulation_results =
+        quicksim(lyt, quicksim_params{.sim_params = params, .number_threads = number_threads});
+    REQUIRE(simulation_results.has_value());
+
+    check_for_absence_of_positive_charges(checked_result(simulation_results));
+    check_for_runtime_measurement(checked_result(simulation_results));
+    check_charge_configuration(checked_result(simulation_results));
+}
+
+TEST_CASE("QuickSim simulation of a Y-shaped SiDB arrangement with varying thread counts", "[quicksim]")
+{
+    layout lyt{};
+
+    lyt.assign_sidb({-11, -2, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({-10, -1, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({-4, -1, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({-3, -2, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({-7, 0, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({-7, 1, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({-7, 3, 0}, dot_tag::NORMAL);
+
+    const simulation_parameters params{2, -0.32};
+
+    const auto check_charge_configuration = [](const result& simulation_results)
+    {
+        REQUIRE_FALSE(simulation_results.charge_distributions.empty());
+
+        const auto& charge_lyt_first = simulation_results.charge_distributions.front();
+
+        CHECK(charge_lyt_first.get_charge_state({-11, -2, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({-10, -1, 0}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({-3, -2, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({-4, -1, 0}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({-7, 0, 1}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({-7, 1, 1}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({-7, 3, 0}) == charge_state::NEGATIVE);
+
+        CHECK_THAT(charge_lyt_first.energy(), Catch::Matchers::WithinAbs(0.3191788254, ERROR_MARGIN));
+    };
+
+    const auto [thread_case, number_threads] =
+        GENERATE(table<const char*, uint64_t>({{"Default settings", quicksim_params{}.number_threads},
+                                               {"0 threads", 0},
+                                               {"1 thread", 1},
+                                               {"2 threads", 2},
+                                               {"100 threads", 100}}));
+    CAPTURE(thread_case, number_threads);
+
+    const auto simulation_results =
+        quicksim(lyt, quicksim_params{.sim_params = params, .number_threads = number_threads});
+    REQUIRE(simulation_results.has_value());
+
+    check_for_absence_of_positive_charges(checked_result(simulation_results));
+    check_for_runtime_measurement(checked_result(simulation_results));
+    check_charge_configuration(checked_result(simulation_results));
+}
+
+TEST_CASE("QuickSim simulation of a Y-shaped SiDB OR gate with input 01 and varying thread counts", "[quicksim]")
+{
+    layout lyt{};
+
+    lyt.assign_sidb({6, 2, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({8, 3, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({12, 3, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({14, 2, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({10, 5, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({10, 6, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({10, 8, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({16, 1, 0}, dot_tag::NORMAL);
+
+    const simulation_parameters params{2, -0.28};
+
+    const auto check_charge_configuration = [](const result& sim_results)
+    {
+        REQUIRE_FALSE(sim_results.charge_distributions.empty());
+
+        const auto& charge_lyt_first = sim_results.charge_distributions.front();
+
+        CHECK(charge_lyt_first.get_charge_state({12, 3, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 8, 1}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 6, 1}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({16, 1, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 5, 0}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({14, 2, 0}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({8, 3, 0}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({6, 2, 0}) == charge_state::NEGATIVE);
+
+        CHECK_THAT(charge_lyt_first.energy(), Catch::Matchers::WithinAbs(0.4662582096, ERROR_MARGIN));
+    };
+
+    const auto [thread_case, number_threads] =
+        GENERATE(table<const char*, uint64_t>({{"Default settings", quicksim_params{}.number_threads},
+                                               {"0 threads", 0},
+                                               {"1 thread", 1},
+                                               {"2 threads", 2},
+                                               {"100 threads", 100}}));
+    CAPTURE(thread_case, number_threads);
+
+    const auto simulation_results =
+        quicksim(lyt, quicksim_params{.sim_params = params, .number_threads = number_threads});
+    REQUIRE(simulation_results.has_value());
+
+    check_for_absence_of_positive_charges(checked_result(simulation_results));
+    check_for_runtime_measurement(checked_result(simulation_results));
+    check_charge_configuration(checked_result(simulation_results));
+
+    if (std::string_view{thread_case} == "100 threads")
+    {
+        const auto simulation_results_timeout_0 =
+            quicksim(lyt, quicksim_params{.sim_params = params, .number_threads = 100, .timeout = 0});
+
+        CHECK_FALSE(simulation_results_timeout_0.has_value());
+    }
+}
+
+TEST_CASE("QuickSim simulation of an SiDB BDL pair with varying thread counts", "[quicksim]")
+{
+    layout lyt{};
+
+    lyt.assign_sidb({6, 2, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({8, 2, 0}, dot_tag::NORMAL);
+
+    const simulation_parameters params{2, -0.25};
+
+    const auto check_charge_configuration = [](const result& sim_result)
+    {
+        REQUIRE_FALSE(sim_result.charge_distributions.empty());
+
+        REQUIRE_FALSE(calculate_energy_distribution(sim_result.charge_distributions).empty());
+
+        for (const auto& distribution : sim_result.charge_distributions)
+        {
+            CAPTURE(distribution.charge_index(3));
+            CHECK((((distribution.get_charge_state({6, 2, 0}) == charge_state::NEGATIVE) &&
+                    (distribution.get_charge_state({8, 2, 0}) == charge_state::NEUTRAL)) ||
+                   ((distribution.get_charge_state({6, 2, 0}) == charge_state::NEUTRAL) &&
+                    (distribution.get_charge_state({8, 2, 0}) == charge_state::NEGATIVE))));
+        }
+    };
+
+    const auto [thread_case, number_threads] =
+        GENERATE(table<const char*, uint64_t>({{"Default settings", quicksim_params{}.number_threads},
+                                               {"0 threads", 0},
+                                               {"1 thread", 1},
+                                               {"2 threads", 2},
+                                               {"100 threads", 100}}));
+    CAPTURE(thread_case, number_threads);
+
+    const auto simulation_results =
+        quicksim(lyt, quicksim_params{.sim_params = params, .number_threads = number_threads});
+    REQUIRE(simulation_results.has_value());
+
+    check_for_absence_of_positive_charges(checked_result(simulation_results));
+    check_for_runtime_measurement(checked_result(simulation_results));
+    check_charge_configuration(checked_result(simulation_results));
+}
+
+TEST_CASE("QuickSim simulation of an layout comprising of 13 SiDBs", "[quicksim]")
+{
+    // initialize SiDB layout
+    layout lyt{};
+
+    // design random SiDB layout
+    lyt.assign_sidb({11, 15, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({37, 8, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({17, 6, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({37, 19, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({4, 2, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({0, 17, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({39, 10, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({22, 19, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({5, 3, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({17, 2, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({27, 13, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({27, 16, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({8, 10, 1}, dot_tag::NORMAL);
+
+    const simulation_parameters params{2, -0.32};
+
+    const auto check_charge_configuration = [&lyt](const result& sim_results)
+    {
+        REQUIRE_FALSE(sim_results.charge_distributions.empty());
+
+        REQUIRE_FALSE(calculate_energy_distribution(sim_results.charge_distributions).empty());
+
+        const auto& charge_lyt_first = sim_results.charge_distributions.front();
+
+        REQUIRE(charge_lyt_first.sites() == lyt.sidbs());
+        for (const auto& cell : lyt.sidbs())
+        {
+            if (cell != lattice_site{5, 3, 0})
+            {
+                CHECK(charge_lyt_first.get_charge_state(cell) == charge_state::NEGATIVE);
+            }
+        }
+        CHECK(charge_lyt_first.get_charge_state({5, 3, 0}) == charge_state::NEUTRAL);
+    };
+
+    const auto [thread_case, number_threads] =
+        GENERATE(table<const char*, uint64_t>({{"Default settings", quicksim_params{}.number_threads},
+                                               {"0 threads", 0},
+                                               {"1 thread", 1},
+                                               {"2 threads", 2},
+                                               {"100 threads", 100}}));
+    CAPTURE(thread_case, number_threads);
+
+    const auto simulation_results =
+        quicksim(lyt, quicksim_params{.sim_params = params, .number_threads = number_threads});
+    REQUIRE(simulation_results.has_value());
+
+    check_for_absence_of_positive_charges(checked_result(simulation_results));
+    check_for_runtime_measurement(checked_result(simulation_results));
+    check_charge_configuration(checked_result(simulation_results));
+}
+
+TEST_CASE("QuickSim simulation of an layout comprising of 13 SiDBs, all negatively charged", "[quicksim]")
+{
+    layout lyt{};
+
+    lyt.assign_sidb({26, 10, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({23, 19, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({0, 5, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({38, 10, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({11, 5, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({13, 2, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({40, 19, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({16, 9, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({19, 16, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({5, 8, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({8, 15, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({39, 9, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({30, 15, 0}, dot_tag::NORMAL);
+
+    const simulation_parameters params{2, -0.32};
+
+    const auto check_charge_configuration = [&lyt](const result& simulation_results)
+    {
+        REQUIRE_FALSE(simulation_results.charge_distributions.empty());
+
+        REQUIRE_FALSE(calculate_energy_distribution(simulation_results.charge_distributions).empty());
+
+        const auto& charge_lyt_first = simulation_results.charge_distributions.front();
+
+        REQUIRE(charge_lyt_first.sites() == lyt.sidbs());
+        for (const auto& cell : lyt.sidbs())
+        {
+            CHECK(charge_lyt_first.get_charge_state(cell) == charge_state::NEGATIVE);
+        }
+    };
+
+    const auto [thread_case, number_threads] =
+        GENERATE(table<const char*, uint64_t>({{"Default settings", quicksim_params{}.number_threads},
+                                               {"0 threads", 0},
+                                               {"1 thread", 1},
+                                               {"2 threads", 2},
+                                               {"100 threads", 100}}));
+    CAPTURE(thread_case, number_threads);
+
+    const auto simulation_results =
+        quicksim(lyt, quicksim_params{.sim_params = params, .number_threads = number_threads});
+    REQUIRE(simulation_results.has_value());
+
+    check_for_absence_of_positive_charges(checked_result(simulation_results));
+    check_for_runtime_measurement(checked_result(simulation_results));
+    check_charge_configuration(checked_result(simulation_results));
+}
+
+TEST_CASE("Edge case with four SiDBs", "[quicksim]")
+{
+    layout lyt{};
+
+    lyt.assign_sidb({0, 1, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({3, 2, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({3, 0, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({7, 0, 0}, dot_tag::NORMAL);
+
+    SECTION("alpha = 1.0 does not work")
+    {
+        const quicksim_params qs_params{.alpha = 1.0};
+        const auto            simulation_results = quicksim(lyt, qs_params);
+        CHECK_FALSE(simulation_results.has_value());
+    }
+    SECTION("alpha = 0.7 works")
+    {
+        const quicksim_params qs_params{.alpha = 0.7};
+        const auto            simulation_results = quicksim(lyt, qs_params);
+        REQUIRE(simulation_results.has_value());
+        CHECK_FALSE(checked_result(simulation_results).charge_distributions.empty());
+    }
+}
+
+TEST_CASE("QuickSim simulation of a Y-shaped SiDB OR gate with input 01", "[quicksim]")
+{
+    layout lyt{};
+
+    lyt.assign_sidb({6, 2, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({8, 3, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({12, 3, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({14, 2, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({10, 5, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({10, 6, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({10, 8, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({16, 1, 0}, dot_tag::NORMAL);
+
+    simulation_parameters params{2, -0.28};
+
+    SECTION("Standard Physical Parameters")
+    {
+        const quicksim_params qs_params{.sim_params = params};
+
+        const auto simulation_results = quicksim(lyt, qs_params);
+
+        REQUIRE(simulation_results.has_value());
+
+        REQUIRE_FALSE(checked_result(simulation_results).charge_distributions.empty());
+        const auto& charge_lyt_first = checked_result(simulation_results).charge_distributions.front();
+
+        CHECK(charge_lyt_first.get_charge_state({6, 2, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({12, 3, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 8, 1}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 6, 1}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({16, 1, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 5, 0}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({14, 2, 0}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({8, 3, 0}) == charge_state::NEUTRAL);
+
+        CHECK_THAT(charge_lyt_first.energy(), Catch::Matchers::WithinAbs(0.4662582096, ERROR_MARGIN));
+    }
+
+    SECTION("Increased mu_minus")
+    {
+        params.mu_minus = -0.1;
+
+        const quicksim_params qs_params{.sim_params = params};
+
+        const auto simulation_results = quicksim(lyt, qs_params);
+
+        REQUIRE(simulation_results.has_value());
+
+        REQUIRE_FALSE(checked_result(simulation_results).charge_distributions.empty());
+        const auto& charge_lyt_first = checked_result(simulation_results).charge_distributions.front();
+
+        CHECK(charge_lyt_first.get_charge_state({6, 2, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({12, 3, 0}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({10, 8, 1}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 6, 1}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({16, 1, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 5, 0}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({14, 2, 0}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({8, 3, 0}) == charge_state::NEUTRAL);
+
+        CHECK_THAT(charge_lyt_first.energy(), Catch::Matchers::WithinAbs(0.061037632, ERROR_MARGIN));
+    }
+
+    SECTION("Decreased mu_minus")
+    {
+        params.mu_minus = -0.7;
+
+        const quicksim_params qs_params{.sim_params = params};
+
+        const auto simulation_results = quicksim(lyt, qs_params);
+
+        REQUIRE(simulation_results.has_value());
+
+        REQUIRE_FALSE(checked_result(simulation_results).charge_distributions.empty());
+        const auto& charge_lyt_first = checked_result(simulation_results).charge_distributions.front();
+
+        CHECK(charge_lyt_first.get_charge_state({6, 2, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({12, 3, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 8, 1}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 6, 1}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({16, 1, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 5, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({14, 2, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({8, 3, 0}) == charge_state::NEGATIVE);
+
+        CHECK_THAT(charge_lyt_first.energy(), Catch::Matchers::WithinAbs(2.069954113, ERROR_MARGIN));
+    }
+
+    SECTION("Decreased lambda_tf")
+    {
+        params.lambda_tf = 1;
+
+        const quicksim_params qs_params{.sim_params = params};
+
+        const auto simulation_results = quicksim(lyt, qs_params);
+
+        REQUIRE(simulation_results.has_value());
+
+        REQUIRE_FALSE(checked_result(simulation_results).charge_distributions.empty());
+        const auto& charge_lyt_first = checked_result(simulation_results).charge_distributions.front();
+
+        CHECK(charge_lyt_first.get_charge_state({6, 2, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({12, 3, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 8, 1}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 6, 1}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({16, 1, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 5, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({14, 2, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({8, 3, 0}) == charge_state::NEGATIVE);
+
+        CHECK_THAT(charge_lyt_first.energy(), Catch::Matchers::WithinAbs(0.5432404075, ERROR_MARGIN));
+    }
+
+    SECTION("Increased lambda_tf")
+    {
+        params.lambda_tf = 10;
+
+        const quicksim_params qs_params{.sim_params = params};
+
+        const auto simulation_results = quicksim(lyt, qs_params);
+
+        REQUIRE(simulation_results.has_value());
+
+        REQUIRE_FALSE(checked_result(simulation_results).charge_distributions.empty());
+        const auto& charge_lyt_first = checked_result(simulation_results).charge_distributions.front();
+
+        CHECK(charge_lyt_first.get_charge_state({6, 2, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({12, 3, 0}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({10, 8, 1}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 6, 1}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({16, 1, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 5, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({14, 2, 0}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({8, 3, 0}) == charge_state::NEUTRAL);
+
+        CHECK_THAT(charge_lyt_first.energy(), Catch::Matchers::WithinAbs(0.2930574885, ERROR_MARGIN));
+    }
+
+    SECTION("Increased epsilon_r")
+    {
+        params.epsilon_r = 10;
+
+        const quicksim_params qs_params{.sim_params = params};
+
+        const auto simulation_results = quicksim(lyt, qs_params);
+
+        REQUIRE(simulation_results.has_value());
+
+        REQUIRE_FALSE(checked_result(simulation_results).charge_distributions.empty());
+        const auto& charge_lyt_first = checked_result(simulation_results).charge_distributions.front();
+
+        CHECK(charge_lyt_first.get_charge_state({6, 2, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({12, 3, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 8, 1}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 6, 1}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({16, 1, 0}) == charge_state::NEGATIVE);
+        CHECK(charge_lyt_first.get_charge_state({10, 5, 0}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({14, 2, 0}) == charge_state::NEUTRAL);
+        CHECK(charge_lyt_first.get_charge_state({8, 3, 0}) == charge_state::NEGATIVE);
+
+        CHECK_THAT(charge_lyt_first.energy(), Catch::Matchers::WithinAbs(0.505173434, ERROR_MARGIN));
+    }
+}
+
+TEST_CASE("QuickSim gate simulation on the Si-111 surface", "[quicksim]")
+{
+    layout lyt{lattice::si_111_1x1()};
+    lyt.assign_sidb({0, 0, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({1, 1, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({2, 2, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({8, 0, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({6, 1, 1}, dot_tag::NORMAL);
+    lyt.assign_sidb({5, 2, 1}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({4, 8, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({4, 10, 0}, dot_tag::NORMAL);
+
+    lyt.assign_sidb({4, 14, 0}, dot_tag::NORMAL);
+
+    const quicksim_params params{.sim_params = simulation_parameters{2, -0.32, 5.6, 5}};
+
+    const auto simulation_results = quicksim(lyt, params);
+
+    REQUIRE(simulation_results.has_value());
+
+    const auto ground_state = checked_result(simulation_results).groundstates();
+    REQUIRE(ground_state.size() == 1);
+
+    CHECK(ground_state.front().get_charge_state({0, 0, 0}) == charge_state::NEGATIVE);
+    CHECK(ground_state.front().get_charge_state({1, 1, 1}) == charge_state::NEUTRAL);
+    CHECK(ground_state.front().get_charge_state({2, 2, 1}) == charge_state::NEGATIVE);
+    CHECK(ground_state.front().get_charge_state({8, 0, 0}) == charge_state::NEGATIVE);
+    CHECK(ground_state.front().get_charge_state({6, 1, 1}) == charge_state::NEUTRAL);
+    CHECK(ground_state.front().get_charge_state({5, 2, 1}) == charge_state::NEGATIVE);
+    CHECK(ground_state.front().get_charge_state({4, 8, 0}) == charge_state::NEUTRAL);
+    CHECK(ground_state.front().get_charge_state({4, 10, 0}) == charge_state::NEGATIVE);
+    CHECK(ground_state.front().get_charge_state({4, 14, 0}) == charge_state::NEGATIVE);
+}
+
+TEST_CASE("QuickSim AND gate simulation on the Si-111 surface", "[quicksim]")
+{
+    SECTION("no input applied")
+    {
+        const auto            lyt = blueprints::and_gate_111();
+        const quicksim_params params{.sim_params      = simulation_parameters{2, -0.32, 5.6, 5},
+                                     .iteration_steps = 3000,
+                                     .alpha           = 0.5};
+
+        const auto simulation_results = quicksim(lyt, params);
+
+        REQUIRE(simulation_results.has_value());
+
+        const auto ground_state = checked_result(simulation_results).groundstates();
+        REQUIRE(ground_state.size() == 1);
+
+        CHECK(ground_state.front().get_charge_state({0, 0, 0}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({1, 1, 1}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({25, 0, 0}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({23, 1, 1}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({4, 4, 0}) == charge_state::NEUTRAL);
+        CHECK(ground_state.front().get_charge_state({21, 4, 0}) == charge_state::NEUTRAL);
+        CHECK(ground_state.front().get_charge_state({5, 5, 1}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({19, 5, 1}) == charge_state::NEGATIVE);
+
+        CHECK(ground_state.front().get_charge_state({17, 8, 0}) == charge_state::NEUTRAL);
+        CHECK(ground_state.front().get_charge_state({8, 8, 0}) == charge_state::NEUTRAL);
+        CHECK(ground_state.front().get_charge_state({9, 9, 1}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({15, 9, 1}) == charge_state::NEGATIVE);
+
+        CHECK(ground_state.front().get_charge_state({10, 18, 0}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({13, 17, 0}) == charge_state::NEUTRAL);
+        CHECK(ground_state.front().get_charge_state({16, 18, 0}) == charge_state::NEGATIVE);
+
+        CHECK(ground_state.front().get_charge_state({15, 21, 1}) == charge_state::NEUTRAL);
+        CHECK(ground_state.front().get_charge_state({17, 23, 0}) == charge_state::NEGATIVE);
+
+        CHECK(ground_state.front().get_charge_state({19, 25, 1}) == charge_state::NEUTRAL);
+        CHECK(ground_state.front().get_charge_state({21, 27, 0}) == charge_state::NEGATIVE);
+
+        CHECK(ground_state.front().get_charge_state({23, 29, 1}) == charge_state::NEGATIVE);
+    }
+
+    SECTION("10 input applied")
+    {
+        auto lyt = blueprints::and_gate_111();
+        lyt.assign_sidb({0, 0, 0}, dot_tag::EMPTY);
+        lyt.assign_sidb({23, 1, 1}, dot_tag::EMPTY);
+
+        const quicksim_params params{.sim_params      = simulation_parameters{2, -0.32, 5.6, 5},
+                                     .iteration_steps = 3000,
+                                     .alpha           = 0.5};
+
+        const auto simulation_results = quicksim(lyt, params);
+
+        REQUIRE(simulation_results.has_value());
+
+        const auto ground_state = checked_result(simulation_results).groundstates();
+
+        REQUIRE(ground_state.size() == 1);
+
+        CHECK(ground_state.front().get_charge_state({1, 1, 1}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({25, 0, 0}) == charge_state::NEGATIVE);
+
+        CHECK(ground_state.front().get_charge_state({4, 4, 0}) == charge_state::NEUTRAL);
+        CHECK(ground_state.front().get_charge_state({21, 4, 0}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({5, 5, 1}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({19, 5, 1}) == charge_state::NEUTRAL);
+
+        CHECK(ground_state.front().get_charge_state({8, 8, 0}) == charge_state::NEUTRAL);
+        CHECK(ground_state.front().get_charge_state({17, 8, 0}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({9, 9, 1}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({15, 9, 1}) == charge_state::NEUTRAL);
+
+        CHECK(ground_state.front().get_charge_state({10, 18, 0}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({13, 17, 0}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({16, 18, 0}) == charge_state::NEUTRAL);
+
+        CHECK(ground_state.front().get_charge_state({15, 21, 1}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({17, 23, 0}) == charge_state::NEUTRAL);
+
+        CHECK(ground_state.front().get_charge_state({19, 25, 1}) == charge_state::NEGATIVE);
+        CHECK(ground_state.front().get_charge_state({21, 27, 0}) == charge_state::NEUTRAL);
+
+        CHECK(ground_state.front().get_charge_state({23, 29, 1}) == charge_state::NEGATIVE);
+    }
+
+    SECTION("timeout with 100 ms")
+    {
+        auto lyt = blueprints::and_gate_111();
+        /** @brief Records the worker's first progress report. */
+        bool                  worker_started = false;
+        const quicksim_params params{
+            .sim_params         = simulation_parameters{2, -0.32, 5.6, 5},
+            .iteration_steps    = 1,
+            .alpha              = 0.5,
+            .number_threads     = 1,
+            .timeout            = 100,
+            .on_worker_progress = [&worker_started](auto, auto, auto, auto, auto, const bool active)
+            {
+                if (active)
+                {
+                    worker_started = true;
+                    std::this_thread::sleep_for(std::chrono::milliseconds{125});
+                }
+            }};
+        const auto simulation_results_timeout_100 = quicksim(lyt, params);
+
+        CHECK(worker_started);
+        REQUIRE_FALSE(simulation_results_timeout_100.has_value());
+    }
+}
+
+TEST_CASE("QuickSim reports progress", "[quicksim]")
+{
+    layout lyt{};
+    lyt.assign_sidb({0, 0, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({4, 0, 0}, dot_tag::NORMAL);
+    lyt.assign_sidb({6, 0, 0}, dot_tag::NORMAL);
+
+    progress_recorder rec{};
+
+    const quicksim_params qs_params{.sim_params      = simulation_parameters{2, -0.32},
+                                    .iteration_steps = 10,
+                                    .number_threads  = 2,
+                                    .on_progress     = rec.callback()};
+
+    const auto simulation_results = quicksim(lyt, qs_params);
+
+    REQUIRE(simulation_results.has_value());
+
+    // every thread runs its share of the iterations
+    CHECK(rec.is_consistent("iterations"));
+    CHECK(rec.final_count("iterations") == 10);
+}

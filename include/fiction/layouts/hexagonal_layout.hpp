@@ -1,58 +1,50 @@
-//
-// Created by marcel on 15.09.21.
-//
+/*
+ * Copyright (c) 2018 - 2023 Marcel Walter
+ * Copyright (c) 2023 - present Chair for Design Automation, Technical University of Munich
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Licensed under the MIT License
+ */
 
-#ifndef FICTION_HEXAGONAL_LAYOUT_HPP
-#define FICTION_HEXAGONAL_LAYOUT_HPP
+/**
+ * @file
+ * @brief Hexagonal grid layout in the four pointy- and flat-top offset arrangements.
+ * @author Marcel Walter (marcelwa)
+ * @author Willem Lambooy (wlambooy)
+ * @author Simon Hofmann (simon1hofmann)
+ */
 
-#include "fiction/layouts/coordinates.hpp"
-#include "fiction/utils/range.hpp"
+#pragma once
+
+#include "fiction/layouts/arrangement.hpp"
+#include "fiction/layouts/layout_base.hpp"
 
 #include <mockturtle/networks/detail/foreach.hpp>
 
 #include <algorithm>
 #include <array>
-#include <cassert>
+#include <concepts>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
-#include <memory>
-#include <type_traits>
+#include <limits>
+#include <optional>
+#include <ranges>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
-namespace fiction
+namespace fiction::layouts
 {
 
 /**
- * \verbatim
-     / \
-   /     \
-  |       |
-  |       |
-   \     /
-     \ /
-  \endverbatim
- */
-struct pointy_top_hex
-{
-    using orientation = pointy_top_hex;
-};
-
-/**
- * \verbatim
-     _____
-    /     \
-   /       \
-   \       /
-    \_____/
-  \endverbatim
- */
-struct flat_top_hex
-{
-    using orientation = flat_top_hex;
-};
-
-/**
+ * A layout type that utilizes offset coordinates to represent a hexagonal grid. Its faces are organized in an offset
+ * coordinate system as provided. The arrangement fixed at construction selects which rows or columns are shifted. Row
+ * arrangements yield pointy-top hexagons, column arrangements flat-top hexagons. The four arrangements look as follows.
+ *
+ * `arrangement::ODD_ROW`:
  * \verbatim
          / \     / \     / \
        /     \ /     \ /     \
@@ -69,10 +61,8 @@ struct flat_top_hex
        \     / \     / \     /
          \ /     \ /     \ /
   \endverbatim
- */
-struct odd_row_hex : pointy_top_hex
-{};
-/**
+ *
+ * `arrangement::EVEN_ROW`:
  * \verbatim
          / \     / \     / \
        /     \ /     \ /     \
@@ -89,10 +79,8 @@ struct odd_row_hex : pointy_top_hex
        \     / \     / \     /
          \ /     \ /     \ /
   \endverbatim
- */
-struct even_row_hex : pointy_top_hex
-{};
-/**
+ *
+ * `arrangement::ODD_COLUMN`:
  * \verbatim
      _____         _____
     /     \       /     \
@@ -108,11 +96,8 @@ struct even_row_hex : pointy_top_hex
    \       /     \       /
     \_____/       \_____/
   \endverbatim
- */
-struct odd_column_hex : flat_top_hex
-{};
-
-/**
+ *
+ * `arrangement::EVEN_COLUMN`:
  * \verbatim
             _____         _____
            /     \       /     \
@@ -128,92 +113,117 @@ struct odd_column_hex : flat_top_hex
           \       /     \       /
            \_____/       \_____/
   \endverbatim
- */
-struct even_column_hex : flat_top_hex
-{};
-
-/**
- * A layout type that utilizes offset coordinates to represent a hexagonal grid. Its faces are organized in an offset
- * coordinate system as provided. Hexagons can be in the pointy_top_hex or flat_top_hex orientation. Based on that, two
- * respectively possible coordinate systems emerge accordingly: odd_row_hex and even_row_hex for pointy tops and
- * odd_column_hex and even_column_hex for flat tops. All are sketched in ASCII above.
  *
  * Other representations would be using cube or axial coordinates for instance, but since we want the layouts to be
  * rectangular-ish, offset coordinates make the most sense here.
  *
  * https://www.redblobgames.com/grids/hexagons/ is a wonderful resource on the topic.
  *
- * @tparam OffsetCoordinateType The coordinate implementation to be used. Offset coordinates are required.
- * @tparam HexagonalCoordinateSystem One of the following: odd_row_hex, even_row_hex, odd_column_hex, even_column_hex.
- * @tparam CubeCoordinateType Internally, cube coordinates are needed for certain algorithms or calculations.
  */
-template <typename OffsetCoordinateType = offset::ucoord_t, typename HexagonalCoordinateSystem = even_row_hex,
-          typename CubeCoordinateType = cube::coord_t>
-class hexagonal_layout
+class hexagonal_layout : public layout_base
 {
   public:
 #pragma region Types and constructors
 
-    using coordinate   = OffsetCoordinateType;
-    using aspect_ratio = OffsetCoordinateType;
+    /** Axis sizes. */
+    using layout_base::extent;
+    /** Signed coordinate values. */
+    using layout_base::coordinate;
 
-    using cube_coordinate = CubeCoordinateType;
-
-    struct hexagonal_layout_storage
+    /**
+     * Cube coordinates identify faces of the hexagonal grid with three signed axes that sum to zero. The layout uses
+     * them internally for neighbor calculations. A wonderful resource on the topic is
+     * https://www.redblobgames.com/grids/hexagons/#coordinates-cube
+     */
+    struct cube_coordinate
     {
-        explicit hexagonal_layout_storage(const aspect_ratio& ar) noexcept : dimension{ar} {};
-
-        aspect_ratio dimension;
+        /**
+         * x coordinate.
+         */
+        int64_t x;
+        /**
+         * y coordinate.
+         */
+        int64_t y;
+        /**
+         * z coordinate.
+         */
+        int64_t z;
+        /**
+         * Creates a cube coordinate at the origin.
+         */
+        constexpr cube_coordinate() noexcept : x{0}, y{0}, z{0} {}
+        /**
+         * Creates a cube coordinate from its three axes.
+         *
+         * @param cube_x x coordinate.
+         * @param cube_y y coordinate.
+         * @param cube_z z coordinate.
+         */
+        constexpr cube_coordinate(const int64_t cube_x, const int64_t cube_y, const int64_t cube_z) noexcept :
+                x{cube_x},
+                y{cube_y},
+                z{cube_z}
+        {}
+        /**
+         * Compares against another cube coordinate for equality.
+         *
+         * @param other Right-hand side coordinate.
+         * @return `true` iff all axes are equal.
+         */
+        constexpr bool operator==(const cube_coordinate& other) const noexcept
+        {
+            return x == other.x && y == other.y && z == other.z;
+        }
+        /**
+         * Adds another cube coordinate axis by axis.
+         *
+         * @param other Right-hand side coordinate.
+         * @return The sum of both coordinates.
+         */
+        [[nodiscard]] constexpr cube_coordinate operator+(const cube_coordinate& other) const noexcept
+        {
+            return {x + other.x, y + other.y, z + other.z};
+        }
     };
 
+    /** Minimum number of incoming neighbors. */
     static constexpr auto min_fanin_size = 0u;  // NOLINT(readability-identifier-naming): mockturtle requirement
+    /** Maximum number of incoming neighbors. */
     static constexpr auto max_fanin_size = 5u;  // NOLINT(readability-identifier-naming): mockturtle requirement
 
+    /** Geometry base type. */
     using base_type = hexagonal_layout;
 
-    using hex_arrangement = HexagonalCoordinateSystem;
-
-    using storage = std::shared_ptr<hexagonal_layout_storage>;
-
     /**
-     * Standard constructor. The given aspect ratio points to the highest possible coordinate in the layout. That means
-     * in the even_column_hex ASCII layout representation above `ar = (3,2)`. Consequently, with `ar = (0,0)`, the
-     * layout has exactly one coordinate.
-     *
-     * @param ar Highest possible position in the layout.
+     * Creates geometry with half-open, zero-origin bounds. The default extent is empty.
+     * @param a Arrangement of shifted rows or columns.
+     * @param size Axis sizes.
+     * @throws std::invalid_argument If a size exceeds the coordinate domain.
+     * @throws std::out_of_range If the layer count exceeds two.
      */
-    explicit hexagonal_layout(const aspect_ratio& ar = {}) : strg{std::make_shared<hexagonal_layout_storage>(ar)}
-    {
-        static_assert(std::is_same_v<HexagonalCoordinateSystem, odd_row_hex> ||
-                          std::is_same_v<HexagonalCoordinateSystem, even_row_hex> ||
-                          std::is_same_v<HexagonalCoordinateSystem, odd_column_hex> ||
-                          std::is_same_v<HexagonalCoordinateSystem, even_column_hex>,
-                      "HexagonalCoordinateSystem has to be one of the following: odd_row_hex, even_row_hex, "
-                      "odd_column_hex, even_column_hex");
-    }
-
-    explicit hexagonal_layout(std::shared_ptr<hexagonal_layout_storage> s) : strg{std::move(s)}
-    {
-        static_assert(std::is_same_v<HexagonalCoordinateSystem, odd_row_hex> ||
-                          std::is_same_v<HexagonalCoordinateSystem, even_row_hex> ||
-                          std::is_same_v<HexagonalCoordinateSystem, odd_column_hex> ||
-                          std::is_same_v<HexagonalCoordinateSystem, even_column_hex>,
-                      "HexagonalCoordinateSystem has to be one of the following: odd_row_hex, even_row_hex, "
-                      "odd_column_hex, even_column_hex");
-    }
-    /**
-     * Clones the layout returning a deep copy.
-     *
-     * @return Deep copy of the layout.
-     */
+    explicit hexagonal_layout(const layouts::arrangement a, const extent& size = {}) :
+            layout_extent{checked(size)},
+            shift{a}
+    {}
+    /** @return Independent copy of the geometry. */
     [[nodiscard]] hexagonal_layout clone() const noexcept
     {
-        return hexagonal_layout(std::make_shared<hexagonal_layout_storage>(*strg));
+        return *this;
+    }
+    /**
+     * Returns the arrangement of the shifted rows or columns.
+     *
+     * @return Arrangement fixed at construction.
+     */
+    [[nodiscard]] layouts::arrangement get_arrangement() const noexcept
+    {
+        return shift;
     }
     /**
      * Creates and returns a coordinate in the layout from the given x-, y-, and z-values.
      *
-     * @note This function is equivalent to calling `OffsetCoordinateType(x, y, z)`.
+     * @note This function is equivalent to calling `coordinate(x, y, z)`.
      *
      * @tparam X x-type.
      * @tparam Y y-type.
@@ -221,75 +231,76 @@ class hexagonal_layout
      * @param x x-value.
      * @param y y-value.
      * @param z z-value.
-     * @return A coordinate in the layout of type `OffsetCoordinateType`.
+     * @return A coordinate in the layout of type `coordinate`.
+     * @throws std::overflow_error If an axis is outside the signed 32-bit range.
      */
-    template <typename X, typename Y, typename Z = uint64_t>
-    constexpr OffsetCoordinateType coord(const X x, const Y y, const Z z = 0ul) const noexcept
+    template <std::integral X, std::integral Y, std::integral Z = uint64_t>
+    constexpr coordinate coord(const X x, const Y y, const Z z = 0ul) const
     {
-        return OffsetCoordinateType(x, y, z);
+        return coordinate(x, y, z);
     }
 
 #pragma endregion
 
 #pragma region Structural properties
-    /**
-     * Returns the layout's x-dimension, i.e., returns the biggest x-value that still belongs to the layout.
-     *
-     * @return x-dimension.
-     */
-    [[nodiscard]] uint64_t x() const noexcept
+    /** @return Number of coordinates along x. */
+    [[nodiscard]] uint32_t width() const noexcept
     {
-        return strg->dimension.x;
+        return layout_extent.width;
     }
-    /**
-     * Returns the layout's y-dimension, i.e., returns the biggest y-value that still belongs to the layout.
-     *
-     * @return y-dimension.
-     */
-    [[nodiscard]] uint64_t y() const noexcept
+    /** @return Number of coordinates along y. */
+    [[nodiscard]] uint32_t height() const noexcept
     {
-        return strg->dimension.y;
+        return layout_extent.height;
     }
-    /**
-     * Returns the layout's z-dimension, i.e., returns the biggest z-value that still belongs to the layout.
-     *
-     * @return z-dimension.
-     */
-    [[nodiscard]] uint64_t z() const noexcept
+    /** @return Number of layers. */
+    [[nodiscard]] uint32_t layers() const noexcept
     {
-        return strg->dimension.z;
+        return layout_extent.layers;
     }
-    /**
-     * Returns the layout's number of faces depending on the coordinate type.
-     *
-     * @return Area of layout.
-     */
+    /** @return Independent value of the layout extent. */
+    [[nodiscard]] extent get_extent() const noexcept
+    {
+        return layout_extent;
+    }
+    /** @return Width times height. */
     [[nodiscard]] uint64_t area() const noexcept
     {
-        return fiction::area(strg->dimension);
+        return area_of(layout_extent);
     }
     /**
-     * Updates the layout's dimensions, effectively resizing it.
-     *
-     * @param ar New aspect ratio.
+     * Changes the geometry's axis sizes.
+     * @param size Axis sizes.
+     * @throws std::invalid_argument If a size exceeds the coordinate domain.
+     * @throws std::out_of_range If the layer count exceeds two. The dimensions remain unchanged.
      */
-    void resize(const aspect_ratio& ar) noexcept
+    void resize(const extent& size)
     {
-        strg->dimension = ar;
+        layout_extent = checked(size);
     }
-
+    /** @return Last coordinate in iteration order, or no value for empty geometry. */
+    [[nodiscard]] std::optional<coordinate> last_coordinate() const noexcept
+    {
+        if (width() == 0 || height() == 0 || layers() == 0)
+        {
+            return std::nullopt;
+        }
+        return coordinate{width() - 1, height() - 1, layers() - 1};
+    }
 #pragma endregion
 
 #pragma region row / column detection
+    // Coordinate predicates belong to the layout interface used by generic algorithms.
+    // NOLINTBEGIN(readability-convert-member-functions-to-static): generic algorithms use the layout member interface
     /**
      * Checks if the given coordinate is located in a row with an odd index.
      *
      * @param c Coordinate to check.
      * @return `true` iff `c` is located in an odd row.
      */
-    [[nodiscard]] bool is_in_odd_row(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool is_in_odd_row(const coordinate& c) const noexcept
     {
-        return c.y % 2 == 1;
+        return c.y % 2 != 0;
     }
     /**
      * Checks if the given coordinate is located in a row with an even index.
@@ -297,7 +308,7 @@ class hexagonal_layout
      * @param c Coordinate to check.
      * @return `true` iff `c` is located in an even row.
      */
-    [[nodiscard]] bool is_in_even_row(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool is_in_even_row(const coordinate& c) const noexcept
     {
         return c.y % 2 == 0;
     }
@@ -307,9 +318,9 @@ class hexagonal_layout
      * @param c Coordinate to check.
      * @return `true` iff `c` is located in an odd column.
      */
-    [[nodiscard]] bool is_in_odd_column(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool is_in_odd_column(const coordinate& c) const noexcept
     {
-        return c.x % 2 == 1;
+        return c.x % 2 != 0;
     }
     /**
      * Checks if the given coordinate is located in a column with an even index.
@@ -317,7 +328,7 @@ class hexagonal_layout
      * @param c Coordinate to check.
      * @return `true` iff `c` is located in an even column.
      */
-    [[nodiscard]] bool is_in_even_column(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool is_in_even_column(const coordinate& c) const noexcept
     {
         return c.x % 2 == 0;
     }
@@ -326,209 +337,116 @@ class hexagonal_layout
 
 #pragma region Cardinal operations
     /**
-     * Returns the coordinate that is directly adjacent in northern direction of a given coordinate `c`, i.e., the face
-     * whose y-dimension is lower by 1. If `c`'s y-dimension is already at minimum, `c` is returned instead.
-     *
-     * @param c Coordinate whose northern counterpart is desired.
-     * @return Coordinate adjacent and north of `c`.
+     * Returns the north neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] constexpr OffsetCoordinateType north(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> north(const coordinate& c) const noexcept
     {
-        if (c.y == 0ull)
-        {
-            return c;
-        }
-
-        auto nc = c;
-        --nc.y;
-
-        return nc;
+        return bounded_neighbor(c, 0, -1, 0);
     }
     /**
-     * Returns the coordinate that is located in north-eastern direction of a given coordinate `c`. Depending on the
-     * hexagonal orientation of the layout, the dimension values of the returned coordinate may differ.
-     *
-     * @param c Coordinate whose north-eastern counterpart is desired.
-     * @return Coordinate directly north-eastern of `c`.
+     * Returns the north-east neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] constexpr OffsetCoordinateType north_east(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> north_east(const coordinate& c) const noexcept
     {
-        auto ne = to_offset_coordinate(to_cube_coordinate(c) + CubeCoordinateType{+1, 0, -1});
-
-        ne.z = c.z;
-
-        return is_within_bounds(ne) ? ne : c;
+        if (!contains_coordinate(c))
+        {
+            return std::nullopt;
+        }
+        const auto step = cube_coordinate{+1, 0, -1};
+        return bounded_offset(offset_axes(to_cube_coordinate(c) + step), c.z);
     }
     /**
-     * Returns the coordinate that is directly adjacent in eastern direction of a given coordinate `c`, i.e., the face
-     * whose x-dimension is higher by 1. If `c`'s x-dimension is already at maximum, `c` is returned instead.
-     *
-     * @param c Coordinate whose eastern counterpart is desired.
-     * @return Coordinate adjacent and east of `c`.
+     * Returns the east neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType east(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> east(const coordinate& c) const noexcept
     {
-        auto ec = c;
-
-        if (c.x > x())
-        {
-            ec.d = 1;
-        }
-        else if (c.x < x())
-        {
-            ++ec.x;
-        }
-
-        return ec;
+        return bounded_neighbor(c, 1, 0, 0);
     }
     /**
-     * Returns the coordinate that is located in south-eastern direction of a given coordinate `c`. Depending on the
-     * hexagonal orientation of the layout, the dimension values of the returned coordinate may differ.
-     *
-     * @param c Coordinate whose south-eastern counterpart is desired.
-     * @return Coordinate directly south-eastern of `c`.
+     * Returns the south-east neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] constexpr OffsetCoordinateType south_east(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> south_east(const coordinate& c) const noexcept
     {
-        if constexpr (std::is_same_v<typename hex_arrangement::orientation, pointy_top_hex>)
+        if (!contains_coordinate(c))
         {
-            auto se = to_offset_coordinate(to_cube_coordinate(c) + CubeCoordinateType{0, -1, +1});
-
-            se.z = c.z;
-
-            return is_within_bounds(se) ? se : c;
+            return std::nullopt;
         }
-        else
-        {
-            auto se = to_offset_coordinate(to_cube_coordinate(c) + CubeCoordinateType{+1, -1, 0});
-
-            se.z = c.z;
-
-            return is_within_bounds(se) ? se : c;
-        }
+        const auto step =
+            is_row_arrangement(get_arrangement()) ? cube_coordinate{0, -1, +1} : cube_coordinate{+1, -1, 0};
+        return bounded_offset(offset_axes(to_cube_coordinate(c) + step), c.z);
     }
     /**
-     * Returns the coordinate that is directly adjacent in southern direction of a given coordinate `c`, i.e., the face
-     * whose y-dimension is higher by 1. If `c`'s y-dimension is already at maximum, `c` is returned instead.
-     *
-     * @param c Coordinate whose southern counterpart is desired.
-     * @return Coordinate adjacent and south of `c`.
+     * Returns the south neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType south(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> south(const coordinate& c) const noexcept
     {
-        auto sc = c;
-
-        if (c.y > y())
-        {
-            sc.d = 1;
-        }
-        else if (c.y < y())
-        {
-            ++sc.y;
-        }
-
-        return sc;
+        return bounded_neighbor(c, 0, 1, 0);
     }
     /**
-     * Returns the coordinate that is located in south-western direction of a given coordinate `c`. Depending on the
-     * hexagonal orientation of the layout, the dimension values of the returned coordinate may differ.
-     *
-     * @param c Coordinate whose south-western counterpart is desired.
-     * @return Coordinate directly south-western of `c`.
+     * Returns the south-west neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] constexpr OffsetCoordinateType south_west(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> south_west(const coordinate& c) const noexcept
     {
-        auto sw = to_offset_coordinate(to_cube_coordinate(c) + CubeCoordinateType{-1, 0, +1});
-
-        sw.z = c.z;
-
-        return is_within_bounds(sw) ? sw : c;
+        if (!contains_coordinate(c))
+        {
+            return std::nullopt;
+        }
+        const auto step = cube_coordinate{-1, 0, +1};
+        return bounded_offset(offset_axes(to_cube_coordinate(c) + step), c.z);
     }
     /**
-     * Returns the coordinate that is directly adjacent in western direction of a given coordinate `c`, i.e., the face
-     * whose x-dimension is lower by 1. If `c`'s x-dimension is already at minimum, `c` is returned instead.
-     *
-     * @param c Coordinate whose western counterpart is desired.
-     * @return Coordinate adjacent and west of `c`.
+     * Returns the west neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] constexpr OffsetCoordinateType west(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> west(const coordinate& c) const noexcept
     {
-        if (c.x == 0ull)
-        {
-            return c;
-        }
-
-        auto wc = c;
-        --wc.x;
-
-        return wc;
+        return bounded_neighbor(c, -1, 0, 0);
     }
     /**
-     * Returns the coordinate that is located in north-western direction of a given coordinate `c`. Depending on the
-     * hexagonal orientation of the layout, the dimension values of the returned coordinate may differ.
-     *
-     * @param c Coordinate whose north-western counterpart is desired.
-     * @return Coordinate directly north-western of `c`.
+     * Returns the north-west neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] constexpr OffsetCoordinateType north_west(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> north_west(const coordinate& c) const noexcept
     {
-        if constexpr (std::is_same_v<typename hex_arrangement::orientation, pointy_top_hex>)
+        if (!contains_coordinate(c))
         {
-            auto nw = to_offset_coordinate(to_cube_coordinate(c) + CubeCoordinateType{0, +1, -1});
-
-            nw.z = c.z;
-
-            return is_within_bounds(nw) ? nw : c;
+            return std::nullopt;
         }
-        else
-        {
-            auto nw = to_offset_coordinate(to_cube_coordinate(c) + CubeCoordinateType{-1, +1, 0});
-
-            nw.z = c.z;
-
-            return is_within_bounds(nw) ? nw : c;
-        }
+        const auto step =
+            is_row_arrangement(get_arrangement()) ? cube_coordinate{0, +1, -1} : cube_coordinate{-1, +1, 0};
+        return bounded_offset(offset_axes(to_cube_coordinate(c) + step), c.z);
     }
     /**
-     * Returns the coordinate that is directly above a given coordinate `c`, i.e., the face whose z-dimension is higher
-     * by 1. If `c`'s z-dimension is already at maximum, `c` is returned instead.
-     *
-     * @param c Coordinate whose above counterpart is desired.
-     * @return Coordinate directly above `c`.
+     * Returns the above neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType above(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> above(const coordinate& c) const noexcept
     {
-        auto ac = c;
-
-        if (c.z > z())
-        {
-            ac.d = 1;
-        }
-        else if (c.z < z())
-        {
-            ++ac.z;
-        }
-
-        return ac;
+        return bounded_neighbor(c, 0, 0, 1);
     }
     /**
-     * Returns the coordinate that is directly below a given coordinate `c`, i.e., the face whose z-dimension is lower
-     * by 1. If `c`'s z-dimension is already at minimum, `c` is returned instead.
-     *
-     * @param c Coordinate whose below counterpart is desired.
-     * @return Coordinate directly below `c`.
+     * Returns the below neighbor when both coordinates lie inside the geometry.
+     * @param c Base coordinate.
+     * @return Neighbor, or no value at a boundary or outside the geometry.
      */
-    [[nodiscard]] constexpr OffsetCoordinateType below(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> below(const coordinate& c) const noexcept
     {
-        if (c.z == 0ull)
-        {
-            return c;
-        }
-
-        auto bc = c;
-        --bc.z;
-
-        return bc;
+        return bounded_neighbor(c, 0, 0, -1);
     }
     /**
      * Returns `true` iff coordinate `c2` is directly north of coordinate `c1`.
@@ -537,10 +455,10 @@ class hexagonal_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is directly north of `c1`.
      */
-    [[nodiscard]] constexpr bool is_north_of(const OffsetCoordinateType& c1,
-                                             const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_north_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        return c1 != c2 && north(c1) == c2;
+        return static_cast<int64_t>(c2.x) - c1.x == 0 && static_cast<int64_t>(c2.y) - c1.y == -1 &&
+               static_cast<int64_t>(c2.z) - c1.z == 0;
     }
     /**
      * Returns `true` iff coordinate `c2` is directly east of coordinate `c1`.
@@ -549,9 +467,10 @@ class hexagonal_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is directly east of `c1`.
      */
-    [[nodiscard]] bool is_east_of(const OffsetCoordinateType& c1, const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_east_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        return c1 != c2 && east(c1) == c2;
+        return static_cast<int64_t>(c2.x) - c1.x == 1 && static_cast<int64_t>(c2.y) - c1.y == 0 &&
+               static_cast<int64_t>(c2.z) - c1.z == 0;
     }
     /**
      * Returns `true` iff coordinate `c2` is directly south of coordinate `c1`.
@@ -560,9 +479,10 @@ class hexagonal_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is directly south of `c1`.
      */
-    [[nodiscard]] bool is_south_of(const OffsetCoordinateType& c1, const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_south_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        return c1 != c2 && south(c1) == c2;
+        return static_cast<int64_t>(c2.x) - c1.x == 0 && static_cast<int64_t>(c2.y) - c1.y == 1 &&
+               static_cast<int64_t>(c2.z) - c1.z == 0;
     }
     /**
      * Returns `true` iff coordinate `c2` is directly west of coordinate `c1`.
@@ -571,10 +491,10 @@ class hexagonal_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is directly west of `c1`.
      */
-    [[nodiscard]] constexpr bool is_west_of(const OffsetCoordinateType& c1,
-                                            const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_west_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        return c1 != c2 && west(c1) == c2;
+        return static_cast<int64_t>(c2.x) - c1.x == -1 && static_cast<int64_t>(c2.y) - c1.y == 0 &&
+               static_cast<int64_t>(c2.z) - c1.z == 0;
     }
     /**
      * Returns `true` iff coordinate `c2` is either north, north-east, east, south-east, south, south-west, west, or
@@ -583,22 +503,13 @@ class hexagonal_layout
      * @param c1 Base coordinate.
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is directly adjacent to `c1` in one of the six different ordinal directions possible for
-     * the layout's hexagonal orientation.
+     * the layout's arrangement.
      */
-    [[nodiscard]] bool is_adjacent_of(const OffsetCoordinateType& c1, const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] bool is_adjacent_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        bool is_adjacent = false;
-
-        foreach_adjacent_coordinate(c1,
-                                    [&c2, &is_adjacent](const auto& ac1)
-                                    {
-                                        if (ac1 == c2)
-                                        {
-                                            is_adjacent = true;
-                                        }
-                                    });
-
-        return is_adjacent;
+        const auto a = to_cube_coordinate(c1);
+        const auto b = to_cube_coordinate(c2);
+        return c1.z == c2.z && std::max({std::abs(a.x - b.x), std::abs(a.y - b.y), std::abs(a.z - b.z)}) == 1;
     }
     /**
      * Similar to is_adjacent_of but also considers `c1`'s elevation, i.e., if `c2` is adjacent to `above(c1)` or
@@ -608,10 +519,10 @@ class hexagonal_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is either adjacent of `c1` or `c1`'s elevations.
      */
-    [[nodiscard]] bool is_adjacent_elevation_of(const OffsetCoordinateType& c1,
-                                                const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] bool is_adjacent_elevation_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        return is_adjacent_of(c1, c2) || is_adjacent_of(above(c1), c2) || is_adjacent_of(below(c1), c2);
+        const auto dz = static_cast<int64_t>(c2.z) - c1.z;
+        return dz >= -1 && dz <= 1 && is_adjacent_of(c1, coordinate{c2.x, c2.y, c1.z});
     }
     /**
      * Returns `true` iff coordinate `c2` is directly above coordinate `c1`.
@@ -620,9 +531,10 @@ class hexagonal_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is directly above `c1`.
      */
-    [[nodiscard]] bool is_above(const OffsetCoordinateType& c1, const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_above(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        return c1 != c2 && above(c1) == c2;
+        return static_cast<int64_t>(c2.x) - c1.x == 0 && static_cast<int64_t>(c2.y) - c1.y == 0 &&
+               static_cast<int64_t>(c2.z) - c1.z == 1;
     }
     /**
      * Returns `true` iff coordinate `c2` is directly below coordinate `c1`.
@@ -631,9 +543,10 @@ class hexagonal_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is directly below `c1`.
      */
-    [[nodiscard]] constexpr bool is_below(const OffsetCoordinateType& c1, const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_below(const coordinate& c1, const coordinate& c2) const noexcept
     {
-        return c1 != c2 && below(c1) == c2;
+        return static_cast<int64_t>(c2.x) - c1.x == 0 && static_cast<int64_t>(c2.y) - c1.y == 0 &&
+               static_cast<int64_t>(c2.z) - c1.z == -1;
     }
     /**
      * Returns `true` iff coordinate `c2` is somewhere north of coordinate `c1`.
@@ -642,8 +555,7 @@ class hexagonal_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is somewhere north of `c1`.
      */
-    [[nodiscard]] constexpr bool is_northwards_of(const OffsetCoordinateType& c1,
-                                                  const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_northwards_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
         return (c1.z == c2.z) && (c1.y > c2.y) && (c1.x == c2.x);
     }
@@ -654,8 +566,7 @@ class hexagonal_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is somewhere east of `c1`.
      */
-    [[nodiscard]] constexpr bool is_eastwards_of(const OffsetCoordinateType& c1,
-                                                 const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_eastwards_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
         return (c1.z == c2.z) && (c1.y == c2.y) && (c1.x < c2.x);
     }
@@ -666,8 +577,7 @@ class hexagonal_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is somewhere south of `c1`.
      */
-    [[nodiscard]] constexpr bool is_southwards_of(const OffsetCoordinateType& c1,
-                                                  const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_southwards_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
         return (c1.z == c2.z) && (c1.y < c2.y) && (c1.x == c2.x);
     }
@@ -678,8 +588,7 @@ class hexagonal_layout
      * @param c2 Coordinate to test for its location in relation to `c1`.
      * @return `true` iff `c2` is somewhere west of `c1`.
      */
-    [[nodiscard]] constexpr bool is_westwards_of(const OffsetCoordinateType& c1,
-                                                 const OffsetCoordinateType& c2) const noexcept
+    [[nodiscard]] constexpr bool is_westwards_of(const coordinate& c1, const coordinate& c2) const noexcept
     {
         return (c1.z == c2.z) && (c1.y == c2.y) && (c1.x > c2.x);
     }
@@ -689,19 +598,19 @@ class hexagonal_layout
      * @param c Coordinate to check for border location.
      * @return `true` iff `c` is located at the layout's northern border.
      */
-    [[nodiscard]] constexpr bool is_at_northern_border(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool is_at_northern_border(const coordinate& c) const noexcept
     {
-        return c.y == 0ull;
+        return contains_coordinate(c) && c.y == 0;
     }
     /**
      * Returns whether the given coordinate is located at the layout's eastern border where x is maximal.
      *
      * @param c Coordinate to check for border location.
-     * @return `true` iff `c` is located at the layout's northern border.
+     * @return `true` iff `c` is located at the layout's eastern border.
      */
-    [[nodiscard]] bool is_at_eastern_border(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool is_at_eastern_border(const coordinate& c) const noexcept
     {
-        return c.x == x();
+        return contains_coordinate(c) && static_cast<uint32_t>(c.x) + 1 == width();
     }
     /**
      * Returns whether the given coordinate is located at the layout's southern border where y is maximal.
@@ -709,9 +618,9 @@ class hexagonal_layout
      * @param c Coordinate to check for border location.
      * @return `true` iff `c` is located at the layout's southern border.
      */
-    [[nodiscard]] bool is_at_southern_border(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool is_at_southern_border(const coordinate& c) const noexcept
     {
-        return c.y == y();
+        return contains_coordinate(c) && static_cast<uint32_t>(c.y) + 1 == height();
     }
     /**
      * Returns whether the given coordinate is located at the layout's western border where x is minimal.
@@ -719,9 +628,9 @@ class hexagonal_layout
      * @param c Coordinate to check for border location.
      * @return `true` iff `c` is located at the layout's western border.
      */
-    [[nodiscard]] constexpr bool is_at_western_border(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool is_at_western_border(const coordinate& c) const noexcept
     {
-        return c.x == 0ull;
+        return contains_coordinate(c) && c.x == 0;
     }
     /**
      * Returns whether the given coordinate is located at any of the layout's borders where x or y are either minimal or
@@ -730,54 +639,66 @@ class hexagonal_layout
      * @param c Coordinate to check for border location.
      * @return `true` iff `c` is located at any of the layout's borders.
      */
-    [[nodiscard]] bool is_at_any_border(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool is_at_any_border(const coordinate& c) const noexcept
     {
         return is_at_northern_border(c) || is_at_eastern_border(c) || is_at_southern_border(c) ||
                is_at_western_border(c);
     }
     /**
-     * Returns the coordinate with the same x and z values as a given coordinate but that is located at the layout's
-     * northern border.
-     *
-     * @param c Coordinate whose border counterpart is desired.
-     * @return The northern border equivalent of `c`.
+     * Projects a coordinate to the northern border.
+     * @param c Coordinate to project.
+     * @return Projection, or no value if the projection lies outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType northern_border_of(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> northern_border_of(const coordinate& c) const noexcept
     {
-        return {c.x, 0ull, c.z};
+        if (!last_coordinate())
+        {
+            return std::nullopt;
+        }
+        const coordinate projected{c.x, 0, c.z};
+        return contains_coordinate(projected) ? std::optional{projected} : std::nullopt;
     }
     /**
-     * Returns the coordinate with the same y and z values as a given coordinate but that is located at the layout's
-     * eastern border.
-     *
-     * @param c Coordinate whose border counterpart is desired.
-     * @return The eastern border equivalent of `c`.
+     * Projects a coordinate to the eastern border.
+     * @param c Coordinate to project.
+     * @return Projection, or no value if the projection lies outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType eastern_border_of(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> eastern_border_of(const coordinate& c) const noexcept
     {
-        return {x(), c.y, c.z};
+        if (!last_coordinate())
+        {
+            return std::nullopt;
+        }
+        const coordinate projected{static_cast<int32_t>(width() - 1), c.y, c.z};
+        return contains_coordinate(projected) ? std::optional{projected} : std::nullopt;
     }
     /**
-     * Returns the coordinate with the same x and z values as a given coordinate but that is located at the layout's
-     * southern border.
-     *
-     * @param c Coordinate whose border counterpart is desired.
-     * @return The southern border equivalent of `c`.
+     * Projects a coordinate to the southern border.
+     * @param c Coordinate to project.
+     * @return Projection, or no value if the projection lies outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType southern_border_of(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> southern_border_of(const coordinate& c) const noexcept
     {
-        return {c.x, y(), c.z};
+        if (!last_coordinate())
+        {
+            return std::nullopt;
+        }
+        const coordinate projected{c.x, static_cast<int32_t>(height() - 1), c.z};
+        return contains_coordinate(projected) ? std::optional{projected} : std::nullopt;
     }
     /**
-     * Returns the coordinate with the same y and z values as a given coordinate but that is located at the layout's
-     * western border.
-     *
-     * @param c Coordinate whose border counterpart is desired.
-     * @return The western border equivalent of `c`.
+     * Projects a coordinate to the western border.
+     * @param c Coordinate to project.
+     * @return Projection, or no value if the projection lies outside the geometry.
      */
-    [[nodiscard]] OffsetCoordinateType western_border_of(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] std::optional<coordinate> western_border_of(const coordinate& c) const noexcept
     {
-        return {0ull, c.y, c.z};
+        if (!last_coordinate())
+        {
+            return std::nullopt;
+        }
+        const coordinate projected{0, c.y, c.z};
+        return contains_coordinate(projected) ? std::optional{projected} : std::nullopt;
     }
     /**
      * Returns whether the given coordinate is located in the ground layer where z is minimal.
@@ -785,29 +706,41 @@ class hexagonal_layout
      * @param c Coordinate to check for elevation.
      * @return `true` iff `c` is in ground layer.
      */
-    [[nodiscard]] constexpr bool is_ground_layer(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] constexpr bool is_ground_layer(const coordinate& c) const noexcept
     {
-        return c.z == 0ull;
+        return c.z == 0;
     }
     /**
-     * Returns whether the given coordinate is located in a crossing layer where z is not minimal.
+     * Returns whether the given coordinate is located in the crossing layer at z = 1.
      *
      * @param c Coordinate to check for elevation.
-     * @return `true` iff `c` is in a crossing layer.
+     * @return `true` iff `c.z` is 1.
      */
-    [[nodiscard]] constexpr bool is_crossing_layer(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] constexpr bool is_crossing_layer(const coordinate& c) const noexcept
     {
-        return c.z > 0;
+        return c.z == 1;
     }
+    // NOLINTEND(readability-convert-member-functions-to-static)
     /**
      * Returns whether the given coordinate is located within the layout bounds.
      *
      * @param c Coordinate to check for boundary.
      * @return `true` iff `c` is located within the layout bounds.
      */
-    [[nodiscard]] constexpr bool is_within_bounds(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] bool contains_coordinate(const coordinate& c) const noexcept
     {
-        return c.x <= x() && c.y <= y() && c.z <= z();
+        return c.x >= 0 && static_cast<uint32_t>(c.x) < width() && c.y >= 0 && static_cast<uint32_t>(c.y) < height() &&
+               c.z >= 0 && static_cast<uint32_t>(c.z) < layers();
+    }
+    /**
+     * @brief Tests whether the geometry contains a coordinate.
+     *
+     * @param c Coordinate.
+     * @return Whether the geometry contains the coordinate.
+     */
+    [[nodiscard]] bool is_within_bounds(const coordinate& c) const noexcept
+    {
+        return contains_coordinate(c);
     }
 
 #pragma endregion
@@ -825,11 +758,12 @@ class hexagonal_layout
      * @return An iterator range from `start` to `stop`. If they are not provided, the first/last coordinate is used as
      * a default.
      */
-    [[nodiscard]] auto coordinates(const OffsetCoordinateType& start = {}, const OffsetCoordinateType& stop = {}) const
+    [[nodiscard]] auto coordinates(const std::optional<coordinate> start = std::nullopt,
+                                   const std::optional<coordinate> stop  = std::nullopt) const
     {
-        return range_t{
-            std::make_pair(coord_iterator{strg->dimension, start.is_dead() ? OffsetCoordinateType{0, 0} : start},
-                           coord_iterator{strg->dimension, stop.is_dead() ? strg->dimension.get_dead() : stop})};
+        const coordinate_iterator first{layout_extent, start.value_or(coordinate{})};
+        const coordinate_iterator last{layout_extent, stop};
+        return std::ranges::subrange{first < last ? first : last, last};
     }
     /**
      * Applies a function to all coordinates accessible in the layout between `start` and `stop`. The iteration order is
@@ -841,32 +775,33 @@ class hexagonal_layout
      * @param stop Last coordinate (exclusive) to include in the range of all coordinates.
      */
     template <typename Fn>
-    void foreach_coordinate(Fn&& fn, const OffsetCoordinateType& start = {},
-                            const OffsetCoordinateType& stop = {}) const
+    void foreach_coordinate(Fn&& fn, const std::optional<coordinate> start = std::nullopt,
+                            const std::optional<coordinate> stop = std::nullopt) const
     {
-        mockturtle::detail::foreach_element(
-            coord_iterator{strg->dimension, start.is_dead() ? OffsetCoordinateType{0, 0} : start},
-            coord_iterator{strg->dimension, stop.is_dead() ? strg->dimension.get_dead() : stop}, fn);
+        const auto range = coordinates(start, stop);
+        mockturtle::detail::foreach_element(range.begin(), range.end(), std::forward<Fn>(fn));
     }
     /**
      * Returns a range of all coordinates accessible in the layout's ground layer between `start` and `stop`. The
-     * iteration order is the same as for the coordinates function but without the z dimension.
+     * iteration order is the same as for the coordinates function but without the z axis.
      *
      * @param start First coordinate to include in the range of all ground coordinates.
      * @param stop Last coordinate (exclusive) to include in the range of all ground coordinates.
      * @return An iterator range from `start` to `stop`. If they are not provided, the first/last coordinate in the
      * ground layer is used as a default.
+     * @throws std::invalid_argument If a range bound lies outside layer zero.
      */
-    [[nodiscard]] auto ground_coordinates(const OffsetCoordinateType& start = {},
-                                          const OffsetCoordinateType& stop  = {}) const
+    [[nodiscard]] auto ground_coordinates(const std::optional<coordinate> start = std::nullopt,
+                                          const std::optional<coordinate> stop  = std::nullopt) const
     {
-        assert(start.z == 0 && stop.z == 0);
-
-        auto ground_layer = aspect_ratio{x(), y(), 0};
-
-        return range_t{
-            std::make_pair(coord_iterator{ground_layer, start.is_dead() ? OffsetCoordinateType{0, 0} : start},
-                           coord_iterator{ground_layer, stop.is_dead() ? ground_layer.get_dead() : stop})};
+        if ((start && start->z != 0) || (stop && stop->z != 0))
+        {
+            throw std::invalid_argument("A ground coordinate range requires layer zero");
+        }
+        const extent              ground_layer{width(), height(), layers() == 0 ? 0u : 1u};
+        const coordinate_iterator first{ground_layer, start.value_or(coordinate{})};
+        const coordinate_iterator last{ground_layer, stop};
+        return std::ranges::subrange{first < last ? first : last, last};
     }
     /**
      * Applies a function to all coordinates accessible in the layout's ground layer between `start` and `stop`. The
@@ -876,23 +811,19 @@ class hexagonal_layout
      * @param fn Functor to apply to each coordinate in the range.
      * @param start First coordinate to include in the range of all ground coordinates.
      * @param stop Last coordinate (exclusive) to include in the range of all ground coordinates.
+     * @throws std::invalid_argument If a range bound lies outside layer zero.
      */
     template <typename Fn>
-    void foreach_ground_coordinate(Fn&& fn, const OffsetCoordinateType& start = {},
-                                   const OffsetCoordinateType& stop = {}) const
+    void foreach_ground_coordinate(Fn&& fn, const std::optional<coordinate> start = std::nullopt,
+                                   const std::optional<coordinate> stop = std::nullopt) const
     {
-        assert(start.z == 0 && stop.z == 0);
-
-        auto ground_layer = aspect_ratio{x(), y(), 0};
-
-        mockturtle::detail::foreach_element(
-            coord_iterator{ground_layer, start.is_dead() ? OffsetCoordinateType{0, 0} : start},
-            coord_iterator{ground_layer, stop.is_dead() ? ground_layer.get_dead() : stop}, fn);
+        const auto range = ground_coordinates(start, stop);
+        mockturtle::detail::foreach_element(range.begin(), range.end(), std::forward<Fn>(fn));
     }
     /**
      * Returns a container that contains all coordinates that are adjacent to a given one. Thereby, cardinal and ordinal
-     * directions are being considered, i.e., the container will contain all coordinates `ac` for which `is_adjacent(c,
-     * ac)` returns `true`.
+     * directions are being considered, i.e., the container will contain all coordinates `ac` for which
+     * `is_adjacent_of(c, ac)` returns `true`.
      *
      * Coordinates that are outside of the layout bounds are not considered. Thereby, the size of the returned container
      * is at most 6.
@@ -900,9 +831,9 @@ class hexagonal_layout
      * @param c Coordinate whose adjacent ones are desired.
      * @return A container that contains all of `c`'s adjacent coordinates.
      */
-    auto adjacent_coordinates(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] auto adjacent_coordinates(const coordinate& c) const
     {
-        std::vector<OffsetCoordinateType> cnt{};
+        std::vector<coordinate> cnt{};
         cnt.reserve(max_fanin_size + 1);  // reserve memory
 
         foreach_adjacent_coordinate(c, [&cnt](const auto& ac) { cnt.push_back(ac); });
@@ -912,44 +843,46 @@ class hexagonal_layout
     /**
      * Applies a function to all coordinates adjacent to a given one in accordance with `adjacent_coordinates`. Thereby,
      * cardinal and ordinal directions are being considered, i.e., the given function is applied to all coordinates ac
-     * for which `is_adjacent(c, ac)` returns `true`.
+     * for which `is_adjacent_of(c, ac)` returns `true`.
      *
      * Coordinates that are outside of the layout bounds are not considered. Thereby, at most 6 coordinates are touched.
      *
      * @tparam Fn Functor type.
      * @param c Coordinate whose adjacent ones are desired.
-     * @param fn Functor to apply to each of `c`'s adjacent coordinates.
+     * @param fn Functor invoked as an lvalue for each of `c`'s adjacent coordinates.
      */
     template <typename Fn>
-    void foreach_adjacent_coordinate(const OffsetCoordinateType& c, Fn&& fn) const
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): repeated calls require an lvalue callback.
+    void foreach_adjacent_coordinate(const coordinate& c, Fn&& fn) const
     {
+        if (!contains_coordinate(c))
+        {
+            return;
+        }
+
         // six possible directions in cube coordinates
-        static constexpr const std::array<CubeCoordinateType, 6> cube_directions{
+        static constexpr const std::array<cube_coordinate, 6> cube_directions{
             {{+1, -1, 0}, {+1, 0, -1}, {0, +1, -1}, {-1, +1, 0}, {-1, 0, +1}, {0, -1, +1}}};
 
         // for each direction
-        std::for_each(cube_directions.cbegin(), cube_directions.cend(),
-                      [this, &c, &fn](const auto& dir)
-                      {
-                          // convert given coordinate to the cube system, add direction, and convert back to offset
-                          auto neighbor = to_offset_coordinate(to_cube_coordinate(c) + dir);
-                          // since cube coordinates don't carry the layer information, it has to be manually added
-                          neighbor.z = c.z;
-
-                          // add neighboring coordinate if there was no over-/underflow
-                          if (is_within_bounds(neighbor))
-                          {
-                              std::invoke(std::forward<Fn>(fn), std::move(neighbor));
-                          }
-                      });
+        std::ranges::for_each(cube_directions,
+                              [this, &c, &fn](const auto& dir)
+                              {
+                                  auto neighbor = bounded_offset(offset_axes(to_cube_coordinate(c) + dir), c.z);
+                                  if (neighbor)
+                                  {
+                                      std::invoke(fn, *neighbor);
+                                  }
+                              });
     }
     /**
      * Returns a container that contains all coordinates pairs of opposing adjacent coordinates with
-     * respect to a given one. In this hexagonal layout, the container content depends on the hexagonal orientation.
+     * respect to a given one. In this hexagonal layout, the container content depends on the arrangement.
      *
-     * In case of a pointy_top_hex orientation, the container will contain (`east(c)`, `west(c)`), (`north_east(c)`,
-     * `south_west(c)`), (`north_west(c)`, `south_east(c)`). In case of a flat_top_hex orientation, the container will
-     * contain (`north(c)`, `south(c)`), (`north_east(c)`, `south_west(c)`), (`north_west(c)`, `south_east(c)`) instead.
+     * In case of a row arrangement (pointy-top), the container will contain (`east(c)`, `west(c)`), (`north_east(c)`,
+     * `south_west(c)`), (`north_west(c)`, `south_east(c)`). In case of a column arrangement (flat-top), the container
+     * will contain (`north(c)`, `south(c)`), (`north_east(c)`, `south_west(c)`), (`north_west(c)`, `south_east(c)`)
+     * instead.
      *
      * This function comes in handy when straight lines on the layout are to be examined.
      *
@@ -958,9 +891,9 @@ class hexagonal_layout
      * @param c Coordinate whose opposite ones are desired.
      * @return A container that contains pairs of `c`'s opposing coordinates.
      */
-    auto adjacent_opposite_coordinates(const OffsetCoordinateType& c) const noexcept
+    [[nodiscard]] auto adjacent_opposite_coordinates(const coordinate& c) const
     {
-        std::vector<std::pair<OffsetCoordinateType, OffsetCoordinateType>> cnt{};
+        std::vector<std::pair<coordinate, coordinate>> cnt{};
         cnt.reserve((max_fanin_size + 1) / 2);  // reserve memory
 
         foreach_adjacent_opposite_coordinates(c, [&cnt](const auto& cp) { cnt.push_back(cp); });
@@ -969,11 +902,11 @@ class hexagonal_layout
     }
     /**
      * Applies a function to all opposing coordinate pairs adjacent to a given one. In this hexagonal layout, the
-     * function application depends on the hexagonal orientation.
+     * function application depends on the arrangement.
      *
-     * In case of a pointy_top_hex orientation, the function will apply to (`east(c)`, `west(c)`), (`north_east(c)`,
-     * `south_west(c)`), (`north_west(c)`, `south_east(c)`). In case of a flat_top_hex orientation, the function will
-     * apply to (`north(c)`, `south(c)`), (`north_east(c)`, `south_west(c)`), (`north_west(c)`, `south_east(c)`)
+     * In case of a row arrangement (pointy-top), the function will apply to (`east(c)`, `west(c)`), (`north_east(c)`,
+     * `south_west(c)`), (`north_west(c)`, `south_east(c)`). In case of a column arrangement (flat-top), the function
+     * will apply to (`north(c)`, `south(c)`), (`north_east(c)`, `south_west(c)`), (`north_west(c)`, `south_east(c)`)
      * instead.
      *
      * This function comes in handy when straight lines on the layout are to be examined.
@@ -982,40 +915,34 @@ class hexagonal_layout
      *
      * @tparam Fn Functor type.
      * @param c Coordinate whose opposite adjacent ones are desired.
-     * @param fn Functor to apply to each of `c`'s opposite adjacent coordinate pairs.
+     * @param fn Functor invoked as an lvalue for each of `c`'s opposite adjacent coordinate pairs.
      */
     template <typename Fn>
-    void foreach_adjacent_opposite_coordinates(const OffsetCoordinateType& c, Fn&& fn) const
+    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): repeated calls require an lvalue callback.
+    void foreach_adjacent_opposite_coordinates(const coordinate& c, Fn&& fn) const
     {
-        const auto apply_if_not_c = [&c, &fn](auto cardinal1, auto cardinal2) noexcept
+        const auto apply_if_present = [&fn](auto cardinal1, auto cardinal2)
         {
-            if (cardinal1 != c && cardinal2 != c)
+            if (cardinal1 && cardinal2)
             {
-                std::invoke(std::forward<Fn>(fn), std::make_pair(std::move(cardinal1), std::move(cardinal2)));
+                std::invoke(fn, std::make_pair(*cardinal1, *cardinal2));
             }
         };
 
-        if constexpr (std::is_same_v<typename hex_arrangement::orientation, pointy_top_hex>)
+        if (is_row_arrangement(get_arrangement()))
         {
-            apply_if_not_c(east(c), west(c));
+            apply_if_present(east(c), west(c));
         }
-        else  // flat top
+        else  // column arrangement, flat top
         {
-            apply_if_not_c(north(c), south(c));
+            apply_if_present(north(c), south(c));
         }
 
-        apply_if_not_c(north_east(c), south_west(c));
-        apply_if_not_c(north_west(c), south_east(c));
+        apply_if_present(north_east(c), south_west(c));
+        apply_if_present(north_west(c), south_east(c));
     }
 
 #pragma endregion
-
-// data types cannot properly be converted to bit field types
-#pragma GCC diagnostic push
-#ifndef __clang__
-#pragma GCC diagnostic ignored "-Wuseless-cast"
-#endif
-#pragma GCC diagnostic ignored "-Wconversion"
 
 #pragma region coordinates
     /**
@@ -1024,77 +951,143 @@ class hexagonal_layout
      * This implementation is adapted from https://www.redblobgames.com/grids/hexagons/codegen/output/lib.cpp
      *
      * @param offset_coord Offset coordinate to convert.
-     * @return Cube coordinate representing `offset_coord` in the layout's hexagonal orientation.
+     * @return Cube coordinate representing `offset_coord` in the layout's arrangement.
      */
-    [[nodiscard]] constexpr CubeCoordinateType
-    to_cube_coordinate(const OffsetCoordinateType& offset_coord) const noexcept
+    [[nodiscard]] cube_coordinate to_cube_coordinate(const coordinate& offset_coord) const noexcept
     {
-        CubeCoordinateType cube_coord{0, 0, 0};
+        // 64-bit arithmetic keeps the conversion free of overflow for every 32-bit coordinate
+        const int64_t offset = is_odd_arrangement(get_arrangement()) ? -1 : 1;
+        const int64_t ox     = offset_coord.x;
+        const int64_t oy     = offset_coord.y;
 
-        constexpr const auto offset = std::is_same_v<HexagonalCoordinateSystem, odd_row_hex> ||
-                                              std::is_same_v<HexagonalCoordinateSystem, odd_column_hex> ?
-                                          -1 :
-                                          1;
+        cube_coordinate cube_coord{0, 0, 0};
 
-        if constexpr (std::is_same_v<typename hex_arrangement::orientation, pointy_top_hex>)
+        if (is_row_arrangement(get_arrangement()))
         {
-            cube_coord.x = offset_coord.x -
-                           static_cast<decltype(cube_coord.x)>((offset_coord.y + offset * (offset_coord.y & 1)) / 2);
-            cube_coord.z = offset_coord.y;
-            cube_coord.y = -cube_coord.x - cube_coord.z;
+            cube_coord.x = ox - half_shifted(oy, offset);
+            cube_coord.z = oy;
         }
-        else if constexpr (std::is_same_v<typename hex_arrangement::orientation, flat_top_hex>)
+        else
         {
-            cube_coord.x = offset_coord.x;
-            cube_coord.z = offset_coord.y -
-                           static_cast<decltype(cube_coord.z)>((offset_coord.x + offset * (offset_coord.x & 1)) / 2);
-            cube_coord.y = -cube_coord.x - cube_coord.z;
+            cube_coord.x = ox;
+            cube_coord.z = oy - half_shifted(ox, offset);
         }
+
+        cube_coord.y = -cube_coord.x - cube_coord.z;
 
         return cube_coord;
     }
     /**
-     * Converts a cube coordinate to an offset coordinate.
+     * Converts a cube coordinate to an offset coordinate. The result lies in the ground layer.
      *
      * This implementation is adapted from https://www.redblobgames.com/grids/hexagons/codegen/output/lib.cpp
      *
      * @param cube_coord Cube coordinate to convert.
-     * @return Offset coordinate representing `cube_coord` in the layout's hexagonal orientation.
+     * @return Offset coordinate representing `cube_coord`, or no value if an axis exceeds 32 bits.
      */
-    [[nodiscard]] constexpr OffsetCoordinateType
-    to_offset_coordinate(const CubeCoordinateType& cube_coord) const noexcept
+    [[nodiscard]] std::optional<coordinate> to_offset_coordinate(const cube_coordinate& cube_coord) const noexcept
     {
-        // the generated coordinate will be in ground layer
-        OffsetCoordinateType offset_coord{0, 0};
-
-        constexpr const auto offset = std::is_same_v<HexagonalCoordinateSystem, odd_row_hex> ||
-                                              std::is_same_v<HexagonalCoordinateSystem, odd_column_hex> ?
-                                          -1 :
-                                          1;
-        if constexpr (std::is_same_v<typename hex_arrangement::orientation, pointy_top_hex>)
+        const bool row          = is_row_arrangement(get_arrangement());
+        const auto fixed_axis   = row ? cube_coord.z : cube_coord.x;
+        const auto shifted_axis = row ? cube_coord.x : cube_coord.z;
+        // The shift can cancel at most half of the unchanged 32-bit axis.
+        if (!std::in_range<int32_t>(fixed_axis) ||
+            shifted_axis < 2 * static_cast<int64_t>(std::numeric_limits<int32_t>::min()) ||
+            shifted_axis > 2 * static_cast<int64_t>(std::numeric_limits<int32_t>::max()))
         {
-            offset_coord.x = static_cast<decltype(offset_coord.x)>(
-                cube_coord.x + static_cast<int64_t>((cube_coord.z + offset * (cube_coord.z & 1)) / 2));
-            offset_coord.y = static_cast<decltype(offset_coord.y)>(cube_coord.z);
+            return {};
         }
-        else if constexpr (std::is_same_v<typename hex_arrangement::orientation, flat_top_hex>)
+        const auto [x, y] = offset_axes(cube_coord);
+        if (!std::in_range<int32_t>(x) || !std::in_range<int32_t>(y))
         {
-            offset_coord.x = static_cast<decltype(offset_coord.x)>(cube_coord.x);
-            offset_coord.y = static_cast<decltype(offset_coord.y)>(
-                cube_coord.z + static_cast<int64_t>((cube_coord.x + offset * (cube_coord.x & 1)) / 2));
+            return {};
         }
-
-        return offset_coord;
+        return coordinate{static_cast<int32_t>(x), static_cast<int32_t>(y)};
     }
 
 #pragma endregion
 
-#pragma GCC diagnostic pop
-
   private:
-    storage strg;
+    /**
+     * Halves an axis value after moving an odd value by `offset`, which is the shift between neighboring rows or
+     * columns in offset coordinates.
+     *
+     * @param value Axis value.
+     * @param offset Shift of odd values, -1 for odd and +1 for even arrangements.
+     * @return `(value + offset) / 2` for an odd value and `value / 2` for an even one.
+     */
+    [[nodiscard]] static constexpr int64_t half_shifted(const int64_t value, const int64_t offset) noexcept
+    {
+        return (value + (value % 2 != 0 ? offset : 0)) / 2;
+    }
+    /**
+     * Converts cube coordinates to offset axes without narrowing.
+     *
+     * @param cube_coord Cube coordinate.
+     * @return Signed 64-bit x and y offset axes.
+     */
+    [[nodiscard]] std::pair<int64_t, int64_t> offset_axes(const cube_coordinate& cube_coord) const noexcept
+    {
+        const int64_t offset = is_odd_arrangement(get_arrangement()) ? -1 : 1;
+        auto          x      = cube_coord.x;
+        auto          y      = cube_coord.z;
+        if (is_row_arrangement(get_arrangement()))
+        {
+            x += half_shifted(y, offset);
+        }
+        else
+        {
+            y += half_shifted(x, offset);
+        }
+        return {x, y};
+    }
+    /**
+     * Checks layout bounds before narrowing offset axes.
+     *
+     * @param axes Signed 64-bit offset axes.
+     * @param layer Coordinate layer.
+     * @return Coordinate in the layout, or no value.
+     */
+    [[nodiscard]] std::optional<coordinate> bounded_offset(const std::pair<int64_t, int64_t>& axes,
+                                                           const int32_t                      layer) const noexcept
+    {
+        const auto [nx, ny] = axes;
+        if (nx < 0 || std::cmp_greater_equal(nx, width()) || ny < 0 || std::cmp_greater_equal(ny, height()) ||
+            layer < 0 || static_cast<uint32_t>(layer) >= layers())
+        {
+            return {};
+        }
+        return coordinate{nx, ny, layer};
+    }
+    /**
+     * Computes a Cartesian step with wide arithmetic and checks both positions against the geometry.
+     * @param c Base coordinate.
+     * @param dx x step.
+     * @param dy y step.
+     * @param dz z step.
+     * @return Neighbor, or no value outside the geometry.
+     */
+    [[nodiscard]] std::optional<coordinate> bounded_neighbor(const coordinate& c, const int32_t dx, const int32_t dy,
+                                                             const int32_t dz) const noexcept
+    {
+        if (!contains_coordinate(c))
+        {
+            return std::nullopt;
+        }
+        const auto nx = static_cast<int64_t>(c.x) + dx;
+        const auto ny = static_cast<int64_t>(c.y) + dy;
+        const auto nz = static_cast<int64_t>(c.z) + dz;
+        if (nx < 0 || std::cmp_greater_equal(nx, width()) || ny < 0 || std::cmp_greater_equal(ny, height()) || nz < 0 ||
+            std::cmp_greater_equal(nz, layers()))
+        {
+            return std::nullopt;
+        }
+        return coordinate{nx, ny, nz};
+    }
+    /** Independent axis sizes. */
+    extent layout_extent{};
+    /** Arrangement of shifted rows or columns. */
+    layouts::arrangement shift;
 };
 
-}  // namespace fiction
-
-#endif  // FICTION_HEXAGONAL_LAYOUT_HPP
+}  // namespace fiction::layouts

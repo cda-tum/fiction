@@ -1,12 +1,11 @@
 # Set a default build type if none was specified
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   message(STATUS "Setting build type to 'Release' as none was specified.")
-  set(CMAKE_BUILD_TYPE
-      Release
-      CACHE STRING "Choose the type of build." FORCE)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Choose the type of build." FORCE)
   # Set the possible values of build type for cmake-gui, ccmake
-  set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release"
-                                               "MinSizeRel" "RelWithDebInfo")
+  set_property(
+    CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "MinSizeRel"
+                                    "RelWithDebInfo")
 endif()
 
 # Generate compile_commands.json to make it easier to work with clang based
@@ -43,7 +42,3 @@ endif()
 if(MSVC)
   add_compile_options(/bigobj)
 endif()
-
-# run vcvarsall when msvc is used
-include(${CMAKE_CURRENT_LIST_DIR}/VCEnvironment.cmake)
-run_vcvarsall()

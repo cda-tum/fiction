@@ -1,0 +1,79 @@
+name: ❓ • Change Detection
+
+# Decides which parts of CI run for a pull request. Every flag defaults to `true` off
+# pull requests, because `push`, `merge_group`, `schedule`, and `workflow_dispatch` have
+# no diff base to compare against — a merge group therefore always runs the full fleet.
+#
+# This replaces the `on: paths:` filters the individual workflows used to carry. A
+# workflow skipped by `paths:` never reports its status context at all, so it can never
+# be a required check; a job skipped by one of these flags still lets the `🚦 Check`
+# guard in `ci.yml` conclude. That difference is the reason this file exists.
+
+on:
+  workflow_call:
+    outputs:
+      run-cpp-tests:
+        description: Whether to build and test the C++ library
+        value: ${{ jobs.change-detection.outputs.run-cpp-tests || false }}
+      run-cpp-linter:
+        description: Whether to run Clang-Tidy
+        value: ${{ jobs.change-detection.outputs.run-cpp-linter || false }}
+      run-codeql:
+        description: Whether to run the CodeQL analysis
+        value: ${{ jobs.change-detection.outputs.run-codeql || false }}
+      run-python-linter:
+        description: Whether to type check the Python sources
+        value: ${{ jobs.change-detection.outputs.run-python-linter || false }}
+      run-python-tests:
+        description: Whether to build the extension from source and run the Python test suite
+        value: ${{ jobs.change-detection.outputs.run-python-tests || false }}
+      run-packaging:
+        description: Whether to build the source distribution and the wheels
+        value: ${{ jobs.change-detection.outputs.run-packaging || false }}
+      run-docker:
+        description: Whether to build the Docker image
+        value: ${{ jobs.change-detection.outputs.run-docker || false }}
+      run-workflows:
+        description: Whether to audit the workflow definitions
+        value: ${{ jobs.change-detection.outputs.run-workflows || false }}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}-change-detection
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  change-detection:
+    name: 🕵️ Check
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read # required to check out the repository
+    outputs:
+      run-cpp-tests: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-cpp-tests == 'true' }}
+      run-cpp-linter: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-cpp-linter == 'true' }}
+      run-codeql: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-codeql == 'true' }}
+      run-python-linter: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-python-linter == 'true' }}
+      run-python-tests: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-python-tests == 'true' }}
+      run-packaging: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-packaging == 'true' }}
+      run-docker: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-docker == 'true' }}
+      run-workflows: ${{ github.event_name != 'pull_request' || steps.select.outputs.run-workflows == 'true' }}
+
+    steps:
+      - name: Check out the pull request merge commit and its parents
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Select jobs for changes to the base tree
+        if: github.event_name == 'pull_request'
+        id: select
+        run: bash .github/scripts/select_ci_jobs.sh HEAD^1 HEAD >> "${GITHUB_OUTPUT}"
