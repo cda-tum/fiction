@@ -17,7 +17,7 @@ original commits.
 - 🐛 Keep zero-charge SiDB defects from introducing NaN potentials and energies. ([#1649])
   ([**@marcelwa**])
 - 🐛 Reject missing or nonpositive relative permittivity for charged defects in a SiDB
-  potential landscape. Set the defect’s own permittivity before simulation. ([#1660])
+  potential landscape. Set the defect's own permittivity before simulation. ([#1660])
   ([**@marcelwa**])
 
 ## [0.9.0] - 2026-12-26
