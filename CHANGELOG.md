@@ -16,6 +16,8 @@ original commits.
 
 - 🐛 Prevent shell logs from overwriting scripts, imported files and exports. ([#1635])
   ([**@marcelwa**])
+- 🐛 Reject linked DOT and SVG destinations before `show` overwrites a drawing. ([#1657])
+  ([**@marcelwa**])
 
 ## [0.9.0] - 2026-12-26
 
@@ -2791,6 +2793,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
 [#1635]: https://github.com/cda-tum/fiction/pull/1635
+[#1657]: https://github.com/cda-tum/fiction/pull/1657
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
 
 <!-- Commit links -->

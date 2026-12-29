@@ -398,6 +398,20 @@ def test_all_help_has_inputs_defaults_and_example(shell: Shell) -> None:
             assert section in output, name
 
 
+def _link_sibling(link: Path, target: Path) -> None:
+    """Create a relative symlink, skipping Windows hosts without the privilege.
+
+    Raises:
+        OSError: Link creation failed for another reason.
+    """
+    try:
+        link.symlink_to(target.name)
+    except OSError as error:
+        if sys.platform == "win32" and error.winerror == 1314:
+            pytest.skip("Windows did not grant symbolic-link creation privileges")
+        raise
+
+
 @pytest.mark.parametrize("flags", ["-n", "-g"])
 @pytest.mark.parametrize("symbolic", [False, True])
 def test_real_graphviz_renders_svg(mux21_shell: Shell, tmp_path: Path, flags: str, *, symbolic: bool) -> None:
@@ -408,12 +422,7 @@ def test_real_graphviz_renders_svg(mux21_shell: Shell, tmp_path: Path, flags: st
     target = tmp_path / "target.svg"
     if symbolic:
         target.write_text("original", encoding="utf-8")
-        try:
-            destination.symlink_to(target.name)
-        except OSError as error:
-            if sys.platform == "win32" and error.winerror == 1314:
-                pytest.skip("Windows did not grant symbolic-link creation privileges")
-            raise
+        _link_sibling(destination, target)
     else:
         destination.write_text("original", encoding="utf-8")
     if os.name == "posix":
@@ -443,6 +452,27 @@ def test_graphviz_failure_preserves_destination(
     assert "DOT retained" in output
     assert destination.read_text(encoding="utf-8") == "original"
     assert "digraph" in destination.with_suffix(".dot").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("alias", ["dot", "svg", "hardlink"])
+def test_show_rejects_shared_dot_and_svg(
+    mux21_shell: Shell, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, alias: str
+) -> None:
+    """Preparing the DOT source must not overwrite the SVG before Graphviz runs."""
+    monkeypatch.setattr("mnt.fiction.cli.drawing.shutil.which", lambda _: None)
+    svg = tmp_path / "drawing.svg"
+    dot = svg.with_suffix(".dot")
+    link, target = (svg, dot) if alias == "svg" else (dot, svg)
+    target.write_bytes(b"original")
+    if alias == "hardlink":
+        link.hardlink_to(target)
+    else:
+        _link_sibling(link, target)
+
+    output = mux21_shell.fails(f'show -n --silent -o "{svg}"')
+    assert svg.read_bytes() == b"original"
+    assert dot.samefile(svg)
+    assert "distinct" in output
 
 
 @pytest.mark.parametrize("kind", ["directory", "fifo"])

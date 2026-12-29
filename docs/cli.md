@@ -78,6 +78,8 @@ Each store has one _active_ element, the one commands work on, which is the most
 - `clear [-t -n -g -c]` empties the given stores, or all of them
 
 `show` renders network and gate-layout DOT into SVG when Graphviz's `dot` executable is on `PATH`.
+For `-o drawing.svg`, it also writes `drawing.dot` in the same directory. If the two paths refer to
+the same file through a symbolic or hard link, the command fails before writing either file.
 Without Graphviz, it retains the DOT file and prints its path and the missing requirement. An explicit `.svg`
 request fails if rendering is unavailable; the command never puts DOT content in an SVG file.
 The platform opener is `xdg-open` on Linux, `open` on macOS, and the file association on Windows.
