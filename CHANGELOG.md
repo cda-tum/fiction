@@ -17,6 +17,11 @@ original commits.
   Convert explicit zero-layer triples to `coordinate` before comparing positions.
   ([#1676]) ([**@marcelwa**])
 
+### Fixed
+
+- 🐛 Preserve valid charge distributions in ClusterComplete when SiDBs can accept multiple
+  charges. ([#1677]) ([**@marcelwa**])
+
 ## [0.9.0] - 2026-12-26
 
 _See the [upgrade guide](UPGRADING.md#090) for migration steps._
@@ -2792,6 +2797,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
 [#1627]: https://github.com/cda-tum/fiction/pull/1627
 [#1676]: https://github.com/cda-tum/fiction/pull/1676
+[#1677]: https://github.com/cda-tum/fiction/pull/1677
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
 
 <!-- Commit links -->
