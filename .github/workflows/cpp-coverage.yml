@@ -71,10 +71,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Configure CMake
-        # Keep assertions for gcov. The optimized runners cover the exhaustive NDEBUG cases.
+        # Keep -O0 and assertions for accurate line counts. Skip atomic gcov counters in
+        # dependencies, but keep test callers that execute code from project headers.
         run: >
           cmake -S . --preset coverage -DCMAKE_CXX_COMPILER=g++-15
-          -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=-UNDEBUG
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_CXX_FLAGS_RELEASE='-UNDEBUG -fprofile-exclude-files="^/usr/|/(_deps|vendors)/"'
 
       - name: Build
         run: cmake --build --preset coverage
