@@ -47,7 +47,7 @@ struct inverter_substitution_params
      *
      * Determines which types of nodes should be considered for optimization during the substitution process.
      */
-    enum operation_mode : std::uint8_t
+    enum class operation_mode : std::uint8_t
     {
         /**
          * Optimize only inverters at fanout nodes.
@@ -64,7 +64,7 @@ struct inverter_substitution_params
     };
 
     /** @brief Gate classes to optimize. */
-    operation_mode mode = ALL_NODES;
+    operation_mode mode = operation_mode::ALL_NODES;
 };
 
 namespace detail
@@ -295,9 +295,9 @@ class inverter_substitution_impl
     {
         verification::count_gate_types_stats st{};
         verification::count_gate_types(fo_ntk, &st);
-        rerun =
-            st.num_inv >= 2 && (ps.mode == inverter_substitution_params::FO_ONLY ? st.num_fanout != 0 :
-                                                                                   st.num_and2 != 0 || st.num_or2 != 0);
+        rerun = st.num_inv >= 2 && (ps.mode == inverter_substitution_params::operation_mode::FO_ONLY ?
+                                        st.num_fanout != 0 :
+                                        st.num_and2 != 0 || st.num_or2 != 0);
     }
 
     /**
@@ -425,7 +425,8 @@ class inverter_substitution_impl
     {
         std::vector<typename Ntk::signal> children{};
 
-        if (ps.mode == inverter_substitution_params::AND_OR_ONLY && fo_ntk.is_inv(n) && !fo_ntk.is_po(n))
+        if (ps.mode == inverter_substitution_params::operation_mode::AND_OR_ONLY && fo_ntk.is_inv(n) &&
+            !fo_ntk.is_po(n))
         {
             const auto inv_fanout = networks::fanouts(fo_ntk, n);
             if ((inv_fanout.size() == 1) && (fo_ntk.is_and(inv_fanout[0]) || fo_ntk.is_or(inv_fanout[0])) &&
@@ -446,7 +447,7 @@ class inverter_substitution_impl
             }
         }
 
-        if (ps.mode == inverter_substitution_params::AND_OR_ONLY)
+        if (ps.mode == inverter_substitution_params::operation_mode::AND_OR_ONLY)
         {
             /*
              * If n = m_inv_ao: use children of and_or_nodes
@@ -508,7 +509,7 @@ class inverter_substitution_impl
     {
         if constexpr (mockturtle::has_create_buf_v<Ntk> && mockturtle::has_create_not_v<Ntk>)
         {
-            if (ps.mode == inverter_substitution_params::FO_ONLY)
+            if (ps.mode == inverter_substitution_params::operation_mode::FO_ONLY)
             {
                 if (fanout_outputs.contains(g))
                 {
@@ -615,14 +616,15 @@ Ntk inverter_substitution(const Ntk& ntk, inverter_substitution_params ps = {})
     assert(ntk.is_combinational() && "Network has to be combinational");
 
     auto result = ntk;
-    bool changed{};
-    do
+    bool changed{true};
+    while (changed)
     {
         changed = false;
         // A splitter and an AND/OR gate can share an inverter. Finish each rewrite before matching the next kind.
-        for (const auto mode : {inverter_substitution_params::FO_ONLY, inverter_substitution_params::AND_OR_ONLY})
+        for (const auto mode : {inverter_substitution_params::operation_mode::FO_ONLY,
+                                inverter_substitution_params::operation_mode::AND_OR_ONLY})
         {
-            if (ps.mode == inverter_substitution_params::ALL_NODES || ps.mode == mode)
+            if (ps.mode == inverter_substitution_params::operation_mode::ALL_NODES || ps.mode == mode)
             {
                 detail::inverter_substitution_impl<Ntk> pass{result, {.mode = mode}};
                 if (pass.is_rerun())
@@ -632,7 +634,7 @@ Ntk inverter_substitution(const Ntk& ntk, inverter_substitution_params ps = {})
                 }
             }
         }
-    } while (changed);
+    }
 
     return result;
 }

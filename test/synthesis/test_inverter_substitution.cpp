@@ -16,13 +16,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "utils/equivalence_checking_utils.hpp"
+
 #include <fiction/networks/technology_network.hpp>
 #include <fiction/networks/views/mutable_rank_view.hpp>
 #include <fiction/synthesis/inverter_substitution.hpp>
 #include <fiction/verification/count_gate_types.hpp>
-#include <fiction/verification/virtual_miter.hpp>
 
-#include <mockturtle/algorithms/equivalence_checking.hpp>
 #include <mockturtle/traits.hpp>
 
 #include <vector>
@@ -247,9 +247,7 @@ TEST_CASE("Propagating AND/OR inverter substitution", "[inverter-substitution]")
     CHECK(st_before.num_and2 == st_after.num_or2);
     CHECK(st_before.num_or2 == st_after.num_and2);
 
-    const auto miter = virtual_miter<technology_network>(substituted_network, tec);
-    REQUIRE(miter.has_value());
-    CHECK(mockturtle::equivalence_checking(*miter).value_or(false));
+    check_virtual_eq(tec, substituted_network);
 }
 
 TEST_CASE("Inverter substitution preserves all three inverted fanout branches", "[inverter-substitution]")
@@ -261,9 +259,7 @@ TEST_CASE("Inverter substitution preserves all three inverted fanout branches", 
     ntk.create_po(ntk.create_not(splitter));
 
     const auto result = inverter_substitution(ntk);
-    const auto miter  = virtual_miter<technology_network>(result, ntk);
-    REQUIRE(miter.has_value());
-    CHECK(mockturtle::equivalence_checking(*miter).value_or(false));
+    check_virtual_eq(ntk, result);
 }
 
 TEST_CASE("Inverter substitution preserves overlapping rewrites and repeated outputs", "[inverter-substitution]")
@@ -305,7 +301,5 @@ TEST_CASE("Inverter substitution preserves overlapping rewrites and repeated out
     count_gate_types(result, &after);
     CHECK(after.num_inv < before.num_inv);
 
-    const auto miter = virtual_miter<technology_network>(result, ntk);
-    REQUIRE(miter.has_value());
-    CHECK(mockturtle::equivalence_checking(*miter).value_or(false));
+    check_virtual_eq(ntk, result);
 }
