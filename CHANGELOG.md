@@ -18,7 +18,7 @@ original commits.
   ([#1676]) ([**@marcelwa**])
 - ⚡ Reduce coordinate hash collisions when building dense gate layouts. ([#1678])
   ([**@marcelwa**])
-- ⚡ Speed up QuickExact by updating all SiDB potentials from one matrix row per charge
+- ⚡ Update SiDB potentials in QuickExact and QuickSim from one matrix row per charge
   change. ([#1679]) ([**@marcelwa**])
 
 ### Fixed

@@ -893,10 +893,7 @@ class simulation_state
 
         charge_distribution_state.assign_energy(charge_distribution_state.energy() - internal_potential_values[chosen]);
 
-        for (std::size_t i = 0; i < num_sites; ++i)
-        {
-            internal_potential_values[i] -= landscape_ptr->chargeless_potential(i, chosen);
-        }
+        landscape_ptr->apply_charge_change(chosen, -1.0, internal_potential_values);
     }
 
   private:

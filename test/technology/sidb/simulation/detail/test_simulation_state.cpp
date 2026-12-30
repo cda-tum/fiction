@@ -260,6 +260,7 @@ TEST_CASE("Simulation state over a landscape", "[simulation-state]")
         state.adjacent_search(0.7, negatives);
         CHECK(negatives.size() == 2);
         CHECK(state.num_negative_sidbs() == 2);
+        check_potentials(state);
         std::vector<std::size_t> expected_negatives{};
         for (std::size_t i = 0; i < state.num_sidbs(); ++i)
         {
