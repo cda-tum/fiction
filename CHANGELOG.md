@@ -18,6 +18,8 @@ original commits.
   ([#1676]) ([**@marcelwa**])
 - ⚡ Reduce coordinate hash collisions when building dense gate layouts. ([#1678])
   ([**@marcelwa**])
+- ⚡ Update SiDB potentials in QuickExact and QuickSim from one matrix row per charge
+  change. ([#1679]) ([**@marcelwa**])
 
 ### Fixed
 
@@ -2801,6 +2803,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1676]: https://github.com/cda-tum/fiction/pull/1676
 [#1677]: https://github.com/cda-tum/fiction/pull/1677
 [#1678]: https://github.com/cda-tum/fiction/pull/1678
+[#1679]: https://github.com/cda-tum/fiction/pull/1679
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
 
 <!-- Commit links -->

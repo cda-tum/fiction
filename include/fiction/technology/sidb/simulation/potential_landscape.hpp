@@ -32,6 +32,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <unordered_map>
 #include <utility>
@@ -39,6 +40,12 @@
 
 namespace fiction::sidb::simulation
 {
+
+namespace detail
+{
+/** @brief Simulation state that applies charge changes to its cached potentials. */
+class simulation_state;
+}  // namespace detail
 
 /**
  * @brief The bounds a local potential is tested against to decide whether a charge state is population stable.
@@ -561,6 +568,32 @@ class potential_landscape
     }
 
   private:
+    friend class detail::simulation_state;
+
+    /**
+     * @brief Adds the potential change from one SiDB to the cached internal potentials.
+     *
+     * The matrix is symmetric with a zero diagonal. Its contiguous row gives the contribution to every
+     * site, including zero at the changed site. Validate the dimensions once per charge change.
+     *
+     * @param changed Index of the SiDB whose charge changed.
+     * @param delta Change in its signed charge.
+     * @param values One internal potential per SiDB, in landscape order.
+     * @throws std::out_of_range if the SiDB index is out of range.
+     * @throws std::invalid_argument if the number of potentials differs from the site count.
+     */
+    void apply_charge_change(const std::size_t changed, const double delta, const std::span<double> values) const
+    {
+        validate_index(changed);
+        validate_potential_count(values.size());
+
+        const auto offset = changed * num_sites;
+        for (std::size_t i = 0; i < num_sites; ++i)
+        {
+            values[i] += potentials[offset + i] * delta;
+        }
+    }
+
     /**
      * @brief Validates an SiDB index before matrix indexing.
      *
@@ -597,7 +630,16 @@ class potential_landscape
     void validate_distribution(const charge_distribution& cd, const std::vector<double>& internal_potentials) const
     {
         validate_distribution(cd);
-        if (internal_potentials.size() != num_sites)
+        validate_potential_count(internal_potentials.size());
+    }
+    /**
+     * @brief Checks that every SiDB has one cached internal potential.
+     * @param count Number of cached potentials.
+     * @throws std::invalid_argument if the count differs from the number of SiDBs.
+     */
+    void validate_potential_count(const std::size_t count) const
+    {
+        if (count != num_sites)
         {
             throw std::invalid_argument("One local internal potential per SiDB required");
         }
