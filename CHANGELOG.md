@@ -20,8 +20,8 @@ original commits.
   ([**@marcelwa**])
 - ⚡ Update SiDB potentials in QuickExact and QuickSim from one matrix row per charge
   change. ([#1679]) ([**@marcelwa**])
-- 🔧 Include ClusterComplete and ALGLIB (GPL-2.0-or-later) in every build. Preserve
-  consumer optimization settings. Remove the `FICTION_ALGLIB` option and
+- 🔧 Include ClusterComplete and ALGLIB (GPL-2.0-or-later) in every build while
+  preserving consumer optimization settings. Remove the `FICTION_ALGLIB` option and
   `FICTION_ALGLIB_ENABLED` guards from downstream projects. ([#1680]) ([**@marcelwa**])
 
 ### Fixed
