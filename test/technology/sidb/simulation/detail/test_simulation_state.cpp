@@ -54,6 +54,19 @@ layout three_sidbs()
     return lyt;
 }
 
+/**
+ * @brief Compares each cached potential with a full recomputation.
+ * @param state Simulation state after a charge change.
+ */
+void check_potentials(const detail::simulation_state& state)
+{
+    const auto potentials = state.landscape().local_internal_potentials(state.current());
+    for (std::size_t i = 0; i < potentials.size(); ++i)
+    {
+        CHECK_THAT(state.local_internal_potential(i), WithinAbs(potentials[i], 1E-12));
+    }
+}
+
 }  // namespace
 
 TEST_CASE("Gray-code updates address every independent SiDB", "[simulation-state]")
@@ -107,12 +120,35 @@ TEST_CASE("Incremental potentials follow both directions of a dependent SiDB fli
 
         const auto expected = (code & 1u) != 0 ? charge_state::NEUTRAL : charge_state::NEGATIVE;
         CHECK(state.get_charge_state_by_index(1) == expected);
-        const auto potentials = land.local_internal_potentials(state.current());
-        for (std::size_t i = 0; i < potentials.size(); ++i)
-        {
-            CHECK_THAT(state.local_internal_potential(i), WithinAbs(potentials[i], 1E-12));
-        }
+        check_potentials(state);
     }
+}
+
+TEST_CASE("Three-state potentials agree with full recomputation across carries and reset", "[simulation-state]")
+{
+    layout lyt{};
+    for (int x = 0; x < 4; ++x)
+    {
+        lyt.assign_sidb({x, 0});
+    }
+    const potential_landscape land{lyt, simulation_parameters{2}};
+    detail::simulation_state  state{land, charge_state::NEGATIVE, detail::simulation_state::energy_model::FULL,
+                                    detail::simulation_state::index_decoding::TRACKED};
+    REQUIRE(state.is_three_state_simulation_required());
+    REQUIRE(state.three_state_sidbs().size() >= 2);
+
+    for (uint64_t step = 1; step <= state.max_charge_index_sub_layout(); ++step)
+    {
+        CAPTURE(step);
+        state.increase_charge_index_of_sub_layout_by_one(detail::dependent_dot_mode::VARIABLE,
+                                                         detail::energy_calculation::KEEP_OLD_ENERGY_VALUE,
+                                                         detail::charge_distribution_history::CONSIDER);
+        check_potentials(state);
+    }
+    state.reset_charge_index_sub_layout();
+    CHECK(state.charge_index_of_sub_layout() == 0);
+    CHECK(state.num_negative_sidbs() == state.num_sidbs());
+    check_potentials(state);
 }
 
 TEST_CASE("Simulation state over a landscape", "[simulation-state]")

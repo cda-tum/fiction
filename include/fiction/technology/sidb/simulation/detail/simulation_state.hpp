@@ -1161,22 +1161,6 @@ class simulation_state
         changed_sidb_history.clear();
         changed_sidb_history.reserve(num_sites);
 
-        if (sublayout_charge_index == 0)
-        {
-            for (const auto i : three_state_sidb_indices)
-            {
-                charge_distribution_state.assign_charge_state_by_index(i, model::charge_state::NEGATIVE);
-            }
-        }
-
-        if (charge_index_value == 0)
-        {
-            for (const auto i : two_state_sidb_indices)
-            {
-                charge_distribution_state.assign_charge_state_by_index(i, model::charge_state::NEGATIVE);
-            }
-        }
-
         const auto flip = [this](const std::size_t i, const model::charge_state cs)
         {
             if (const auto old = charge_distribution_state.charge_states()[i]; old != cs)
@@ -1185,6 +1169,22 @@ class simulation_state
                 charge_distribution_state.assign_charge_state_by_index(i, cs);
             }
         };
+
+        if (sublayout_charge_index == 0)
+        {
+            for (const auto i : three_state_sidb_indices)
+            {
+                flip(i, model::charge_state::NEGATIVE);
+            }
+        }
+
+        if (charge_index_value == 0)
+        {
+            for (const auto i : two_state_sidb_indices)
+            {
+                flip(i, model::charge_state::NEGATIVE);
+            }
+        }
 
         // first the sublayout of SiDBs that can be positively charged
         auto quot    = sublayout_charge_index;
