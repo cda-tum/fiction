@@ -16,6 +16,8 @@ original commits.
 - 💥 Use `(x, y)` as the Python coordinate key on layer zero and `(x, y, z)` elsewhere.
   Convert explicit zero-layer triples to `coordinate` before comparing positions.
   ([#1676]) ([**@marcelwa**])
+- ⚡ Reduce coordinate hash collisions when building dense gate layouts. ([#1678])
+  ([**@marcelwa**])
 
 ### Fixed
 
@@ -2798,6 +2800,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1627]: https://github.com/cda-tum/fiction/pull/1627
 [#1676]: https://github.com/cda-tum/fiction/pull/1676
 [#1677]: https://github.com/cda-tum/fiction/pull/1677
+[#1678]: https://github.com/cda-tum/fiction/pull/1678
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
 
 <!-- Commit links -->
