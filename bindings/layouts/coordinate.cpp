@@ -97,7 +97,8 @@ void register_coordinate(nb::module_& m)
 Coordinates sort by z, then y, then x. For equality and hashing, a coordinate
 uses (x, y) on layer zero and (x, y, z) on every other layer. An explicit
 (x, y, 0) tuple is a distinct key. Convert it with coordinate((x, y, 0))
-to compare positions. Changing an axis also changes the hash.
+to compare positions. Ordering comparisons treat (x, y, 0) and (x, y)
+as the same position.
 Keep the axes fixed while using a coordinate as a dictionary key or set member.)doc")
         .def(nb::init<>(), R"doc(Create the origin (0, 0, 0).)doc")
         .def(
@@ -205,31 +206,31 @@ Returns:
         .def(nb::self < nb::self, nb::arg("other"), R"doc(Compare positions in layer, row, column order.
 
 Args:
-    other: Coordinate to compare with this one.
+    other: Coordinate or tuple to compare as a position.
 
 Returns:
     True if this position precedes the other.)doc")
         .def(nb::self > nb::self, nb::arg("other"), R"doc(Compare positions in layer, row, column order.
 
 Args:
-    other: Coordinate to compare with this one.
+    other: Coordinate or tuple to compare as a position.
 
 Returns:
     True if this position follows the other.)doc")
         .def(nb::self <= nb::self, nb::arg("other"), R"doc(Compare positions in layer, row, column order.
 
 Args:
-    other: Coordinate to compare with this one.
+    other: Coordinate or tuple to compare as a position.
 
 Returns:
-    True if this position precedes or equals the other.)doc")
+    True if this position sorts before or ties with the other.)doc")
         .def(nb::self >= nb::self, nb::arg("other"), R"doc(Compare positions in layer, row, column order.
 
 Args:
-    other: Coordinate to compare with this one.
+    other: Coordinate or tuple to compare as a position.
 
 Returns:
-    True if this position follows or equals the other.)doc")
+    True if this position sorts after or ties with the other.)doc")
         // NOLINTEND(misc-redundant-expression)
 
         .def("__repr__", &fiction::layouts::layout_base::coordinate::str,

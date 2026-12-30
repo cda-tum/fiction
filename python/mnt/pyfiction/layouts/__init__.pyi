@@ -32,7 +32,8 @@ class coordinate:
     Coordinates sort by z, then y, then x. For equality and hashing, a coordinate
     uses (x, y) on layer zero and (x, y, z) on every other layer. An explicit
     (x, y, 0) tuple is a distinct key. Convert it with coordinate((x, y, 0))
-    to compare positions. Changing an axis also changes the hash.
+    to compare positions. Ordering comparisons treat (x, y, 0) and (x, y)
+    as the same position.
     Keep the axes fixed while using a coordinate as a dictionary key or set member.
     """
 
@@ -143,7 +144,7 @@ class coordinate:
         Compare positions in layer, row, column order.
 
         Args:
-            other: Coordinate to compare with this one.
+            other: Coordinate or tuple to compare as a position.
 
         Returns:
             True if this position precedes the other.
@@ -154,7 +155,7 @@ class coordinate:
         Compare positions in layer, row, column order.
 
         Args:
-            other: Coordinate to compare with this one.
+            other: Coordinate or tuple to compare as a position.
 
         Returns:
             True if this position follows the other.
@@ -165,10 +166,10 @@ class coordinate:
         Compare positions in layer, row, column order.
 
         Args:
-            other: Coordinate to compare with this one.
+            other: Coordinate or tuple to compare as a position.
 
         Returns:
-            True if this position precedes or equals the other.
+            True if this position sorts before or ties with the other.
         """
 
     def __ge__(self, other: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
@@ -176,10 +177,10 @@ class coordinate:
         Compare positions in layer, row, column order.
 
         Args:
-            other: Coordinate to compare with this one.
+            other: Coordinate or tuple to compare as a position.
 
         Returns:
-            True if this position follows or equals the other.
+            True if this position sorts after or ties with the other.
         """
 
     @override

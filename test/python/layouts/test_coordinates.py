@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import operator
 from typing import TYPE_CHECKING
+from unittest.mock import ANY
 
 import pytest
 
@@ -134,6 +135,22 @@ def test_coordinate_keys_follow_python_numeric_equality() -> None:
     assert point == (1, 2.0)
     assert hash(point) == hash((1, 2.0))
     assert point != object()
+
+
+def test_coordinate_ordering_uses_positions_and_equality_uses_keys() -> None:
+    point = coordinate(1, 2)
+    assert point <= (1, 2, 0)
+    assert point >= (1, 2, 0)
+    assert point != (1, 2, 0)
+    above = coordinate(1, 2, 1)
+    assert above != (1, 2)
+    assert operator.ne((1, 2), above)
+
+
+def test_coordinate_defers_equality_to_unrelated_types() -> None:
+    point = coordinate()
+    assert point == ANY
+    assert not operator.ne(point, ANY)
 
 
 @pytest.mark.parametrize(
