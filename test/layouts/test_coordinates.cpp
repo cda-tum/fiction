@@ -35,7 +35,6 @@
 #include <fmt/format.h>
 
 #include <concepts>
-#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -161,7 +160,8 @@ TEST_CASE("Every signed coordinate is a value", "[coordinates][size-contract]")
 TEST_CASE("Coordinate hashes separate dense columns on signed layers", "[coordinates]")
 {
     using coordinate = layout_base::coordinate;
-    std::unordered_set<std::size_t> hashes{};
+    // Power-of-two hash tables select buckets using the low bits, even on 64-bit platforms.
+    std::unordered_set<uint32_t> low_bits{};
 
     for (const auto z : {-1, 0, 1})
     {
@@ -169,13 +169,13 @@ TEST_CASE("Coordinate hashes separate dense columns on signed layers", "[coordin
         {
             for (int y = -128; y < 128; ++y)
             {
-                hashes.insert(std::hash<coordinate>{}({x, y, z}));
+                low_bits.insert(static_cast<uint32_t>(std::hash<coordinate>{}({x, y, z})));
             }
         }
     }
 
     // Allow occasional collisions, but reject systematic overlap between neighboring columns.
-    CHECK(hashes.size() >= 3 * 16 * 256 * 99 / 100);
+    CHECK(low_bits.size() >= 3 * 16 * 256 * 99 / 100);
 }
 
 TEST_CASE("Extent sizes validate the coordinate domain", "[coordinates][size-contract]")
