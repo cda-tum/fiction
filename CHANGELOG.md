@@ -19,8 +19,8 @@ original commits.
 
 ### Fixed
 
-- 🐛 Preserve valid ClusterComplete ground states when SiDBs can accept multiple charges.
-  ([#1677]) ([**@marcelwa**])
+- 🐛 Preserve valid charge distributions in ClusterComplete when SiDBs can accept multiple
+  charges. ([#1677]) ([**@marcelwa**])
 
 ## [0.9.0] - 2026-12-26
 

@@ -62,11 +62,8 @@ namespace fiction::sidb::simulation::engines
 struct clustercomplete_params
 {
     /**
-     * @brief This enum class provides meaningful options for configuring the reporting of the *Ground State Space*
-     * statistics. These statistic may be used especially to configure the validity witness partitioning options for
-     * *Ground State Space*, that may impair runtimes when set too high, but could provide a large benefit to the
-     * complexity of the unfolding process of large simulation problems by performing more involved pruning procedures
-     * in the construction stage.
+     * @brief Controls reporting of *Ground State Space* statistics.
+     * The statistics show how many candidates remain after pruning with the selected witness limits.
      */
     enum class ground_state_space_reporting : uint8_t
     {

@@ -247,6 +247,9 @@ TEST_CASE("ClusterComplete preserves competing charge assignments under local po
 {
     // A five-site child needs three positive witnesses. One of them can also take the negative charge.
     clustercomplete_params params{.sim_params = simulation_parameters{3, -0.32}, .available_threads = 1};
+    const auto             limit                              = GENERATE(uint64_t{0}, uint64_t{6}, uint64_t{7});
+    params.validity_witness_partitioning_max_cluster_size_gss = limit;
+    params.num_overlapping_witnesses_limit_gss                = limit;
 
     // Reference indices and energies come from enumerating all 729 charge distributions with the same potentials.
     std::vector<uint64_t> expected{};
@@ -284,6 +287,17 @@ TEST_CASE("ClusterComplete preserves competing charge assignments under local po
     REQUIRE(ground.size() == 1);
     CHECK(ground.front().charge_index(3) == expected.front());
     CHECK_THAT(ground.front().energy(), Catch::Matchers::WithinAbs(ground_energy, ERROR_MARGIN));
+}
+
+TEST_CASE("ClusterComplete returns no states when every SiDB requires a positive charge in base two",
+          "[clustercomplete]")
+{
+    layout lyt{};
+    lyt.assign_sidb({0, 0, 0});
+    lyt.assign_sidb({4, 0, 0});
+
+    const clustercomplete_params params{.sim_params = simulation_parameters{2, -0.32}, .global_potential = -2.0};
+    CHECK(clustercomplete(lyt, params).charge_distributions.empty());
 }
 
 TEST_CASE("Single SiDB ClusterComplete simulation with global external potential", "[clustercomplete]")

@@ -146,10 +146,8 @@ class ground_state_space_impl
                                  -fiction::utils::math::ERROR_MARGIN - land.params().mu_plus()}
     {}
     /**
-     * @brief The main loop in the *Ground State Space* construction. Charge spaces are updated until a fixed point is
-     * reached, after which a merging of children to their direct parent is performed. This process repeats until the
-     * parent to which the children are merged is the top cluster, the cluster containing all SiDBs in the layout. The
-     * Ground State Space is the resulting hierarchical charge space structure.
+     * @brief Prunes charge spaces to a fixed point before each merge. Construction ends at the top cluster or
+     * when any cluster runs out of candidates.
      *
      * @return The results of the construction, which include the top cluster which parents all other clusters, and
      * thereby contains the charge spaces of each cluster.
@@ -162,10 +160,10 @@ class ground_state_space_impl
 
             while (!terminate)
             {
-                while (!update_charge_spaces())
-                {}
-
-                move_up_hierarchy();
+                if (update_charge_spaces())
+                {
+                    move_up_hierarchy();
+                }
             }
         }
 
@@ -567,8 +565,6 @@ class ground_state_space_impl
             return true;
         }
 
-        bool fixpoint = true;
-
         std::vector<uint64_t> removed_ms{};
         removed_ms.reserve(c->charge_space.size());
 
@@ -579,9 +575,14 @@ class ground_state_space_impl
 
             if (!perform_potential_bound_analysis<potential_bound_analysis_mode::ANALYZE_MULTISET>(pst))
             {
-                handle_invalid_state(pst);
                 removed_ms.emplace_back(pst.multiset_conf);
-                fixpoint = false;
+                if (removed_ms.size() == c->charge_space.size())
+                {
+                    // No assignment exists and there is no replacement projection for the last state.
+                    terminate = true;
+                    break;
+                }
+                handle_invalid_state(pst);
             }
         }
 
@@ -590,7 +591,7 @@ class ground_state_space_impl
             c->charge_space.erase(cluster_charge_state{m});
         }
 
-        return fixpoint;
+        return removed_ms.empty();
     }
     /**
      * @brief The charge spaces of each cluster in the current clst are checked and updated accordingly when needed.
@@ -610,6 +611,10 @@ class ground_state_space_impl
             if (!skip_cluster.has_value() || c->uid != *skip_cluster)
             {
                 fixpoint &= check_charge_space(c);
+                if (terminate)
+                {
+                    return false;
+                }
             }
         }
 
@@ -927,12 +932,8 @@ class ground_state_space_impl
         }
     }
     /**
-     * @brief This function performs the complete merging operation from a set of sibling clusters to their direct
-     * parent. In this process, combinations of charge space elements of the children are considered in special detail,
-     * before passing them to the charge space of the parent and flattening these details such that the process of
-     * checking multiset charge configurations in respective charge spaces of the clusters in the clst may continue as
-     * before. The termination of the *Ground State Space* algorithm is signalled when the clst only contains
-     * the top cluster.
+     * @brief Merges sibling clusters into their parent and updates the potential bounds of the remaining clusters.
+     * Continues merging while the charge spaces stay nonempty and need no further pruning.
      */
     void move_up_hierarchy() noexcept
     {
@@ -1030,10 +1031,12 @@ class ground_state_space_impl
  * stability until a fixed point is reached. Merging children into their parent then exposes interactions between
  * larger groups of SiDBs. Repeating pruning and merging folds the charge spaces into the top cluster, which retains
  * the configurations and compositions of the complete hierarchy. *ClusterComplete* unfolds this hierarchy to
- * enumerate physically valid charge distributions.
+ * enumerate physically valid charge distributions. If any cluster runs out of candidates, construction stops
+ * with an empty charge space at the top cluster.
  *
- * Each charge must have enough eligible SiDBs. Within both pruning limits, a linear scan also checks whether
- * distinct SiDBs can fill all charge counts simultaneously. This check uses constant extra space per cluster.
+ * Each charge must have enough eligible SiDBs. Given the potential bounds, one linear scan counts the eligible
+ * charge combinations. Within both pruning limits, these counts also determine whether distinct SiDBs can fill
+ * all charge counts simultaneously. The counts use constant extra space per cluster.
  * Exceeding either limit skips only the joint check.
  *
  * @param land Potential landscape; its physical parameters, external potentials, and defects determine the bounds.
