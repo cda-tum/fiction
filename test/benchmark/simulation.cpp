@@ -10,7 +10,7 @@
 
 /**
  * @file
- * @brief Catch2 benchmarks comparing the SiDB simulation engines on a Bestagon gate.
+ * @brief Catch2 benchmarks for SiDB simulation engines and incremental potential updates.
  * @author Jan Drewniok (Drewniok)
  * @author Willem Lambooy (wlambooy)
  * @author Marcel Walter (marcelwa)
@@ -100,15 +100,21 @@ namespace
 
 TEST_CASE("Benchmark two-state QuickExact potential updates", "[benchmark][quickexact]")
 {
-    const potential_landscape land{bestagon_crossing(), simulation_parameters{2}};
+    // Twelve independent SiDBs give a full Gray-code cycle. The spacing lets the dependent SiDB change charge.
+    layout lyt{};
+    for (int x = 0; x < 13; ++x)
+    {
+        lyt.assign_sidb({3 * x, 0});
+    }
+    const potential_landscape land{lyt, simulation_parameters{2}};
 
-    BENCHMARK("4096 Gray-code assignments with a dependent SiDB")
+    BENCHMARK("4096 Gray-code assignments and validity checks with a dependent SiDB")
     {
         simulation::detail::simulation_state state{land, charge_state::NEUTRAL};
         state.assign_dependent_dot(0);
         uint64_t previous{0};
         uint64_t valid{0};
-        for (uint64_t i = 0; i < 4096; ++i)
+        for (uint64_t i = 0; i <= state.max_charge_index(); ++i)
         {
             const auto code = i ^ (i >> 1u);
             state.assign_charge_index_by_gray_code(code, previous, simulation::detail::dependent_dot_mode::VARIABLE,
