@@ -15,21 +15,17 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#include <optional>
-
-#include <nanobind/nanobind.h>
-#include <nanobind/stl/optional.h>  // NOLINT(misc-include-cleaner): enables keyword options
-
-#if (FICTION_ALGLIB_ENABLED)
-
 #include "pyfiction/simulation_parameters.hpp"
 
 #include <fiction/technology/sidb/layout.hpp>
 #include <fiction/technology/sidb/simulation/engines/clustercomplete.hpp>
 
+#include <optional>
 #include <utility>
 
+#include <nanobind/nanobind.h>
 #include <nanobind/stl/function.h>       // NOLINT(misc-include-cleaner)
+#include <nanobind/stl/optional.h>       // NOLINT(misc-include-cleaner): enables keyword options
 #include <nanobind/stl/string_view.h>    // NOLINT(misc-include-cleaner)
 #include <nanobind/stl/unordered_map.h>  // NOLINT(misc-include-cleaner)
 #include <nanobind/stl/vector.h>         // NOLINT(misc-include-cleaner)
@@ -144,21 +140,3 @@ Raises:
 }
 
 }  // namespace pyfiction
-
-#else  // FICTION_ALGLIB_ENABLED
-
-/** @brief Namespace alias for nanobind. */
-namespace nb = nanobind;
-
-namespace pyfiction
-{
-
-/**
- * @brief Disable ClusterComplete.
- * @param m Python module.
- */
-void register_clustercomplete([[maybe_unused]] nb::module_& m) {}
-
-}  // namespace pyfiction
-
-#endif  // FICTION_ALGLIB_ENABLED

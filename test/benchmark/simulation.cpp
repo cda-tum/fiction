@@ -144,7 +144,6 @@ TEST_CASE("Benchmark simulators", "[benchmark]")
     };
 }
 
-#if (FICTION_ALGLIB_ENABLED)
 TEST_CASE("Benchmark ClusterComplete on a Bestagon crossing", "[benchmark][clustercomplete]")
 {
     const auto lyt = bestagon_crossing();
@@ -164,7 +163,6 @@ TEST_CASE("Benchmark ClusterComplete on a Bestagon crossing", "[benchmark][clust
         return clustercomplete(lyt, sim_params);
     };
 }
-#endif  // FICTION_ALGLIB_ENABLED
 //      Mac M1, Sequoia 15.2, Apple clang version 14.0.3 (16.12.24)
 //
 //      Before PR #679:
@@ -337,7 +335,6 @@ TEST_CASE("Benchmark ClusterComplete on a Bestagon crossing", "[benchmark][clust
 //                                           8.06843 ms       8.05748 ms      8.07985 ms
 //                                           56.9453 us       49.6048 us      67.6442 us
 
-#if (FICTION_ALGLIB_ENABLED)
 TEST_CASE("Benchmark ClusterComplete", "[benchmark][clustercomplete]")
 {
     /** @brief Create a diagonal wire with the given number of non-terminating segments. */
@@ -383,7 +380,6 @@ TEST_CASE("Benchmark ClusterComplete", "[benchmark][clustercomplete]")
         return clustercomplete(cl_3_seg, sim_params);
     };
 }
-#endif  // FICTION_ALGLIB_ENABLED
 //      AMD Ryzen Threadripper PRO 5955X, Ubuntu 20.04, Ubuntu clang version 18.1.3 (15.01.2025)
 //
 //      Without jemalloc:

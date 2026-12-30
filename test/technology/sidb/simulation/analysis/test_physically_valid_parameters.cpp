@@ -44,7 +44,6 @@ using namespace fiction::sidb::simulation;
 using namespace fiction::sidb::simulation::analysis;
 using namespace fiction::sidb::simulation::logic;
 
-#if (FICTION_ALGLIB_ENABLED)
 TEST_CASE("Reject unsupported physical-validity simulation engines", "[determine-physically-valid-parameters]")
 {
     const layout                    lyt{};
@@ -53,7 +52,6 @@ TEST_CASE("Reject unsupported physical-validity simulation engines", "[determine
 
     CHECK_THROWS_AS(physically_valid_parameters(lyt, cd, params), std::invalid_argument);
 }
-#endif  // FICTION_ALGLIB_ENABLED
 
 TEST_CASE("Reject charge distributions from another layout", "[determine-physically-valid-parameters]")
 {
