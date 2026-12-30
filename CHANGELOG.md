@@ -11,9 +11,23 @@ original commits.
 
 - 👷 Run C++ tests in Release on current toolchains, trim repeated Python tests, and
   run CodeQL on pull requests without recompiling C++. ([#1684]) ([**@marcelwa**])
+- ⬆️ Update `codecov/codecov-action` to 7.2.0 for C++ and Python coverage uploads.
+  ([#1627])
+- 💥 Use `(x, y)` as the Python coordinate key on layer zero and `(x, y, z)` elsewhere.
+  Convert explicit zero-layer triples to `coordinate` before comparing positions.
+  ([#1676]) ([**@marcelwa**])
+- ⚡ Reduce coordinate hash collisions when building dense gate layouts. ([#1678])
+  ([**@marcelwa**])
+- ⚡ Update SiDB potentials in QuickExact and QuickSim from one matrix row per charge
+  change. ([#1679]) ([**@marcelwa**])
 - 🔧 Include ClusterComplete in every build and preserve consumer optimization settings on
   fresh ALGLIB installs. Remove the `FICTION_ALGLIB` option and `FICTION_ALGLIB_ENABLED`
   guards from downstream projects. ([#1680]) ([**@marcelwa**])
+
+### Fixed
+
+- 🐛 Preserve valid charge distributions in ClusterComplete when SiDBs can accept multiple
+  charges. ([#1677]) ([**@marcelwa**])
 
 ## [0.9.0] - 2026-12-26
 
@@ -2788,6 +2802,11 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1601]: https://github.com/cda-tum/fiction/pull/1601
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
+[#1627]: https://github.com/cda-tum/fiction/pull/1627
+[#1676]: https://github.com/cda-tum/fiction/pull/1676
+[#1677]: https://github.com/cda-tum/fiction/pull/1677
+[#1678]: https://github.com/cda-tum/fiction/pull/1678
+[#1679]: https://github.com/cda-tum/fiction/pull/1679
 [#1680]: https://github.com/cda-tum/fiction/pull/1680
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
 
