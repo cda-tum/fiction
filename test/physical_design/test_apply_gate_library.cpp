@@ -262,7 +262,7 @@ TEST_CASE("Gate-level layout with two input wires, one double wire, and two outp
             const design_gates_params design_gate_params{
                 .operational_params     = {.sim_params = simulation_parameters{2, -0.32}},
                 .design_mode            = design_gates_params::design_gates_mode::QUICKCELL,
-                .canvas                 = {site_at_row(24, 17), site_at_row(29, 28)},
+                .canvas                 = {site_at_row(27, 18), site_at_row(29, 28)},
                 .number_of_canvas_sidbs = 3,
                 .termination_cond       = design_gates_params::termination_condition::AFTER_FIRST_SOLUTION};
             const on_the_fly_gate_library_params params{
@@ -697,6 +697,7 @@ TEST_CASE("On-the-fly SiDB fanout gate", "[apply-gate-library]")
     const on_the_fly_gate_library_params params{
         .design_gate_params = {.operational_params     = {.sim_params = simulation_parameters{2, -0.32}},
                                .design_mode            = design_gates_params::design_gates_mode::QUICKCELL,
+                               .canvas                 = {site_at_row(27, 21), site_at_row(34, 26)},
                                .number_of_canvas_sidbs = 3}};
 
     const auto fanout_gate = on_the_fly_gate_library::set_up_gate(layout, {1, 1}, params);
