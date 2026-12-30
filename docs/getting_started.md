@@ -150,8 +150,12 @@ See [CMakePresets.json](https://github.com/cda-tum/fiction/blob/main/CMakePreset
 
 #### ALGLIB
 
-CMake downloads and links [ALGLIB](https://www.alglib.net) for {ref}`ClusterComplete <clustercomplete>` in every build.
-On Windows, use MSVC. When relocating an installed _fiction_ package, keep its ALGLIB files in the same prefix.
+CMake downloads and links the [ALGLIB C++ Free Edition](https://www.alglib.net/download.php) for
+{ref}`ClusterComplete <clustercomplete>` in every build. ALGLIB uses the GNU GPL version 2 or later.
+The C++ installation includes the license texts in `share/licenses/fiction/alglib`. Python wheels include
+them in `mnt/pyfiction/licenses/alglib`.
+
+On Windows, use MSVC or ClangCL. When relocating an installed _fiction_ package, keep its ALGLIB files in the same prefix.
 
 (z3-build-dependency)=
 

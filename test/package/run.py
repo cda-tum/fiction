@@ -22,7 +22,7 @@ def main() -> None:
 
     Raises:
         FileNotFoundError: If CMake is unavailable.
-        AssertionError: If CMake fails to diagnose a missing dependency.
+        AssertionError: If a license file is missing or CMake misses a dependency error.
     """
     cmake = shutil.which("cmake")
     if cmake is None:
@@ -69,8 +69,27 @@ def main() -> None:
         )
         run(cmake, "--build", producer_build, "--parallel", "2")
         run(cmake, "--install", producer_build)
+        # Reuse the populated sources for a configure-only add_subdirectory check.
+        run(
+            cmake,
+            "-S",
+            work / "consumer-source/embedded",
+            "-B",
+            producer / "embedded",
+            "-G",
+            "Ninja",
+            f"-DFETCHCONTENT_BASE_DIR={producer_build.as_posix()}/_deps",
+            *args.cmake_option,
+            f"-DFICTION_SOURCE_DIR={producer.as_posix()}",
+            "-DCMAKE_BUILD_TYPE=",
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+        )
         relocated = work / "relocated"
         prefix.rename(relocated)
+        for license_file in ("gpl2.txt", "gpl3.txt"):
+            if not (relocated / "share/licenses/fiction/alglib" / license_file).is_file():
+                msg = f"Missing installed ALGLIB license file {license_file}"
+                raise AssertionError(msg)
         # TemporaryDirectory handles Git's read-only pack files on Windows.
         producer_workspace.cleanup()
 
