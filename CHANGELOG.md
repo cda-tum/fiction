@@ -11,6 +11,8 @@ original commits.
 
 - 👷 Run C++ tests in Release on current toolchains, trim repeated Python tests, and
   run CodeQL on pull requests without recompiling C++. ([#1684]) ([**@marcelwa**])
+- ⬆️ Update `codecov/codecov-action` to 7.2.0 for C++ and Python coverage uploads.
+  ([#1627])
 - 💥 Use `(x, y)` as the Python coordinate key on layer zero and `(x, y, z)` elsewhere.
   Convert explicit zero-layer triples to `coordinate` before comparing positions.
   ([#1676]) ([**@marcelwa**])
@@ -2788,6 +2790,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1601]: https://github.com/cda-tum/fiction/pull/1601
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
+[#1627]: https://github.com/cda-tum/fiction/pull/1627
 [#1676]: https://github.com/cda-tum/fiction/pull/1676
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
 
