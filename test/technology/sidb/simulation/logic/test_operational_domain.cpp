@@ -2445,7 +2445,7 @@ TEST_CASE("Contour surfaces infer unsimulated interiors without crossing non-ope
 
 TEST_CASE("Parallel contour interiors preserve coverage and propagate worker failures", "[operational-domain]")
 {
-    const layout              lyt{blueprints::siqad_and_gate()};
+    const layout              lyt{blueprints::bdl_wire()};
     operational_domain_params params{
         .sweep_dimensions =
             {{.dimension = sweep_parameter::EPSILON_R, .min = 5.6, .max = 5.6016, .step = 0.0001},
@@ -2456,7 +2456,7 @@ TEST_CASE("Parallel contour interiors preserve coverage and propagate worker fai
 
     SECTION("recovers the full region with unsimulated interior points")
     {
-        const auto reference = operational_domain_grid_search(lyt, std::vector{create_and_tt()}, params);
+        const auto reference = operational_domain_grid_search(lyt, std::vector{create_id_tt()}, params);
         REQUIRE(reference.size() == 4913);
         reference.for_each([](const auto&, const auto& value)
                            { REQUIRE(std::get<0>(value) == operational_status::OPERATIONAL); });
@@ -2468,7 +2468,7 @@ TEST_CASE("Parallel contour interiors preserve coverage and propagate worker fai
             params.number_of_threads = threads;
             operational_domain_stats                                                     stats{};
             sidb::simulation::logic::detail::operational_domain_impl<operational_domain> impl{
-                lyt, std::vector{create_and_tt()}, params, stats};
+                lyt, std::vector{create_id_tt()}, params, stats};
             const auto                                domain   = impl.trace_boundary_surface(0, {seed});
             const auto                                inferred = impl.inferred_operational_parameter_points();
             const std::unordered_set<parameter_point> inferred_set{inferred.cbegin(), inferred.cend()};
@@ -2540,7 +2540,7 @@ TEST_CASE("Parallel contour interiors preserve coverage and propagate worker fai
             params.number_of_threads = threads;
             operational_domain_stats                                                          stats{};
             sidb::simulation::logic::detail::operational_domain_impl<failing_interior_domain> impl{
-                lyt, std::vector{create_and_tt()}, params, stats};
+                lyt, std::vector{create_id_tt()}, params, stats};
             CHECK_THROWS_AS(impl.trace_boundary_surface(0, {seed}), std::bad_alloc);
         }
     }
