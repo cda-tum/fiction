@@ -217,6 +217,7 @@ TEST_CASE("Impossible SiDB counts skip placement attempts", "[random-sidb-layout
     CHECK_FALSE(generate_random_layout(params).has_value());
     CHECK_FALSE(generate_multiple_random_layouts(params).has_value());
     CHECK(rec.reports_of("placed SiDBs").empty());
+    CHECK(rec.reports_of("layouts").empty());
 }
 
 TEST_CASE("A lattice rectangle larger than 64 bits can hold one SiDB", "[random-sidb-layout-generator]")
