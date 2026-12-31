@@ -35,7 +35,7 @@ original commits.
 #### Dependencies
 
 - ⬆️ Update `codecov/codecov-action` to 7.2.0 for C++ and Python coverage uploads.
-  ([#1627])
+  ([#1627]) ([**@marcelwa**])
 
 #### Python bindings
 
