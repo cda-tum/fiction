@@ -119,6 +119,15 @@ foreach(FILE IN LISTS FILENAMES)
   endif()
 endforeach()
 
+add_test(
+  NAME test_gcc_memory_sanitizer
+  COMMAND "${CMAKE_COMMAND}" -P
+          "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_gcc_memory_sanitizer.cmake")
+set_tests_properties(
+  test_gcc_memory_sanitizer PROPERTIES PASS_REGULAR_EXPRESSION
+                                       "Memory sanitizer requires Clang"
+                                       FAIL_REGULAR_EXPRESSION "CMake Error")
+
 # Start the long operational-domain sweep early in unoptimized Unix builds.
 if(UNIX)
   set_tests_properties(

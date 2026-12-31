@@ -50,6 +50,10 @@ original commits.
 - 🐛 Preserve valid charge distributions in ClusterComplete when SiDBs can accept multiple
   charges. ([#1677]) ([**@marcelwa**])
 
+#### Build system
+
+- 🐛 Warn when GCC cannot enable MemorySanitizer. ([#1682]) ([**@marcelwa**])
+
 ## [0.9.0] - 2026-12-26
 
 _See the [upgrade guide](UPGRADING.md#090) for migration steps._
@@ -2829,6 +2833,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1678]: https://github.com/cda-tum/fiction/pull/1678
 [#1679]: https://github.com/cda-tum/fiction/pull/1679
 [#1680]: https://github.com/cda-tum/fiction/pull/1680
+[#1682]: https://github.com/cda-tum/fiction/pull/1682
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
 [#1686]: https://github.com/cda-tum/fiction/pull/1686
 
