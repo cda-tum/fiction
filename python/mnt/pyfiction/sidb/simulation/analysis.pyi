@@ -317,7 +317,7 @@ def critical_temperature_non_gate_based(
         mu_minus: Finite neutral-to-negative transition energy in eV.
         epsilon_r: Positive, finite relative permittivity (dimensionless).
         lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
-        sim_engine: Use QUICKEXACT, QUICKSIM, or CLUSTERCOMPLETE when available.
+        sim_engine: Use QUICKEXACT, QUICKSIM, or CLUSTERCOMPLETE.
             QuickSim uses two charge states. ClusterComplete requires an unlimited budget.
         confidence_level: Minimum ground-state probability, strictly between 0 and 1.
         max_temperature: Upper limit in K for the search in 0.01 K steps.
@@ -630,7 +630,8 @@ def physically_valid_parameters(
 
     A point is recorded only if a simulated energy level differs from the
     distribution's energy by less than 1e-6 eV. QuickSim searches two charge
-    states and can miss valid points or lower energy levels.
+    states and can miss valid points or lower energy levels. Use QUICKEXACT
+    or EXGS for layouts with charged defects.
 
     Args:
         lyt: SiDB layout to simulate.
@@ -657,7 +658,8 @@ def physically_valid_parameters(
     Raises:
         ValueError: If physical parameters or the engine are invalid, a sweep range has
             nonfinite or reversed bounds or a nonpositive or nonfinite step, the grid
-            is too large, or two points coincide after quantization.
+            is too large, or two points coincide after quantization. For matching
+            sites, QUICKSIM also rejects layouts with nonzero num_charged_defects().
         IndexError: If a site has an invalid lattice basis index.
         TimeoutError: If the total time budget expires.
     """
