@@ -10,7 +10,7 @@
 
 /**
  * @file
- * @brief Catch2 benchmarks comparing the SiDB simulation engines on a Bestagon gate.
+ * @brief Catch2 benchmarks for SiDB simulation engines and incremental potential updates.
  * @author Jan Drewniok (Drewniok)
  * @author Willem Lambooy (wlambooy)
  * @author Marcel Walter (marcelwa)
@@ -24,9 +24,13 @@
 #include <fiction/physical_design/apply_gate_library.hpp>
 #include <fiction/technology/sidb/bestagon_library.hpp>
 #include <fiction/technology/sidb/layout.hpp>
+#include <fiction/technology/sidb/model/charge_state.hpp>
+#include <fiction/technology/sidb/model/simulation_parameters.hpp>
+#include <fiction/technology/sidb/simulation/detail/simulation_state.hpp>
 #include <fiction/technology/sidb/simulation/engines/clustercomplete.hpp>
 #include <fiction/technology/sidb/simulation/engines/quickexact.hpp>
 #include <fiction/technology/sidb/simulation/engines/quicksim.hpp>
+#include <fiction/technology/sidb/simulation/potential_landscape.hpp>
 
 #include <cstdint>
 
@@ -35,6 +39,7 @@ using namespace fiction::layouts;
 using namespace fiction::physical_design;
 using namespace fiction::sidb;
 using namespace fiction::sidb::model;
+using namespace fiction::sidb::simulation;
 using namespace fiction::sidb::simulation::engines;
 
 namespace
@@ -93,6 +98,35 @@ namespace
 
 }  // namespace
 
+TEST_CASE("Benchmark two-state QuickExact potential updates", "[benchmark][quickexact]")
+{
+    // Twelve independent SiDBs give a full Gray-code cycle. The spacing lets the dependent SiDB change charge.
+    layout lyt{};
+    for (int x = 0; x < 13; ++x)
+    {
+        lyt.assign_sidb({3 * x, 0});
+    }
+    const potential_landscape land{lyt, simulation_parameters{2}};
+
+    BENCHMARK("4096 Gray-code assignments and validity checks with a dependent SiDB")
+    {
+        simulation::detail::simulation_state state{land, charge_state::NEUTRAL};
+        state.assign_dependent_dot(0);
+        uint64_t previous{0};
+        uint64_t valid{0};
+        for (uint64_t i = 0; i <= state.max_charge_index(); ++i)
+        {
+            const auto code = i ^ (i >> 1u);
+            state.assign_charge_index_by_gray_code(code, previous, simulation::detail::dependent_dot_mode::VARIABLE,
+                                                   simulation::detail::energy_calculation::KEEP_OLD_ENERGY_VALUE,
+                                                   simulation::detail::charge_distribution_history::CONSIDER);
+            previous = code;
+            valid += state.is_physically_valid() ? 1u : 0u;
+        }
+        return valid;
+    };
+}
+
 TEST_CASE("Benchmark simulators", "[benchmark]")
 {
     const auto lyt = bestagon_crossing();
@@ -110,7 +144,6 @@ TEST_CASE("Benchmark simulators", "[benchmark]")
     };
 }
 
-#if (FICTION_ALGLIB_ENABLED)
 TEST_CASE("Benchmark ClusterComplete on a Bestagon crossing", "[benchmark][clustercomplete]")
 {
     const auto lyt = bestagon_crossing();
@@ -130,7 +163,6 @@ TEST_CASE("Benchmark ClusterComplete on a Bestagon crossing", "[benchmark][clust
         return clustercomplete(lyt, sim_params);
     };
 }
-#endif  // FICTION_ALGLIB_ENABLED
 //      Mac M1, Sequoia 15.2, Apple clang version 14.0.3 (16.12.24)
 //
 //      Before PR #679:
@@ -303,7 +335,6 @@ TEST_CASE("Benchmark ClusterComplete on a Bestagon crossing", "[benchmark][clust
 //                                           8.06843 ms       8.05748 ms      8.07985 ms
 //                                           56.9453 us       49.6048 us      67.6442 us
 
-#if (FICTION_ALGLIB_ENABLED)
 TEST_CASE("Benchmark ClusterComplete", "[benchmark][clustercomplete]")
 {
     /** @brief Create a diagonal wire with the given number of non-terminating segments. */
@@ -349,7 +380,6 @@ TEST_CASE("Benchmark ClusterComplete", "[benchmark][clustercomplete]")
         return clustercomplete(cl_3_seg, sim_params);
     };
 }
-#endif  // FICTION_ALGLIB_ENABLED
 //      AMD Ryzen Threadripper PRO 5955X, Ubuntu 20.04, Ubuntu clang version 18.1.3 (15.01.2025)
 //
 //      Without jemalloc:

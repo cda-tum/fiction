@@ -187,12 +187,10 @@ namespace detail
     params.deadline = utils::make_deadline(params.timeout, params.deadline);
     params.timeout  = std::numeric_limits<uint64_t>::max();
     utils::check_deadline(params.deadline);
-#if (FICTION_ALGLIB_ENABLED)
     if (params.deadline != std::chrono::steady_clock::time_point::max() && params.sim_engine == engine::CLUSTERCOMPLETE)
     {
         throw std::invalid_argument("ClusterComplete does not support a shared deadline");
     }
-#endif  // FICTION_ALGLIB_ENABLED
     return params;
 }
 
@@ -960,14 +958,12 @@ class is_operational_impl
 
             return engines::quickexact(lyt_with_input_pattern, qe_params);
         }
-#if (FICTION_ALGLIB_ENABLED)
         if (parameters.sim_engine == engine::CLUSTERCOMPLETE)
         {
             const engines::clustercomplete_params cc_params{.sim_params = parameters.sim_params};
 
             return engines::clustercomplete(lyt_with_input_pattern, cc_params);
         }
-#endif  // FICTION_ALGLIB_ENABLED
         if (parameters.sim_engine == engine::QUICKSIM)
         {
             if (parameters.sim_params.base != 2)
