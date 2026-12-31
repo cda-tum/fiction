@@ -207,7 +207,7 @@ def cpp_lint(session: nox.Session) -> None:
 
     _install_build_tools(session)
     session.install(
-        "cpp-linter==2.0.1",
+        "cpp-linter==2.0.2",
         "nanobind~=3.1.0",
         "z3-solver==5.1.0",
     )
