@@ -60,6 +60,8 @@ original commits.
 #### Build system
 
 - 🐛 Warn when GCC cannot enable MemorySanitizer. ([#1682]) ([**@marcelwa**])
+- 🐛 Keep _fiction_ as the generator name in layouts exported from CMake subprojects.
+  ([#1673]) ([**@marcelwa**])
 
 ## [0.9.0] - 2026-12-26
 
@@ -2835,6 +2837,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
 [#1627]: https://github.com/cda-tum/fiction/pull/1627
+[#1673]: https://github.com/cda-tum/fiction/pull/1673
 [#1674]: https://github.com/cda-tum/fiction/pull/1674
 [#1675]: https://github.com/cda-tum/fiction/pull/1675
 [#1676]: https://github.com/cda-tum/fiction/pull/1676
