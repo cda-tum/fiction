@@ -9,22 +9,43 @@ original commits.
 
 ### Changed
 
-- 👷 Run C++ tests in Release on current toolchains, trim repeated Python tests, and
-  run CodeQL on pull requests without recompiling C++. ([#1684]) ([**@marcelwa**])
-- ⬆️ Update `codecov/codecov-action` to 7.2.0 for C++ and Python coverage uploads.
-  ([#1627])
-- 💥 Use `(x, y)` as the Python coordinate key on layer zero and `(x, y, z)` elsewhere.
-  Convert explicit zero-layer triples to `coordinate` before comparing positions.
-  ([#1676]) ([**@marcelwa**])
-- ⚡ Reduce coordinate hash collisions when building dense gate layouts. ([#1678])
-  ([**@marcelwa**])
+#### Algorithms
+
 - ⚡ Update SiDB potentials in QuickExact and QuickSim from one matrix row per charge
   change. ([#1679]) ([**@marcelwa**])
+
+#### Build system
+
 - 🔧 Include ClusterComplete and ALGLIB (GPL-2.0-or-later) in every build while
   preserving consumer optimization settings. Remove the `FICTION_ALGLIB` option and
   `FICTION_ALGLIB_ENABLED` guards from downstream projects. ([#1680]) ([**@marcelwa**])
 
+#### Continuous integration
+
+- 👷 Run C++ tests in Release on current toolchains, trim repeated Python tests, and
+  run CodeQL on pull requests without recompiling C++. ([#1684]) ([**@marcelwa**])
+- ⚡ Speed up C++ coverage by skipping dependency counters in GCC and reducing SiDB test
+  workloads. ([#1686]) ([**@marcelwa**])
+
+#### Data structures
+
+- ⚡ Reduce coordinate hash collisions when building dense gate layouts. ([#1678])
+  ([**@marcelwa**])
+
+#### Dependencies
+
+- ⬆️ Update `codecov/codecov-action` to 7.2.0 for C++ and Python coverage uploads.
+  ([#1627])
+
+#### Python bindings
+
+- 💥 Use `(x, y)` as the Python coordinate key on layer zero and `(x, y, z)` elsewhere.
+  Convert explicit zero-layer triples to `coordinate` before comparing positions.
+  ([#1676]) ([**@marcelwa**])
+
 ### Fixed
+
+#### Algorithms
 
 - 🐛 Preserve valid charge distributions in ClusterComplete when SiDBs can accept multiple
   charges. ([#1677]) ([**@marcelwa**])
@@ -2809,6 +2830,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1679]: https://github.com/cda-tum/fiction/pull/1679
 [#1680]: https://github.com/cda-tum/fiction/pull/1680
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
+[#1686]: https://github.com/cda-tum/fiction/pull/1686
 
 <!-- Commit links -->
 
