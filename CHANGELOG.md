@@ -37,6 +37,11 @@ original commits.
 - ⬆️ Update `codecov/codecov-action` to 7.2.0 for C++ and Python coverage uploads.
   ([#1627]) ([**@marcelwa**])
 
+#### Documentation
+
+- 📝 Clarify how the QCC magnet count differs from inverter component grouping.
+  ([#1674]) ([**@marcelwa**])
+
 #### Python bindings
 
 - 💥 Use `(x, y)` as the Python coordinate key on layer zero and `(x, y, z)` elsewhere.
@@ -2830,6 +2835,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
 [#1627]: https://github.com/cda-tum/fiction/pull/1627
+[#1674]: https://github.com/cda-tum/fiction/pull/1674
 [#1675]: https://github.com/cda-tum/fiction/pull/1675
 [#1676]: https://github.com/cda-tum/fiction/pull/1676
 [#1677]: https://github.com/cda-tum/fiction/pull/1677

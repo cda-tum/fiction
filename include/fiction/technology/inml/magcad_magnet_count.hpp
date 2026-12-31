@@ -10,7 +10,7 @@
 
 /**
  * @file
- * @brief Counts the magnets of an iNML layout the way MagCAD does.
+ * @brief Computes the magnet count used by the iNML QCC writer.
  * @author Marcel Walter (marcelwa)
  */
 
@@ -23,11 +23,14 @@
 namespace fiction::inml
 {
 /**
- * Calculates the number of magnets for an iNML layout the way MagCAD (https://topolinano.polito.it/) would do it.
- * That is, counting chains of 4 inverters as a single entity.
+ * @brief Computes the QCC `MagnetsCount` attribute for an iNML layout.
+ *
+ * The count includes every occupied cell and adds one for every four inverter cells across the layout.
+ * The calculation ignores their positions. The QCC writer separately groups a horizontal chain of four
+ * inverter cells into one inverter component of length four.
  *
  * @param lyt The iNML layout whose magnets are counted.
- * @return Number of magnets as counted by MagCAD.
+ * @return The magnet count written to the QCC header.
  */
 [[nodiscard]] inline uint64_t magcad_magnet_count(const layout& lyt) noexcept
 {
