@@ -13,6 +13,8 @@ original commits.
 
 - ⚡ Update SiDB potentials in QuickExact and QuickSim from one matrix row per charge
   change. ([#1679]) ([**@marcelwa**])
+- ⚡ Skip SiDB generation without progress reports when the requested number of new dots
+  exceeds the site count or attempt limit. ([#1672]) ([**@marcelwa**])
 
 #### Build system
 
@@ -2837,6 +2839,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
 [#1627]: https://github.com/cda-tum/fiction/pull/1627
+[#1672]: https://github.com/cda-tum/fiction/pull/1672
 [#1673]: https://github.com/cda-tum/fiction/pull/1673
 [#1674]: https://github.com/cda-tum/fiction/pull/1674
 [#1675]: https://github.com/cda-tum/fiction/pull/1675
