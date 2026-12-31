@@ -343,7 +343,7 @@ Args:
     mu_minus: Finite neutral-to-negative transition energy in eV.
     epsilon_r: Positive, finite relative permittivity (dimensionless).
     lambda_tf: Positive Thomas-Fermi screening length in nm. Use math.inf to disable screening.
-    sim_engine: Use QUICKEXACT, QUICKSIM, or CLUSTERCOMPLETE when available.
+    sim_engine: Use QUICKEXACT, QUICKSIM, or CLUSTERCOMPLETE.
         QuickSim uses two charge states. ClusterComplete requires an unlimited budget.
     confidence_level: Minimum ground-state probability, strictly between 0 and 1.
     max_temperature: Upper limit in K for the search in 0.01 K steps.
