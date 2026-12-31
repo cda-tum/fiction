@@ -49,6 +49,8 @@ original commits.
 
 - 🐛 Preserve valid charge distributions in ClusterComplete when SiDBs can accept multiple
   charges. ([#1677]) ([**@marcelwa**])
+- 🐛 Reject charged defects in QuickSim physical-validity sweeps. Rerun affected sweeps
+  with QuickExact or EXGS. ([#1675]) ([**@marcelwa**])
 
 #### Build system
 
@@ -2828,6 +2830,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
 [#1627]: https://github.com/cda-tum/fiction/pull/1627
+[#1675]: https://github.com/cda-tum/fiction/pull/1675
 [#1676]: https://github.com/cda-tum/fiction/pull/1676
 [#1677]: https://github.com/cda-tum/fiction/pull/1677
 [#1678]: https://github.com/cda-tum/fiction/pull/1678

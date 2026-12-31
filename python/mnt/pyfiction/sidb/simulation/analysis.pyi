@@ -630,7 +630,8 @@ def physically_valid_parameters(
 
     A point is recorded only if a simulated energy level differs from the
     distribution's energy by less than 1e-6 eV. QuickSim searches two charge
-    states and can miss valid points or lower energy levels.
+    states and can miss valid points or lower energy levels. Use QUICKEXACT
+    or EXGS for layouts with charged defects.
 
     Args:
         lyt: SiDB layout to simulate.
@@ -657,7 +658,8 @@ def physically_valid_parameters(
     Raises:
         ValueError: If physical parameters or the engine are invalid, a sweep range has
             nonfinite or reversed bounds or a nonpositive or nonfinite step, the grid
-            is too large, or two points coincide after quantization.
+            is too large, or two points coincide after quantization. For matching
+            sites, QUICKSIM also rejects layouts with nonzero num_charged_defects().
         IndexError: If a site has an invalid lattice basis index.
         TimeoutError: If the total time budget expires.
     """
