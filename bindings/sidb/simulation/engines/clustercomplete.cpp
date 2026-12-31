@@ -15,21 +15,17 @@
  * @author Marcel Walter (marcelwa)
  */
 
-#include <optional>
-
-#include <nanobind/nanobind.h>
-#include <nanobind/stl/optional.h>  // NOLINT(misc-include-cleaner): enables keyword options
-
-#if (FICTION_ALGLIB_ENABLED)
-
 #include "pyfiction/simulation_parameters.hpp"
 
 #include <fiction/technology/sidb/layout.hpp>
 #include <fiction/technology/sidb/simulation/engines/clustercomplete.hpp>
 
+#include <optional>
 #include <utility>
 
+#include <nanobind/nanobind.h>
 #include <nanobind/stl/function.h>       // NOLINT(misc-include-cleaner)
+#include <nanobind/stl/optional.h>       // NOLINT(misc-include-cleaner): enables keyword options
 #include <nanobind/stl/string_view.h>    // NOLINT(misc-include-cleaner)
 #include <nanobind/stl/unordered_map.h>  // NOLINT(misc-include-cleaner)
 #include <nanobind/stl/vector.h>         // NOLINT(misc-include-cleaner)
@@ -108,8 +104,9 @@ void register_clustercomplete(nb::module_& m)
         R"doc(Simulate an SiDB layout by partitioning it into clusters with ClusterComplete.
 
 This exact search prunes configurations that cannot satisfy population
-stability before unfolding the remaining clusters. Larger witness limits
-can reduce unfolding work at the cost of more expensive pruning.
+stability before unfolding the remaining clusters. Within both witness limits,
+a linear scan checks whether distinct SiDBs can fill all required charge counts.
+Above either limit, the search checks each charge count separately.
 
 Args:
     lyt: SiDB layout to simulate.
@@ -120,9 +117,8 @@ Args:
     local_external_potential: Map each biased SiDB or charged defect site to its
         applied potential in V, or pass None for no local bias.
     global_potential: Additional potential in V at every SiDB.
-    num_overlapping_witnesses_limit_gss: Maximum number of overlapping witnesses to consider
-        when pruning the ground state space. Partitioning can take factorial time
-        in the number of overlapping witnesses.
+    num_overlapping_witnesses_limit_gss: Maximum number of SiDBs eligible for multiple
+        required charges in the joint witness check. Defaults to 6.
     available_threads: Worker count for unfolding. None uses the available hardware threads
         and zero selects a single worker.
     report_gss_stats: Set to ground_state_space_reporting.ON to print pruning statistics
@@ -131,8 +127,8 @@ Args:
         Counts unfolded charge space compositions. A zero total means the total is unknown.
     on_worker_progress: Optional callback receiving (worker, count, description,
         completed, total, active). Worker IDs start at zero. A zero total means unknown work.
-    validity_witness_partitioning_max_cluster_size_gss: Largest cluster for which to partition
-        validity witnesses during ground state space construction.
+    validity_witness_partitioning_max_cluster_size_gss: Largest cluster for the joint
+        witness check. Defaults to 6 SiDBs.
 
 Returns:
     A simulation result containing all physically valid distributions and their energies in eV.
@@ -144,21 +140,3 @@ Raises:
 }
 
 }  // namespace pyfiction
-
-#else  // FICTION_ALGLIB_ENABLED
-
-/** @brief Namespace alias for nanobind. */
-namespace nb = nanobind;
-
-namespace pyfiction
-{
-
-/**
- * @brief Disable ClusterComplete.
- * @param m Python module.
- */
-void register_clustercomplete([[maybe_unused]] nb::module_& m) {}
-
-}  // namespace pyfiction
-
-#endif  // FICTION_ALGLIB_ENABLED

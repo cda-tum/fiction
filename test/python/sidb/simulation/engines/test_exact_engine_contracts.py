@@ -26,9 +26,7 @@ if TYPE_CHECKING:
 
 @pytest.fixture(params=["quickexact", "exhaustive_ground_state_simulation", "clustercomplete"])
 def exact_engine(request: pytest.FixtureRequest) -> Callable[..., sidb_simulation_result]:
-    """Return each compiled exact engine without expanding unrelated physical inputs."""
-    if not hasattr(engines, request.param):
-        pytest.skip("pyfiction was built without ALGLIB")
+    """Return each exact engine without expanding unrelated physical inputs."""
     return getattr(engines, request.param)
 
 
