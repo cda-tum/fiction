@@ -55,8 +55,8 @@ Build with a {ref}`test preset <building-tests>` and run CTest with the same pre
 $ ctest --preset debug --output-on-failure
 ```
 
-Use `-R <pattern>` to run a subset and confirm that the intended tests ran. Use a preset that enables Z3
-or ALGLIB if the tests need them.
+Use `-R <pattern>` to run a subset and confirm that the intended tests ran. Use `ci-debug` for tests that
+need Z3.
 
 (cpp-static-analysis)=
 

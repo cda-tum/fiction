@@ -9,11 +9,57 @@ original commits.
 
 ### Changed
 
+#### Algorithms
+
+- ⚡ Update SiDB potentials in QuickExact and QuickSim from one matrix row per charge
+  change. ([#1679]) ([**@marcelwa**])
+
+#### Build system
+
+- 🔧 Include ClusterComplete and ALGLIB (GPL-2.0-or-later) in every build while
+  preserving consumer optimization settings. Remove the `FICTION_ALGLIB` option and
+  `FICTION_ALGLIB_ENABLED` guards from downstream projects. ([#1680]) ([**@marcelwa**])
+
+#### Continuous integration
+
 - 👷 Run C++ tests in Release on current toolchains, trim repeated Python tests, and
   run CodeQL on pull requests without recompiling C++. ([#1684]) ([**@marcelwa**])
+- ⚡ Speed up C++ coverage by skipping dependency counters in GCC and reducing SiDB test
+  workloads. ([#1686]) ([**@marcelwa**])
+
+#### Data structures
+
+- ⚡ Reduce coordinate hash collisions when building dense gate layouts. ([#1678])
+  ([**@marcelwa**])
+
+#### Dependencies
+
+- ⬆️ Update `codecov/codecov-action` to 7.2.0 for C++ and Python coverage uploads.
+  ([#1627]) ([**@marcelwa**])
+
+#### Documentation
+
+- 📝 Clarify how the QCC magnet count differs from inverter component grouping.
+  ([#1674]) ([**@marcelwa**])
+
+#### Python bindings
+
+- 💥 Use `(x, y)` as the Python coordinate key on layer zero and `(x, y, z)` elsewhere.
+  Convert explicit zero-layer triples to `coordinate` before comparing positions.
+  ([#1676]) ([**@marcelwa**])
 
 ### Fixed
 
+#### Algorithms
+
+- 🐛 Preserve valid charge distributions in ClusterComplete when SiDBs can accept multiple
+  charges. ([#1677]) ([**@marcelwa**])
+- 🐛 Reject charged defects in QuickSim physical-validity sweeps. Rerun affected sweeps
+  with QuickExact or EXGS. ([#1675]) ([**@marcelwa**])
+
+#### Build system
+
+- 🐛 Warn when GCC cannot enable MemorySanitizer. ([#1682]) ([**@marcelwa**])
 - 🐛 Keep _fiction_ as the generator name in layouts exported from CMake subprojects.
   ([#1673]) ([**@marcelwa**])
 
@@ -2790,8 +2836,18 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1601]: https://github.com/cda-tum/fiction/pull/1601
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
+[#1627]: https://github.com/cda-tum/fiction/pull/1627
 [#1673]: https://github.com/cda-tum/fiction/pull/1673
+[#1674]: https://github.com/cda-tum/fiction/pull/1674
+[#1675]: https://github.com/cda-tum/fiction/pull/1675
+[#1676]: https://github.com/cda-tum/fiction/pull/1676
+[#1677]: https://github.com/cda-tum/fiction/pull/1677
+[#1678]: https://github.com/cda-tum/fiction/pull/1678
+[#1679]: https://github.com/cda-tum/fiction/pull/1679
+[#1680]: https://github.com/cda-tum/fiction/pull/1680
+[#1682]: https://github.com/cda-tum/fiction/pull/1682
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
+[#1686]: https://github.com/cda-tum/fiction/pull/1686
 
 <!-- Commit links -->
 

@@ -83,7 +83,7 @@ than one file.
 
 - For C++ changes, use a [preset](docs/getting_started.md#cmake-presets) that enables
   the affected features. Start with `debug` for local tests. Use `ci-debug` for
-  tests that need Z3 or ALGLIB, and `experiments` for experiment executables.
+  tests that need Z3, and `experiments` for experiment executables.
   Configure with
   `cmake -S . --preset <preset>`, build the affected target with
   `cmake --build --preset <preset> --target <target> --parallel`, and run the affected
