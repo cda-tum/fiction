@@ -16,7 +16,12 @@ import sys
 import warnings
 from importlib.metadata import metadata
 from pathlib import Path
+from posixpath import dirname, relpath
+from shutil import copyfile
 from typing import TYPE_CHECKING
+
+from docutils import nodes
+from sphinx import addnodes
 
 if TYPE_CHECKING:
     from sphinx.application import Sphinx
@@ -29,7 +34,12 @@ author = "Marcel Walter, Jan Drewniok, Simon Hofmann, Benjamin Hien, Willem Lamb
 package_metadata = metadata("mnt-pyfiction")
 release = package_metadata["Version"].split("+")[0]
 version = release
-llms_txt_description = package_metadata["Summary"]
+llms_txt_description = f"{project} {release}: {package_metadata['Summary']}"
+llms_txt_markdown_docinfo = True
+markdown_anchor_sections = True
+markdown_anchor_signatures = True
+# Export after HTML so notebook outputs and published assets are ready.
+llms_txt_build_parallel = False
 
 extensions = [
     "breathe",
@@ -55,6 +65,12 @@ nb_execution_mode = "cache"
 nb_execution_raise_on_error = True
 nb_execution_in_temp = True
 nb_execution_timeout = 120
+nb_mime_priority_overrides = [
+    ("llms-markdown", "text/markdown", 0),
+    ("llms-markdown", "image/svg+xml", 1),
+    ("llms-markdown", "image/png", 2),
+    ("llms-markdown", "text/plain", 3),
+]
 
 bibtex_bibfiles = ["references.bib"]
 bibtex_default_style = "unsrt"
@@ -139,6 +155,51 @@ def normalize_llms_sitemap(app: Sphinx, exception: Exception | None) -> None:
     sitemap.write_text(content, encoding="utf8")
 
 
+def resolve_markdown_links(app: Sphinx, doctree: nodes.document, docname: str) -> None:
+    """Point exported Markdown at its anchors and the HTML build's assets.
+
+    Args:
+        app: The Sphinx application.
+        doctree: The resolved document tree.
+        docname: The document's path relative to the source directory.
+    """
+    if app.builder.name != "llms-markdown":
+        return
+
+    directory = dirname(docname) or "."
+    for link in doctree.findall(nodes.reference):
+        if "refid" in link:
+            link["internal"] = True
+    for image in doctree.findall(nodes.image):
+        asset = app.env.images.get(image["uri"])
+        if asset is not None:
+            image["uri"] = relpath(f"_images/{asset[1]}", directory)
+    for download in doctree.findall(addnodes.download_reference):
+        if "filename" in download:
+            download["refuri"] = relpath(f"_downloads/{download['filename']}", directory)
+
+
+def publish_markdown_images(app: Sphinx, exception: Exception | None) -> None:
+    """Publish registered images that HTML did not select but Markdown may use.
+
+    Args:
+        app: The Sphinx application.
+        exception: The build failure, if any.
+    """
+    output = Path(app.outdir)
+    if exception or app.builder.name != "html" or not (output / "llms.txt").is_file():
+        return
+
+    for uri, (_, name) in app.env.images.items():
+        source = Path(app.srcdir) / uri
+        target = output / "_images" / name
+        if source.is_file() and not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            copyfile(source, target)
+
+
 def setup(app: Sphinx) -> None:
-    """Normalize the sitemap after sphinx-llm finishes exporting pages."""
+    """Configure links and normalize the exported sitemap."""
+    app.connect("doctree-resolved", resolve_markdown_links)
+    app.connect("build-finished", publish_markdown_images, priority=110)
     app.connect("build-finished", normalize_llms_sitemap, priority=900)
