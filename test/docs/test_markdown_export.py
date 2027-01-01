@@ -18,8 +18,10 @@ from pathlib import Path
 import pytest
 
 
+@pytest.mark.parametrize("builder", ["html", "dirhtml"])
+@pytest.mark.parametrize("full_build", [False, True])
 @pytest.mark.parametrize("html_alternative", [False, True])
-def test_markdown_export(tmp_path: Path, *, html_alternative: bool) -> None:
+def test_markdown_export(tmp_path: Path, builder: str, *, html_alternative: bool, full_build: bool) -> None:
     """Preserve version, section and API anchors, figures, and download targets."""
     sphinx_build = pytest.importorskip("sphinx.cmd.build")
     pytest.importorskip("sphinx_llm")
@@ -84,8 +86,19 @@ def test_markdown_export(tmp_path: Path, *, html_alternative: bool) -> None:
     }
     (nested / "example.ipynb").write_text(json.dumps(notebook), encoding="utf-8")
     output = tmp_path / "output"
-    assert sphinx_build.main(["-b", "html", "-W", str(source), str(output)]) == 0
-    page = output / "nested" / "example.html.md"
+    assert (
+        sphinx_build.main([
+            "-b",
+            builder,
+            "-W",
+            "-D",
+            f"llms_txt_full_build={int(full_build)}",
+            str(source),
+            str(output),
+        ])
+        == 0
+    )
+    page = output / "nested" / ("example.html.md" if builder == "html" else "example/index.html.md")
     markdown = page.read_text(encoding="utf-8")
     release = version("mnt-pyfiction").split("+")[0]
     assert f'<meta name="version" content="{release}"/>' in markdown
@@ -94,7 +107,14 @@ def test_markdown_export(tmp_path: Path, *, html_alternative: bool) -> None:
     assert '<a id="sample"></a>' in markdown
     assert '<a id="legacy-api-anchor"></a>' in markdown
     assert "[Jump](#named-section)" in markdown
-    for pattern in (r"!\[[^]]*\]\(([^)]+\.svg)\)", r"\]\(([^)]+asset\.txt)\)"):
-        match = re.search(pattern, markdown)
-        assert match is not None, markdown
-        assert (page.parent / match[1]).is_file(), match[1]
+    exports = [page]
+    if builder == "dirhtml":
+        exports.extend([output / "nested/example.md", output / "nested/example/index.md"])
+    if full_build:
+        exports.append(output / "llms-full.txt")
+    for export in exports:
+        content = export.read_text(encoding="utf-8")
+        for pattern in (r"!\[[^]]*\]\(([^)]+\.svg)\)", r"\]\(([^)]+asset\.txt)\)"):
+            match = re.search(pattern, content)
+            assert match is not None, content
+            assert (export.parent / match[1]).is_file(), match[1]
