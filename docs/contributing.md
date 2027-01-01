@@ -211,12 +211,19 @@ changes under **Unreleased** in the root {doc}`changelog <CHANGELOG>` as part of
 category and component. Start each standalone bullet with a gitmoji and an imperative verb. Use one or two
 sentences per entry. Aim for 90 characters and keep the text within 350 characters, excluding source and author links.
 
-- 🐛 Preserve three-phase clocking when reading FGL layouts.
+For example, with the link definitions at the end of the changelog:
 
-End each entry with links to the source PRs and contributing human authors. Add the PR link once its number is
-assigned, before merge. Fold refinements to unreleased features into their existing entries and omit routine
-maintenance that does not affect users. Apply the project labels that describe the change. Release Drafter
-lists each PR under its first matching category.
+```markdown
+- 🐛 Warn when GCC cannot enable MemorySanitizer. ([#1682]) ([**@marcelwa**])
+
+[#1682]: https://github.com/cda-tum/fiction/pull/1682
+[**@marcelwa**]: https://github.com/marcelwa
+```
+
+Add PR links once their numbers are assigned, before merge, and credit all contributing human authors.
+Fold refinements to unreleased features into their existing entries and omit routine maintenance that does not
+affect users. Apply the project labels that describe the change. Release Drafter lists each PR under its
+first matching category.
 
 Maintainers edit the root {doc}`upgrade guide <UPGRADING>` during release preparation or on explicit request.
 The upgrade guide covers only published versions between releases.
