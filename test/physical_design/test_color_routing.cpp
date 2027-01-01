@@ -400,7 +400,11 @@ TEST_CASE("Three paths cannot share two crossing layers", "[color-routing]")
     std::size_t connected = 0;
     for (const auto& objective : objectives)
     {
-        if (const auto wire = layout.source({layout.find_object(objective.target).value(), 0}))
+        if (const auto target = layout.find_object(objective.target); !target)
+        {
+            FAIL("Color routing removed a destination");
+        }
+        else if (const auto wire = layout.source({*target, 0}))
         {
             ++connected;
             CHECK(layout.source({*wire, 0}) == layout.find_object(objective.source));
