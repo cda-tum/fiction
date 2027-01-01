@@ -89,14 +89,12 @@ TEST_CASE("Time-to-solution shares a budget for its reference and repetitions",
         CHECK_THROWS_AS(time_to_solution(lyt, {.iteration_steps = 1, .number_threads = 1}, params, &stats),
                         utils::timeout_error);
     }
-#if (FICTION_ALGLIB_ENABLED)
     SECTION("ClusterComplete rejects finite budgets")
     {
         params.engine  = exact_engine::CLUSTERCOMPLETE;
         params.timeout = 1000;
         CHECK_THROWS_AS(time_to_solution(lyt, {}, params, &stats), std::invalid_argument);
     }
-#endif  // FICTION_ALGLIB_ENABLED
     CHECK(stats.acc == 42);
 }
 
@@ -131,8 +129,6 @@ TEST_CASE("Basic time-to-solution test with varying layouts", "[time-to-solution
         CHECK(std::isinf(tts_stat_quickexact.time_to_solution));
         CHECK_THAT(tts_stat_quickexact.mean_single_runtime, Catch::Matchers::WithinAbs(0.0, 0.00001));
 
-#if (FICTION_ALGLIB_ENABLED)
-
         time_to_solution_stats        tts_stat_clustercomplete{};
         const time_to_solution_params tts_params_clustercomplete{.engine = exact_engine::CLUSTERCOMPLETE};
         time_to_solution(lyt, qs_params, tts_params_clustercomplete, &tts_stat_clustercomplete);
@@ -141,8 +137,6 @@ TEST_CASE("Basic time-to-solution test with varying layouts", "[time-to-solution
         CHECK_THAT(tts_stat_clustercomplete.acc, Catch::Matchers::WithinAbs(0.0, 0.00001));
         CHECK(std::isinf(tts_stat_clustercomplete.time_to_solution));
         CHECK_THAT(tts_stat_clustercomplete.mean_single_runtime, Catch::Matchers::WithinAbs(0.0, 0.00001));
-
-#endif  // FICTION_ALGLIB_ENABLED
 
         time_to_solution_stats        tts_stat_exgs{};
         const time_to_solution_params tts_params_exgs{.engine = exact_engine::EXGS};
@@ -185,8 +179,6 @@ TEST_CASE("Basic time-to-solution test with varying layouts", "[time-to-solution
         CHECK_THAT(tts_stat_quickexact.time_to_solution,
                    Catch::Matchers::WithinAbs(tts_stat_quickexact.mean_single_runtime, ERROR_MARGIN));
 
-#if (FICTION_ALGLIB_ENABLED)
-
         time_to_solution_stats        tts_stat_clustercomplete{};
         const time_to_solution_params tts_params_clustercomplete{.engine = exact_engine::CLUSTERCOMPLETE};
         time_to_solution(lyt, qs_params, tts_params_clustercomplete, &tts_stat_clustercomplete);
@@ -197,8 +189,6 @@ TEST_CASE("Basic time-to-solution test with varying layouts", "[time-to-solution
 
         CHECK_THAT(tts_stat_clustercomplete.time_to_solution,
                    Catch::Matchers::WithinAbs(tts_stat_clustercomplete.mean_single_runtime, ERROR_MARGIN));
-
-#endif  // FICTION_ALGLIB_ENABLED
     }
 }
 

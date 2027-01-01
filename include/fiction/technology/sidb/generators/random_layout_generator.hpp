@@ -24,6 +24,7 @@
 #include "fiction/technology/sidb/simulation/analysis/can_positive_charges_occur.hpp"
 #include "fiction/utils/progress.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <random>
@@ -95,6 +96,24 @@ namespace detail
 {
 
 /**
+ * @brief Check the placement budget and rectangle before sampling. Occupied and blocked sites can further reduce
+ * the available space.
+ * @param params Requested placement.
+ * @return True if the requested new dots exceed either limit.
+ */
+[[nodiscard]] inline bool exceeds_placement_capacity(const generate_random_layout_params& params) noexcept
+{
+    const auto& [first, second] = params.coordinate_pair;
+    const auto width = static_cast<uint64_t>(int64_t{std::max(first.x, second.x)} - std::min(first.x, second.x) + 1);
+    const auto height =
+        static_cast<uint64_t>(std::max(row_of(first), row_of(second)) - std::min(row_of(first), row_of(second)) + 1);
+
+    // The full lattice spans more sites than a 64-bit product can represent.
+    return params.number_of_sidbs > params.maximal_attempts ||
+           (params.number_of_sidbs != 0 && (params.number_of_sidbs - 1) / width >= height);
+}
+
+/**
  * The generator's random source, one per thread.
  *
  * @return The generator.
@@ -113,6 +132,7 @@ namespace detail
  * skeleton's lattice, dots, and defects carry over; sites that hold a defect or that a neutral defect affects are
  * left empty. Depending on the positive charge policy, SiDBs that would allow positive charges are removed again,
  * or the generation is repeated until positive charges are possible.
+ * A count above the rectangle's capacity or the placement attempt limit returns immediately without progress reports.
  *
  * @param params Parameters.
  * @param skeleton The skeleton to place SiDBs on, if any.
@@ -121,6 +141,11 @@ namespace detail
 [[nodiscard]] inline std::optional<layout> generate_random_layout(const generate_random_layout_params& params,
                                                                   const std::optional<layout>& skeleton = std::nullopt)
 {
+    if (detail::exceeds_placement_capacity(params))
+    {
+        return std::nullopt;
+    }
+
     std::unordered_set<lattice_site> sidbs_affected_by_defects{};
 
     uint64_t number_of_sidbs_of_final_layout = params.number_of_sidbs;
@@ -194,6 +219,7 @@ namespace detail
 }
 /**
  * Generates several unique random SiDB layouts with `generate_random_layout`.
+ * A count above the rectangle's capacity or the placement attempt limit returns immediately without progress reports.
  *
  * @param params Parameters; `number_of_unique_generated_layouts` layouts are requested.
  * @param skeleton The skeleton to place SiDBs on, if any.
@@ -203,6 +229,11 @@ namespace detail
 generate_multiple_random_layouts(const generate_random_layout_params& params,
                                  const std::optional<layout>&         skeleton = std::nullopt)
 {
+    if (detail::exceeds_placement_capacity(params))
+    {
+        return std::nullopt;
+    }
+
     std::vector<layout> unique_lyts{};
     unique_lyts.reserve(params.number_of_unique_generated_layouts);
 

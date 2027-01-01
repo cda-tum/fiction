@@ -38,11 +38,9 @@ TEST_CASE("Look up SiDB simulation engines by case-insensitive name", "[sidb-sim
     CHECK(get_engine("eXgS") == engine::EXGS);
     CHECK(get_engine("quickexact") == engine::QUICKEXACT);
     CHECK(get_engine("QUICKSIM") == engine::QUICKSIM);
-#if (FICTION_ALGLIB_ENABLED)
     CHECK(get_engine("clustercomplete") == engine::CLUSTERCOMPLETE);
-#else
-    CHECK_FALSE(get_engine("clustercomplete").has_value());
-#endif
+    CHECK(engine_name(engine::CLUSTERCOMPLETE) == "ClusterComplete");
+    CHECK(engine_name(exact_engine::CLUSTERCOMPLETE) == "ClusterComplete");
     CHECK_FALSE(get_engine("").has_value());
     CHECK_FALSE(get_engine("unknown").has_value());
 

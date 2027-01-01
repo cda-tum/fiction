@@ -387,10 +387,10 @@ It detects whether two or three charge states per SiDB are needed. `-g` applies 
 ### ClusterComplete (`clustercomplete`)
 
 _ClusterComplete_ is exact as well and scales to layouts with several gates in base 3 by pruning charge
-assignments to clusters of SiDBs in a hierarchy. `--base 2|3` sets the charge states, `-w` and `-o` set the
-witness partitioning limits of the first pruning stage, and `-r` reports its statistics, which indicate the
-complexity of the remaining problem. `--base` defaults to 3 for `clustercomplete` and to 2 for `temp` and `opdom`.
-`clustercomplete` requires {ref}`ALGLIB <alglib-build-dependency>`. `help` indicates which commands are available.
+assignments to clusters of SiDBs in a hierarchy. In the first pruning stage, `-w` limits the cluster size for the
+joint witness check. `-o` limits the number of SiDBs eligible for multiple required charges in that check.
+Both limits default to 6. `-r` reports pruning statistics. `--base 2|3` defaults to 3 for `clustercomplete`
+and to 2 for `temp` and `opdom`.
 
 ### QuickSim (`quicksim`)
 
@@ -403,8 +403,8 @@ $\alpha$ value (default 0.7).
 The critical temperature is the temperature at which the ground state's population probability drops below the
 confidence level `-c` (default 0.99), see [the paper](https://doi.org/10.1109/NANO58406.2023.10231259). `temp`
 searches up to `-t` K (default 400). With `-g`, the layout is a gate implementing the active truth table, and
-the erroneous states are those with a wrong output. `--engine quickexact|clustercomplete|quicksim|exgs` chooses the
-simulator and `--base 2|3` the charge states.
+the erroneous states are those with a wrong output. `--engine quickexact|clustercomplete|quicksim` chooses the
+simulator and `--base 2|3` the charge states. Gate-based simulation (`-g`) also supports `--engine exgs`.
 
 ### Operational domain (`opdom`)
 

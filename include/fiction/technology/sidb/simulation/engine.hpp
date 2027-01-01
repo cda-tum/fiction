@@ -49,7 +49,6 @@ enum class engine : uint8_t
      * than *ExGS* due to its effective search-space pruning.
      */
     QUICKEXACT,
-#if (FICTION_ALGLIB_ENABLED)
     /**
      * *ClusterComplete* is a novel exact simulation engine that requires exponential runtime, though, depending on the
      * simulation problem, it effectively reduces the base number by a real number, thus allowing problem sizes that
@@ -57,7 +56,6 @@ enum class engine : uint8_t
      * the simulation base, it simulates very effectively for either base number (2 or 3).
      */
     CLUSTERCOMPLETE
-#endif  // FICTION_ALGLIB_ENABLED
 };
 /**
  * Selector exclusively for exact SiDB simulation engines.
@@ -73,7 +71,6 @@ enum class exact_engine : uint8_t
      * than ExGS due to its effective search-space pruning.
      */
     QUICKEXACT,
-#if (FICTION_ALGLIB_ENABLED)
     /**
      * *ClusterComplete* is a novel exact simulation engine that requires exponential runtime, though, depending on the
      * simulation problem, it effectively reduces the base number by a real number, thus allowing problem sizes that
@@ -81,7 +78,6 @@ enum class exact_engine : uint8_t
      * the simulation base, it simulates very effectively for either base number (2 or 3).
      */
     CLUSTERCOMPLETE
-#endif  // FICTION_ALGLIB_ENABLED
 };
 /**
  * Selector exclusively for heuristic SiDB simulation engines.
@@ -118,12 +114,10 @@ template <typename EngineType>
             {
                 return "QuickExact";
             }
-#if (FICTION_ALGLIB_ENABLED)
             case EngineType::CLUSTERCOMPLETE:
             {
                 return "ClusterComplete";
             }
-#endif  // FICTION_ALGLIB_ENABLED
             case EngineType::QUICKSIM:
             {
                 return "QuickSim";
@@ -148,12 +142,10 @@ template <typename EngineType>
             {
                 return "QuickExact";
             }
-#if (FICTION_ALGLIB_ENABLED)
             case EngineType::CLUSTERCOMPLETE:
             {
                 return "ClusterComplete";
             }
-#endif  // FICTION_ALGLIB_ENABLED
             default:
             {
                 return "unsupported simulation engine";
@@ -183,9 +175,7 @@ template <typename EngineType>
 {
     static const phmap::flat_hash_map<std::string, engine> engine_lookup{{"EXGS", engine::EXGS},
                                                                          {"QUICKEXACT", engine::QUICKEXACT},
-#if (FICTION_ALGLIB_ENABLED)
                                                                          {"CLUSTERCOMPLETE", engine::CLUSTERCOMPLETE},
-#endif  // FICTION_ALGLIB_ENABLED
                                                                          {"QUICKSIM", engine::QUICKSIM}};
 
     std::string upper_name{name};

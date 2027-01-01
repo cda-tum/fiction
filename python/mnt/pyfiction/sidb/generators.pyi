@@ -45,6 +45,9 @@ def generate_random_sidb_layout(
     """
     Place SiDBs at random on unoccupied sites within a rectangle.
 
+    If the requested number of new dots exceeds the site count or the
+    per-layout attempt limit, return None without progress reports.
+
     Args:
         lyt_skeleton: Starting layout to copy, or None for an empty H-Si(100)-2x1
             surface. New dots are tagged as logic on a skeleton and normal otherwise.
@@ -90,6 +93,9 @@ def generate_multiple_random_sidb_layouts(
 ) -> list[mnt.pyfiction.sidb.sidb_layout] | None:
     """
     Generate distinct layouts by repeatedly sampling random SiDB positions.
+
+    If the requested number of new dots exceeds the site count or the
+    per-layout attempt limit, return None without progress reports.
 
     Args:
         lyt_skeleton: Starting layout to copy, or None for an empty H-Si(100)-2x1
