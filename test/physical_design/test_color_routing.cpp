@@ -22,6 +22,7 @@
 #include "utils/blueprints/layout_blueprints.hpp"
 #include "utils/equivalence_checking_utils.hpp"
 
+#include <fiction/layouts/arrangement.hpp>
 #include <fiction/layouts/clocking_scheme.hpp>
 #include <fiction/layouts/gate_layout.hpp>
 #include <fiction/layouts/layout_base.hpp>
@@ -368,6 +369,54 @@ TEST_CASE("Color routing uses only available crossing layers", "[color-routing]"
     {
         CHECK(layout.source({*vertical, 0}) == north);
     }
+}
+
+TEST_CASE("Three paths cannot share two crossing layers", "[color-routing]")
+{
+    const auto engine  = GENERATE(graph_coloring_engine::MCS, graph_coloring_engine::SAT);
+    const auto partial = GENERATE(false, true);
+    CAPTURE(engine, partial);
+    /** @brief The center is the only phase-one tile between three pairs of neighbors. */
+    hexagonal_gate_layout layout{arrangement::ODD_ROW, {3, 3, 2}, clocking::open()};
+    layout.assign_clock_number({1, 1}, 1);
+    const std::vector<routing_objective> objectives{{.source = {0, 1}, .target = {2, 1}},
+                                                    {.source = {1, 0}, .target = {2, 2}},
+                                                    {.source = {2, 0}, .target = {1, 2}}};
+    for (const auto& objective : objectives)
+    {
+        layout.assign_clock_number(objective.source, 0);
+        layout.assign_clock_number(objective.target, 2);
+        layout.create_pi("", objective.source);
+        layout.create_po("", objective.target);
+    }
+
+    const auto                 initial_size = layout.size();
+    color_routing_stats        stats{};
+    const color_routing_params params{.conduct_partial_routing = partial, .crossings = true, .engine = engine};
+    CHECK(color_routing(layout, objectives, params, &stats) == partial);
+    const auto expected = partial ? 2u : 0u;
+    CHECK(stats.number_of_unsatisfied_objectives == objectives.size() - expected);
+    CHECK(layout.size() == initial_size + expected);
+    std::size_t connected = 0;
+    for (const auto& objective : objectives)
+    {
+        if (const auto wire = layout.source({layout.find_object(objective.target).value(), 0}))
+        {
+            ++connected;
+            CHECK(layout.source({*wire, 0}) == layout.find_object(objective.source));
+        }
+    }
+    CHECK(connected == expected);
+}
+
+TEST_CASE("Color routing rejects an empty source before placing wires", "[color-routing]")
+{
+    cartesian_gate_layout                layout{{3, 1}, clocking::twoddwave()};
+    const auto                           output = layout.create_po("output", {2, 0});
+    const std::vector<routing_objective> objectives{{.source = {0, 0}, .target = {2, 0}}};
+    CHECK_THROWS_AS(color_routing(layout, objectives), std::invalid_argument);
+    CHECK_FALSE(layout.source({output, 0}));
+    CHECK(layout.num_wires() == 0);
 }
 
 TEST_CASE("Color routing can avoid a crossing when only one layer is available", "[color-routing]")
