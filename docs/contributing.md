@@ -28,7 +28,7 @@ See {doc}`tooling` for the tools and their configuration.
 
 - Keep each PR focused. Put directly related cleanups in separate commits and dependency updates in their own PRs.
 - Test observable behavior. Add a regression test when existing coverage misses the defect.
-- Document user-facing changes and [propose changelog entries](#release-documentation) in the PR description.
+- Document user-facing changes and [update the changelog](#release-documentation) in the PR.
 - Run the affected tests and `prek run -a`. Start commits and PR titles with one [gitmoji](https://gitmoji.dev).
 - Follow the root [AGENTS.md](https://github.com/cda-tum/fiction/blob/main/AGENTS.md) and any instructions for the
   directories you edit.
@@ -204,20 +204,22 @@ Start with a bounded concern, trace the callers, and reproduce the behavior befo
 
 ## Release documentation
 
-### Proposing changes
+### Recording changes
 
-Describe user impact, limitations and migration steps in the PR description. Under **Proposed changelog entries**,
-start each standalone bullet with a gitmoji and an imperative verb. Use one or two sentences per proposed
-or published entry. Aim for 90 characters and keep the text within 350 characters, excluding source and author links.
+Describe user impact, limitations and migration steps in the PR description. Add or update entries for noteworthy
+changes under **Unreleased** in the root {doc}`changelog <CHANGELOG>` as part of the PR. Group entries by change
+category and component. Start each standalone bullet with a gitmoji and an imperative verb. Use one or two
+sentences per entry. Aim for 90 characters and keep the text within 350 characters, excluding source and author links.
 
 - 🐛 Preserve three-phase clocking when reading FGL layouts.
 
-Write `Associate with <PR link>` if another PR's entry covers the change. Omit the section if no entry is needed.
-Apply the project labels that describe the change. Release Drafter lists each PR under its first matching category.
+End each entry with links to the source PRs and contributing human authors. Add the PR link once its number is
+assigned, before merge. Fold refinements to unreleased features into their existing entries and omit routine
+maintenance that does not affect users. Apply the project labels that describe the change. Release Drafter
+lists each PR under its first matching category.
 
-Maintainers edit the root {doc}`changelog <CHANGELOG>` and {doc}`upgrade guide <UPGRADING>` during release preparation
-or on explicit request. The changelog collects notable unreleased changes under **Unreleased**. The upgrade guide
-covers only published versions between releases.
+Maintainers edit the root {doc}`upgrade guide <UPGRADING>` during release preparation or on explicit request.
+The upgrade guide covers only published versions between releases.
 
 ### Preparing release notes
 

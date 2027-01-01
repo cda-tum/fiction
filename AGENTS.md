@@ -48,13 +48,13 @@ than one file.
   the fix. Mechanical and prose-only changes need behavioral tests only if they
   change a testable contract.
 - When public behavior changes, document its scope, defaults, limits, failure
-  modes, and how to check it. In ordinary PRs, describe user impact and migration
-  steps in the PR body. Propose a standalone bullet with a gitmoji and an
-  imperative verb for each noteworthy change. Compare with the last published
-  release. Edit [CHANGELOG.md](CHANGELOG.md) and [UPGRADING.md](UPGRADING.md)
-  only for release preparation or on explicit request. Follow the
-  [release documentation rules](docs/AGENTS.md#release-documentation) to verify
-  source PRs and credit all contributing human authors.
+  modes, and how to check it. Describe user impact and migration steps in the
+  PR body. Add or update an entry for each noteworthy change under Unreleased
+  in [CHANGELOG.md](CHANGELOG.md) as part of the PR. Compare with the last
+  published release; omit routine maintenance that does not affect users.
+  Edit [UPGRADING.md](UPGRADING.md) only for release preparation or on explicit
+  request. Follow the [release documentation rules](docs/AGENTS.md#release-documentation)
+  to verify source PRs and credit all contributing human authors.
 - When you change a shared API or its documentation in either language, update
   the C++ Doxygen comments and Python binding docstrings together. Follow the
   [binding conventions](bindings/README.md#docstrings).
