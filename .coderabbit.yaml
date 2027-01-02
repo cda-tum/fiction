@@ -68,11 +68,13 @@ reviews:
         correctness problems and compilation breakage.
     - path: "CHANGELOG.md"
       instructions: >-
-        Check published entries against the linked PRs and contributing human
-        authors. Each standalone bullet starts with a gitmoji and an imperative
-        verb. Ordinary PRs propose entries in the PR body. Use one or two
-        sentences per entry. Aim for 90 characters and allow up to 350,
-        excluding source and author links.
+        Check entries against the linked PRs and contributing human authors.
+        PRs record noteworthy changes under Unreleased in the appropriate change
+        category and component; fold refinements into existing unreleased entries.
+        Omit routine maintenance that does not affect users. Each standalone
+        bullet starts with a gitmoji and an imperative verb. Use one or two sentences
+        per entry. Aim for 90 characters and allow up to 350, excluding source and
+        author links.
     - path: "UPGRADING.md"
       instructions: >-
         Check migration steps against the previous and target releases. Keep
