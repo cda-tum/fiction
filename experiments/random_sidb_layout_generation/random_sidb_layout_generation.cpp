@@ -33,6 +33,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <unordered_map>
 
@@ -52,14 +53,17 @@ using namespace fiction::sidb::model;
  * @param argv An array of C-style strings containing the command-line arguments.
  * @return Returns 0 on successful execution, or EXIT_FAILURE if an error occurs.
  *
+ * Unknown options, missing values and invalid charge policies fail before generation. Coordinates must be signed
+ * 32-bit decimal integers. Values beginning with -- are treated as options. Prefix such folder names with ./.
+ *
  * Command-line Options:
  *   --folder_name <name>       Specifies the name of the folder to store generated layouts.
  *   --NW_x <value>             Sets the x coordinate of the north-west cell corner in SiQAD coordinates.
  *   --NW_y <value>             Sets the y coordinate of the north-west cell corner in SiQAD coordinates.
  *   --SE_x <value>             Sets the x coordinate of the south-east cell corner in SiQAD coordinates.
  *   --SE_y <value>             Sets the y coordinate of the south-east cell corner in SiQAD coordinates.
- *   --positive_charges <type>  Specifies whether positively charged SiDBs are allowed ("ALLOWED") or forbidden
- * ("FORBIDDEN") for default physical parameters.
+ *   --positive_charges <type>  ALLOWED permits any layout. FORBIDDEN (default) excludes layouts where positive
+ *                              charges are possible. MAY_OCCUR requires such layouts.
  *   Counts and the step must be unsigned decimal integers that fit in 64 bits. Invalid sweeps fail before any
  *   output folders are created.
  *   --lower <value>            Sets the number of SiDBs for the first bunch of layouts.
@@ -91,40 +95,42 @@ try
 
     const std::span<const char* const> arguments{argv, static_cast<std::size_t>(argc)};
 
-    // Parse command-line arguments
-    for (std::size_t i = 1; i < arguments.size(); ++i)
+    for (std::size_t i = 1; i < arguments.size(); i += 2)
     {
         const std::string arg{arguments[i]};
-        if (options.contains(arg))
+        if (!options.contains(arg))
         {
-            if (i + 1 < arguments.size())
-            {
-                options[arg] = arguments[i + 1];
-                ++i;  // Skip the next argument
-            }
-            else
-            {
-                std::cerr << fmt::format("Error: Argument {} is missing a value\n", arg);
-                return EXIT_FAILURE;
-            }
+            std::cerr << fmt::format("Error: Unknown argument {}\n", arg);
+            return EXIT_FAILURE;
         }
+        if (i + 1 == arguments.size() || std::string_view{arguments[i + 1]}.starts_with("--"))
+        {
+            std::cerr << fmt::format("Error: Argument {} is missing a value\n", arg);
+            return EXIT_FAILURE;
+        }
+        options[arg] = arguments[i + 1];
     }
 
-    // specifies the name of the folder to store generated layouts
-    const std::string folder_name = options["--folder_name"];
-    // sets the x coordinate of the north-west cell corner in SiQAD coordinates
-    const int32_t nw_x = std::stoi(options["--NW_x"]);
-    // sets the y-coordinate of the north-west cell corner in SiQAD coordinates
-    const int32_t nw_y = std::stoi(options["--NW_y"]);
-    // sets the x-coordinate of the south-east cell corner in SiQAD coordinates
-    const int32_t se_x = std::stoi(options["--SE_x"]);
-    // sets the y-coordinate of the south-east cell corner in SiQAD coordinates
-    const int32_t se_y = std::stoi(options["--SE_y"]);
-    // specifies whether positively charged SiDBs are allowed ("ALLOWED") or forbidden ("FORBIDDEN")
-    const std::string charges_str = options["--positive_charges"];
+    /** Keep signed coordinates, including an explicit plus sign, and reject partial conversions. */
+    const auto parse_coordinate = [&options](const std::string& option)
+    {
+        const auto&   text = options.at(option);
+        std::size_t   parsed{};
+        const int32_t value = std::stoi(text, &parsed);
+        if (parsed != text.size())
+        {
+            throw std::invalid_argument{fmt::format("{} requires a decimal integer", option)};
+        }
+        return value;
+    };
 
-    // specifies whether positively charged SiDBs are allowed ("ALLOWED"), forbidden ("FORBIDDEN") or can occur
-    // ("MAY_OCCUR")
+    const auto& folder_name = options.at("--folder_name");
+    const auto  nw_x        = parse_coordinate("--NW_x");
+    const auto  nw_y        = parse_coordinate("--NW_y");
+    const auto  se_x        = parse_coordinate("--SE_x");
+    const auto  se_y        = parse_coordinate("--SE_y");
+    const auto& charges_str = options.at("--positive_charges");
+
     generate_random_layout_params::positive_charges charges{};
     if (charges_str == "ALLOWED")
     {
@@ -134,9 +140,14 @@ try
     {
         charges = generate_random_layout_params::positive_charges::MAY_OCCUR;
     }
-    else
+    else if (charges_str == "FORBIDDEN")
     {
         charges = generate_random_layout_params::positive_charges::FORBIDDEN;
+    }
+    else
+    {
+        std::cerr << "Error: --positive_charges requires ALLOWED, FORBIDDEN or MAY_OCCUR.\n";
+        return EXIT_FAILURE;
     }
 
     /** Parse one unsigned count without accepting a minus sign or trailing characters. */

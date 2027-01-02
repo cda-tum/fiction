@@ -76,6 +76,8 @@ original commits.
 
 - 🐛 Reject invalid SiDB count sweeps and stop before unsigned steps wrap around.
   ([#1666]) ([**@marcelwa**])
+- 🐛 Reject unknown generator options, invalid charge modes and malformed SiDB rectangle
+  coordinates. ([#1669]) ([**@marcelwa**])
 
 ## [0.9.0] - 2026-12-26
 
@@ -2854,6 +2856,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1666]: https://github.com/cda-tum/fiction/pull/1666
 [#1667]: https://github.com/cda-tum/fiction/pull/1667
 [#1668]: https://github.com/cda-tum/fiction/pull/1668
+[#1669]: https://github.com/cda-tum/fiction/pull/1669
 [#1671]: https://github.com/cda-tum/fiction/pull/1671
 [#1672]: https://github.com/cda-tum/fiction/pull/1672
 [#1673]: https://github.com/cda-tum/fiction/pull/1673
