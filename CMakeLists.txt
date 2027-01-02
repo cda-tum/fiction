@@ -55,7 +55,8 @@ add_library(fiction::fiction_warnings ALIAS fiction_warnings)
 # Include header files
 add_subdirectory(include)
 
-# Add vendors
+# Make FindZ3.cmake available even when fiction is a subdirectory.
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 add_subdirectory(vendors)
 
 # The installed graph-coloring headers depend on the compiled engines.
