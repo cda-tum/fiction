@@ -55,6 +55,7 @@ set(ALLOCATION_FAILURE_TESTS
     test_clocking_state
     test_gate_layout
     test_routing_utils
+    test_color_routing
     test_determine_clocking
     test_surface_analysis
     test_graph_coloring

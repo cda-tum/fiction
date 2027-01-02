@@ -96,8 +96,9 @@ namespace detail
 /**
  * @brief Construct candidate paths and their intersection graph.
  * @tparam Lyt Gate layout type.
+ * @tparam ForRouting Enforce physical routing constraints in addition to geometric intersections.
  */
-template <typename Lyt>
+template <typename Lyt, bool ForRouting = false>
 class generate_edge_intersection_graph_impl
 {
   public:
@@ -212,20 +213,31 @@ class generate_edge_intersection_graph_impl
          * @brief Check whether a shared coordinate is interior to either path.
          *
          * @param other The other path.
-         * @return `true` if the paths intersect beyond their shared endpoints.
+         * @param crossing_layout If set, allow intersections with a free crossing layer.
+         * @return `true` if the paths have an incompatible intersection beyond their shared endpoints.
          */
-        [[nodiscard]] bool has_intersection_with(const layout_coordinate_path& other) const noexcept
+        [[nodiscard]] bool has_intersection_with(const layout_coordinate_path& other,
+                                                 const Lyt*                    crossing_layout = nullptr) const
         {
             // Pairwise scanning costs O(|p||q|); long-route workloads can use a query-local coordinate index.
             return std::ranges::any_of(other,
-                                       [this, &other](const auto& c)
+                                       [this, &other, crossing_layout](const auto& c)
                                        {
                                            if ((c == other.front() || c == other.back()) &&
                                                (c == front() || c == back()))
                                            {
                                                return false;
                                            }
-                                           return std::ranges::find(*this, c) != cend();
+                                           if (std::ranges::find(*this, c) == cend())
+                                           {
+                                               return false;
+                                           }
+                                           if (crossing_layout == nullptr)
+                                           {
+                                               return true;
+                                           }
+                                           const auto above = crossing_layout->above(c);
+                                           return !above || crossing_layout->is_obstructed_coordinate(*above);
                                        });
         }
         /**
@@ -257,6 +269,28 @@ class generate_edge_intersection_graph_impl
      * Alias for the path type.
      */
     using clk_path = labeled_layout_coordinate_path;
+    /**
+     * @brief Checks whether two candidates for different objectives conflict.
+     * @param a First candidate.
+     * @param b Second candidate.
+     * @return Whether the candidates must have different colors.
+     */
+    [[nodiscard]] bool conflict(const clk_path& a, const clk_path& b) const
+    {
+        if constexpr (ForRouting)
+        {
+            if (a.target() == b.target() && objectives[pst.objective_indices[a.label]].input_index ==
+                                                objectives[pst.objective_indices[b.label]].input_index)
+            {
+                return true;
+            }
+        }
+        if (!ps.crossings)
+        {
+            return a.has_intersection_with(b);
+        }
+        return a.has_overlap_with(b) || (ForRouting && a.has_intersection_with(b, &layout));
+    }
     /**
      * Stores labeled paths to find intersections with each new objective. The graph stores plain paths.
      */
@@ -327,8 +361,7 @@ class generate_edge_intersection_graph_impl
                                   std::ranges::for_each(all_paths,
                                                         [this, &graph, &obj_p](const auto& stored_p)
                                                         {
-                                                            if (ps.crossings ? obj_p.has_overlap_with(stored_p) :
-                                                                               obj_p.has_intersection_with(stored_p))
+                                                            if (conflict(obj_p, stored_p))
                                                             {
                                                                 graph.insert_edge(obj_p.label, stored_p.label,
                                                                                   edge_id++);

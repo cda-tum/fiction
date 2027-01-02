@@ -58,6 +58,8 @@ original commits.
   charges. ([#1677]) ([**@marcelwa**])
 - 🐛 Reject charged defects in QuickSim physical-validity sweeps. Rerun affected sweeps
   with QuickExact or EXGS. ([#1675]) ([**@marcelwa**])
+- 🐛 Reject competing routes to one input and leave the layout unchanged when a required
+  crossing is unavailable in complete routing mode. ([#1671]) ([**@marcelwa**])
 
 #### Build system
 
@@ -2839,6 +2841,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
 [#1627]: https://github.com/cda-tum/fiction/pull/1627
+[#1671]: https://github.com/cda-tum/fiction/pull/1671
 [#1672]: https://github.com/cda-tum/fiction/pull/1672
 [#1673]: https://github.com/cda-tum/fiction/pull/1673
 [#1674]: https://github.com/cda-tum/fiction/pull/1674
