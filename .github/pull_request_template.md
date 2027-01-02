@@ -11,16 +11,6 @@ If this PR does not fix an issue, please remove the line.
 
 Fixes #(issue)
 
-## Proposed changelog entries
-
-<!---
-Write one standalone bullet per noteworthy change.
-Start each bullet with a dash, a gitmoji, and an imperative verb.
-Use one or two sentences. Aim for 90 characters and keep the text within 350.
-Use "Associate with <PR link>" when another PR's entry should cover the change.
-Remove this section if no entry is needed.
--->
-
 ## Checklist
 
 <!---
@@ -30,6 +20,7 @@ This checklist serves as a reminder of a couple of things that ensure your pull 
 - [ ] The pull request only contains commits that are focused and relevant to this change.
 - [ ] I have added appropriate tests that cover the new/changed functionality.
 - [ ] I have updated the documentation to reflect these changes.
+- [ ] I have added or updated changelog entries for noteworthy changes, or none are needed.
 - [ ] I have created/adjusted the Python bindings for any new or updated functionality.
 - [ ] The changes follow the project's style guidelines and introduce no new warnings.
 - [ ] The changes are fully tested and pass the CI checks.

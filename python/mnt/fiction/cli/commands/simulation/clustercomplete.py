@@ -30,8 +30,16 @@ def _clustercomplete_arguments(parser: Parser) -> None:
     # base 3 is what ClusterComplete is for, and what the C++ shell defaulted to
     """Add the command's arguments to the parser."""
     physical_arguments(parser, base=True, base_default=3, potential=True)
-    parser.add_argument("-w", "--witness-limit", type=integer, default=6, help="witness partitioning limit")
-    parser.add_argument("-o", "--overlap-limit", type=integer, default=6, help="overlapping witnesses limit")
+    parser.add_argument(
+        "-w", "--witness-limit", type=integer, default=6, help="maximum cluster size for the joint witness check"
+    )
+    parser.add_argument(
+        "-o",
+        "--overlap-limit",
+        type=integer,
+        default=6,
+        help="maximum number of SiDBs eligible for multiple required charges in the joint witness check",
+    )
     parser.add_argument("-r", "--report-stats", action="store_true", help="report ground state space statistics")
 
 
@@ -41,15 +49,12 @@ def _clustercomplete_arguments(parser: Parser) -> None:
     _clustercomplete_arguments,
     inputs="Active cell-level layout.",
     example="read layout.sqd; clustercomplete",
-    unavailable=None
-    if hasattr(engines, "clustercomplete")
-    else "this build of pyfiction has no ALGLIB, which 'clustercomplete' needs",
     progress=True,
 )
 def clustercomplete_command(session: Session, args: argparse.Namespace) -> Result:
     """Simulate the active SiDB layout exactly with ClusterComplete, which scales to multi-gate layouts in base 3.
 
-    The witness limits tune the first pruning stage; -r prints its statistics.
+    The witness limits tune the first pruning stage. Use -r to print its statistics.
     """
     layout = _active_sidb_layout(session)
     options: dict[str, Any] = {

@@ -88,10 +88,12 @@ void register_color_routing_impl(nb::module_& m)
 Args:
     layout: Gate layout to update.
     objectives: Sequence of ``(source, target, input_index)`` tuples, as
-        returned by ``extract_routing_objectives``.
+        returned by ``extract_routing_objectives``. Each tuple requires a
+        distinct destination input. Partial routing can satisfy at most
+        one request per input, even for identical tuples.
     conduct_partial_routing: Keep partial routes when a full routing
         cannot be found. Defaults to False.
-    crossings: Permit crossings on separate layers. Defaults to False.
+    crossings: Permit crossings on free, unobstructed layers. Defaults to False.
     path_limit: Maximum number of shortest paths per objective. None
         considers every path. Zero skips path generation and endpoint checks.
     engine: Graph coloring algorithm. Defaults to ``graph_coloring_engine.SAT``.
@@ -99,11 +101,14 @@ Args:
 
 Returns:
     True if all connections were routed or partial routing was enabled,
-    otherwise False.
+    otherwise False. A False result leaves the layout unchanged. Partial
+    routing skips paths whose wire positions cannot be reserved. The router
+    does not retry other crossing orders. A route application error rolls
+    back earlier paths in the batch.
 
 Raises:
     ValueError: A checked endpoint lies outside the layout, a selected route
-        lacks a source or a free intermediate position, or the engine is
+        lacks a source or has coinciding endpoints, or the engine is
         ``TABUCOL``, which requires a color bound.
     IndexError: A selected route names an invalid target input.
     RuntimeError: A selected route ends at an empty tile.)doc");

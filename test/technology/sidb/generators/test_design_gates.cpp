@@ -492,7 +492,6 @@ TEST_CASE("Use FO2 Bestagon gate without SiDB at {17, 11, 0} and generate origin
         CHECK(found_gate_layouts[0].get_dot_tag({17, 11, 0}) == dot_tag::LOGIC);
     }
 
-#if (FICTION_ALGLIB_ENABLED)
     SECTION("replace the output perturbers by equivalent negatively charged defects")
     {
         design_gates_params params{
@@ -530,7 +529,6 @@ TEST_CASE("Use FO2 Bestagon gate without SiDB at {17, 11, 0} and generate origin
         CHECK(found_gate_layouts_quickcell[0].num_dots() == 19);
         CHECK(found_gate_layouts_quickcell[0].get_dot_tag({17, 11, 0}) == dot_tag::LOGIC);
     }
-#endif  // FICTION_ALGLIB_ENABLED
 }
 
 TEST_CASE("Design AND Bestagon shaped gate", "[design-sidb-gates]")
