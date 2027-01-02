@@ -72,6 +72,11 @@ original commits.
 - 🐛 Link installed packages to the graph coloring archive and locate Z3 for consumers of
   Z3-enabled builds. ([#1668]) ([**@marcelwa**])
 
+#### Experiments
+
+- 🐛 Reject invalid SiDB count sweeps and stop before unsigned steps wrap around.
+  ([#1666]) ([**@marcelwa**])
+
 ## [0.9.0] - 2026-12-26
 
 _See the [upgrade guide](UPGRADING.md#090) for migration steps._
@@ -2846,6 +2851,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
 [#1627]: https://github.com/cda-tum/fiction/pull/1627
+[#1666]: https://github.com/cda-tum/fiction/pull/1666
 [#1667]: https://github.com/cda-tum/fiction/pull/1667
 [#1668]: https://github.com/cda-tum/fiction/pull/1668
 [#1671]: https://github.com/cda-tum/fiction/pull/1671
