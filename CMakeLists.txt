@@ -55,8 +55,17 @@ add_library(fiction::fiction_warnings ALIAS fiction_warnings)
 # Include header files
 add_subdirectory(include)
 
-# Add vendors
+# Make FindZ3.cmake available even when fiction is a subdirectory.
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 add_subdirectory(vendors)
+
+# The installed graph-coloring headers depend on the compiled engines.
+# Build the archive even when no local target consumes it.
+set_property(TARGET graph-coloring PROPERTY EXCLUDE_FROM_ALL FALSE)
+install(
+  TARGETS graph-coloring
+  EXPORT fictionTargets
+  INCLUDES DESTINATION include/graph-coloring)
 
 # Experiments
 option(FICTION_EXPERIMENTS "Build fiction experiments" OFF)
@@ -111,6 +120,11 @@ install(
   FILES ${CMAKE_CURRENT_BINARY_DIR}/fictionConfig.cmake
   ${CMAKE_CURRENT_BINARY_DIR}/fictionConfigVersion.cmake
   DESTINATION lib/cmake/fiction)
+
+if(FICTION_Z3)
+  install(
+    FILES cmake/FindZ3.cmake cmake/try_z3.cpp DESTINATION lib/cmake/fiction)
+endif()
 
 if(CMAKE_SKIP_INSTALL_RULES)
   return()

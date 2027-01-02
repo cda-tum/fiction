@@ -17,6 +17,7 @@
 #pragma once
 
 #include "fiction/layouts/gate_layout.hpp"
+#include "fiction/layouts/layout_base.hpp"
 #include "fiction/physical_design/generate_edge_intersection_graph.hpp"
 #include "fiction/physical_design/routing_utils.hpp"
 #include "fiction/utils/graph/graph_coloring.hpp"
@@ -24,11 +25,11 @@
 #include <bill/sat/interface/common.hpp>
 #include <mockturtle/utils/stopwatch.hpp>
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -71,7 +72,7 @@ struct color_routing_stats
      */
     mockturtle::stopwatch<>::duration time_total{0};
     /**
-     * For each routing objective that was not fulfilled by the coloring engine, this counter is incremented.
+     * Number of objectives left unrouted. A failed complete routing leaves every objective unrouted.
      */
     std::size_t number_of_unsatisfied_objectives{0};
     /**
@@ -86,6 +87,57 @@ struct color_routing_stats
 
 namespace detail
 {
+
+/** @brief One route with reserved wire positions and the previous driver of its input. */
+struct planned_route
+{
+    /** @brief Exact positions, including any raised wire segments. */
+    layout_coordinate_path path;
+    /** @brief Input to connect. */
+    layouts::layout_input_port destination;
+    /** @brief Driver to restore if a later route fails. */
+    std::optional<layouts::layout_object_id> previous;
+};
+
+/**
+ * @brief Applies a batch of disjoint routes, restoring completed routes on failure.
+ * @tparam Lyt Gate-level layout type.
+ * @param layout Layout to edit.
+ * @param routes Routes with distinct destination inputs and reserved wire positions.
+ */
+template <typename Lyt>
+void apply_routes(Lyt& layout, const std::vector<planned_route>& routes)
+{
+    auto next = routes.begin();
+    try
+    {
+        for (; next != routes.end(); ++next)
+        {
+            route_path(layout, next->path, next->destination);
+        }
+    }
+    catch (...)
+    {
+        // route_path removes its own unfinished wire. Replacing a driver reuses the disconnected edge slot.
+        while (next != routes.begin())
+        {
+            --next;
+            if (next->previous)
+            {
+                layout.connect(*next->previous, next->destination);
+            }
+            else
+            {
+                layout.disconnect(next->destination);
+            }
+            for (auto pos = next->path.begin() + 1; pos != next->path.end() - 1; ++pos)
+            {
+                layout.remove(layout.find_object(*pos).value());
+            }
+        }
+        throw;
+    }
+}
 
 /** @brief Routes objectives using an edge intersection graph coloring. */
 template <typename Lyt>
@@ -111,7 +163,7 @@ class color_routing_impl
                                                                  .path_limit = ps.path_limit};
 
         const auto edge_intersection_graph =
-            generate_edge_intersection_graph(layout, objectives, epg_params, &pst.epg_stats);
+            generate_edge_intersection_graph_impl<Lyt, true>{layout, objectives, epg_params, pst.epg_stats}.run();
 
         // if no partial routing is allowed, abort if some objectives cannot be satisfied by path enumeration
         if (!ps.conduct_partial_routing && pst.epg_stats.number_of_unroutable_objectives > 0)
@@ -136,9 +188,7 @@ class color_routing_impl
             return false;
         }
 
-        conduct_routing(edge_intersection_graph, vertex_coloring, pst.color_stats.most_frequent_color);
-
-        return true;
+        return conduct_routing(edge_intersection_graph, vertex_coloring, pst.color_stats.most_frequent_color);
     }
 
   private:
@@ -160,6 +210,38 @@ class color_routing_impl
     color_routing_stats& pst;
 
     /**
+     * @brief Assigns crossing layers before editing. Pairwise conflicts alone cannot limit a three-way crossing.
+     * @param path Path to adjust.
+     * @param reserved Wire positions taken by earlier paths in this batch.
+     * @return Whether all positions and directed connections remain available.
+     */
+    [[nodiscard]] bool reserve_path(layout_coordinate_path&                               path,
+                                    std::unordered_set<layouts::layout_base::coordinate>& reserved) const
+    {
+        for (auto pos = path.begin() + 1; pos != path.end() - 1; ++pos)
+        {
+            if (reserved.contains(*pos))
+            {
+                const auto above = layout.above(*pos);
+                if (!above || layout.is_obstructed_coordinate(*above) || reserved.contains(*above))
+                {
+                    return false;
+                }
+                *pos = *above;
+            }
+        }
+        for (std::size_t i = 1; i < path.size(); ++i)
+        {
+            if (layout.is_obstructed_connection(path[i - 1], path[i]))
+            {
+                return false;
+            }
+        }
+        reserved.insert(path.begin() + 1, path.end() - 1);
+        return true;
+    }
+
+    /**
      * Extracts the routing paths of the given color from the vertex coloring of the generated edge intersection graph
      * and applies them to the stored layout.
      *
@@ -170,28 +252,40 @@ class color_routing_impl
      * @param graph The edge intersection graph.
      * @param coloring The vertex coloring.
      * @param color The color to extract and route.
+     * @return Whether a complete routing was applied or partial routing is enabled.
      */
     template <typename Graph, typename Color>
-    void conduct_routing(const Graph& graph, const utils::graph::vertex_coloring<Graph, Color>& coloring,
+    bool conduct_routing(const Graph& graph, const utils::graph::vertex_coloring<Graph, Color>& coloring,
                          const Color& color)
     {
-        std::size_t num_satisfied_objectives{0};
-
-        std::ranges::for_each(graph.begin_vertices(), graph.end_vertices(),
-                              [this, &coloring, &color, &num_satisfied_objectives](const auto& v_path_pair)
-                              {
-                                  const auto& [vertex, path] = v_path_pair;
-                                  if (coloring.at(vertex) == color)
-                                  {
-                                      const auto& objective = objectives[pst.epg_stats.objective_indices.at(vertex)];
-                                      route_path(layout, path,
-                                                 {layout.find_object(path.target()).value(), objective.input_index});
-                                      ++num_satisfied_objectives;
-                                  }
-                              });
-
-        // log the number of unsatisfied objectives
-        pst.number_of_unsatisfied_objectives = objectives.size() - num_satisfied_objectives;
+        std::vector<planned_route>                           routes{};
+        std::unordered_set<layouts::layout_base::coordinate> reserved{};
+        for (auto it = graph.begin_vertices(); it != graph.end_vertices(); ++it)
+        {
+            const auto& [vertex, path] = *it;
+            if (coloring.at(vertex) != color)
+            {
+                continue;
+            }
+            const auto&                      objective = objectives[pst.epg_stats.objective_indices.at(vertex)];
+            const layouts::layout_input_port port{layout.find_object(path.target()).value(), objective.input_index};
+            if (path.size() < 2 || !layout.find_object(path.source()))
+            {
+                throw std::invalid_argument("A routing path requires distinct occupied endpoints");
+            }
+            planned_route route{path, port, layout.source(port)};
+            if (reserve_path(route.path, reserved))
+            {
+                routes.push_back(std::move(route));
+            }
+            else if (!ps.conduct_partial_routing)
+            {
+                return false;
+            }
+        }
+        apply_routes(layout, routes);
+        pst.number_of_unsatisfied_objectives = objectives.size() - routes.size();
+        return true;
     }
 };
 
@@ -206,23 +300,24 @@ class color_routing_impl
  * several conflict-free wire paths. To this end, a plethora of possible paths are enumerated in the given layout and
  * an edge-intersection graph of paths on a grid (EPG) created from them. In an EPG, each vertex represents a path and
  * each edge conflicts between them. When two vertices are connected by an edge, they cannot be routed together
- * conflict-free in the layout. To determine a (maximum) set of routable paths, a vertex coloring is computed on the
- * EPG. Finally, all vertices that are colored identically can be routed together. The biggest such set is applied to
- * the layout.
+ * conflict-free in the layout. The router selects the most frequent color and checks the corresponding paths
+ * together. Each objective requires a distinct destination input. Objectives naming the same input compete
+ * even if their sources are identical. Partial routing can satisfy at most one of them.
  *
  * Multiple parameters can be set to specify the behavior of the algorithm. For instance, whether crossings should be
  * enabled and whether a partial routing should be conducted if not all objectives could be fulfilled. Furthermore, the
  * path enumeration and the coloring can be parameterized in the first place. By default, all paths are enumerated for
- * each objective. While this guarantees completeness on small layouts, it quickly becomes intractable. Therefore, a
- * path limit can be set that restricts the number of paths to the \f$k\f$ shortest. Additionally, for the coloring
- * process, SAT solving is used by default, which, again, guarantees completeness, but becomes infeasible rather
- * quickly. However, powerful symmetry breaking is applied that assists the solving process, e.g., it is known that all
- * vertices that are belonging to the same objective are forming a clique, which can be pre-colored.
+ * each objective. A path limit restricts the number of paths to the \f$k\f$ shortest. The default SAT engine uses
+ * the cliques of candidate paths for each objective to break symmetries.
  * For a more scalable (yet incomplete) approach, several coloring heuristics are available, from which can be chosen
  * (see determine_vertex_coloring).
  *
  * This function will return `true` if all objectives could be satisfied or if the partial routing parameter was set. In
  * the case of `true` being returned, all determined paths have been routed in the given layout.
+ * Crossings require a free, unobstructed layer. The selected paths are reserved together before editing. A
+ * failed reservation returns `false` without changes unless partial routing is enabled, which skips that path.
+ * The router does not retry other crossing orders when a raised connection is blocked or several paths compete
+ * for a crossing layer. If applying a selected path throws, the earlier paths in this batch are rolled back.
  * When `ps.path_limit` is zero, no candidate paths are generated and endpoint bounds are not checked.
  *
  * @tparam Geometry Coordinate geometry of the gate-level layout.
@@ -232,7 +327,9 @@ class color_routing_impl
  * @param pst Statistics.
  * @return `true` iff all objectives are satisfied or partial routing is enabled.
  * @throws std::invalid_argument If TABUCOL is selected, or an objective endpoint lies outside the layout extent when
- * ps.path_limit is absent or nonzero.
+ * ps.path_limit is absent or nonzero, or a selected route has an empty source or coinciding endpoints.
+ * @throws std::out_of_range If a selected route names an invalid input.
+ * @throws std::bad_optional_access If a selected route has an empty target.
  */
 template <typename Geometry>
 bool color_routing(layouts::gate_layout<Geometry>& lyt, const std::vector<routing_objective>& objectives,

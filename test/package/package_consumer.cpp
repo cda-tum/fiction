@@ -18,6 +18,11 @@
 
 #include <mockturtle/networks/aig.hpp>
 
+#if FICTION_Z3_SOLVER
+#include <z3.h>  // IWYU pragma: keep -- z3_api.h requires the macros from z3.h.
+#include <z3_api.h>
+#endif
+
 using namespace fiction;
 using namespace fiction::verification;
 
@@ -27,6 +32,13 @@ using namespace fiction::verification;
  */
 int main()
 {
+#if FICTION_Z3_SOLVER
+    if (Z3_get_full_version() == nullptr)
+    {
+        return 3;
+    }
+#endif
+
     mockturtle::aig_network spec{};
     const auto              a = spec.create_pi();
     const auto              b = spec.create_pi();
