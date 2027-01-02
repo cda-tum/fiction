@@ -9,9 +9,9 @@ namespace fiction
 {
 
 /**
- * Version string.
+ * The library name and version, independent of the enclosing CMake project.
  */
-inline constexpr const char* FICTION_VERSION = "@CMAKE_PROJECT_NAME@ v@PROJECT_VERSION@";
+inline constexpr const char* FICTION_VERSION = "@PROJECT_NAME@ v@PROJECT_VERSION@";
 /**
  * Repository string.
  */

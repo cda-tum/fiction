@@ -22,7 +22,7 @@ def main() -> None:
 
     Raises:
         FileNotFoundError: If CMake is unavailable.
-        AssertionError: If missing required TinyXML2 does not produce the expected failure.
+        AssertionError: If a license file is missing or CMake misses a dependency error.
     """
     cmake = shutil.which("cmake")
     if cmake is None:
@@ -69,98 +69,88 @@ def main() -> None:
         )
         run(cmake, "--build", producer_build, "--parallel", "2")
         run(cmake, "--install", producer_build)
+        # Reuse the populated sources for a configure-only add_subdirectory check.
+        run(
+            cmake,
+            "-S",
+            work / "consumer-source/embedded",
+            "-B",
+            producer / "embedded",
+            "-G",
+            "Ninja",
+            f"-DFETCHCONTENT_BASE_DIR={producer_build.as_posix()}/_deps",
+            *args.cmake_option,
+            f"-DFICTION_SOURCE_DIR={producer.as_posix()}",
+            "-DCMAKE_BUILD_TYPE=",
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+        )
         relocated = work / "relocated"
         prefix.rename(relocated)
+        for license_file in ("gpl2.txt", "gpl3.txt"):
+            if not (relocated / "share/licenses/fiction/alglib" / license_file).is_file():
+                msg = f"Missing installed ALGLIB license file {license_file}"
+                raise AssertionError(msg)
         # TemporaryDirectory handles Git's read-only pack files on Windows.
         producer_workspace.cleanup()
 
         # Default package locations must not override co-installed dependencies.
         shadow = work / "shadow"
         shadow.mkdir()
-        (shadow / "mockturtleConfig.cmake").write_text(
-            'message(FATAL_ERROR "Selected unrelated mockturtle")\n',
-            encoding="utf-8",
-        )
-        (shadow / "tinyxml2-config.cmake").write_text(
-            'message(FATAL_ERROR "Selected unrelated tinyxml2")\n',
-            encoding="utf-8",
-        )
-        build = work / "consumer-build"
-        run(
+        configs = {
+            "mockturtle": "mockturtleConfig.cmake",
+            "tinyxml2": "tinyxml2-config.cmake",
+            "ALGLIB": "alglib-config.cmake",
+        }
+        for dependency, config in configs.items():
+            (shadow / config).write_text(
+                f'message(FATAL_ERROR "Selected unrelated {dependency}")\n',
+                encoding="utf-8",
+            )
+        configure = [
             cmake,
             "-S",
-            work / "consumer-source",
-            "-B",
-            build,
+            str(work / "consumer-source"),
             "-G",
             "Ninja",
-            "-DCMAKE_BUILD_TYPE=Release",
             f"-Dfiction_DIR={relocated.as_posix()}/lib/cmake/fiction",
+        ]
+        build = work / "consumer-build"
+        run(
+            *configure,
+            "-B",
+            build,
+            "-DCMAKE_BUILD_TYPE=Release",
             f"-DCMAKE_PREFIX_PATH={shadow.as_posix()}",
-            f"-Dmockturtle_DIR={shadow.as_posix()}",
-            f"-Dtinyxml2_DIR={shadow.as_posix()}",
+            *(f"-D{dependency}_DIR={shadow.as_posix()}" for dependency in configs),
             "-Dtinyxml2_SHARED_LIBS=ON",
         )
         run(cmake, "--build", build, "--parallel", "2", "--verbose")
         run("ctest", "--test-dir", build, "--output-on-failure")
+
         if (relocated / "lib/cmake/fiction/FindZ3.cmake").is_file():
             run(
-                cmake,
-                "-S",
-                work / "consumer-source",
+                *configure,
                 "-B",
                 work / "missing-z3-build",
-                "-G",
-                "Ninja",
                 "-DEXPECT_MISSING_DEPENDENCY=Z3",
                 "-DCMAKE_DISABLE_FIND_PACKAGE_Z3=ON",
-                f"-Dfiction_DIR={relocated.as_posix()}/lib/cmake/fiction",
             )
-        config_only = work / "missing-mockturtle/lib/cmake/fiction"
-        config_only.mkdir(parents=True)
-        shutil.copy2(relocated / "lib/cmake/fiction/fictionConfig.cmake", config_only)
-        run(
-            cmake,
-            "-S",
-            work / "consumer-source",
-            "-B",
-            work / "missing-dependency-build",
-            "-G",
-            "Ninja",
-            "-DEXPECT_MISSING_DEPENDENCY=mockturtle",
-            f"-Dfiction_DIR={config_only.as_posix()}",
-        )
-        (relocated / "lib/cmake/tinyxml2").rename(work / "unavailable-tinyxml2")
-        run(
-            cmake,
-            "-S",
-            work / "consumer-source",
-            "-B",
-            work / "missing-tinyxml2-build",
-            "-G",
-            "Ninja",
-            "-DEXPECT_MISSING_DEPENDENCY=tinyxml2",
-            f"-Dfiction_DIR={relocated.as_posix()}/lib/cmake/fiction",
-        )
-        required = subprocess.run(
-            [
-                cmake,
-                "-S",
-                str(work / "consumer-source"),
-                "-B",
-                str(work / "required-tinyxml2-build"),
-                "-G",
-                "Ninja",
-                f"-Dfiction_DIR={relocated.as_posix()}/lib/cmake/fiction",
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        diagnostic = required.stdout + required.stderr
-        if required.returncode == 0 or "tinyxml2-config.cmake" not in diagnostic:
-            msg = f"Missing required TinyXML2 did not report failure:\n{diagnostic}"
-            raise AssertionError(msg)
+
+        for dependency, config in configs.items():
+            directory = relocated / "lib/cmake" / dependency
+            unavailable = directory.rename(work / f"unavailable-{dependency}")
+            run(*configure, "-B", work / f"missing-{dependency}-build", f"-DEXPECT_MISSING_DEPENDENCY={dependency}")
+            required = subprocess.run(
+                [*configure, "-B", str(work / f"required-{dependency}-build")],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            diagnostic = required.stdout + required.stderr
+            if required.returncode == 0 or config not in diagnostic:
+                msg = f"Missing required {dependency} did not report failure:\n{diagnostic}"
+                raise AssertionError(msg)
+            unavailable.rename(directory)
 
 
 if __name__ == "__main__":

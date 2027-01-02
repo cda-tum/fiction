@@ -59,18 +59,15 @@ NESTED_SUBMODULES = [
 ]
 
 
-@pytest.mark.parametrize(
-    ("requirement", "module", "name"),
-    [
-        ("FICTION_REQUIRE_Z3", "mnt.pyfiction.physical_design", "exact"),
-        ("FICTION_REQUIRE_ALGLIB", "mnt.pyfiction.sidb.simulation.engines", "clustercomplete"),
-    ],
-)
-def test_required_optional_export(requirement: str, module: str, name: str) -> None:
-    """Full-feature builds expose the optional algorithms they require."""
-    if os.getenv(requirement) != "1":
-        pytest.skip(f"{requirement} is not required")
-    assert hasattr(importlib.import_module(module), name)
+@pytest.mark.skipif(os.getenv("FICTION_REQUIRE_Z3") != "1", reason="Z3 is not required")
+def test_required_z3_export() -> None:
+    """Builds that require Z3 expose exact placement and routing."""
+    assert hasattr(pyfiction.physical_design, "exact")
+
+
+def test_clustercomplete_export() -> None:
+    """Every build exposes the ClusterComplete engine."""
+    assert callable(pyfiction.sidb.simulation.engines.clustercomplete)
 
 
 def test_mnt_namespace_discovers_sibling(tmp_path: Path) -> None:
