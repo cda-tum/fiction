@@ -63,7 +63,7 @@ jobs:
         run: cmake -S . --preset lint
 
       - name: Run clang-tidy
-        uses: cpp-linter/cpp-linter-action@e30fdd8e3c03f4b769ff1a88e5aae7292404e9e0 # v3.0.3
+        uses: cpp-linter/cpp-linter-action@46d05ea6b68daa020681bdfb943f96968bc447c1 # v3.1.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
