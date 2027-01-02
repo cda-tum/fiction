@@ -127,6 +127,15 @@ def main() -> None:
         run(cmake, "--build", build, "--parallel", "2", "--verbose")
         run("ctest", "--test-dir", build, "--output-on-failure")
 
+        if (relocated / "lib/cmake/fiction/FindZ3.cmake").is_file():
+            run(
+                *configure,
+                "-B",
+                work / "missing-z3-build",
+                "-DEXPECT_MISSING_DEPENDENCY=Z3",
+                "-DCMAKE_DISABLE_FIND_PACKAGE_Z3=ON",
+            )
+
         for dependency, config in configs.items():
             directory = relocated / "lib/cmake" / dependency
             unavailable = directory.rename(work / f"unavailable-{dependency}")
