@@ -46,9 +46,7 @@ using namespace fiction::sidb::simulation;
 using namespace fiction::sidb::simulation::engines;
 using namespace fiction::utils::math;
 
-// This script verifies the equivalence between ExGS and QuickExact. It generates all layouts consisting of
-// 4 SiDBs within an 11x11 spanned area. The simulation is then executed using both simulators, and the results
-// are compared.
+// Compare QuickExact and ClusterComplete with ExGS for every layout of four SiDBs in an 11x11 area.
 
 /** @brief Runs the experiment. @return EXIT_SUCCESS on success, EXIT_FAILURE on error. */
 int main()
@@ -111,7 +109,6 @@ try
                         quickexact_non_equivalence_counter++;
                     }
 
-#if (FICTION_ALGLIB_ENABLED)
                     const clustercomplete_params cc_params{.sim_params = params, .available_threads = 1};
 
                     auto result_clustercomplete = clustercomplete(lyt, cc_params);
@@ -121,7 +118,6 @@ try
                         const std::scoped_lock lock{mutex_cc};
                         clustercomplete_non_equivalence_counter++;
                     }
-#endif  // FICTION_ALGLIB_ENABLED
                 }
             });
     }

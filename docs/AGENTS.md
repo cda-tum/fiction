@@ -39,19 +39,21 @@ build that exits. Read the Docs uses the same session for pull request previews.
 
 ## Release documentation
 
-Ordinary PRs describe user impact, limitations, and migration steps in the PR
-body. Under "Proposed changelog entries", start each standalone bullet with a
-gitmoji and an imperative verb. Use `Associate with <PR link>` for a follow-up
-or omit the section if no entry is needed.
+PRs describe user impact, limitations, and migration steps in the PR body. Add
+or update entries for noteworthy changes under `Unreleased` in
+[CHANGELOG.md](../CHANGELOG.md), using the appropriate change category and
+component subheading. Fold refinements to unreleased features into their
+existing entries. Omit routine maintenance that does not affect users.
 
-Use one or two sentences per proposed or published entry. Aim for 90 characters
-and keep the text within 350 characters, excluding source and author links.
+Start each standalone bullet with a gitmoji and an imperative verb. Use one or
+two sentences per entry. Aim for 90 characters and keep the text within 350
+characters, excluding source and author links. Add the PR link once its number
+is assigned, before merge.
 
-Maintainers edit [CHANGELOG.md](../CHANGELOG.md) and [UPGRADING.md](../UPGRADING.md)
-during release preparation or on explicit request. `CHANGELOG.md` collects notable
-unreleased changes under `Unreleased`. `UPGRADING.md` covers only published versions
-between releases. The uppercase pages here only include the root files. Use
-GitHub Markdown in both files and check links in the rendered Sphinx pages.
+[UPGRADING.md](../UPGRADING.md) covers only published versions between releases;
+edit it during release preparation or on explicit request. The uppercase pages
+here only include the root files. Use GitHub Markdown in both files and check
+links in the rendered Sphinx pages.
 
 Follow the [release checklist](contributing.md#release-documentation). Compare
 the target with the last published release, account for backports, and fold

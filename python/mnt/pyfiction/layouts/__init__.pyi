@@ -29,7 +29,11 @@ class coordinate:
     """
     A mutable position with signed 32-bit column, row, and layer indices.
 
-    Coordinates sort by z, then y, then x. Changing an axis also changes the hash.
+    Coordinates sort by z, then y, then x. For equality and hashing, a coordinate
+    uses (x, y) on layer zero and (x, y, z) on every other layer. An explicit
+    (x, y, 0) tuple is a distinct key. Convert it with coordinate((x, y, 0))
+    to compare positions. Ordering comparisons treat (x, y, 0) and (x, y)
+    as the same position.
     Keep the axes fixed while using a coordinate as a dictionary key or set member.
     """
 
@@ -114,25 +118,25 @@ class coordinate:
     @override
     def __eq__(self, other: object) -> bool:
         """
-        Compare all three axes for equality.
+        Compare coordinate keys for equality.
 
         Args:
-            other: Coordinate to compare with this one.
+            other: Coordinate or tuple to compare with this one.
 
         Returns:
-            True if the coordinates denote the same position.
+            True if all axes match or the tuple equals this coordinate's key.
         """
 
     @override
     def __ne__(self, other: object) -> bool:
         """
-        Compare all three axes for inequality.
+        Compare coordinate keys for inequality.
 
         Args:
-            other: Coordinate to compare with this one.
+            other: Coordinate or tuple to compare with this one.
 
         Returns:
-            True if any axis differs.
+            True if the keys differ.
         """
 
     def __lt__(self, other: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
@@ -140,7 +144,7 @@ class coordinate:
         Compare positions in layer, row, column order.
 
         Args:
-            other: Coordinate to compare with this one.
+            other: Coordinate or tuple to compare as a position.
 
         Returns:
             True if this position precedes the other.
@@ -151,7 +155,7 @@ class coordinate:
         Compare positions in layer, row, column order.
 
         Args:
-            other: Coordinate to compare with this one.
+            other: Coordinate or tuple to compare as a position.
 
         Returns:
             True if this position follows the other.
@@ -162,10 +166,10 @@ class coordinate:
         Compare positions in layer, row, column order.
 
         Args:
-            other: Coordinate to compare with this one.
+            other: Coordinate or tuple to compare as a position.
 
         Returns:
-            True if this position precedes or equals the other.
+            True if this position sorts before or ties with the other.
         """
 
     def __ge__(self, other: coordinate | tuple[int, int] | tuple[int, int, int]) -> bool:
@@ -173,15 +177,15 @@ class coordinate:
         Compare positions in layer, row, column order.
 
         Args:
-            other: Coordinate to compare with this one.
+            other: Coordinate or tuple to compare as a position.
 
         Returns:
-            True if this position follows or equals the other.
+            True if this position sorts after or ties with the other.
         """
 
     @override
     def __hash__(self) -> int:
-        """Return a hash of the current axis values."""
+        """Return the hash of (x, y) on layer zero or (x, y, z) elsewhere."""
 
 class extent:
     """

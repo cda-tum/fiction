@@ -33,7 +33,8 @@ namespace fiction::sidb::simulation::analysis
  * Determines the physical parameters under which a given charge distribution of a layout is physically valid:
  * every parameter point of the sweep dimensions in `params` is checked, and for each one where the charge
  * distribution is valid, its excited-state number (the number of distinct valid energy levels below its energy under
- * those parameters) is recorded.
+ * those parameters) is recorded. QuickSim searches two charge states and can miss valid points or lower energy
+ * levels. Use QuickExact or EXGS for layouts with charged defects.
  *
  * @param lyt The layout.
  * @param cd The charge distribution whose validity is checked.
@@ -42,7 +43,8 @@ namespace fiction::sidb::simulation::analysis
  * does not cover the layout's SiDBs in raster order.
  * @throws std::invalid_argument if a sweep range has non-finite or reversed bounds, a non-positive
  * or non-finite step, more points than the storage range permits, colliding `parameter_point` identities, or the
- * engine is not QuickExact, EXGS, or QuickSim.
+ * engine is not QuickExact, EXGS, or QuickSim. For matching sites, QuickSim also rejects a nonzero
+ * `layout::num_charged_defects()`.
  */
 [[nodiscard]] inline domain<parameter_point, uint64_t>
 physically_valid_parameters(const layout& lyt, const charge_distribution& cd,
@@ -58,6 +60,7 @@ physically_valid_parameters(const layout& lyt, const charge_distribution& cd,
     {
         return {};
     }
+    logic::detail::validate_sweep_defects(lyt, params.operational_params.sim_engine);
 
     logic::operational_domain_stats st{};
 
