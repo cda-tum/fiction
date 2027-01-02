@@ -7,6 +7,11 @@ original commits.
 
 ## [Unreleased]
 
+### Added
+
+- ✨ Reduce inverter counts by moving inversions across fanout, AND and OR gates. ([#737])
+  ([**@hibenj**])
+
 ### Changed
 
 #### Algorithms
@@ -2611,6 +2616,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#730]: https://github.com/cda-tum/fiction/pull/730
 [#731]: https://github.com/cda-tum/fiction/pull/731
 [#736]: https://github.com/cda-tum/fiction/pull/736
+[#737]: https://github.com/cda-tum/fiction/pull/737
 [#738]: https://github.com/cda-tum/fiction/pull/738
 [#741]: https://github.com/cda-tum/fiction/pull/741
 [#743]: https://github.com/cda-tum/fiction/pull/743
