@@ -21,7 +21,7 @@ with TemporaryDirectory() as root:
     for step, counts in (("2", {1, 3, 5}), ("18446744073709551615", {1})):
         output = Path(root) / step
         subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - locally built experiment
-            [*command, "--step", step, "--folder_name", f"{output}/"],
+            [*command, "--SE_x", "+20", "--step", step, "--folder_name", f"{output}/"],
             check=True,
             timeout=10,
         )
