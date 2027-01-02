@@ -1593,6 +1593,8 @@ dev = [
 ]
 docs = [
     { name = "breathe", marker = "python_full_version >= '3.12'" },
+    { name = "docutils", version = "0.22.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.12.*'" },
+    { name = "docutils", version = "0.23.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "furo", marker = "python_full_version >= '3.12'" },
     { name = "myst-nb", marker = "python_full_version >= '3.12'" },
     { name = "sphinx", version = "9.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.12.*'" },
@@ -1650,13 +1652,14 @@ dev = [
 ]
 docs = [
     { name = "breathe", marker = "python_full_version >= '3.12'", specifier = ">=4.36.0" },
+    { name = "docutils", marker = "python_full_version >= '3.12'" },
     { name = "furo", marker = "python_full_version >= '3.12'", specifier = ">=2025.12.19" },
     { name = "myst-nb", marker = "python_full_version >= '3.12'", specifier = ">=1.4.0" },
     { name = "sphinx", marker = "python_full_version >= '3.12'", specifier = ">=8.2.3" },
     { name = "sphinx-autobuild", marker = "python_full_version >= '3.12'", specifier = ">=2025.8.25" },
     { name = "sphinx-copybutton", marker = "python_full_version >= '3.12'", specifier = ">=0.5.2" },
     { name = "sphinx-design", marker = "python_full_version >= '3.12'", specifier = ">=0.7.0" },
-    { name = "sphinx-llm", marker = "python_full_version >= '3.12'", specifier = ">=1.0.0" },
+    { name = "sphinx-llm", marker = "python_full_version >= '3.12'", specifier = ">=1.2.0" },
     { name = "sphinxcontrib-bibtex", marker = "python_full_version >= '3.12'", specifier = ">=2.6.5" },
     { name = "sphinxext-opengraph", marker = "python_full_version >= '3.12'", specifier = ">=0.13.0" },
 ]

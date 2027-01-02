@@ -77,6 +77,11 @@ original commits.
 - 🐛 Reject invalid SiDB count sweeps and stop before unsigned steps wrap around.
   ([#1666]) ([**@marcelwa**])
 
+#### Documentation
+
+- 🐛 Preserve notebook figures, asset links, and C++/Python API anchors in Markdown
+  documentation. ([#1687]) ([**@marcelwa**])
+
 ## [0.9.0] - 2026-12-26
 
 _See the [upgrade guide](UPGRADING.md#090) for migration steps._
@@ -2867,6 +2872,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1682]: https://github.com/cda-tum/fiction/pull/1682
 [#1684]: https://github.com/cda-tum/fiction/pull/1684
 [#1686]: https://github.com/cda-tum/fiction/pull/1686
+[#1687]: https://github.com/cda-tum/fiction/pull/1687
 
 <!-- Commit links -->
 
