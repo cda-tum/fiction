@@ -60,6 +60,9 @@ original commits.
   with QuickExact or EXGS. ([#1675]) ([**@marcelwa**])
 - 🐛 Reject competing routes to one input and leave the layout unchanged when a required
   crossing is unavailable in complete routing mode. ([#1671]) ([**@marcelwa**])
+- 🐛 Respect fixed SiDBs in fabrication estimates and reject impossible displacement
+  counts. Rerun estimates that used fixed sites or partial sampling.
+  ([#1667]) ([**@marcelwa**])
 
 #### Build system
 
@@ -2843,6 +2846,7 @@ This is the initial release. See the [README](https://github.com/cda-tum/fiction
 [#1609]: https://github.com/cda-tum/fiction/pull/1609
 [#1616]: https://github.com/cda-tum/fiction/pull/1616
 [#1627]: https://github.com/cda-tum/fiction/pull/1627
+[#1667]: https://github.com/cda-tum/fiction/pull/1667
 [#1668]: https://github.com/cda-tum/fiction/pull/1668
 [#1671]: https://github.com/cda-tum/fiction/pull/1671
 [#1672]: https://github.com/cda-tum/fiction/pull/1672

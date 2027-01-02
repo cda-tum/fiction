@@ -297,6 +297,73 @@ TEST_CASE("Determine the probability of fabricating an operational BDL wire with
     }
 }
 
+TEST_CASE("Fabrication error counts include fixed sites but only movable sites can shift",
+          "[displacement-robustness-domain]")
+{
+    const auto                                    lyt = blueprints::bdl_wire();
+    const std::vector<kitty::dynamic_truth_table> spec{create_id_tt()};
+    displacement_robustness_domain_params         params{
+        .displacement_variations = {1, 0},
+        .operational_params      = {
+            .sim_params                = simulation_parameters{2, -0.32},
+            .input_bdl_iterator_params = {
+                .bdl_wire_params = {.bdl_pairs_params = {.minimum_distance = 0.2, .maximum_distance = 2.0}}}}};
+
+    lyt.foreach_dot([&params](const auto& site) { params.fixed_sidbs.insert(site); });
+    REQUIRE(lyt.num_dots() == 9);
+
+    SECTION("one requested displacement exceeds the movable count")
+    {
+        CHECK_THROWS_AS(determine_probability_of_fabricating_operational_gate(lyt, spec, params, 0.2),
+                        std::invalid_argument);
+    }
+
+    SECTION("a positive rate rounding down to zero leaves the gate intact")
+    {
+        CHECK(determine_probability_of_fabricating_operational_gate(lyt, spec, params, 0.1) == 1.0);
+    }
+
+    SECTION("one movable site gives exactly the domain for that site")
+    {
+        for (const auto& site : lyt.sidbs())
+        {
+            params.fixed_sidbs.erase(site);
+            displacement_robustness_domain_stats stats{};
+            const auto domain = determine_displacement_robustness_domain(lyt, spec, params, &stats);
+            REQUIRE(domain.operational_values.size() == 3);
+            const auto probability = determine_probability_of_fabricating_operational_gate(lyt, spec, params, 0.2);
+            CHECK_THAT(probability,
+                       Catch::Matchers::WithinAbs(static_cast<double>(stats.num_operational_sidb_displacements) / 3.0,
+                                                  ERROR_MARGIN));
+            params.fixed_sidbs.insert(site);
+        }
+    }
+
+    SECTION("only random sampling limits the number of subsets")
+    {
+        params.fixed_sidbs.clear();
+        params.percentage_of_analyzed_displaced_layouts = 0;
+        CHECK_THAT(determine_probability_of_fabricating_operational_gate(lyt, spec, params, 0.2),
+                   Catch::Matchers::WithinAbs(2.0 / 3.0, ERROR_MARGIN));
+
+        params.analysis_mode = displacement_robustness_domain_params::displacement_analysis_mode::RANDOM;
+        const auto trial     = determine_probability_of_fabricating_operational_gate(lyt, spec, params, 0.2);
+        CHECK((trial == 0.0 || trial == 1.0));
+    }
+
+    SECTION("non-finite fractions cannot determine a sample count")
+    {
+        params.fixed_sidbs.clear();
+        const auto nan = std::numeric_limits<double>::quiet_NaN();
+        CHECK_THROWS_AS(determine_probability_of_fabricating_operational_gate(lyt, spec, params, nan),
+                        std::invalid_argument);
+        params.analysis_mode = displacement_robustness_domain_params::displacement_analysis_mode::RANDOM;
+        params.percentage_of_analyzed_displaced_layouts = nan;
+        CHECK_THROWS_AS(determine_probability_of_fabricating_operational_gate(lyt, spec, params, 0.2),
+                        std::invalid_argument);
+    }
+}
+
 TEST_CASE("Displaced layouts retain their name and stationary defects", "[displacement-robustness-domain]")
 {
     auto lyt = blueprints::bdl_wire();
